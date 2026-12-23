@@ -38,4 +38,10 @@ test("search, lists and the lock screen get the plain text of an imported card, 
         assert.equal(w.richNote, want.note, word);
         assert.deepEqual(w.senses.map(s => s.text), want.senses, word);
     }
+    // The words that open cards are looked up after the card is drawn, not while it is.
+    let index;
+    await new Promise(done => { index = R.importedLookup(done); });
+    assert.equal(index, null);
+    const key = word => R.words.find(x => x.family === "fmt" && x.cyr === word).key;
+    assert.equal(R.importedLookup().open("fmt", "stan", key("kuća")), key("stan"));
 });

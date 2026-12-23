@@ -10,7 +10,8 @@ import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
 import { importedSenses } from "./anki/anki-text.js";
-import { plainText } from "./anki/anki-markup.js";
+import { plainText, ImportedIndex } from "./anki/anki-markup.js";
+import { fold } from "./search.js";
 import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, starOf, withStar, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 // A blocked browser database must not hold the dictionary on its loading screen.
@@ -602,6 +603,22 @@ export function lemmaLookup(then) {
             if (ws === words) then?.();
         });
     }
+    return null;
+}
+
+// The cards of the imported decks by their headwords, for the words that open them: null until
+// they are there, and `then` runs once they are. Made as lemmaLookup's, once per list of cards.
+const importedIndexes = new WeakMap();
+export function importedLookup(then) {
+    if (importedIndexes.has(words)) return importedIndexes.get(words);
+    const ws = words, index = new ImportedIndex(ws, Decks.current().target, fold);
+    importedIndexes.set(ws, null);
+    const slice = () => {
+        if (!index.step(SLICE_MS)) return void soon(slice);
+        importedIndexes.set(ws, index);
+        then?.();
+    };
+    idle(slice);
     return null;
 }
 

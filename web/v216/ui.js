@@ -24,7 +24,7 @@ import * as List from "./school-list.js";
 import * as Drill from "./school-exercises.js";
 import { importedSenses } from "./anki/anki-text.js";
 import { createNoteView } from "./note-view.js";
-import { plainText, textRuns, listed, textWords, ImportedIndex } from "./anki/anki-markup.js";
+import { plainText, textRuns, listed, textWords } from "./anki/anki-markup.js";
 
 const esc = D.esc;
 
@@ -317,11 +317,11 @@ function importedMeanings(w, hidden) {
             (note && !hidden ? '<div class="sense-note">' + richHtml(w, note, true) + '</div>' : "")).join("") + '</div>';
 }
 
-// The cards of the imported decks by their headwords, for the words that open them (ImportedIndex).
-let importedIndex = null;
+// The card of the same imported deck a word opens (R.importedLookup), if any.
 function importedCard(w, word) {
-    if (importedIndex?.words !== R.words) importedIndex = {words: R.words, index: new ImportedIndex(R.words, Decks.current().target, SC.fold)};
-    return importedIndex.index.open(w.family, word, w.key);
+    const index = R.importedLookup(lookupDone);
+    drawnWithoutLinks ||= !index;
+    return index?.open(w.family, word, w.key);
 }
 
 const openCard = (key, inner, cls = "lw") => `<span class="${cls}" role="link" tabindex="0" ${act("lemma", JSON.stringify([key]))}>${inner}</span>`;

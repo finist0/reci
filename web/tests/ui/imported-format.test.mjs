@@ -32,6 +32,8 @@ test("an imported card shows the bold, italic, lines and lists of its deck, and 
     assert.deepEqual(await page.eval(`[...${card}.querySelectorAll(".meaning strong, .meaning em")].map(e => e.tagName + " " + e.textContent)`),
         ["STRONG house","EM home","STRONG building"]);
     assert.equal(await page.eval(`${card}.querySelector(".useful").innerText.replace(/^.*\\n/, "")`),fixture.cards["kuća"].plainNote);
+    // The links are looked up after the card is drawn.
+    await page.waitFor(`!!${card}.querySelector(".useful .ilink")`);
     // A link to a card of the deck reads as a link; one to a word without a card is text.
     assert.deepEqual(await page.eval(`[...${card}.querySelectorAll(".useful .ilink")].map(e => e.textContent)`),["stan","dom"]);
     assert.ok(!(await page.eval(`${card}.innerHTML`)).includes("\u0006"));
@@ -47,6 +49,7 @@ test("an imported card shows the bold, italic, lines and lists of its deck, and 
 test("a word of an imported example opens the card of the deck it is the headword of",async t => {
     const page = await app(t);
     const dom = await page.eval("import('./v216/repo.js').then(R => R.words.find(w => w.cyr === 'dom').key)");
+    await page.waitFor('!!document.querySelector(".useful .ilink")');
     await page.tap(`.useful .ilink[data-arg='${JSON.stringify([dom])}']`);
     await page.waitFor('[...document.querySelectorAll(".headword")].some(e => e.textContent === "dom")');
     const example = '[...document.querySelectorAll(".example")].at(-1)';
