@@ -136,6 +136,12 @@ class RussianStress(unittest.TestCase):
     def test_marked_words_one_syllable_and_yo_pass(self):
         self.assertEqual(errors(RU_SR, p("{молоко́}, {дом}, {ещё}, {сестёр}, {я}")), [])
 
+    def test_a_word_whose_stress_the_one_before_takes_passes(self):
+        self.assertEqual(errors(RU_SR, p("{Его́ не́ было.}, {на́ ночь}, {не́ были}")), [])
+        for s in ("{не было}", "{не́ было тепло}", "{никто́ было}"):
+            with self.subTest(s):
+                self.assertTrue(any("no stress mark" in e for e in errors(RU_SR, p(s))))
+
     def test_an_ending_is_not_a_word(self):
         self.assertEqual(errors(RU_SR, p("{-ов}, {-ешь}, {-ами}")), [])
 
@@ -258,6 +264,16 @@ class Build(unittest.TestCase):
         self.source("ru-en", [topic("aspect", p("Text дом."), title="T", group="G")])
         _, errs, _ = bg.build(self.root)
         self.assertTrue(any(e.startswith("ru-en: ") and "Cyrillic" in e for e in errs))
+
+    def test_the_linked_topics_are_asked_for_when_the_reference_is_on(self):
+        de_ru = {"id": "de-ru", "target": "de", "native": "ru", "words": "w.json"}
+        (self.root / bg.LINKS).parent.mkdir()
+        (self.root / bg.LINKS).write_text(json.dumps({"topics": {"de": ["aspect", "motion"]}}))
+        self.source("de-ru", [topic("aspect", p("Текст."))])
+        for grammar, expected in (("", []), ("g.json", ["de-ru: missing topic motion, the apps link to it"])):
+            with self.subTest(grammar):
+                self.decks({**de_ru, "grammar": grammar})
+                self.assertEqual(bg.build(self.root)[1], expected)
 
     def test_a_deck_with_a_reference_and_no_source(self):
         self.decks({**RU_SR, "words": "w.json", "grammar": "grammar-ru-sr.json"})

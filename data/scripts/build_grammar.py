@@ -83,14 +83,18 @@ def native_errors(s, lang):
 
 def unstressed(s):
     """Russian words of two syllables and more in a braced text with no stress mark on them.
-    An ending ({-ов}) is not a word; a stem and its ending ({сло|ва}) are one."""
+    An ending ({-ов}) is not a word; a stem and its ending ({сло|ва}) are one. A word of one
+    syllable has a mark only where it takes the stress of the next one ({не́ было}, {на́ ночь})."""
     s = unicodedata.normalize("NFC", s.replace("|", ""))
     if s.startswith("-"):
         return []
     out = []
+    taken = False
     for w in WORD.findall(s):
-        if sum(ch in RU_VOWELS for ch in w) >= 2 and ACUTE not in w and "ё" not in w.lower():
+        syllables = sum(ch in RU_VOWELS for ch in w)
+        if syllables >= 2 and ACUTE not in w and "ё" not in w.lower() and not taken:
             out.append(w)
+        taken = syllables == 1 and ACUTE in w
     return out
 
 
@@ -250,7 +254,7 @@ def build(root=None, verbose=False):
             errs.append(f"{d['id']}: {e}")
             continue
         sources[d["id"]] = topics
-        errs += [f"{d['id']}: {e}" for e in check(d, topics, links.get(d["target"], ()))]
+        errs += [f"{d['id']}: {e}" for e in check(d, topics, links.get(d["target"], ()) if d.get("grammar") else ())]
         if d.get("grammar"):
             files[d["grammar"]] = dump(topics)
     for d in decks(root):
