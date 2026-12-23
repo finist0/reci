@@ -338,9 +338,12 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
         val row = library?.card(family, source)
         val before = row?.drop(1)
         if (weak && before != null) {
-            if (before[0] != before[1]) needsEvidence.remove(type)
-            if (before[0] != before[1] && before[0] == card.meaning && before[1] == card.word) reversedCard = true
-            if (before[0] != card.word || before[1] != card.meaning) mismatch = true
+            // A family of an earlier version has the same texts without their formatting.
+            val (word, meaning) = before.map(AnkiMarkup::plain)
+            val incoming = AnkiMarkup.plain(card.meaning)
+            if (word != meaning) needsEvidence.remove(type)
+            if (word != meaning && word == incoming && meaning == card.word) reversedCard = true
+            if (word != card.word || meaning != incoming) mismatch = true
         }
         val key = ImportLibrary.digest(source)
         if (row == null) { keys.putIfAbsent(key, null); return }
