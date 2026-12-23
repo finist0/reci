@@ -14,6 +14,7 @@ import * as W from "./whatsnew.js";
 import * as Th from "./theme.js";
 import * as G from "./grammar.js";
 import * as SC from "./search.js";
+import * as Typed from "./typed-answer.js";
 import * as Tut from "./tutorial.js";
 import * as Lm from "./lemmas.js";
 import * as Tours from "./tours.js";
@@ -585,17 +586,18 @@ function details(w) {
 const importedSpeaker = w => importedVoice(w)
     ? `<div class="gramrow"><button class="speak" ${act("sayimported", w.key)} aria-label="${t("Произнести")}">${icon("volume")}</button></div>` : "";
 
-function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) {
+// typing: the field that asks for the hidden word, in place of the button that shows it.
+function wordBody(w, { slide = false, covered = slide, hideWord = false, typing = "" } = {}) {
     if (w.family) {
         const learned = w.learned, translation = w.translation;
-        const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
+        const word = hideWord ? typing || `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
         const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : meanings(w,hideWord);
         const speaker = hideWord ? "" : importedSpeaker(w);
         return `<div data-imported-text ${hideWord ? "" : `data-speaks="${esc(w.key)}"`} dir="auto">` + word + speaker + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
             (hideWord || covered ? "" : (w.examples.length ? divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e,null,false,"",null,w)).join("") + "</div>" : "") + (w.note ? `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${esc(w.note)}</div>` : "")) + "</div>";
     }
     if (R.isArticle(w)) return articleBody(w);
-    if (hideWord) return recallBody(w);
+    if (hideWord) return recallBody(w, typing);
     const sec = secondary(w.cyr);
     // Phrases are several words long and would wrap badly at the headword size.
     const size = w.pos === "phrase" ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)";
@@ -613,17 +615,17 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) 
 }
 
 // The translation side only: meanings and grammar, with a button that shows the word.
-function recallBody(w) {
+function recallBody(w, typing) {
     // The translations of the examples as a hint; the sentences themselves would give the word away.
     const hints = w.examples.length
         ? divider + sectionLabel(Decks.howToSay()) + `<div class="hints">${w.examples.map(e => `<div>«${esc(native(e.tr))}»</div>`).join("")}</div>`
         : "";
     return `
-        <div class="hidden-word">· · ·</div>
+        ${typing || '<div class="hidden-word">· · ·</div>'}
         <div class="gram">${gramLine(w)}</div>
         ${meanings(w, true)}
         ${hints}
-        <button class="reveal" ${act("reveal")}>${t("Показать слово")}</button>`;
+        ${typing ? "" : `<button class="reveal" ${act("reveal")}>${t("Показать слово")}</button>`}`;
 }
 
 // Comparisons ("compare") and short notes ("note") share the card but not the word layout.
@@ -668,6 +670,53 @@ function stageLabel(w) {
     if (p.state === DONT_KNOW || p.state === UNSURE) return t("Ещё раз: запомните слово");
     return t("Новое слово");
 }
+
+// --- Typing the word («Вводить слово с клавиатуры», typed-answer.js) ---
+
+const learnedTag = w => w.learned ?? Decks.current().target;
+
+// Whether the card on screen waits for its word to be typed.
+const asksTyping = (w, s) => prefs.typeAnswer && s.recall && !s.revealed && Typed.typeable(w.cyr, w.pos, learnedTag(w));
+
+const typingField = (w, s) => `
+    <div class="typing">
+        <input data-input="typed" type="text" lang="${esc(learnedTag(w))}" dir="auto" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+            enterkeyhint="done" placeholder="${t("Напишите слово")}" aria-label="${t("Напишите слово")}" value="${esc(s.typed ?? "")}">
+        <button class="reveal" ${act("check")}>${t("Проверить")}</button>
+        <button class="link" ${act("giveup")}>${t("Не помню")}</button>
+    </div>`;
+
+function verdictText({ kind, hint }) {
+    if (kind === Typed.RIGHT) return t("Верно");
+    if (kind === Typed.LOOSE) return t("Верно, но пишется так:");
+    if (kind === Typed.WRONG) return t("Неверно");
+    return hint === Typed.SE ? t("Почти: посмотрите на возвратную частицу") : hint === Typed.ARTICLE ? t("Почти: посмотрите на артикль")
+        : hint === Typed.MARKS ? t("Почти: посмотрите на буквы") : t("Почти: похоже на опечатку");
+}
+
+// Above the word once it is checked: the verdict, and what was typed against the word.
+function verdictBox(w, v) {
+    if (v.kind === Typed.EMPTY) return "";
+    const tags = { marked: "u", extra: "del", missing: "ins" };
+    const letters = v.kind === Typed.RIGHT ? "" : `<div class="compared" lang="${esc(learnedTag(w))}" dir="auto">${v.diff.map(([type, text]) =>
+        tags[type] ? `<${tags[type]}>${esc(text)}</${tags[type]}>` : esc(text)).join("")}</div>`;
+    return `<div class="verdict ${v.kind}"><b>${verdictText(v)}</b>${letters}${v.kind === Typed.NEAR ? `<div class="note">${t("Оцените сами: «Знаю» или «Не знаю»")}</div>` : ""}</div>`;
+}
+
+// The word is shown and the verdict answers for the user; a near miss waits for the buttons.
+function checkTyped(typed) {
+    const w = R.word(show.key);
+    show.verdict = Typed.check(typed, w.cyr, learnedTag(w));
+    show.revealed = true;
+    if (show.verdict.kind !== Typed.EMPTY) announce(`${verdictText(show.verdict)} ${w.cyr}`);
+    schedule();
+    const knows = Typed.knows(show.verdict.kind);
+    if (knows !== null) answer(knows ? KNOWN : DONT_KNOW, false);
+}
+
+// Set by a turn of the card: the field of the next one takes the focus then, but not on the way
+// back from another screen, where a keyboard would jump up unasked.
+let turned = false;
 
 // Fixed for one showing of a card: answering moves the word to its next stage, but the card on
 // screen keeps the layout it was shown with. A later answer replaces the earlier one.
@@ -764,18 +813,22 @@ function cardScreen() {
             </div></div>` + bottomNav();
     }
     const s = demo ? demoShow(w) : cardShow(w);
+    const typing = asksTyping(w, s);
+    // Once checked, the buttons are there whatever the setting: a near miss is graded by them.
+    const verdict = s.revealed ? s.verdict : null;
     const fav = R.starred(w);
     return head + `
         <div class="card-wrap">
             ${cardScroll(`card-${esc(s.id)}`, w, `
                 ${s.stage ? `<div class="stage" data-tour="card.stage">${esc(s.stage)}</div>` : ""}
-                ${wordBody(w, { slide: !demo && prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
+                ${verdict ? verdictBox(w, verdict) : ""}
+                ${wordBody(w, { typing: typing ? typingField(w, s) : "", slide: !demo && prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
                 `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}" data-tour="card.star">${icon(fav ? "star" : "star_border")}</button>`)}
             ${learnedToast ? toast(learnedToast) : sentToast ? toast(sentToast) : ""}
         </div>
         ${Store.libraryWriteFailed ? toast(t("Не удалось сохранить изменения в колоде")) : unsaved() ? unsavedNotice() : Tour.holds() ? "" : statsNotice()}
         <div class="controls">
-            ${prefs.useMarks ? marksRow(s.answered, R.isArticle(w)) : ""}
+            ${(prefs.useMarks || verdict) && !typing ? marksRow(s.answered, R.isArticle(w)) : ""}
             ${bottomNav()}
         </div>
         ${reportDialog(top())}
@@ -1961,6 +2014,7 @@ function learningSettings() {
     t("Видно только слово: перевод открывается по нажатию.")][prefs.cardMode];
     const sizes = [10, 15, 20, 30];
     return panel(choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode, "cardmode") + `<div class="note">${esc(modeText)}</div>` + line +
+        toggle(t("Вводить слово с клавиатуры"), prefs.cardMode === 2 ? t("В режиме «Слово» вводить нечего") : t("Поле для ввода вместо кнопки «Показать слово»"), prefs.typeAnswer, "typeanswer") + line +
         choice(t("Слов в работе одновременно"), sizes.map(String), Math.max(0, sizes.indexOf(prefs.activeSize)), "activesize") + line +
         toggle(t("Кнопки «Не знаю / Знаю»"), null, prefs.useMarks, "usemarks") + line +
         toggle(t("Проверять выученные слова"), t("Через неделю, потом всё реже, до раза в год; забытые слова\u00A0— чаще"), prefs.reviewKnown, "reviewknown") + line +
@@ -2377,6 +2431,8 @@ function render() {
     } else if (toggle) {
         root.querySelector(`[data-act="${toggle.act}"][data-arg="${CSS.escape(toggle.arg)}"]`)?.focus();
     }
+    if (turned && !Tour.running()) root.querySelector('[data-input="typed"]')?.focus();
+    turned = false;
     rendered = e;
     fit();
     Tour.afterRender();
@@ -2807,9 +2863,15 @@ const actions = {
         if (show) show.covered = false;
         schedule();
     },
-    prev: () => R.step(-1),
+    check: () => checkTyped(show.typed ?? ""),
+    giveup: () => checkTyped(""),
+    prev: () => {
+        R.step(-1);
+        turned = true;
+    },
     next: () => {
         R.step(1);
+        turned = true;
         const w = R.current();
         // Speech has to start inside the tap.
         if (prefs.autoSpeak && w && !R.isArticle(w) && !R.asksRecall(w)) {
@@ -2895,6 +2957,7 @@ const actions = {
     },
     cardmode: arg => setPref("cardMode", Number(arg)),
     activesize: arg => setPref("activeSize", [10, 15, 20, 30][Number(arg)]),
+    typeanswer: () => setPref("typeAnswer", !prefs.typeAnswer),
     usemarks: () => setPref("useMarks", !prefs.useMarks),
     reviewknown: () => setPref("reviewKnown", !prefs.reviewKnown),
     theme: browseTheme,
@@ -3201,6 +3264,16 @@ root.addEventListener("keydown", ev => {
     }
 });
 
+// Enter checks the typed word; once it is answered, Enter turns the card. One listener for both:
+// the check takes the field away, and the same key would reach a second one from the page.
+document.addEventListener("keydown", ev => {
+    if (ev.key !== "Enter" || ev.repeat || ev.isComposing) return;
+    if (ev.target.dataset?.input === "typed") actions.check();
+    else if (ev.target === document.body && top().name === "card" && show?.verdict && show.answered !== null && !Tour.running()) actions.next();
+    else return;
+    ev.preventDefault();
+});
+
 // Arrows move within a group of radio chips and choose, as in a native radio group.
 root.addEventListener("keydown", ev => {
     const radio = ev.target.closest?.('[role="radio"]');
@@ -3352,6 +3425,7 @@ function reportPart(key, v) {
 }
 
 const inputs = {
+    typed: v => (show.typed = v),
     reporttext: v => (top().report.text = v),
     reportemail: v => (top().report.email = v),
     reportdeck: v => reportPart("deck", v),
