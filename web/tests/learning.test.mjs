@@ -153,7 +153,7 @@ function run(sc) {
             if ("phase" in e) assert.equal(p.phase, phases[e.phase], `phase of ${w.key}`);
             if ("streak" in e) assert.equal(p.streak, e.streak, `streak of ${w.key}`);
             if ("state" in e) assert.equal(p.state, states[e.state], `state of ${w.key}`);
-            if ("fav" in e) assert.equal(p.fav, e.fav, `fav of ${w.key}`);
+            if ("fav" in e) assert.equal(R.starred(w), e.fav, `star of ${w.key}`);
             if ("seen" in e) assert.equal(p.seen, e.seen, `times ${w.key} was shown`);
             if ("step" in e) assert.equal(p.step, e.step, `checks passed by ${w.key}`);
             // The schedule fields are stored only when not 0.

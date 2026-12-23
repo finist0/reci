@@ -88,6 +88,7 @@ export function validateScope(file, clockMax = fullClockMax) {
         check(key && !key.startsWith("I:") && object(p));
         for (const [field,value] of Object.entries(p)) {
             if (field === "fav") check(typeof value === "boolean");
+            else if (field === "favs") check(object(value) && Object.values(value).every(v => typeof v === "boolean"));
             else {
                 const max = {state:3,phase:3,ivl:365,ease:350,due:Number.MAX_SAFE_INTEGER,last:Number.MAX_SAFE_INTEGER,
                     step:2147483647,streak:2147483647,lapses:2147483647,seen:2147483647,showAt:clockMax}[field];

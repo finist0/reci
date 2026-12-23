@@ -96,6 +96,20 @@ test("answers on both sides of the handover share one progress record",async () 
     assert.deepEqual([...storage.keys()].filter(k => k.includes("progress")),["reci.progress"]);
 });
 
+test("a released tab that saves a record keeps the star of each translation",async () => {
+    storage.clear();
+    quota = Infinity;
+    const current = await import("../v216/store.js?stars-before");
+    current.putProgress("бити",current.withStar(current.emptyProgress,"en",true));
+    current.exportData();
+    const released = await import("../js/store.js?stars-released");
+    released.putProgress("бити",{...released.getProgress("бити"),seen:4});
+    released.exportData();
+    const reopened = await import("../v216/store.js?stars-after");
+    assert.deepEqual(reopened.getProgress("бити").favs,{en:true});
+    assert.equal(reopened.getProgress("бити").seen,4);
+});
+
 test("a history that fits the quota once can still save a change",async () => {
     storage.clear();
     quota = Infinity;

@@ -102,10 +102,9 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     state.families.push(other); state.revision++;
     await R.refreshLibrary();
     await R.switchDeck(D.pick(f.learned,f.otherTranslation).id);
-    await R.setCategories(["M:fav"],0);
-    R.step(1);
-    assert.equal(R.current()?.translation,f.translation);
-    assert.equal(R.current()?.cyr,f.updatedWord);
+    // A star belongs to the pair it was set in.
+    assert.equal(R.words.some(w => w.family && w.translation !== f.otherTranslation),false);
+    assert.deepEqual(R.words.filter(w => R.inCategory(w,"M:fav")),[]);
     await R.switchDeck("sr-ru");
     assert.equal(D.pickLearned(f.learned).native,f.otherTranslation);
     await R.switchDeck(D.pickLearned(f.learned).id);
@@ -184,10 +183,8 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     state.revision++;
     await R.refreshLibrary();
     await R.switchDeck(D.pick(alt.learned,alt.translation).id);
-    await R.setCategories(["M:fav"],0);
-    R.step(1);
-    assert.equal(R.current()?.key,alt.key);
-    assert.equal(D.pick(alt.learned,R.current().alternateTranslation).id,alt.source);
+    assert.equal(R.word(alt.key),undefined);
+    assert.deepEqual(R.words.filter(w => R.inCategory(w,"M:fav")),[]);
     const L = await import("../v216/lemmas.js");
     const ru = D.pick("ru","sr");
     assert.equal(L.otherDeck(ru,[D.current()]),null);
@@ -217,7 +214,7 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     await R.setCategories(["L3"],0);
     R.step(1);
     assert.equal(R.current()?.level,3);
-    assert.equal(R.words.some(w => w.family || w.alternateTranslation),false);
+    assert.equal(R.words.some(w => w.family),false);
     storage.set("reci.prefs",JSON.stringify({deck:"sr-ru",categories:[]}));
     const repair = await import("../v216/store.js?unmarked-course");
     repair.publishCourse("sr-ru",["S:private"]);

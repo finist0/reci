@@ -9,7 +9,7 @@ import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
 import { importedSenses } from "./anki/anki-text.js";
-import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
+import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, starOf, withStar, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 // A blocked browser database must not hold the dictionary on its loading screen.
 async function openLibrary() {
@@ -74,15 +74,13 @@ function projectImports(d) {
     importedSections = [];
     const extra = [];
     for (const f of snapshot?.families ?? []) {
-        if (f.learned !== d.target) continue;
-        const samePair = f.translation === d.native;
-        if (samePair) importedSections.push(...f.sections.map(s => [s.id, f.name === s.name ? s.name : f.name + " · " + s.name]));
+        if (f.learned !== d.target || f.translation !== d.native) continue;
+        importedSections.push(...f.sections.map(s => [s.id, f.name === s.name ? s.name : f.name + " · " + s.name]));
         for (const c of f.cards) {
-            if (!samePair && !snapshot.progress.get(c.id)?.fav) continue;
             const [word, meaning, example, gloss, note] = c.fields;
             const senses = importedSenses(meaning);
             extra.push({...parse({key:c.id, cyr:word, meanings:senses.map(s => s.text), senses, level:-1, topic:"", pos:"imported", note}, d),
-                family:f.id, learned:f.learned, translation:f.translation, sections:samePair ? c.sections : [],
+                family:f.id, learned:f.learned, translation:f.translation, sections:c.sections,
                 examples:importedExamples(example,gloss)});
         }
     }
@@ -123,14 +121,13 @@ async function applyImport(publication) {
     const d = Decks.pick(publication.learned,publication.translation);
     if (d?.target !== publication.learned || d.native !== publication.translation) throw Error("staleRevision");
     const [cards,grammar] = await fetchDeck(d);
-    const prepared = await withFavourites(d,cards);
     const target = await loadSnapshot(() => d.target);
     await library.selectPublication(publication,target.revision);
     target.selections.set(pairKey(d),publication.sections);
     snapshot = target;
     useDeck(d.id);
     if (d.words) Store.publishCourse(d.id,publication.sections);
-    install(prepared,grammar);
+    install(cards,grammar);
     resetPosition();
     await Store.prefsWritten();
 }
@@ -157,8 +154,8 @@ async function refreshCatalogue() {
     const d = Decks.current();
     if (d.id !== previous.id) useDeck(d.id);
     await migratePair(d);
-    const [cards, grammar] = d.id === previous.id ? [builtinWords.filter(w => !w.alternateTranslation),topics] : await fetchDeck(d);
-    install(await withFavourites(d,cards),grammar,d.id === previous.id);
+    const [cards, grammar] = d.id === previous.id ? [builtinWords,topics] : await fetchDeck(d);
+    install(cards,grammar,d.id === previous.id);
     Store.changed();
 }
 
@@ -213,7 +210,7 @@ async function loadDecks(privateLibrary) {
     const d = Decks.current();
     if (library) await migratePair(d);
     const [cards, grammar] = await fetchDeck(d);
-    install(await withFavourites(d,cards), grammar);
+    install(cards, grammar);
     const other = Lemmas.otherDeck(Decks.current(), Decks.all);
     if (other) idle(() => wordIndex(other));
     if (library) observeLibrary();
@@ -266,23 +263,6 @@ async function fetchDeck(d) {
         d.grammar ? fetch(ASSETS + d.grammar).then(r => r.json()).catch(() => []) : [],
     ]);
     return [w.map(x => parse(x, d)), g];
-}
-
-async function withFavourites(d, w) {
-    const missing = new Set(Store.favouriteKeys(d.id));
-    for (const card of w) {
-        missing.delete(card.key);
-        for (const alias of card.was ?? []) missing.delete(alias);
-    }
-    const extra = [];
-    for (const other of Decks.all) {
-        if (!missing.size) break;
-        if (other.target !== d.target || !other.words || other.id === d.id) continue;
-        // An alternate dictionary is optional in the offline cache.
-        const [cards] = await fetchDeck(other).catch(() => [[]]);
-        for (const card of cards) if (missing.delete(card.key)) extra.push({...card, alternateTranslation:other.native});
-    }
-    return w.concat(extra);
 }
 
 async function readLibrary(chooseTarget) {
@@ -350,18 +330,16 @@ async function activateDeck(id) {
     if (!d || d === Decks.current()) return;
     const [w, g] = await fetchDeck(d);
     if (!library) {
-        const prepared = await withFavourites(d,w);
         useDeck(id);
-        install(prepared,g);
+        install(w,g);
         return;
     }
     await pending;
     const target = await loadSnapshot(() => d.target);
-    const prepared = await withFavourites(d,w);
     await migratePair(d,target);
     snapshot = target;
     useDeck(id);
-    install(prepared,g);
+    install(w,g);
 }
 
 // --- Another deck, shown but not learned ---
@@ -639,6 +617,8 @@ export const linksFor = w => linksOf(w).links;
 
 const stateOf = w => w.family ? snapshot.progress.get(w.key) : getProgress(w.key);
 export const progress = w => stateOf(w) ?? emptyProgress;
+// An imported card belongs to one pair and keeps the plain star.
+export const starred = w => starOf(stateOf(w), Decks.current().native);
 
 // A card merged into another one, such as a misspelt twin of a word, leaves the deck, and the
 // card that takes it over names the old key in "was". The progress kept under the old key moves
@@ -674,7 +654,10 @@ function mergeProgress(kept, old) {
     const a = weight(old), b = weight(kept);
     const d = a.map((x, i) => x - b[i]).find(x => x !== 0) ?? 0;
     const w = d > 0 ? old : kept;
-    return { ...w, fav: kept.fav || old.fav, seen: Math.min(2147483647, kept.seen + old.seen), last: Math.max(kept.last, old.last) };
+    const out = { ...w, fav: kept.fav || old.fav, seen: Math.min(2147483647, kept.seen + old.seen), last: Math.max(kept.last, old.last) };
+    const natives = new Set([...Object.keys(kept.favs ?? {}), ...Object.keys(old.favs ?? {})]);
+    if (natives.size) out.favs = Object.fromEntries([...natives].sort().map(n => [n, starOf(kept, n) || starOf(old, n)]));
+    return out;
 }
 
 function adoptRenamed() {
@@ -870,9 +853,9 @@ function advance(w, p, a) {
 }
 
 export function toggleFav(w) {
-    const toggle = p => ({...p,fav:!p.fav});
-    if (w.family) return durable(w,toggle,null,"star");
-    return update(w,toggle);
+    if (w.family) return durable(w,p => ({...p,fav:!p.fav}),null,"star");
+    const native = Decks.current().native;
+    return update(w,p => withStar(p,native,!starOf(p,native)));
 }
 
 // A list with ticks opened: a tap there takes back only what was tapped since.
@@ -992,7 +975,6 @@ export function resetAll() {
 
 export function inCategory(w, id) {
     const p = stateOf(w);
-    if (w.alternateTranslation || (w.family && w.translation !== Decks.current().native)) return id === "M:fav" && !!p?.fav;
     if (w.family && !id.startsWith("M:")) return w.sections.includes(id);
     if (id.startsWith("L")) return Number(id.slice(1)) === w.level;
     if (id.startsWith("T:")) return id.slice(2) === w.topic;
@@ -1000,7 +982,7 @@ export function inCategory(w, id) {
     // UNSURE is left over from the removed «Почти» answer.
     if (id === "M:dontknow") return p?.state === DONT_KNOW || p?.state === UNSURE;
     if (id === "M:known") return p?.state === KNOWN;
-    if (id === "M:fav") return p?.fav === true;
+    if (id === "M:fav") return starOf(p, Decks.current().native);
     return false;
 }
 
@@ -1016,7 +998,6 @@ export function counts() {
     const listIds = lists().map(([id]) => id);
     for (const w of words) {
         const known = stateOf(w)?.state === KNOWN;
-        if (w.alternateTranslation) { if (inCategory(w,"M:fav")) add("M:fav",known); continue; }
         if (w.family) { for (const s of w.sections) add(s, known); }
         else if (w.level > 0) add("L" + w.level, known);
         else add("X:" + w.pos, known);

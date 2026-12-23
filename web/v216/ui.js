@@ -546,18 +546,12 @@ function details(w) {
     return out;
 }
 
-function wordBody(w, options) {
-    if (!w.alternateTranslation) return cardFields(w, options);
-    const source = Decks.pick(Decks.current().target,w.alternateTranslation);
-    return esc(Decks.name(source.native)) + Decks.viewAs(source, () => cardFields(w, options));
-}
-
-function cardFields(w, { slide = false, covered = slide, hideWord = false } = {}) {
+function wordBody(w, { slide = false, covered = slide, hideWord = false } = {}) {
     if (w.family) {
-        const learned = w.learned ?? Decks.current().target, translation = w.translation ?? w.alternateTranslation;
+        const learned = w.learned, translation = w.translation;
         const word = hideWord ? `<button class="hidden-word" ${act("reveal")}>${t("Показать слово")}</button>` : `<div class="headword" style="font-size:${w.cyr.trimEnd().endsWith("?") || w.cyr.trim().split(/\s+/).length >= 6 ? `calc(var(--word-size) * ${WORD_SIZE.phrase})` : "var(--word-size)"}" ${langAttr(learned)} data-head>${esc(w.cyr)}</div>`;
         const meaning = covered && !hideWord ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : meanings(w,hideWord);
-        return `<div data-imported-text dir="auto">` + word + (translation !== Decks.current().native ? esc(Decks.name(translation)) : "") + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
+        return `<div data-imported-text dir="auto">` + word + `<div class="meanings-box" dir="auto" ${langAttr(translation)}>${meaning}</div>` +
             (hideWord || covered ? "" : (w.examples.length ? divider + sectionLabel(t("Примеры")) + '<div class="examples">' + w.examples.map(e => exampleRow(e,null,false,"",null,w)).join("") + "</div>" : "") + (w.note ? `<div class="useful"><div class="useful-title">${t("Полезно знать")}</div>${esc(w.note)}</div>` : "")) + "</div>";
     }
     if (R.isArticle(w)) return articleBody(w);
@@ -726,7 +720,7 @@ function cardScreen() {
             </div></div>` + bottomNav();
     }
     const s = demo ? demoShow(w) : cardShow(w);
-    const fav = R.progress(w).fav;
+    const fav = R.starred(w);
     return head + `
         <div class="card-wrap">
             ${cardScroll(`card-${esc(s.id)}`, w, `
@@ -1038,7 +1032,7 @@ function tutorialContext() {
     if (prefs.useMarks) has.push("marks");
     if (prefs.reviewKnown) has.push("review");
     // The link to the tour of the favourites, which has nothing to show without a starred card.
-    if (R.words.some(w => R.progress(w).fav)) has.push("favs");
+    if (R.words.some(R.starred)) has.push("favs");
     return { platform: "web", target: Decks.current().target, has };
 }
 
@@ -1463,9 +1457,9 @@ function listResults(e) {
         const row = `
         <button class="row" ${act("detail", w.key)}>
             <span class="row-top"><span class="row-word">${esc(title)}</span>${article ? "" : tickDot(state)}</span>
-            ${!article ? `<span class="row-sub">${esc(w.family ? w.meanings.join(" · ") : Decks.viewAs(w.alternateTranslation ? Decks.pick(Decks.current().target,w.alternateTranslation) : Decks.current(), () => native(w.meanings.join(" · "))))}</span>` : ""}
+            ${!article ? `<span class="row-sub">${esc(w.family ? w.meanings.join(" · ") : native(w.meanings.join(" · ")))}</span>` : ""}
         </button>`;
-        const fav = R.progress(w).fav;
+        const fav = R.starred(w);
         const star = e.arg !== "M:fav" ? "" : `<button class="row-star ${fav ? "on" : ""}" ${act("rowfav", w.key)} aria-pressed="${fav}" aria-label="${esc(t("Избранное: %s", title))}"${i ? "" : ' data-tour="fav.star"'}>${icon(fav ? "star" : "star_border")}</button>`;
         if (article && !star) return row;
         return `<div class="mark-row ${star ? "fav-row" : ""}">${row}${article ? "" : learnedTick(w, title, w.key === tick)}${star}</div>`;
@@ -2793,7 +2787,7 @@ const actions = {
             return schedule();
         }
         if (!checkEmail(r)) return;
-        const card = { key: w.key.slice(0, 120), word: w.cyr.slice(0, 120), problem: r.problem, latin: prefs.latinFirst, stress: prefs.accentMode, deck: (w.alternateTranslation ? Decks.pick(Decks.current().target,w.alternateTranslation) : Decks.current()).id };
+        const card = { key: w.key.slice(0, 120), word: w.cyr.slice(0, 120), problem: r.problem, latin: prefs.latinFirst, stress: prefs.accentMode, deck: Decks.current().id };
         top().report = null;
         send({ kind: "card", text: r.text.trim(), card, ...picture(r) }, r.email.trim());
     },
@@ -3263,7 +3257,7 @@ async function send(message, email) {
     showSentToast(sent ? t("Спасибо! Сообщение отправлено") : t("Сообщение уйдёт, когда появится интернет"));
 }
 
-const learnedCount = () => R.words.reduce((n, w) => n + (!w.family && !w.alternateTranslation && R.progress(w).state === KNOWN ? 1 : 0), 0);
+const learnedCount = () => R.words.reduce((n, w) => n + (!w.family && R.progress(w).state === KNOWN ? 1 : 0), 0);
 
 function sendStats() {
     T.sendPing(appVersion, learnedCount()).then(sent => sent && top().name === "settings" && schedule());

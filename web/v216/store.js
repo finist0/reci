@@ -369,11 +369,10 @@ export function setStores(f) {
 // showAt: the card number from which a word answered «Не знаю» is shown again; 0 when none.
 export const emptyProgress = { state: NEW, fav: false, seen: 0, last: 0, due: 0, step: 0, phase: 0, streak: 0, showAt: 0 };
 
-export function favouriteKeys(id = deck()) {
-    const key = scoped(PROGRESS,id);
-    const entries = key === progressKey ? progress : Object.entries(read(key));
-    return [...entries].filter(([,p]) => p.fav).map(([key]) => key);
-}
+// The decks of one language learned share a record, but each translation keeps its own star in
+// favs. A record without one for this translation, as 2.15 saved them all, has the star of fav.
+export const starOf = (p, native) => p?.favs?.[native] ?? p?.fav === true;
+export const withStar = (p, native, on) => ({ ...p, favs: { ...p.favs, [native]: on } });
 export const getProgress = key => progress.get(key);
 
 // The schedule fields at 0 are left out: most words never get them, and the storage is small.

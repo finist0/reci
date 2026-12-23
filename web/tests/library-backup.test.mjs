@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {readLibrary,exportLibrary,scopedBackup} from "../v216/anki/library-backup.js";
+import {readLibrary,exportLibrary,scopedBackup,validateScope} from "../v216/anki/library-backup.js";
 import {legacyProjection,scopeWrites,importData} from "../v216/store.js";
 
 const fixture = name => readFileSync(new URL("../../tests/"+name,import.meta.url));
@@ -78,6 +78,11 @@ test("full export refuses local progress outside the restore domain",async () =>
     localStorage.setItem("reci.progress",'{"stale":{"seen":-1}}');
     S.rereadBackup();
     await assert.rejects(exportLibrary(),/invalidBackup/);
+});
+
+test("the star of each translation is a boolean in a backup",() => {
+    validateScope({app:"reci",progress:{kuca:{fav:true,favs:{en:false,ru:true}}}});
+    for (const favs of [{en:1},[true],"en"]) assert.throws(() => validateScope({app:"reci",progress:{kuca:{favs}}}),/invalidBackup/);
 });
 
 test("compatible restore rejects a forged decimal before publication",async () => {
@@ -160,7 +165,7 @@ test("one private schedule can carry every counter maximum and either signed see
 test("scoped JSON carries shipped progress and keeps device settings on the receiving installation",async () => {
     storage.clear();
     storage.set("reci.prefs",JSON.stringify({todayCount:7,lockMode:2,telemetryId:"device",currentKey:"old"}));
-    storage.set("ru-sr.reci.progress",'{"ru":{"fav":true}}');
+    storage.set("ru-sr.reci.progress",'{"ru":{"fav":true,"favs":{"en":false}}}');
     const file = legacyProjection(JSON.parse(fixture("progress-schedule-broken.json")));
     file.prefs = {cardCount:19,todayCount:88,lockMode:1};
     for (const [k,v] of scopeWrites([["sr-ru",file]])) storage.set(k,v);
@@ -168,7 +173,7 @@ test("scoped JSON carries shipped progress and keeps device settings on the rece
     assert.ok(restored.backupGeneration);
     delete restored.backupGeneration;
     assert.deepEqual(restored,{todayCount:7,lockMode:2,telemetryId:"device",cardCount:19});
-    assert.equal(scopedBackup("ru-sr").progress.ru.fav,true);
+    assert.deepEqual(scopedBackup("ru-sr").progress.ru,{fav:true,favs:{en:false}});
     const out = scopedBackup("sr-ru");
     assert.equal(out.prefs.todayCount,undefined);
     assert.equal(out.progress["бити"].ivl,undefined);

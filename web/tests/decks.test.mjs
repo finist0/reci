@@ -492,7 +492,7 @@ test("a hidden word has its own meanings that do not give it away", () => {
     assert.equal(R.word("мама").recall, undefined);
 });
 
-test("an alias star migrates offline and a missing alternate never blocks the course",async () => {
+test("an alias star migrates offline and a star of another deck loads nothing",async () => {
     await R.switchDeck("sr-ru");
     storage.set("reci.progress",JSON.stringify({"валјда":{fav:true}}));
     const fetch = globalThis.fetch;
@@ -503,13 +503,69 @@ test("an alias star migrates offline and a missing alternate never blocks the co
     };
     try {
         await R.load();
-        assert.equal(attempts,0);
-        assert.equal(R.progress(R.word("ваљда")).fav,true);
-        S.putProgress("absent-star",{...S.emptyProgress,fav:true});
+        assert.equal(R.starred(R.word("ваљда")),true);
+        S.putProgress("absent-star",{...S.emptyProgress,favs:{en:true}});
         S.exportData();
         await R.load();
         assert.ok(R.word("ваљда"));
-        assert.ok(attempts > 0);
-        assert.equal(S.getProgress("absent-star").fav,true);
+        assert.equal(attempts,0);
+        assert.equal(R.word("absent-star"),undefined);
+        assert.equal(S.getProgress("absent-star").favs.en,true);
     } finally { globalThis.fetch = fetch; }
+});
+
+const stars = JSON.parse(readFileSync(resolve(WEB, "../tests/pair-stars.json"), "utf-8"));
+for (const c of stars.read) test("stars: " + c.name, () => {
+    for (const [native, on] of Object.entries(c.stars)) assert.equal(S.starOf(c.record, native), on, native);
+});
+for (const c of stars.toggles) test("stars: " + c.name, () => {
+    assert.deepEqual(S.withStar(c.record, c.native, !S.starOf(c.record, c.native)), c.expect);
+});
+
+test("the starred cards learned on their own in one pair are not those of the other",async () => {
+    const {key, first, second} = stars.deck;
+    await R.switchDeck(first);
+    S.clearProgress();
+    const categories = R.categories();
+    R.toggleFav(R.word(key));
+    await R.setCategories(["M:fav"],0);
+    R.step(1);
+    assert.equal(R.current()?.key,key);
+    // The place in the cards is shared: the card on screen stays until the next one is drawn.
+    await R.switchDeck(second);
+    R.step(1);
+    assert.equal(R.current()?.key,undefined);
+    assert.equal(S.prefs.currentKey,null);
+    await R.switchDeck(first);
+    await R.setCategories(categories,0);
+    S.clearProgress();
+});
+
+test("each pair of one language learned keeps its own favourites, the rest of the progress is shared",async () => {
+    const {key, first, second, legacyKey} = stars.deck;
+    const favourites = () => R.words.filter(w => R.inCategory(w,"M:fav")).map(w => w.key);
+    await R.switchDeck(first);
+    S.clearProgress();
+    S.putProgress(legacyKey,{...S.emptyProgress,fav:true});
+    R.toggleFav(R.word(key));
+    R.setLearned(R.word(key),true);
+    assert.deepEqual(favourites().sort(),[key,legacyKey].sort());
+    await R.switchDeck(second);
+    assert.equal(R.starred(R.word(key)),false);
+    assert.equal(R.progress(R.word(key)).state,S.KNOWN);
+    assert.deepEqual(favourites(),[legacyKey]);
+    R.toggleFav(R.word(legacyKey));
+    assert.deepEqual(favourites(),[]);
+    R.toggleFav(R.word(key));
+    assert.equal(R.counts().get("M:fav")?.[0],1);
+    await R.switchDeck(first);
+    assert.deepEqual(favourites().sort(),[key,legacyKey].sort());
+    R.toggleFav(R.word(key));
+    assert.deepEqual(favourites(),[legacyKey]);
+    S.saveProgress();
+    assert.deepEqual(JSON.parse(storage.get("reci.progress"))[key].favs,{ru:false,en:true});
+    await R.switchDeck(second);
+    assert.deepEqual(favourites(),[key]);
+    await R.switchDeck(first);
+    S.clearProgress();
 });
