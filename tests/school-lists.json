@@ -1,5 +1,5 @@
 {
- "_comment": "Word lists for a lesson, run by web school-list.test.mjs, Android SchoolListTest and iOS SchoolListTests. deck and words: the sr-ru cards looked up, in dictionary order (око before око#2). split: [language, pasted text, entries as [word, translation senses typed after a dash or a tab]]. rows: {text, rows as [word, meanings, example, example translation, origin]} for the text split as Serbian and looked up in words; origin deck (our dictionary), own (typed), empty (no translation yet). favourites: the starred cards in order, each {key} a card of words, {alternate, key} the same card starred in a deck of another translation, {alternate, cyr, meanings} one this pair lacks, {private} a private card of the pair given; expect rows as above (origin private for a private card) and the number skipped. merge: a draft and the rows added to it, the words of the result. retyped: [text typed into the translation of a row, whose senses only semicolons part, its senses, origin]. preview: rows saved as a list named name, each card [guid, word, meaning, example, example translation, note].",
+ "_comment": "Word lists for a lesson, run by web school-list.test.mjs, Android SchoolListTest and iOS SchoolListTests. deck and words: the sr-ru cards looked up, in dictionary order (око before око#2). split: [language, pasted text, entries as [word, translation senses typed after a dash or a tab]]. rows: {text, rows as [word, meanings, example, example translation, origin]} for the text split as Serbian and looked up in words; origin deck (our dictionary), own (typed), empty (no translation yet). favourites: the starred cards in order, each {key} a card of words, {alternate, key} the same card starred in a deck of another translation, {alternate, cyr, meanings} one this pair lacks, {private} a private card of the pair given; expect rows as above (origin private for a private card) and the number skipped. merge: a draft and the rows added to it, the words of the result. retyped: [text typed into the translation of a row, whose senses only semicolons part, its senses, origin]. preview: rows saved as a list named name, each card [guid, word, meaning, example, example translation, note]. columns: the cards of a private deck as [id, word, meaning] and its rows in columns as [id, word, senses, the card a long press opens: the dictionary's of the headword, else its own]. shuffle: the order shuffled by Fisher-Yates from the last place down, each place swapped with floor(random * (place + 1)), random taking the numbers given in turn.",
  "deck": {
   "id": "sr-ru",
   "target": "sr",
@@ -809,6 +809,86 @@
     "",
     ""
    ]
+  ]
+ },
+ "columns": {
+  "cards": [
+   [
+    "I:1",
+    "кућа",
+    "дом; здание"
+   ],
+   [
+    "I:2",
+    "Kuća",
+    "house"
+   ],
+   [
+    "I:3",
+    "nepoznato",
+    "neznano\nnikako"
+   ],
+   [
+    "I:4",
+    "око",
+    "1. вокруг 2. около"
+   ]
+  ],
+  "rows": [
+   [
+    "I:1",
+    "кућа",
+    [
+     "дом",
+     "здание"
+    ],
+    "кућа"
+   ],
+   [
+    "I:2",
+    "Kuća",
+    [
+     "house"
+    ],
+    "кућа"
+   ],
+   [
+    "I:3",
+    "nepoznato",
+    [
+     "neznano",
+     "nikako"
+    ],
+    "I:3"
+   ],
+   [
+    "I:4",
+    "око",
+    [
+     "вокруг",
+     "около"
+    ],
+    "око"
+   ]
+  ]
+ },
+ "shuffle": {
+  "order": [
+   0,
+   1,
+   2,
+   3
+  ],
+  "random": [
+   0.5,
+   0.1,
+   0.9
+  ],
+  "expect": [
+   3,
+   1,
+   0,
+   2
   ]
  }
 }
