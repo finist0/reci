@@ -221,10 +221,12 @@ public extension Deck {
         }
     }
 
-    // Serbian letters that neither a Russian nor a Latin keyboard has, offered under the search field
-    // a row per alphabet, named in itself: ј and j look alike. The script the user reads first
-    // comes first (Deck.kt).
+    // The letters of the language learned that the user's keyboard lacks, offered under the search
+    // field a row per alphabet, named in itself: ј and j look alike. The Serbian ones that neither
+    // a Russian nor a Latin keyboard has, the script the user reads first before the other; the
+    // Russian ones that a Serbian keyboard has not (Deck.kt).
     func searchLetters(latinFirst: Bool) -> [(alphabet: String, letters: [String])] {
+        if target == "ru" { return [(alphabet: "кириллица", letters: ["ё", "й", "щ", "ъ", "ы", "ь", "э", "ю", "я"])] }
         guard target == "sr" else { return [] }
         let cyrillic = (alphabet: "ћирилица", letters: ["ђ", "ј", "љ", "њ", "ћ", "џ"])
         let latin = (alphabet: "latinica", letters: ["č", "ć", "đ", "š", "ž"])
