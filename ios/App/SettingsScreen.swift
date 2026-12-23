@@ -254,6 +254,10 @@ struct SettingsScreen: View {
             choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode) { i in model.set { $0.cardMode = i } }
             Text(modeText).font(.ui(13)).foregroundStyle(p.secondary).padding(.horizontal, 18).padding(.bottom, 12)
             Line()
+            toggle(t("Вводить слово с клавиатуры"), prefs.cardMode == 2 ? t("В режиме «Слово» вводить нечего") : t("Поле для ввода вместо кнопки «Показать слово»"), prefs.typeAnswer) { v in
+                model.set { $0.typeAnswer = v }
+            }
+            Line()
             choice(t("Слов в работе одновременно"), sizes.map(String.init), max(0, sizes.firstIndex(of: prefs.activeSize) ?? 0)) { i in
                 model.set { $0.activeSize = sizes[i] }
             }

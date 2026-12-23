@@ -113,11 +113,13 @@ struct WordBody: View {
     let w: Word
     var covered = false
     var hideWord = false
+    // The hidden word is asked for by a field, in place of the button that shows it.
+    var typing = false
     var onUncover: () -> Void = {}
     var onReveal: () -> Void = {}
 
     var body: some View {
-        WordFields(w:w,covered:covered,hideWord:hideWord,onUncover:onUncover,onReveal:onReveal)
+        WordFields(w:w,covered:covered,hideWord:hideWord,typing:typing,onUncover:onUncover,onReveal:onReveal)
     }
 }
 
@@ -128,6 +130,7 @@ private struct WordFields: View {
     let w: Word
     var covered = false
     var hideWord = false
+    var typing = false
     var onUncover: () -> Void = {}
     var onReveal: () -> Void = {}
     @State private var legend = false
@@ -145,7 +148,8 @@ private struct WordFields: View {
         Group {
             if w.imported {
                 VStack(alignment: .leading, spacing: 8) {
-                    if hideWord { Button(t("Показать слово"), action: onReveal) }
+                    if hideWord && typing { TypingField() }
+                    else if hideWord { Button(t("Показать слово"), action: onReveal) }
                     else {
                         let phrase = w.cyr.hasSuffix("?") || w.cyr.split(whereSeparator: \.isWhitespace).count >= 6
                         let size = CGFloat(prefs.wordSize) * (phrase ? CGFloat(FontSize.phrase) : 1)
@@ -165,7 +169,7 @@ private struct WordFields: View {
             } else if w.isArticle {
                 ArticleBody(w: w, links: links)
             } else if hideWord {
-                RecallBody(w: w, onReveal: onReveal)
+                RecallBody(w: w, typing: typing, onReveal: onReveal)
             } else {
                 wordView
             }
@@ -639,11 +643,12 @@ struct RecallBody: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.cardScale) private var k
     let w: Word
+    let typing: Bool
     let onReveal: () -> Void
     var body: some View {
         let p = model.palette
         VStack(alignment: .leading, spacing: 12) {
-            Text("· · ·").font(.serif(CGFloat(model.prefs.wordSize))).foregroundStyle(p.faint)
+            if typing { TypingField() } else { Text("· · ·").font(.serif(CGFloat(model.prefs.wordSize))).foregroundStyle(p.faint) }
             GramLine(w: w)
             Meanings(w: w, hidden: true)
             // The translations of the examples as a hint; the examples themselves would give the word away.
@@ -654,12 +659,14 @@ struct RecallBody: View {
                     Text("«\(model.prefs.native(e.tr))»").font(.ui(16 * k)).foregroundStyle(p.text)
                 }
             }
-            Button(action: onReveal) {
-                Text(t("Показать слово")).font(.ui(16 * k, .semibold)).foregroundStyle(p.accent)
-                    .frame(maxWidth: .infinity).padding(.vertical, 14)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight))
+            if !typing {
+                Button(action: onReveal) {
+                    Text(t("Показать слово")).font(.ui(16 * k, .semibold)).foregroundStyle(p.accent)
+                        .frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight))
+                }
+                .padding(.top, 8)
             }
-            .padding(.top, 8)
         }
     }
 }
