@@ -189,7 +189,7 @@ object DictUpdate {
         null
     }
 
-    private fun localDay(t: Long): Int {
+    internal fun localDay(t: Long): Int {
         val c = Calendar.getInstance().apply { timeInMillis = t }
         return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
     }
@@ -281,7 +281,7 @@ object DictUpdate {
         return Patch(sp.getString(key("base", d), "") ?: "", emptyList(), emptyList(), null)
     }
 
-    private fun sha(b: ByteArray) = hex(MessageDigest.getInstance("SHA-256").digest(b))
+    internal fun sha(b: ByteArray) = hex(MessageDigest.getInstance("SHA-256").digest(b))
 
     private fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(Locale.ROOT, it) }
 

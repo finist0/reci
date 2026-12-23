@@ -130,3 +130,22 @@ The text of both is written to be read on a phone:
 `python3 data/scripts/build_json.py --check` checks every file in `data/words/`. It
 reports Latin letters in Serbian text, Russian-only letters (ы э ъ ё щ), a missing
 `[headword]` mark, bad pos or topic values, and invalid JSON.
+
+## Example notes (`data/example-notes/<deck>.jsonl`)
+
+A note says why one example is built the way it is: a tense, a case, a numeral, an aspect, the
+place of an unstressed word. The apps fetch the notes from the site when asked
+(`data/scripts/build_example_notes.py` writes `dict/notes/`), so they may be many.
+
+One note per line: `{"key", "sr", "note"}`, `sr` the example as the card has it.
+- Only what a Russian speaker would find surprising in this sentence; most examples get none.
+  Never repeat the card's `note` or `tips`, never explain the headword's meaning.
+- 1-3 short sentences, at most 250 characters, in Russian.
+- Every Serbian word in braces inside guillemets, `«{хоћу да идем}»`, ekavian Cyrillic, no
+  stress marks, no square brackets; the Russian gloss outside them.
+- Never «only X» where the norm allows two forms (`се је` / `се`, `код` + genitive of
+  direction): say which is usual.
+
+`build_example_notes.py --check` stops on a note whose example is gone or reworded (stress
+marks and brackets do not count), on letters of the wrong language inside or outside braces,
+and on a note too long.
