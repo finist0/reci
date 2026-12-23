@@ -1,14 +1,15 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-be6ef8abf37d5b20";
+const CACHE = "reci-shell-216-980bd01d7f7d6f72";
 const integrity = {
     "v218/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v218/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
-    "v218/anki/anki-html.js": "sha256-Oi83jyu2gG1iJtN7wW/r5qOJ4SM25vQhvlveA71LmyI=",
-    "v218/anki/anki-language.js": "sha256-WBGG5/VQOqoOekymnv1uCBd/DdWMUlfNNihk5db2DDg=",
+    "v218/anki/anki-html.js": "sha256-B1p0Y00vmrwSt0XybIRsXVa9h5DKpuCUSyr9bLrXtdI=",
+    "v218/anki/anki-language.js": "sha256-Aw3Yo2VXLJmB9cnxkNKQom6tsmEoArI4lGCIz0MGt3k=",
+    "v218/anki/anki-markup.js": "sha256-W8RaV3ENjxfNSog9nk9Z68neaAhSljyWlq2CEuUIYak=",
     "v218/anki/anki-reader.js": "sha256-plpTjVJRWn6u44cwJmgSF9DEmHjq+O0DuZG2TVnUUec=",
     "v218/anki/anki-schema.js": "sha256-skxLVDeBw5Q3v2XOSVgm+a7/FltqFjc3DmhUIBxfItg=",
-    "v218/anki/anki-text.js": "sha256-2bRVo5MmTXv2MJaKMM59IMEZXq2DZtbevImw47aytQk=",
+    "v218/anki/anki-text.js": "sha256-Tv9iybuheciu9caUP0uwhJAfrrGENVc1eOaNCZi//wk=",
     "v218/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v218/anki/library-backup.js": "sha256-1InKkQUBfAbu2gqCZkp6MlNUdgqL1S2+Pr+Hek4VdIc=",
     "v218/app.js": "sha256-pIEnC75AVRCrPrOq1T4mZU3FR9VLmFcRwPB6VmplXrA=",
@@ -22,7 +23,7 @@ const integrity = {
     "v218/import-mail.js": "sha256-tR++7L0m+ZWPIsiw6MUMi2h+QrMS9K5dpvwNllpWzNM=",
     "v218/import-review.js": "sha256-vlyaQYQywSppVuXsUN2NWqreRJWjt295WDA67H6s6XI=",
     "v218/import-screen.js": "sha256-wTyF0B8bn7tvgyv4noPm6vMXOaa3c47sEoCxcaoddGA=",
-    "v218/import-worker.js": "sha256-bLp11hJGD+S/0/hVYRtiETHP6+sM/Vt4zTcV+29SjmQ=",
+    "v218/import-worker.js": "sha256-yOCbPzBq8ujYrEKOxb1rRvvllpLutmuzc9zTrZ5hM98=",
     "v218/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v218/list-drafts.js": "sha256-JbDYzRJGvbSU/+6ld+jf0Mo49Ac7j1GzbOLwAH3y+wU=",
     "v218/net.js": "sha256-3xrTPZQrbslZyVBWUzQBkAmtkziENT3x4Yb0x3ylijs=",
@@ -32,7 +33,7 @@ const integrity = {
     "v218/repo.js": "sha256-jZjwlt2x+VmsPTVoFFAMHIUBiLjFje8WcmHxpZJk0Pg=",
     "v218/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
     "v218/school-exercises.js": "sha256-+Eh6eOs05iZ7GHakaJwqkgHMnZ9S8V8lI3j7Hb1nEtE=",
-    "v218/school-list.js": "sha256-g6YezK0DTqTVC2+vnwFvcr8iUQswGc4xSm1Yu9pAWdE=",
+    "v218/school-list.js": "sha256-av23SD2mAzW2hO4Ki4OI40n8qdA6Dn3hYl6iZBRseHc=",
     "v218/search.js": "sha256-uq5l4tggNA276Z7X0yat8gbdGU1jCPMglIN7CLEffd4=",
     "v218/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
     "v218/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
@@ -95,6 +96,7 @@ const CORE = [
     "v218/list-drafts.js",
     "v218/import-mail.js",
     "v218/typed-answer.js",
+    "v218/anki/anki-markup.js",
 ];
 
 const coreURLs = new Set(CORE.map(path => new URL(path,self.location.href).href));

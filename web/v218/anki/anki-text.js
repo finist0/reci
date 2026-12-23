@@ -1,28 +1,142 @@
 import { entities } from "./anki-entities.js";
-import { visibleText, markOpen, markClose } from "./anki-html.js";
+import { visibleText, markOpen, markClose, emphasized } from "./anki-html.js";
 import { fail } from "./anki-error.js";
+import { BOLD, UNBOLD, ITALIC, UNITALIC, LINK, LINK_TEXT, LINK_END, BULLET, NUMBERED, plainText, keepShown, splitRich } from "./anki-markup.js";
 const encoder = new TextEncoder();
 
 const trimSpace = s => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
 
+// The reader's own control characters, which no deck may bring in, not even by a character
+// reference: U+0001 marks the structure of a dictionary entry (importedSenses), the others the
+// formatting of a card (anki-markup.js) and, while an example is read, its marked words.
+const own = /[\u0001-\u0007\u0010-\u0012\u001f]/g;
+const isOwn = n => n >= 1 && n <= 7 || n >= 0x10 && n <= 0x12 || n === 0x1f;
+const decoded = s => s.replace(/&(#x[\da-f]+|#\d+|[a-z][a-z0-9]*);/gi, (all, name) => {
+    if (!name.startsWith("#")) return entities.get(name) ?? all;
+    const n = name[1].toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+    if (isOwn(n)) return "";
+    return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "\uFFFD";
+});
+const tidy = s => trimSpace(s.replace(/(?:\r?\n[ \t]*){2,}/g,"\n"));
+const sound = /\[sound:[^\]\n]*\]/gi;
+// A field without its sounds and the reader's own characters.
+const shown = source => {
+    if (source.length > 65536 || encoder.encode(source).length > 65536) fail("limit");
+    return source.replace(sound, "").replace(own, "");
+};
+
 // With marks, the bold and underlined words stay between markOpen and markClose.
 export function cleanField(source, html, marks = false) {
-    if (source.length > 65536 || encoder.encode(source).length > 65536) fail("limit");
-    let s = source.replace(/\[sound:[^\]\n]*\]/gi, "");
-    if (marks) s = s.replace(unmark, "");
-    if (html) {
-        s = visibleText(s, false, marks)
-            .replace(/&(#x[\da-f]+|#\d+|[a-z][a-z0-9]*);/gi, (all, name) => {
-                if (!name.startsWith("#")) return entities.get(name) ?? all;
-                const n = name[1].toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
-                // U+0001 to U+0003 are the reader's own marks.
-                if (n >= 1 && n <= 3) return "";
-                return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "\uFFFD";
-            });
+    const s = shown(source);
+    return html ? tidy(decoded(visibleText(s, false, marks ? emphasized : null))) : trimSpace(s);
+}
+
+// The target of a link: the last part of the path of its address when that
+// can be a headword, as a dictionary's /wiki/kuća; else empty, and the text of
+// the link is its target.
+function linkTarget(markup) {
+    const href = /[ \t\n\f\r]href[ \t\n\f\r]*=[ \t\n\f\r]*(?:"([^"]*)"|'([^']*)'|([^ \t\n\f\r>]+))/i.exec(markup);
+    const path = (href?.[1] ?? href?.[2] ?? href?.[3] ?? "").split(/[?#]/)[0].replace(/\/+$/, "");
+    let part = path.slice(path.lastIndexOf("/") + 1);
+    try { part = decodeURIComponent(part); } catch { return ""; }
+    part = part.replaceAll("_", " ");
+    return /[.:\s\p{Cc}]/u.test(part.replaceAll(" ", "")) ? "" : part.trim();
+}
+
+const noteLink = /\[((?:[^\[\n]|\\\[)*)\|nid(\d{13})\]/g, noteToken = /(?<![A-Za-z0-9])nidd(\d{13})(?![0-9])/g;
+const wikiLink = /\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]/g;
+
+// The notes other notes link to by their id ([title|nid…] of Note Linker,
+// nidd… of the add-on that previews linked notes) and their headwords. A pass
+// collects the ids it meets and the headwords of the notes collected so far;
+// the next pass knows every id and finds the headword of each before any link
+// to it is written, whether the link comes before its note or after it.
+export class NoteLinks {
+    referenced = new Set();
+    words = new Map();
+    note(n, fields, word) {
+        for (const field of fields) for (const m of field.matchAll(/\|nid(\d{13})\]|nidd(\d{13})/g))
+            if (this.referenced.size < 10000) this.referenced.add(m[1] ?? m[2]);
+        const id = n.noteId == null ? null : String(n.noteId);
+        if (id != null && word && this.referenced.has(id)) this.words.set(id, plainText(word));
     }
-    // U+0001 marks the structure of a dictionary entry (importedSenses): only the reader writes it.
-    s = s.replaceAll("\u0001", "");
-    return trimSpace(html ? s.replace(/(?:\r?\n[ \t]*){2,}/g,"\n") : s);
+}
+
+const linked = (target, text) => LINK + trimSpace(target.replace(/[\s\p{Cc}]+/gu, " ")) + LINK_TEXT + text + LINK_END;
+
+// Keeps a link only when it stays on one line and inside no other one, with
+// its text for its target when it has none, and every style closed at the end
+// of its line.
+function balancedLinks(s) {
+    let links = "";
+    for (let i = 0; i < s.length;) {
+        const c = s[i];
+        if (c === LINK) {
+            const mid = s.indexOf(LINK_TEXT, i + 1), end = s.indexOf(LINK_END, mid + 1);
+            const body = end < 0 ? "" : s.slice(mid + 1, end), text = trimSpace(plainText(body));
+            if (end >= 0 && text && !/[\n\u0001\u0006\u001f]/.test(body)) {
+                links += linked(trimSpace(s.slice(i + 1, mid)) || text, body);
+                i = end + 1;
+            } else i = Math.max(mid, i) + 1;
+            continue;
+        }
+        if (c !== LINK_TEXT && c !== LINK_END) links += c;
+        i++;
+    }
+    let out = "", bold = 0, italic = 0, reopen = false;
+    for (const c of links) {
+        if (reopen && c !== BULLET && c !== NUMBERED) {
+            out += (bold ? BOLD : "") + (italic ? ITALIC : "");
+            reopen = false;
+        }
+        if (c === BOLD) { if (bold++ === 0) out += c; }
+        else if (c === UNBOLD) { if (bold && --bold === 0) out += c; }
+        else if (c === ITALIC) { if (italic++ === 0) out += c; }
+        else if (c === UNITALIC) { if (italic && --italic === 0) out += c; }
+        else if (c === "\n") {
+            out += (italic ? UNITALIC : "") + (bold ? UNBOLD : "") + c;
+            reopen = true;
+        } else out += c;
+    }
+    return out + (italic ? UNITALIC : "") + (bold ? UNBOLD : "");
+}
+
+// The meaning or the note of a card with its bold, italic, links and, in a
+// note (list), the items of its lists: the text of cleanField() with these
+// marks among it. noteWord gives the headword of a note by its id.
+export function richField(source, {list = false, noteWord = () => undefined} = {}) {
+    const lists = [];
+    let s = visibleText(shown(source), false, (name, close, markup) => {
+        switch (name) {
+        case "b": case "strong": return close ? UNBOLD : BOLD;
+        case "i": case "em": return close ? UNITALIC : ITALIC;
+        case "ul": case "ol":
+            if (close) lists.pop(); else lists.push(name);
+            return "";
+        case "li": return !close && list && lists.length ? (lists.at(-1) === "ol" ? NUMBERED : BULLET) : "";
+        case "a": return close ? LINK_END : LINK + linkTarget(markup) + LINK_TEXT;
+        }
+        return "";
+    });
+    s = decoded(s).replace(noteLink, (all, title, id) => {
+        const head = noteWord(id);
+        title = title.replaceAll("\\[", "[");
+        return head ? linked(head, trimSpace(plainText(title)) ? title : head) : title;
+    }).replace(noteToken, (all, id) => {
+        const head = noteWord(id);
+        return head ? linked(head, head) : "";
+    }).replace(wikiLink, (all, target, label) => {
+        const head = trimSpace(plainText(target));
+        return head ? linked(head, label ?? target) : all;
+    });
+    s = balancedLinks(s);
+    s = keepShown(s, tidy(plainText(s)));
+    let before;
+    do {
+        before = s;
+        s = s.replace(/\u0002\u0003|\u0004\u0005|\u0003\u0002|\u0005\u0004/g, "");
+    } while (s !== before);
+    return encoder.encode(s).length > 65536 ? cleanField(source, true) : s;
 }
 
 const flat = (html, marks = false) => cleanField(html, true, marks).replace(/\s*\n\s*/g, " ");
@@ -89,7 +203,7 @@ const inside = (html, tag) => [...html.matchAll(new RegExp("<" + tag + "\\b[^>]*
 const senseMark = "\u0001";
 export function importedSenses(text) {
     if (!text.includes(senseMark)) {
-        const senses = text.split(/(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)/u).map(s => s.trim()).filter(Boolean);
+        const senses = splitRich(text, /(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)/u).map(s => keepShown(s, plainText(s).trim())).filter(s => plainText(s));
         return (senses.length ? senses : [text]).map(s => ({text:s, label:"", note:""}));
     }
     const senses = [];
@@ -145,7 +259,7 @@ export function rawNote(names, fields) {
 }
 
 // The senses on one line, as a preview of the deck shows them.
-export const senseLine = text => importedSenses(text).map(s => s.text).join("; ");
+export const senseLine = text => importedSenses(text).map(s => plainText(s.text)).join("; ");
 
 // The gloss block of a dictionary export: a main gloss, then part-of-speech
 // lines, each followed by bold glosses and a line of Cyrillic synonyms, then
@@ -263,8 +377,9 @@ export function suggestType(source,type) {
 
 // Converts the notes one at a time. select() may drop a note or narrow its
 // sections; each() sees every selected note with its card, or null when skipped.
-// Without keep the cards are not collected.
-export function mapNotes(source, mappings = {}, limits = {}, progress, { select = n => n, each, keep = true } = {}) {
+// Without keep the cards are not collected. The passes over one import share
+// links (NoteLinks).
+export function mapNotes(source, mappings = {}, limits = {}, progress, { select = n => n, each, keep = true, links = new NoteLinks() } = {}) {
     const cards = [], skipped = { cloze: 0, emptyAfterMedia: 0, emptyRequired: 0, mediaReferences: 0 };
     let total = 0, count = 0;
     const defaults = new Map(Object.entries(source.types).filter(([id]) => !Object.hasOwn(mappings,id)).map(([type, fields]) => [type, suggestType(source,fields)]));
@@ -287,13 +402,19 @@ export function mapNotes(source, mappings = {}, limits = {}, progress, { select 
         for (const i of new Set(Object.values(m))) skipped.mediaReferences += media(i);
         const card = { noteId: n.noteId, notetypeId: n.notetypeId, guid: n.guid, sections: n.sections };
         const entry = source.html ? dictionaryEntry(n.fields[m.meaning] ?? "") : null;
+        // A note without an id of its own is known by its text (identity in
+        // import-review.js), which must stay what earlier versions kept.
+        const rich = source.html && (n.guid != null || n.noteId != null);
         for (const role of ["word", "meaning", "example", "exampleTranslation", "note"]) {
             const column = m[role];
             if (column == null || entry && role === "meaning") continue;
-            const text = cleanField(n.fields[column] ?? "", source.html, role === "example");
+            const raw = n.fields[column] ?? "";
+            const text = rich && (role === "meaning" || role === "note")
+                ? richField(raw, {list: role === "note", noteWord: id => links.words.get(id)}) : cleanField(raw, source.html, role === "example");
             const field = source.types[n.notetypeId].fields[column];
             card[role] = source.readingFields?.[n.notetypeId]?.has(field)
                 ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
+            if (role === "word" && rich) links.note(n, [m.meaning, m.note].map(i => n.fields[i] ?? ""), card.word);
         }
         if (entry) {
             card.meaning = entry.senses.join("\n");

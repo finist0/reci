@@ -57,7 +57,7 @@
     {
       "input": "&#x1f;",
       "html": true,
-      "expected": "\u001f"
+      "expected": ""
     },
     {
       "input": "<!DOCTYPE html PUBLIC \"doc>type\"><html><head><title>Index</title><style>x</style></head><body>Guten Tag<br>\n<br>hello</body></html>",

@@ -1,5 +1,6 @@
 import {readAnki} from "./anki/anki-reader.js";
-import {mapNotes,cleanField,suggestType,senseLine,plainExample,rawNote} from "./anki/anki-text.js";
+import {mapNotes,cleanField,suggestType,senseLine,plainExample,rawNote,NoteLinks} from "./anki/anki-text.js";
+import {plainText} from "./anki/anki-markup.js";
 import {deflateSync} from "./vendor/anki/fflate.mjs";
 import {AnkiLanguages,Sample,Hints} from "./anki/anki-language.js";
 
@@ -63,9 +64,9 @@ export function review(mappings,selected,profiles,progress,family,course = []) {
         return sections.length ? {...n,sections} : null;
     };
     const names = Object.create(null), sample = new Sample(), hints = new Hints(from,mappings);
-    const groups = new Map(), comparison = new Comparison(family,names);
+    const groups = new Map(), comparison = new Comparison(family,names), links = new NoteLinks();
     let count = 0;
-    const {skipped} = mapNotes(from,mappings,{},progress,{select,keep:false,each:(note,card) => {
+    const {skipped} = mapNotes(from,mappings,{},progress,{select,keep:false,links,each:(note,card) => {
         const type = note.notetypeId, fields = from.types[type].fields, map = mappings[type];
         hints.add(note);
         names[type] ??= ["word","meaning","example","exampleTranslation","note"].map(role => {
@@ -78,14 +79,14 @@ export function review(mappings,selected,profiles,progress,family,course = []) {
             comparison.add(card);
             if (!groups.has(type)) groups.set(type,{id:type,count:0,samples:[]});
             const g = groups.get(type);
-            if (++g.count <= 3) g.samples.push(fieldsOf({...card,meaning:senseLine(card.meaning),example:card.example && plainExample(card.example)}).filter(Boolean).map(s => s.slice(0,160)).join(" — "));
+            if (++g.count <= 3) g.samples.push(fieldsOf({...card,meaning:senseLine(card.meaning),example:card.example && plainExample(card.example),note:card.note && plainText(card.note)}).filter(Boolean).map(s => s.slice(0,160)).join(" — "));
         }
     }});
     detector ??= new AnkiLanguages(profiles);
     return {count,skipped,groups:[...groups.values()],names,
         guess:detector.pair(sample,{learnedHint:hints.learned,translationHint:hints.translation,course}),
         comparison:comparison.result(),
-        replay:each => mapNotes(from,mappings,{},null,{select,keep:false,each:(note,card) => card && each(card,note,from.types[note.notetypeId])})};
+        replay:each => mapNotes(from,mappings,{},null,{select,keep:false,links,each:(note,card) => card && each(card,note,from.types[note.notetypeId])})};
 }
 
 // Each card takes its note along for a report of it read wrong: the note type, the fields mapped
