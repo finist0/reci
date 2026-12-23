@@ -3,7 +3,7 @@ import XCTest
 @testable import ReciCore
 
 // The season of a date by tests/seasons.json, which season.test.mjs and SeasonTest.kt read too,
-// the setting that turns it off and the icon each season asks for.
+// the old setting that no longer turns it off and the icon each season asks for.
 final class SeasonTests: XCTestCase {
     private var dates: [(String, String)] {
         let o = Fixtures.json("tests/seasons.json") as! [String: Any]
