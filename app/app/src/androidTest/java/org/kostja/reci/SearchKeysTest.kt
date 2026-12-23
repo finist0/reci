@@ -9,6 +9,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -399,6 +400,36 @@ class SearchKeysTest {
         compose.onNodeWithText("${Decks.wordHint} / ${Decks.meaningHint}").assertIsDisplayed()
         compose.onNodeWithTag("letter:ћ").assertIsDisplayed()
         hide.assertIsDisplayed()
+    }
+
+    // The keyboard of the emulator may not come up at all: what the search does with the choice it
+    // remembers is checked, by the focus, which is what brings the keyboard.
+    @Test
+    fun aKeyboardPutAwayStaysAwayUntilTheIconOrTheFieldIsTapped() {
+        val hardware = KeyboardLanguage.hardware
+        try {
+            KeyboardLanguage.hardware = { false }
+            compose.runOnUiThread { Prefs.searchIme = false }
+            openSearch()
+            field.assertIsNotFocused()
+            // A letter goes in and calls no keyboard; the icon does.
+            compose.onNodeWithTag("letter:ћ").performClick()
+            compose.waitForIdle()
+            field.assert(hasText("ћ"))
+            field.assertIsNotFocused()
+            hide.performClick()
+            compose.waitForIdle()
+            field.assertIsFocused()
+            compose.onAllNodesWithContentDescription("Назад")[0].performClick()
+            compose.waitForIdle()
+            // With keys to type on, nothing covers the screen and typing needs the focus.
+            KeyboardLanguage.hardware = { true }
+            compose.runOnUiThread { Prefs.searchIme = false }
+            openSearch()
+            field.assertIsFocused()
+        } finally {
+            KeyboardLanguage.hardware = hardware
+        }
     }
 
     @Test

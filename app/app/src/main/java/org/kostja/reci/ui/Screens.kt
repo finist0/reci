@@ -1,6 +1,7 @@
 package org.kostja.reci.ui
 
 import android.content.Context
+import android.content.res.Configuration
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -20,11 +21,13 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -95,6 +98,8 @@ import androidx.compose.ui.node.observeReads
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -125,6 +130,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
@@ -524,9 +531,13 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     val off = SearchCore.offTypes(Prefs.searchOff)
     val inText = Prefs.searchInText
     val focus = remember { FocusRequester() }
-    // The keyboard would cover half the screen under a tour: it comes once the tour is over.
+    // The keyboard would cover half the screen under a tour: it comes once the tour is over, and
+    // only if the user did not put it away the last time.
     val touring = touring()
-    LaunchedEffect(touring) { if (!touring) focus.requestFocus() }
+    val context = LocalContext.current
+    LaunchedEffect(touring) { if (!touring && (Prefs.searchIme || KeyboardLanguage.hardware(context))) focus.requestFocus() }
+    if (!touring) RememberKeyboard()
+    val keyboard = LocalSoftwareKeyboardController.current
     val refocus = rememberFocusLater(focus)
     val typed = text.trim()
 
@@ -641,7 +652,10 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
                 Spacer(Modifier.width(2.dp))
                 KeysToggle(Prefs.searchKeys, Modifier.tourAnchor("search.keys")) {
                     Prefs.searchKeys = !Prefs.searchKeys
+                    // A keyboard put away with the cursor left in the field comes back only when
+                    // told to.
                     focus.requestFocus()
+                    keyboard?.show()
                 }
             }
         }
@@ -663,13 +677,13 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
         // the alphabet of the last letter typed; in an empty field that of the keyboard, read
         // again at each change of the text; with a keyboard of unknown language, the row shown
         // last.
-        val context = LocalContext.current
         val layout = remember(text) { KeyboardLanguage.of(context) }
         val alphabet = SearchCore.keyAlphabet(layout, text, KeyboardLanguage.last)
         SideEffect { KeyboardLanguage.last = alphabet }
         SearchKeys(letters && Prefs.searchKeys, alphabet) { letter ->
             query.typeAtCursor(letter)
-            focus.requestFocus()
+            // A keyboard put away stays away: the letters can be typed without it.
+            if (Prefs.searchIme) focus.requestFocus()
         }
         // How many were found, shown and told by TalkBack once typing has paused, not at each
         // letter: each query or setting puts it off, the same count too.
@@ -1026,15 +1040,42 @@ private fun SearchKeys(visible: Boolean, shown: String, type: (String) -> Unit) 
     }
 }
 
+// Remembers whether the user put the keyboard away in the search (Prefs.searchIme). It also goes
+// when the search is left for a card or the home screen, or a menu takes the window: what counts
+// is one gone while the search stays in front, so it is asked a moment later, when the search
+// that was left is no longer composed.
+@Composable
+private fun RememberKeyboard() {
+    val up = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val window = LocalWindowInfo.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var seen by remember { mutableStateOf(false) }
+    LaunchedEffect(up) {
+        if (up) {
+            seen = true
+            if (!Prefs.searchIme) Prefs.searchIme = true
+        } else if (seen) {
+            delay(300)
+            if (window.isWindowFocused && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) Prefs.searchIme = false
+        }
+    }
+}
+
 private val ROW_ALPHABET = mapOf("ћирилица" to "cyr", "latinica" to "lat")
 
 // The language of the keyboard on screen, as a tag such as "sr-Latn" or "ru", "" when unknown
-// (SearchCore.keyAlphabet), and the alphabet of the letters shown last. Tests set source.
+// (SearchCore.keyAlphabet), and the alphabet of the letters shown last; whether a keyboard of keys
+// is attached, which covers nothing and types only into a field with the focus. Tests set source
+// and hardware.
 internal object KeyboardLanguage {
     var source: (Context) -> String = { c ->
         c.getSystemService(InputMethodManager::class.java)?.currentInputMethodSubtype?.let { st ->
             st.languageTag.ifEmpty { @Suppress("DEPRECATION") st.locale }
         }.orEmpty()
+    }
+
+    var hardware: (Context) -> Boolean = { c ->
+        c.resources.configuration.run { keyboard == Configuration.KEYBOARD_QWERTY && hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO }
     }
 
     var last = ""

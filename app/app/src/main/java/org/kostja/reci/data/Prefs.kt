@@ -206,6 +206,12 @@ object Prefs {
         get() = bool("search_keys", true)
         set(v) = setBool("search_keys", v)
 
+    // Whether the keyboard comes up with the search: false once the user put it away there, true
+    // once they called it again.
+    var searchIme: Boolean
+        get() = bool("search_ime", true)
+        set(v) = setBool("search_ime", v)
+
     // The choice of an older version, words or their translations: read while searchDir is unset,
     // null when never made.
     val searchByMeaning: Boolean?
@@ -472,7 +478,7 @@ object Prefs {
         "shuffleSeed" to Decks.scoped("shuffle_seed",deck), "uiLang" to "ui_lang",
         "themeMode" to "theme_mode",
         "searchKeys" to "search_keys", "searchByMeaning" to "search_by_meaning", "searchDir" to "search_dir",
-        "searchOff" to "search_off", "searchInText" to "search_in_text",
+        "searchOff" to "search_off", "searchInText" to "search_in_text", "searchIme" to "search_ime",
     )
 
     internal fun backupRoute(): JSONObject {
@@ -556,7 +562,7 @@ object Prefs {
             when (name) {
                 "uiLang","themeMode","searchDir","searchOff" -> edit.putString(key,v as String)
                 "latinFirst","showBothScripts","autoSpeak","useMarks","typeAnswer","reviewKnown","accentKey",
-                "searchKeys","searchByMeaning","searchInText" -> edit.putBoolean(key,v as Boolean)
+                "searchKeys","searchByMeaning","searchInText","searchIme" -> edit.putBoolean(key,v as Boolean)
                 "cardCount" -> {
                     val clock = (v as Number).toLong()
                     edit.putInt(key,clock.coerceAtMost(Int.MAX_VALUE.toLong()).toInt())

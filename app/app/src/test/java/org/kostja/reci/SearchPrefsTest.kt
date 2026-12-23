@@ -33,6 +33,7 @@ class SearchPrefsTest {
         assertEquals("", dir())
         assertEquals("", Prefs.searchOff)
         assertEquals(false, Prefs.searchInText)
+        assertEquals("the keyboard comes with the search", true, Prefs.searchIme)
     }
 
     @Test
@@ -41,11 +42,13 @@ class SearchPrefsTest {
         Prefs.searchDir = "ru"
         Prefs.searchOff = "compare"
         Prefs.searchInText = true
+        Prefs.searchIme = false
         Prefs.init(app)
         assertEquals(false, Prefs.searchKeys)
         assertEquals("ru", Prefs.searchDir)
         assertEquals("compare", Prefs.searchOff)
         assertEquals(true, Prefs.searchInText)
+        assertEquals(false, Prefs.searchIme)
     }
 
     @Test
@@ -75,20 +78,24 @@ class SearchPrefsTest {
         Prefs.searchDir = "ru"
         Prefs.searchOff = "words,articles"
         Prefs.searchInText = true
+        Prefs.searchIme = false
         val out = Prefs.exportJson()
         assertEquals(false, out.getBoolean("searchKeys"))
         assertEquals("ru", out.getString("searchDir"))
         assertEquals("words,articles", out.getString("searchOff"))
         assertEquals(true, out.getBoolean("searchInText"))
+        assertEquals(false, out.getBoolean("searchIme"))
         Prefs.searchKeys = true
         Prefs.searchDir = ""
         Prefs.searchOff = ""
         Prefs.searchInText = false
+        Prefs.searchIme = true
         Prefs.importJson(out)
         assertEquals(false, Prefs.searchKeys)
         assertEquals("ru", Prefs.searchDir)
         assertEquals("words,articles", Prefs.searchOff)
         assertEquals(true, Prefs.searchInText)
+        assertEquals(false, Prefs.searchIme)
     }
 
     @Test
