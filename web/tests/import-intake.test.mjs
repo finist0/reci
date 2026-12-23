@@ -55,6 +55,15 @@ test("an imported card keeps its own note beside the note its report sends",asyn
     assert.deepEqual(R.words.filter(w => w.family === family.id).map(w => [w.cyr,w.note]),
         ["bread","milk","child","school","flower","friend"].map(w => [w,"x"]));
 });
+test("the same file imported again over its family leaves every card unchanged",async () => {
+    const {types,sections} = await describe(fixture("pair.tsv"),"pair.tsv",{header:true});
+    const read = family => review({Text:types[0].mapping},sections.map(([id]) => id),profiles,null,family);
+    const cards = [];
+    reportedCards(read(),c => cards.push(c));
+    const family = mergePreview({cards:[],sections:[],learned:"fr",translation:"en"},{cards});
+    const {added,changed,unchanged,retained} = read(family).comparison;
+    assert.deepEqual({added,changed,unchanged,retained},{added:0,changed:0,unchanged:6,retained:0});
+});
 test("modern package subdecks retain stable ids and report skipped media and cloze",async () => {
     const {types,sections} = await describe(fixture("modern.apkg"),"modern.apkg",{sqlite});
     const maps = Object.fromEntries(types.map(v => [v.id,v.mapping]));
