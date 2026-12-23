@@ -1,7 +1,8 @@
 // Noun, adjective and verb forms by tests/forms.json, tests/forms-adj.json, tests/forms-verbs.json
 // and tests/forms-deck.json, which FormsTest.kt and ReciCore's FormsTests run too, over every noun,
 // adjective and verb of both Serbian decks, and the word lists of assets/forms.json; the stored
-// tables of pronouns and numerals by tests/forms-stored.json.
+// tables of pronouns and numerals by tests/forms-stored.json, those of Russian words by
+// tests/forms-stored-ru.json.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -12,7 +13,7 @@ import { fileURLToPath } from "node:url";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { nounForms, nounTable, hints, adjForms, adjHints, adjTable, verbForms, verbHints, verbCompound, verbTable, pronounTable, CASES } = await import("../v218/forms.js");
+const { nounForms, nounTable, hints, adjForms, adjHints, adjTable, verbForms, verbHints, verbCompound, verbTable, pronounTable, russianTable, CASES } = await import("../v218/forms.js");
 const { deckLine, adjLine, verbLine } = await import("./forms-deck.mjs");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
@@ -336,8 +337,8 @@ const allForms = read("app/app/src/main/assets/forms.json");
 // each row, its cells; a cell its lines, each the forms and the note, joined by " ~ ", and *n
 // where it spans n columns.
 const storedCell = c => (c.lines.length ? c.lines.map(l => l.text + (l.note ? " " + l.note : "")).join(" ~ ") : "-") + (c.span > 1 ? " *" + c.span : "");
-const storedShown = tb => ({
-    table: tb && tb.sections.flatMap(s => [`${s.id} | ${s.title ?? "-"} | ${s.head.join(", ") || "-"}`, ...s.rows.map(r => `${r.label}: ${r.cells.map(storedCell).join(" | ")}`)]),
+const storedShown = (tb, labels = false) => ({
+    table: tb && tb.sections.flatMap(s => [`${s.id} | ${s.title ?? "-"} | ${s.head.join(", ") || "-"}${labels ? ` | ${s.labels}` : ""}`, ...s.rows.map(r => `${r.label}: ${r.cells.map(storedCell).join(" | ")}`)]),
     note: tb?.note ? `${tb.note.id}: ${tb.note.example}` : null,
 });
 
@@ -358,6 +359,27 @@ test("every stored table names a card of both Serbian decks and gives each case 
             assert.ok(!e.note || stored.notes[e.note], `${word}: note ${e.note}`);
             const t = pronounTable({ cyr: word, pos }, allForms);
             assert.ok(t.sections.every(s => s.rows.length && s.rows.every(r => r.cells.reduce((n, c) => n + c.span, 0) === (s.head.length || 1))), word);
+        }
+    }
+});
+
+const russianFixture = read("tests/forms-stored-ru.json");
+const russianForms = read("app/app/src/main/assets/forms-ru.json");
+const wordsOfRussian = read("app/app/src/main/assets/words-ru-sr.json");
+
+test("each Russian card of the fixture gets its stored table and remark", () => {
+    for (const c of russianFixture.tables) assert.deepEqual(storedShown(russianTable(c.card, russianForms), true), { table: c.table, note: c.note }, c.card.key);
+});
+
+test("every Russian table names a card, fills its columns and has a label for each row", () => {
+    const byKey = new Map(wordsOfRussian.map(w => [w.key, w]));
+    for (const key of Object.keys(russianForms.words)) {
+        assert.ok(byKey.has(key), `${key} has no card`);
+        const { sections } = russianTable(byKey.get(key), russianForms);
+        assert.ok(sections.length, key);
+        for (const s of sections) {
+            assert.ok(s.rows.length && s.rows.every(r => r.cells.reduce((n, c) => n + c.span, 0) === (s.head.length || 1)), `${key} ${s.id}`);
+            assert.ok(s.rows.every(r => typeof r.label === "string") && new Set(s.rows.map(r => r.label)).size === s.rows.length, `${key} ${s.id}`);
         }
     }
 });
