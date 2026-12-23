@@ -2996,6 +2996,14 @@
   "en": "Type in Latin letters and without č, ć, š, ž, đ: kuca finds кућа.",
   "sr": "Пишите латиницом и без č, ć, š, ž, đ: kuca налази кућа."
  },
+ "Нет русских букв на клавиатуре?": {
+  "en": "No Russian letters on the keyboard?",
+  "sr": "Нема руских слова на тастатури?"
+ },
+ "Пишите сербскими буквами, любой азбукой, можно и без č, š, ž: jabloko найдёт яблоко.": {
+  "en": "Type in Serbian letters of either alphabet, also without č, š, ž: jabloko finds яблоко.",
+  "sr": "Пишите српским словима, било којим писмом, може и без č, š, ž: jabloko налази яблоко."
+ },
  "Нужные буквы — в ряду под полем; значок клавиатуры показывает и прячет его.": {
   "en": "The letters are in a row under the field; the keyboard icon shows and hides it.",
   "sr": "Потребна слова су у реду испод поља; иконица тастатуре га приказује и скрива."
@@ -3003,6 +3011,14 @@
  "Поиск смотрит и во второй колоде, где учат другой язык: сербская — и в русской, и наоборот. Её карточка открывается только посмотреть, колода не меняется.": {
   "en": "The search also looks in the second deck, the one of the other language learned: the Serbian deck in the Russian one, and the other way round. Its card opens only to look at; the deck stays.",
   "sr": "Претрага гледа и у други шпил, у ком се учи други језик: српски и у руском, и обрнуто. Његова картица се отвара само за преглед, шпил се не мења."
+ },
+ "Чип с глобусом выбирает словарь поиска: любую пару языков. Чужие карточки тоже открываются только посмотреть.": {
+  "en": "The chip with the globe picks the dictionary to search: any pair of languages. Cards of another pair open only to look at too.",
+  "sr": "Чип са глобусом бира речник за претрагу: било који пар језика. Картице другог пара такође се отварају само за преглед."
+ },
+ "Словарь поиска": {
+  "en": "Dictionary to search",
+  "sr": "Речник за претрагу"
  },
  "Пока чип «Перевод» снят, карточка находится только по своему слову, на своём языке.": {
   "en": "While the chip “Translation” is off, a card is found only by its own word, in its own language.",
