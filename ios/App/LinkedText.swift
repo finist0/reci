@@ -679,7 +679,9 @@ struct ExampleRow: View {
             guard note?.id == id else { return }
             note = gone ? nil : OpenedNote(id: id, text: text, failed: text == nil)
             if !gone {
-                let said = text?.filter { !"{}".contains($0) } ?? t("Не удалось загрузить пояснение")
+                // As the note shows: its words of the other language in their own script.
+                let prefs = sh.prefs(model)
+                let said = text.map { prefs.native(prefs.marked($0)) } ?? t("Не удалось загрузить пояснение")
                 AccessibilityNotification.Announcement(said).post()
             }
         }
