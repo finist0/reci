@@ -1,5 +1,6 @@
 export async function openSettings(page, section, tap = selector => page.tap(selector)) {
     await tap('[data-act="settings"]');
+    await page.waitFor("document.querySelector('.screen.settings')");
     if (section) await enterSection(page, section);
 }
 
