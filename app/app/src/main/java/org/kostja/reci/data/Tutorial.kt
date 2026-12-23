@@ -105,7 +105,7 @@ object Tutorial {
         has = buildSet {
             if (Grammar.available()) add("reference")
             if (Lemmas.otherDeck(Decks.current, Decks.all) != null) add("otherDeck")
-            if (Decks.current.target == "sr") add("forms")
+            if (Decks.current.target in setOf("sr", "ru")) add("forms")
             if (Prefs.useMarks) add("marks")
             if (Prefs.reviewKnown) add("review")
             add("lock")
