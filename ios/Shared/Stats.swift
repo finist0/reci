@@ -54,7 +54,7 @@ enum Stats {
     }
 
     static func learned(_ repo: Repo) -> Int {
-        repo.words.reduce(0) { $0 + (!$1.imported && $1.alternateTranslation == nil && repo.progress($1).state == Mark.known ? 1 : 0) }
+        repo.words.reduce(0) { $0 + (!$1.imported && repo.progress($1).state == Mark.known ? 1 : 0) }
     }
 
     @MainActor

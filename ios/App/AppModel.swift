@@ -84,7 +84,7 @@ final class AppModel: ObservableObject {
         let store = studyStore ?? Store(dir: LockDeck.dir)
         let deck = store.prefs.deck
         let (words, topics) = Dict.load(deck: deck, patch: dict.stored(deck))
-        repo = Repo(store: store, words: words, topics: topics, otherWords: { Dict.load(deck: $0, patch: nil).words })
+        repo = Repo(store: store, words: words, topics: topics)
         Dict.giveForms(repo)
         LockDeck.writeDeck(words, deck: deck)
         telemetry = Telemetry(file: Self.telemetryFile(), post: Self.transport())
@@ -112,7 +112,7 @@ final class AppModel: ObservableObject {
         }
         if args.contains("-uitest-reset"), let i = args.firstIndex(of: "-uitest-favs"), i + 1 < args.count,
            let n = Int(args[i + 1]) {
-            for w in repo.words.filter({ !$0.isArticle }).suffix(n) where !repo.progress(w).fav { repo.toggleFav(w) }
+            for w in repo.words.filter({ !$0.isArticle }).suffix(n) where !repo.starred(w) { repo.toggleFav(w) }
         }
         crashWatcher = CrashWatcher { [weak self] text in
             Task { @MainActor in
@@ -161,7 +161,7 @@ final class AppModel: ObservableObject {
         if deck.target == "sr" { has.insert("forms") }
         if prefs.useMarks { has.insert("marks") }
         if prefs.reviewKnown { has.insert("review") }
-        if repo.words.contains(where: { repo.progress($0).fav }) { has.insert("favs") }
+        if repo.words.contains(where: { repo.starred($0) }) { has.insert("favs") }
         return Tutorial.Context(platform: "ios", target: deck.target, has: has, reader: reader)
     }
 
@@ -292,7 +292,7 @@ final class AppModel: ObservableObject {
             guard deck.id == d.id else { return }
             await Task.detached { LockDeck.writeDeck(words, deck: d) }.value
             guard deck.id == d.id, !switching else { return }
-            let fresh = Repo(store: repo.store, words: words, topics: topics, otherWords: { Dict.load(deck: $0, patch: nil).words })
+            let fresh = Repo(store: repo.store, words: words, topics: topics)
             fresh.takePlace(of: repo)
             repo = fresh
             TouchLog.note("patch in for \(d.id)")
@@ -428,7 +428,7 @@ final class AppModel: ObservableObject {
             await Task.detached { LockDeck.writeDeck(words, deck: d) }.value
             let rollback = prepare == nil ? nil : repo.store.switchForStudy(d)
             if prepare == nil { repo.store.switchDeck(d.id) }
-            let destination = Repo(store: repo.store, words: words, topics: topics, otherWords: { Dict.load(deck: $0, patch: nil).words })
+            let destination = Repo(store: repo.store, words: words, topics: topics)
             if let prepare, !prepare(destination) {
                 rollback?()
                 switching = false
@@ -501,8 +501,7 @@ final class AppModel: ObservableObject {
         if repo.store.deck != previous {
             let deck = repo.store.deck
             let data = Dict.load(deck: deck, patch: dict.stored(deck))
-            repo = Repo(store: repo.store, words: data.words, topics: data.topics,
-                        otherWords: { Dict.load(deck: $0, patch: nil).words })
+            repo = Repo(store: repo.store, words: data.words, topics: data.topics)
             speech.deck = deck
         }
         if show { syncShowing(); changed() }
@@ -513,7 +512,7 @@ final class AppModel: ObservableObject {
         let store = repo.store
         store.reload()
         let deck = store.deck, data = Dict.load(deck:deck,patch:dict.stored(deck))
-        repo = Repo(store:store,words:data.words,topics:data.topics,otherWords:{ Dict.load(deck:$0,patch:nil).words })
+        repo = Repo(store:store,words:data.words,topics:data.topics)
         speech.deck = deck
         LockDeck.writeDeck(data.words,deck:deck)
         syncShowing()

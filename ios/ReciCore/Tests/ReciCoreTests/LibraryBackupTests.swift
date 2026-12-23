@@ -240,6 +240,17 @@ final class LibraryBackupTests: XCTestCase {
         }
     }
 
+    func testTheStarOfEachTranslationSurvivesAFullBackup() throws {
+        let store = Fixtures.tempStore()
+        var star = ReciCore.Progress()
+        star.fav = true
+        star.favs = ["ru": false, "en": true]
+        store.put("кућа",star)
+        let restored = Fixtures.tempStore().dir
+        try LibraryBackup.restore(LibraryBackup.read(LibraryBackup.export(store.dir)),into:restored)
+        XCTAssertEqual(Store(dir:restored).progress["кућа"],star)
+    }
+
     func testExportRefusesUnrestorableLocalProgress() throws {
         let store = Fixtures.tempStore()
         var p = ReciCore.Progress()

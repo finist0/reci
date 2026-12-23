@@ -292,7 +292,7 @@ struct Star: View {
     @EnvironmentObject var router: Router
     let w: Word
     var body: some View {
-        StarIcon(fav: model.repo.progress(w).fav).frame(width: 40, height: 40)
+        StarIcon(fav: model.repo.starred(w)).frame(width: 40, height: 40)
             .contentShape(Rectangle())
             .gesture(
                 LongPressGesture(minimumDuration: 0.5).onEnded { _ in router.go(.list("M:fav")) }
@@ -301,7 +301,7 @@ struct Star: View {
             .accessibilityElement()
             .accessibilityLabel(t("Избранное"))
             // VoiceOver says whether the card is starred, as of a starred row of a list.
-            .accessibilityAddTraits(model.repo.progress(w).fav ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAddTraits(model.repo.starred(w) ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { model.toggleFav(w) }
             .accessibilityAction(named: t("Список избранного")) { router.go(.list("M:fav")) }
             .accessibilityIdentifier("favStar")

@@ -110,8 +110,6 @@ struct SectionLabel: View {
 }
 
 struct WordBody: View {
-    @EnvironmentObject var model: AppModel
-    @Environment(\.shown) private var sh
     let w: Word
     var covered = false
     var hideWord = false
@@ -119,13 +117,7 @@ struct WordBody: View {
     var onReveal: () -> Void = {}
 
     var body: some View {
-        let fields = WordFields(w:w,covered:covered,hideWord:hideWord,onUncover:onUncover,onReveal:onReveal)
-        if let translation = w.alternateTranslation {
-            VStack(alignment: .leading) {
-                Text(verbatim: Decks.name(translation))
-                fields.environment(\.shown, Shown(found:sh.found, source:Decks.pick(model.deck.target,translation)))
-            }
-        } else { fields }
+        WordFields(w:w,covered:covered,hideWord:hideWord,onUncover:onUncover,onReveal:onReveal)
     }
 }
 
@@ -153,7 +145,6 @@ private struct WordFields: View {
         Group {
             if w.imported {
                 VStack(alignment: .leading, spacing: 8) {
-                    if let alternate = w.alternateTranslation ?? w.importedTranslation, alternate != model.deck.native { Text(verbatim: Decks.name(alternate)) }
                     if hideWord { Button(t("Показать слово"), action: onReveal) }
                     else {
                         let phrase = w.cyr.hasSuffix("?") || w.cyr.split(whereSeparator: \.isWhitespace).count >= 6

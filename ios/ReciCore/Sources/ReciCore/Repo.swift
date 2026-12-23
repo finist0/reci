@@ -38,7 +38,6 @@ public final class Repo {
     private var libraryRevision: Int?
     private let attachLibrary: Bool
     private let shippedWords: [Word]
-    private let otherWords: ((Deck) -> [Word])?
     private var pairCategories: [String]?
     public var categories: [String] { pairCategories ?? prefs.categories }
     private var selectionWriteFailed = false
@@ -56,15 +55,6 @@ public final class Repo {
 
     private func attachImports() throws {
         let deck = store.deck
-        var missing = Set(store.progress.filter { $0.value.fav }.keys).subtracting(words.map(\.key))
-        if let otherWords, !missing.isEmpty {
-            for d in Decks.all where d.target == deck.target && d.id != deck.id && !d.words.isEmpty && !missing.isEmpty {
-                for var w in otherWords(d) where missing.remove(w.key) != nil {
-                    w.alternateTranslation = d.native
-                    words.append(w)
-                }
-            }
-        }
         guard let library = store.library else { return }
         libraryRevision = try library.revision()
         deckSections = try library.sections(deck.target,deck.native)
@@ -88,20 +78,18 @@ public final class Repo {
             }
             if pairCategories == ids { store.publishCourse(ids) }
         }
-        for r in try library.cards(deck.target) {
+        for r in try library.cards(deck.target) where r.translation == deck.native {
             let state = r.progress
-            guard r.translation == deck.native || state?.fav == true else { continue }
             let w = Word(card: r, pair: deck.pair)
             importedProgress[w.key] = state
             words.append(w)
         }
     }
 
-    public init(store: Store, words: [Word], topics: [GrammarTopic] = [], includeImports: Bool = true, selection: [String]? = nil, otherWords: ((Deck) -> [Word])? = nil) {
+    public init(store: Store, words: [Word], topics: [GrammarTopic] = [], includeImports: Bool = true, selection: [String]? = nil) {
         self.attachLibrary = includeImports
         self.pairCategories = selection
         self.shippedWords = words
-        self.otherWords = otherWords
         self.studyGeneration = store.backupGeneration
         self.store = store
         self.words = words
@@ -417,7 +405,16 @@ public final class Repo {
         return p
     }
 
-    public func toggleFav(_ w: Word) { update(w) { var p = $0; p.fav.toggle(); return p } }
+    // An imported card belongs to one pair and keeps the plain star.
+    public func toggleFav(_ w: Word) {
+        let native = store.deck.native
+        update(w) { p in
+            if w.imported { var p = p; p.fav.toggle(); return p }
+            return p.withStar(native, !p.starred(in: native))
+        }
+    }
+
+    public func starred(_ w: Word) -> Bool { progress(w).starred(in: store.deck.native) }
 
     // A list with ticks opened: a tap there takes back only what was tapped since.
     public func listOpened() { ticked.removeAll() }
@@ -527,7 +524,6 @@ public final class Repo {
 
     public func inCategory(_ w: Word, _ id: String) -> Bool {
         let p = progressOf(w.key)
-        if w.alternateTranslation != nil || (w.imported && w.importedTranslation != store.deck.native) { return id == "M:fav" && p?.fav == true }
         if w.imported && !id.hasPrefix("M:") { return w.importedSections.contains(id) }
         if id.hasPrefix("L") { return Int(id.dropFirst()) == w.level }
         if id.hasPrefix("T:") { return String(id.dropFirst(2)) == w.topic }
@@ -535,7 +531,7 @@ public final class Repo {
         // UNSURE is left over from the removed «Почти» answer.
         if id == "M:dontknow" { return p?.state == Mark.dontKnow || p?.state == Mark.unsure }
         if id == "M:known" { return p?.state == Mark.known }
-        if id == "M:fav" { return p?.fav == true }
+        if id == "M:fav" { return p?.starred(in: store.deck.native) == true }
         return false
     }
 
@@ -550,7 +546,6 @@ public final class Repo {
         }
         for w in words {
             let known = progressOf(w.key)?.state == Mark.known
-            if w.alternateTranslation != nil { if inCategory(w, "M:fav") { add("M:fav", known) }; continue }
             if w.imported { for id in w.importedSections { add(id, known) } } else if w.level > 0 { add("L\(w.level)", known) } else { add("X:" + w.pos, known) }
             if !w.imported { add("T:" + w.topic, known) }
             for id in Labels.listIds where inCategory(w, id) { add(id, known) }

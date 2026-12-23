@@ -979,7 +979,7 @@ struct RowStar: View {
     let title: String
     let onTap: () -> Void
     var body: some View {
-        let fav = model.repo.progress(w).fav
+        let fav = model.repo.starred(w)
         Button {
             onTap()
             model.toggleFav(w)

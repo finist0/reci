@@ -326,9 +326,15 @@ public enum LibraryBackup {
     }
     private static func validateProgress(_ value: Any, clockMax: Int = LibraryBackup.fullClockMax) throws {
         guard let row = value as? Object else { throw Backup.Failure.notAProgressFile }
+        func isBoolean(_ v: Any) -> Bool { (v as? NSNumber).map { CFGetTypeID($0) == CFBooleanGetTypeID() } == true }
         for (key,v) in row {
+            if key == "favs" {
+                guard let favs = v as? Object else { throw Backup.Failure.notAProgressFile }
+                try check(favs.values.allSatisfy(isBoolean))
+                continue
+            }
             guard let number = v as? NSNumber else { throw Backup.Failure.notAProgressFile }
-            let boolean = CFGetTypeID(number) == CFBooleanGetTypeID()
+            let boolean = isBoolean(number)
             if key == "fav" { try check(boolean); continue }
             let maximum: Int
             switch key {

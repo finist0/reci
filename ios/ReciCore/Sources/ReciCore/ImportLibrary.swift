@@ -339,9 +339,9 @@ final class ImportLibrary {
                  "WHERE learned=? AND translation=? ORDER BY f.rowid,s.rowid", [learned,translation])
             .map { LibrarySection(id: $0[0],familyName: $0[1],name: $0[2],family:$0[3]) }
     }
-    func hasFavourite(_ learned: String) throws -> Bool {
+    func hasFavourite(_ learned: String, _ translation: String) throws -> Bool {
         try !rows("SELECT 1 FROM progress p JOIN cards c ON c.id=p.card JOIN families f ON f.id=c.family " +
-                  "WHERE f.learned=? AND json_extract(p.value,'$.fav')=1 LIMIT 1",[learned]).isEmpty
+                  "WHERE f.learned=? AND f.translation=? AND json_extract(p.value,'$.fav')=1 LIMIT 1",[learned,translation]).isEmpty
     }
 
     func cards(_ learned: String) throws -> [LibraryCard] {

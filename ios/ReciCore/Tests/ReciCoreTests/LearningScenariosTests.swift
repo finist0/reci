@@ -174,7 +174,7 @@ final class LearningScenariosTests: XCTestCase {
                 if let v = e["phase"] as? String { try check(p.phase == phases[v], "phase of \(w.key): \(p.phase)") }
                 if let v = e["streak"] as? Int { try check(p.streak == v, "streak of \(w.key): \(p.streak)") }
                 if let v = e["state"] as? String { try check(p.state == states[v], "state of \(w.key): \(p.state)") }
-                if let v = e["fav"] as? Bool { try check(p.fav == v, "fav of \(w.key)") }
+                if let v = e["fav"] as? Bool { try check(repo.starred(w) == v, "star of \(w.key)") }
                 if let v = e["seen"] as? Int { try check(p.seen == v, "times \(w.key) was shown: \(p.seen)") }
                 if let v = e["step"] as? Int { try check(p.step == v, "checks passed by \(w.key): \(p.step)") }
                 if let v = e["ivl"] as? Int { try check(p.ivl == v, "ivl of \(w.key): \(p.ivl)") }

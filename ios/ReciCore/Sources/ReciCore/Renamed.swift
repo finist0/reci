@@ -44,6 +44,7 @@ public enum Renamed {
         let b = weight(kept)
         var w = a.lexicographicallyPrecedes(b) || a == b ? kept : old
         w.fav = kept.fav || old.fav
+        w.favs = Dictionary(uniqueKeysWithValues: Set(kept.favs.keys).union(old.favs.keys).map { ($0, kept.starred(in: $0) || old.starred(in: $0)) })
         w.seen = Schedule.counter(kept.seen, old.seen)
         w.last = max(kept.last, old.last)
         return w

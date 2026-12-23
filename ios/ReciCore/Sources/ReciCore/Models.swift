@@ -75,7 +75,6 @@ public struct Sense: Hashable {
 
 // One card of a deck's dictionary (words.json for the first deck): a word, a phrase, a comparison ("compare") or a note ("note").
 public struct Word: Codable, Hashable, Identifiable {
-    public var alternateTranslation: String? = nil
     public var importedLearned: String? = nil
     public var importedTranslation: String? = nil
     public var importedSections = [String]()
@@ -196,7 +195,7 @@ public struct Word: Codable, Hashable, Identifiable {
         note = card.note
         importedLearned = pair.learned
         importedTranslation = card.translation
-        importedSections = pair.translation == card.translation ? card.sections : []
+        importedSections = card.sections
         pos = "imported"
         level = -1
         rank = 0
@@ -288,10 +287,20 @@ public struct Progress: Codable, Equatable {
     public var ivl = 0
     public var ease = 0
     public var lapses = 0
+    // The decks of one language learned share a record, but each translation keeps its own star.
+    // A record without one for a translation, as 2.15 saved them all, has the star of fav there.
+    public var favs: [String: Bool] = [:]
 
     public init() {}
 
-    enum CodingKeys: String, CodingKey { case state, fav, seen, last, due, step, phase, streak, showAt, ivl, ease, lapses }
+    public func starred(in native: String) -> Bool { favs[native] ?? fav }
+    public func withStar(_ native: String, _ on: Bool) -> Progress {
+        var p = self
+        p.favs[native] = on
+        return p
+    }
+
+    enum CodingKeys: String, CodingKey { case state, fav, seen, last, due, step, phase, streak, showAt, ivl, ease, lapses, favs }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -309,6 +318,7 @@ public struct Progress: Codable, Equatable {
         ivl = max(0, (try? c.decodeIfPresent(Int.self, forKey: .ivl)) ?? 0)
         ease = max(0, (try? c.decodeIfPresent(Int.self, forKey: .ease)) ?? 0)
         lapses = max(0, (try? c.decodeIfPresent(Int.self, forKey: .lapses)) ?? 0)
+        favs = try c.decodeIfPresent([String: Bool].self, forKey: .favs) ?? [:]
     }
 
     // The schedule fields are left out at 0, as the web version and the Android app save them.
@@ -326,6 +336,7 @@ public struct Progress: Codable, Equatable {
         if ivl != 0 { try c.encode(ivl, forKey: .ivl) }
         if ease != 0 { try c.encode(ease, forKey: .ease) }
         if lapses != 0 { try c.encode(lapses, forKey: .lapses) }
+        if !favs.isEmpty { try c.encode(favs, forKey: .favs) }
     }
 }
 
