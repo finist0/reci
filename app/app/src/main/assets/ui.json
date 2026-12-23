@@ -3587,5 +3587,29 @@
  "версия приложения, устройство и настройки": {
   "en": "the app version, device and settings",
   "sr": "верзија апликације, уређај и подешавања"
+ },
+ "Можно добавить свою колоду Anki: файл .apkg, текстовую таблицу или ссылку на них. Откройте «Мои колоды» в настройках или в «Что учим», разделы колоды появятся в «Что учим».": {
+  "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
+  "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или везу до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
+ },
+ "В примерах из своих колод изучаемое слово выделено.": {
+  "en": "In the examples of your own decks, the word you are learning is highlighted.",
+  "sr": "У примерима из ваших шпилова истакнута је реч коју учите."
+ },
+ "Флажком на карточке из своей колоды можно сообщить, что она загрузилась с ошибкой. Перед отправкой видно, что уйдёт вместе с сообщением.": {
+  "en": "The flag on a card of your own deck reports that the card was imported wrong. Before sending, you see what goes with the message.",
+  "sr": "Заставицом на картици из вашег шпила можете да пријавите да је погрешно учитана. Пре слања видите шта иде уз поруку."
+ },
+ "У каждой языковой пары теперь своё «Избранное». Звёздочки, поставленные раньше, видны в обеих парах.": {
+  "en": "Each language pair now has its own “Favourites”. Stars set earlier show in both pairs.",
+  "sr": "Сваки језички пар сада има своје „Омиљено”. Звездице постављене раније виде се у оба пара."
+ },
+ "Настройки собраны в разделы, например «Карточки и обучение» и «Данные и прогресс».": {
+  "en": "Settings are grouped into sections, such as “Cards and learning” and “Data and progress”.",
+  "sr": "Подешавања су груписана у одељке, на пример „Картице и учење” и „Подаци и напредак”."
+ },
+ "В разделе «Данные и прогресс» можно сохранить в файл всю библиотеку вместе со своими колодами и потом восстановить её.": {
+  "en": "In “Data and progress” you can save the whole library, your own decks included, to a file and restore it later.",
+  "sr": "У одељку „Подаци и напредак” можете да сачувате целу библиотеку, заједно са својим шпиловима, у датотеку и касније да је вратите."
  }
 }
