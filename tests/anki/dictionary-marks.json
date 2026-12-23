@@ -1,0 +1,35 @@
+{
+ "source": "A made-up dictionary export whose examples the deck marks badly: a bold left open in one usage line, a usage line bold as a whole, and references to the reader's own mark characters",
+ "cards": {
+  "luč": {
+   "stored": "torch",
+   "meaning": [
+    {
+     "text": "torch"
+    }
+   ],
+   "examples": [
+    [
+     "[Luč] gori.",
+     "The torch burns."
+    ],
+    [
+     "Vidim [luč]",
+     "I see a torch."
+    ],
+    [
+     "Nema je.",
+     "She is not here."
+    ],
+    [
+     "[Luč] je tu.",
+     "The torch is here."
+    ],
+    [
+     "Daj [luč].",
+     "Give the torch."
+    ]
+   ]
+  }
+ }
+}

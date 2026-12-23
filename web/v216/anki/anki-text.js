@@ -15,6 +15,8 @@ export function cleanField(source, html, marks = false) {
             .replace(/&(#x[\da-f]+|#\d+|[a-z][a-z0-9]*);/gi, (all, name) => {
                 if (!name.startsWith("#")) return entities.get(name) ?? all;
                 const n = name[1].toLowerCase() === "x" ? parseInt(name.slice(2), 16) : Number(name.slice(1));
+                // U+0001 to U+0003 are the reader's own marks.
+                if (n >= 1 && n <= 3) return "";
                 return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "\uFFFD";
             });
     }
@@ -26,6 +28,17 @@ export function cleanField(source, html, marks = false) {
 const flat = (html, marks = false) => cleanField(html, true, marks).replace(/\s*\n\s*/g, " ");
 const unmark = /[\u0002\u0003]/g;
 const starred = s => s.replace(/\*([^*\s](?:[^*]*[^*\s])?)\*/g, markOpen + "$1" + markClose);
+// Each example of a dictionary entry stands alone: a mark it leaves open closes at its end.
+function balanced(s) {
+    let depth = 0, out = "";
+    for (const c of s) {
+        if (c === markClose && !depth) continue;
+        if (c === markOpen) depth++;
+        else if (c === markClose) depth--;
+        out += c;
+    }
+    return out + markClose.repeat(depth);
+}
 const escapeMarks = s => s.replace(/[\\[\]]/g, "\\$&");
 const wordChar = /[\p{L}\p{M}\p{N}]/u;
 const wordAt = (s, i) => i >= 0 && i < s.length && wordChar.test(String.fromCodePoint(s.codePointAt(i)));
@@ -52,7 +65,11 @@ export function markExamples(text, head) {
             else out += escapeMarks(c);
         }
         if (depth) flush();
-        if (marked || !word) return out;
+        // A deck that sets the whole example in bold marks no word in it.
+        const whole = markedParts(out);
+        if (whole.length === 1 && whole[0][1]) out = escapeMarks(whole[0][0]);
+        else if (marked) return out;
+        if (!word) return out;
         for (let i = 0; i + word.length <= out.length; i++) {
             const before = i > 0 && wordAt(out, i - (i > 1 && /[\udc00-\udfff]/.test(out[i - 1]) ? 2 : 1));
             if (!before && !wordAt(out, i + word.length) && out.slice(i, i + word.length).toLowerCase() === word)
@@ -174,13 +191,13 @@ function dictionaryEntry(field) {
     const examples = [];
     for (const dd of inside(wiki, "dd")) {
         const [sentence, translation] = flat(dd, true).split("\u2015").map(trimSpace);
-        if (sentence && translation) examples.push([sentence, translation.replace(unmark, "")]);
+        if (sentence && translation) examples.push([balanced(sentence), translation.replace(unmark, "")]);
     }
     const cut = [...source.matchAll(/<hr\b/gi)].at(-1)?.index ?? -1, tail = cut < 0 ? "" : source.slice(cut);
     if (cut >= 0 && !tail.includes("mw-parser-output")) {
         for (const li of inside(tail, "li")) {
-            const m = /^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$/u.exec(starred(flat(li, true)).replaceAll("*", ""));
-            if (m) examples.push([m[1].replace(/^(\u0002?)["\u201c\u201e]\s*|\s*["\u201d](\u0003?)$/gu, "$1$2"), trimSpace(m[2].replace(unmark, "")) + m[3]]);
+            const m = /^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026\u0002\u0003]*)$/u.exec(starred(flat(li, true)).replaceAll("*", ""));
+            if (m) examples.push([balanced(m[1].replace(/^(\u0002?)["\u201c\u201e]\s*|\s*["\u201d](\u0003?)$/gu, "$1$2")), trimSpace(m[2].replace(unmark, "")) + m[3].replace(unmark, "")]);
         }
     }
     return {senses, examples};

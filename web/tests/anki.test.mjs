@@ -207,8 +207,9 @@ test("a deck's own U+0001 marks no structure of a meaning", async () => {
 
 test("a Wiktionary dictionary export keeps its glosses as senses and its usage lines as examples", async () => {
     const {importedExamples} = await import("../v216/repo.js");
-    // The second deck hides markup in comments and hidden elements; none of it may count.
-    for (const name of ["serbian-wiktionary", "dictionary-hidden"]) {
+    // The second deck hides markup in comments and hidden elements; none of it may count. The
+    // third marks its examples badly: no mark may spill into the next example.
+    for (const name of ["serbian-wiktionary", "dictionary-hidden", "dictionary-marks"]) {
         const {cards} = mapNotes(await readAnki(name + ".tsv", fixture(name + ".tsv")));
         const want = JSON.parse(fixture(name + ".json")).cards;
         assert.deepEqual(cards.map(c => c.word), Object.keys(want));
