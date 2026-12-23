@@ -187,8 +187,9 @@ final class DeckImportUITests: XCTestCase {
         let section = app.descendants(matching:.any).matching(NSPredicate(format:"identifier BEGINSWITH %@", "S:")).firstMatch
         XCTAssertFalse(section.exists)
         let disclosure = app.shown(app.buttons["expandFamily"])
-        XCTAssertGreaterThanOrEqual(disclosure.frame.width,48)
-        XCTAssertGreaterThanOrEqual(disclosure.frame.height,48)
+        // The 48-point frame comes back with floating-point noise far below a pixel.
+        XCTAssertGreaterThanOrEqual(disclosure.frame.width,47.99)
+        XCTAssertGreaterThanOrEqual(disclosure.frame.height,47.99)
         disclosure.tap()
         XCTAssertTrue(section.appears(within:uiWait))
     }
