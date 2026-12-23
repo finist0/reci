@@ -691,14 +691,15 @@ function verdictText({ kind, hint }) {
     if (kind === Typed.LOOSE) return t("Верно, но пишется так:");
     if (kind === Typed.WRONG) return t("Неверно");
     return hint === Typed.SE ? t("Почти: посмотрите на возвратную частицу") : hint === Typed.ARTICLE ? t("Почти: посмотрите на артикль")
-        : hint === Typed.MARKS ? t("Почти: посмотрите на буквы") : t("Почти: похоже на опечатку");
+        : hint === Typed.MARKS ? t("Почти: посмотрите на буквы") : hint === Typed.PART ? t("Почти: это одно из слов карточки")
+        : hint === Typed.SYNONYM ? t("Тоже верно, но на этой карточке другое слово") : t("Почти: похоже на опечатку");
 }
 
 // Above the word once it is checked: the verdict, and what was typed against the word.
 function verdictBox(w, v) {
     if (v.kind === Typed.EMPTY) return "";
     const tags = { marked: "u", extra: "del", missing: "ins" };
-    const letters = v.kind === Typed.RIGHT ? "" : `<div class="compared" lang="${esc(learnedTag(w))}" dir="auto">${v.diff.map(([type, text]) =>
+    const letters = v.kind === Typed.RIGHT || !v.diff.length ? "" : `<div class="compared" lang="${esc(learnedTag(w))}" dir="auto">${v.diff.map(([type, text]) =>
         tags[type] ? `<${tags[type]}>${esc(text)}</${tags[type]}>` : esc(text)).join("")}</div>`;
     return `<div class="verdict ${v.kind}"><b>${verdictText(v)}</b>${letters}${v.kind === Typed.NEAR ? `<div class="note">${t("Оцените сами: «Знаю» или «Не знаю»")}</div>` : ""}</div>`;
 }
@@ -706,7 +707,7 @@ function verdictBox(w, v) {
 // The word is shown and the verdict answers for the user; a near miss waits for the buttons.
 function checkTyped(typed) {
     const w = R.word(show.key);
-    show.verdict = Typed.check(typed, w.cyr, learnedTag(w));
+    show.verdict = Typed.check(typed, w.cyr, learnedTag(w), () => Typed.synonyms(w, R.words));
     show.revealed = true;
     if (show.verdict.kind !== Typed.EMPTY) announce(`${verdictText(show.verdict)} ${w.cyr}`);
     schedule();
