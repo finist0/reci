@@ -250,7 +250,6 @@ RUSKI
 SRPSKI
 
 • 16.000 kartica: 12.500 reči, 2.500 izraza i idioma.
-• Priručnik gramatike na ruskom.
 
 U OBA JEZIKA
 
@@ -443,7 +442,7 @@ Serbian and Russian, with translations into Serbian, Russian and English: a word
 | Подзаголовок | 30 символов | 30 | 30 | 29 | 29 |
 | Рекламный текст | 170 символов | 156 | 144 | 166 | 166 |
 | Ключевые слова | 100 байт | 98 | 97 | 97 | 94 |
-| Описание | 4000 символов | 3052 | 2878 | 2641 | 2639 |
+| Описание | 4000 символов | 3052 | 2872 | 2641 | 2639 |
 
 ## Что ещё понадобится в App Store Connect
 
