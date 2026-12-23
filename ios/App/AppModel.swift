@@ -87,6 +87,7 @@ final class AppModel: ObservableObject {
         repo = Repo(store: store, words: words, topics: topics)
         Dict.giveForms(repo)
         LockDeck.writeDeck(words, deck: deck)
+        LockDeck.writeCards(repo)
         telemetry = Telemetry(file: Self.telemetryFile(), post: Self.transport())
         crashOffer = crash.pending
         Self.beginIntro(fresh: UserDefaults.standard.string(forKey: Self.newsSeen) == nil && repo.store.progress.isEmpty)
@@ -468,6 +469,7 @@ final class AppModel: ObservableObject {
     func changed() {
         version += 1
         TouchLog.note("changed to version \(version)")
+        LockDeck.writeCards(repo)
         // Reloads asked for while the app is in front do not count against the widgets' budget.
         if UIApplication.shared.applicationState == .active { WidgetCenter.shared.reloadTimelines(ofKind: "card") }
     }

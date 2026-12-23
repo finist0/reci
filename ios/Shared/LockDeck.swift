@@ -41,16 +41,27 @@ enum LockDeck {
         if let data = try? Word.shortDeck(words, deck: deck) { try? data.write(to: deckURL(deck), options: .atomic) }
     }
 
+    // The imported cards the widgets may show next (WidgetCards), one list per deck. The app
+    // names them again at start and after every change of the cards or the progress.
+    private static func cardsURL(_ deck: Deck) -> URL { dir.appendingPathComponent(deck.ownScoped("widget-cards.json")) }
+
+    static func writeCards(_ repo: Repo) {
+        let url = cardsURL(repo.store.deck)
+        guard let data = repo.widgetCards() else { try? FileManager.default.removeItem(at: url); return }
+        if (try? Data(contentsOf: url)) != data { try? data.write(to: url, options: .atomic) }
+    }
+
     // The repository as a widget or an intent sees it, or nil before the app ran once.
     static func repo() -> Repo? {
         let store = Store(dir: dir, migrateSettings: false)
-        let deck = store.prefs.deck
-        // Until the bounded private widget snapshot is available, leave that
-        // queue to the app. The widget must never construct its full library.
-        let selection = store.widgetSelection()
-        if selection == nil { return nil }
-        guard let data = try? Data(contentsOf: deckURL(deck)), let words = try? Word.decode(data, deck: deck) else { return nil }
-        return Repo(store: store, words: words, includeImports: false, selection: selection)
+        let deck = store.deck
+        var words = [Word]()
+        // A pair learned only from imported decks has no shipped cards.
+        if !deck.words.isEmpty {
+            guard let data = try? Data(contentsOf: deckURL(deck)), let shipped = try? Word.decode(data, deck: deck) else { return nil }
+            words = shipped
+        }
+        return store.widgetRepo(words: words, cards: try? Data(contentsOf: cardsURL(deck)))
     }
 
     // Answers the card on the lock screen and moves on, as the buttons of the card screen do.

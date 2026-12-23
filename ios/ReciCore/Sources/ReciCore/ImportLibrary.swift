@@ -331,6 +331,15 @@ final class ImportLibrary {
         guard let text = try rows("SELECT value FROM selections WHERE learned=? AND translation=?", [learned,translation]).first?.first else { return nil }
         return try JSONDecoder().decode([String].self, from: Data(text.utf8))
     }
+    // The progress of the cards of a pair, which the lock screen widget changes too.
+    func progress(_ learned: String, _ translation: String) throws -> [String: Progress] {
+        var out = [String: Progress]()
+        try visit("SELECT p.card,p.value FROM progress p JOIN cards c ON c.id=p.card JOIN families f ON f.id=c.family " +
+                  "WHERE f.learned=? AND f.translation=?", [learned,translation]) { r in
+            out[r[0]] = try JSONDecoder().decode(Progress.self, from: Data(r[1].utf8))
+        }
+        return out
+    }
     func pairs() throws -> [LanguagePair] {
         try rows("SELECT DISTINCT learned,translation FROM families ORDER BY learned,translation").map { LanguagePair(learned: $0[0], translation: $0[1]) }
     }
@@ -339,16 +348,18 @@ final class ImportLibrary {
                  "WHERE learned=? AND translation=? ORDER BY f.rowid,s.rowid", [learned,translation])
             .map { LibrarySection(id: $0[0],familyName: $0[1],name: $0[2],family:$0[3]) }
     }
-    func hasFavourite(_ learned: String, _ translation: String) throws -> Bool {
-        try !rows("SELECT 1 FROM progress p JOIN cards c ON c.id=p.card JOIN families f ON f.id=c.family " +
-                  "WHERE f.learned=? AND f.translation=? AND json_extract(p.value,'$.fav')=1 LIMIT 1",[learned,translation]).isEmpty
-    }
-
     func cards(_ learned: String) throws -> [LibraryCard] {
+        try cards(where: "learned=?", learned)
+    }
+    // The cards of these ids, for a widget that cannot hold the whole library.
+    func cards(ids: [String]) throws -> [LibraryCard] {
+        try cards(where: "c.id IN (SELECT value FROM json_each(?))", String(decoding: try JSONEncoder().encode(ids), as: UTF8.self))
+    }
+    private func cards(where filter: String, _ arg: String) throws -> [LibraryCard] {
         try rows("SELECT " +
                 "c.id,translation,word,meaning,example,gloss,note,coalesce(value,''),coalesce(group_concat(m.section),'' " +
                 ") FROM cards c JOIN families f ON f.id=c.family LEFT JOIN progress p ON p.card=c.id LEFT JOIN " +
-                "memberships m ON m.card=c.id WHERE learned=? GROUP BY c.id ORDER BY f.rowid,c.rowid", [learned]).map { r in
+                "memberships m ON m.card=c.id WHERE " + filter + " GROUP BY c.id ORDER BY f.rowid,c.rowid", [arg]).map { r in
             let progress = r[7].isEmpty ? nil : try JSONDecoder().decode(Progress.self, from: Data(r[7].utf8))
             return LibraryCard(id:r[0],translation:r[1],word:r[2],meaning:r[3],example:r[4],gloss:r[5],note:r[6],
                                progress:progress,sections:r[8].split(separator:",").map(String.init))

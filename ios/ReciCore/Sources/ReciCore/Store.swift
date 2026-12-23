@@ -35,21 +35,26 @@ public final class Store {
         reload()
     }
 
-    // Widgets use the shipped short deck until private snapshots can be paged.
-    // Read only selection metadata to decide whether that deck is sufficient.
-    public func widgetSelection() -> [String]? {
+    // The repository of a lock screen widget, over the short copy of the shipped cards and the
+    // imported cards the app named in `cards` (WidgetCards). nil while the app has to name them
+    // again, or when the card to show is not among them: the widget then asks to open the app
+    // rather than claim that the words ran out.
+    public func widgetRepo(words: [Word], cards: Data?) -> Repo? {
         guard loadedSnapshot else { return nil }
-        guard !deck.words.isEmpty else { return nil }
-        guard let library else { return prefs.categories }
+        guard let library else { return deck.words.isEmpty ? nil : Repo(store: self, words: words, includeImports: false, selection: prefs.categories) }
+        guard let cards, let named = try? JSONDecoder().decode(WidgetCards.self, from: cards) else { return nil }
+        var revision = 0, imported = [LibraryCard]()
         do {
-            let ids = try library.selection(deck.target,deck.native) ?? prefs.categories
-            if prefs.currentKey?.hasPrefix("I:") == true || ids.contains(where: { $0.hasPrefix("S:") }) { return nil }
-            if Decks.privateTargets.contains(deck.target) {
-                if ids.contains(where: { $0.hasPrefix("M:") && $0 != "M:fav" }) { return nil }
-                if ids.contains("M:fav"), try library.hasFavourite(deck.target,deck.native) { return nil }
+            try library.transaction(readOnly: true) {
+                revision = try library.revision()
+                imported = try library.cards(ids: named.cards)
             }
-            return ids
         } catch { return nil }
+        guard named.deck == deck.id, named.revision == revision else { return nil }
+        let repo = Repo(store: self, words: words, imported: imported, selection: named.selection)
+        if let key = prefs.currentKey, repo.word(key) == nil { return nil }
+        if named.more && repo.current() == nil { return nil }
+        return repo
     }
 
     private var prefsURL: URL { dir.appendingPathComponent("prefs.json") }

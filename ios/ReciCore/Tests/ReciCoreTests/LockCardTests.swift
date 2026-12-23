@@ -52,6 +52,22 @@ final class LockCardTests: XCTestCase {
         XCTAssertFalse(short.contains("recall"), short)
     }
 
+    func testAnImportedCardKeepsTheTextOfItsDeck() {
+        let card = LibraryCard(id: "I:1", translation: "ru", word: "kuća", meaning: "dom; kuća", example: "Moja [kuća] \\[1\\]",
+                               gloss: "Мой дом", note: "", progress: nil, sections: ["S:1"])
+        let w = Word(card: card, pair: LanguagePair(learned: "sr", translation: "ru"))
+        let r = Repo(store: Fixtures.tempStore(), words: [w], includeImports: false, selection: ["S:1"])
+        var p = r.prefs
+        p.latinFirst = false
+        r.prefs = p
+        r.step(1)
+        XCTAssertEqual(LockCard.of(r), LockCard(title: "kuća", subtitle: "dom, kuća", recall: false, example: "Moja kuća [1]"))
+        p = r.prefs
+        p.cardMode = 1
+        r.prefs = p
+        XCTAssertEqual(LockCard.of(r), LockCard(title: "dom, kuća", subtitle: "вспомните слово", recall: true, example: "«Мой дом»"))
+    }
+
     func testShowingTheCardNeitherMovesOnNorCounts() {
         let r = repo()
         r.step(1)
