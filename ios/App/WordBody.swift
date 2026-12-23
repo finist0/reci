@@ -525,7 +525,7 @@ struct Details: View {
                 // The headword in an example is this card's own: no link. The words of a phrase
                 // are its parts, and open their cards.
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { i, e in
-                    ExampleRow(e: e, links: links, literal: w.imported, heads: w.pos == "phrase", anchor: pick?.0 == i ? pick?.1 : nil).padding(.bottom, 10)
+                    ExampleRow(w: w, e: e, links: links, literal: w.imported, heads: w.pos == "phrase", anchor: pick?.0 == i ? pick?.1 : nil).padding(.bottom, 10)
                 }
             }
             if !w.syn.isEmpty || !w.ant.isEmpty {
@@ -698,7 +698,7 @@ struct ArticleBody: View {
                 SectionLabel(text: t("Примеры"))
                 // The words in [ ] are those the article compares: links to their cards.
                 ForEach(Array(w.examples.enumerated()), id: \.offset) { _, e in
-                    ExampleRow(e: e, links: links)
+                    ExampleRow(w: w, e: e, links: links)
                 }
             }
         }

@@ -41,6 +41,10 @@ final class AppModel: ObservableObject {
     let lookSpeech = Speech()
     let telemetry: Telemetry
     let dict: DictUpdate
+    // The notes on examples; nil in UI tests that bring none.
+    let notes = Dict.notes()
+    // Goes up when the index of the notes changes, for the examples on screen to look again.
+    @Published var notesRead = 0
     let crash: CrashReport
     // The report of the last crash while the user has not answered whether to send it.
     @Published private(set) var crashOffer: String?
