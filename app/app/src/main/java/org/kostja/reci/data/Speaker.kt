@@ -67,20 +67,27 @@ object Speaker : TextToSpeech.OnInitListener {
     internal fun onDevice(tag: String): Pair<SystemVoice, Boolean>? =
         (voicesOverride.value ?: engineVoices.value)?.let { Voices.pick(tag, it) }
 
+    // An engine that does not fill in the need of the network leaves it at false, and only the
+    // features tell a voice of a server. A voice yet to be downloaded speaks on the device only
+    // once it is.
+    @Suppress("DEPRECATION")
+    private fun speaksOnDevice(v: Voice): Boolean {
+        val features = v.features.orEmpty()
+        return !v.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in features &&
+            (TextToSpeech.Engine.KEY_FEATURE_NETWORK_SYNTHESIS !in features || TextToSpeech.Engine.KEY_FEATURE_EMBEDDED_SYNTHESIS in features)
+    }
+
     override fun onInit(status: Int) {
         val t = tts ?: return
         if (status != TextToSpeech.SUCCESS) {
             failed.value = true
             return
         }
-        // The engine answers null on an error. A voice it has yet to download speaks on the
-        // device only once downloaded.
-        val all = t.voices.orEmpty().sortedBy { it.name }
+        // The engine answers null on an error. Of the voices of a language, first one that calls
+        // itself local, last the one named for the language alone, which may be any of them.
+        val all = t.voices.orEmpty().sortedWith(compareBy({ !it.name.endsWith("-local") }, { it.name.endsWith("-language") }, { it.name }))
         byName = all.associateBy { it.name }
-        engineVoices.value = all.map {
-            SystemVoice(it.name, it.locale.toLanguageTag(),
-                !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty())
-        }
+        engineVoices.value = all.map { SystemVoice(it.name, it.locale.toLanguageTag(), speaksOnDevice(it)) }
         named = null
         val target = Decks.current.target
         val v = if (target in candidates) voiceFor(t, target) else onDevice(target)?.let { (sv, latin) -> Locale.forLanguageTag(sv.tag) to latin }
