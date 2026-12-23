@@ -932,6 +932,39 @@ final class ReciUITests: XCTestCase {
         XCTAssertEqual(seen, [words[0], words[2]])
     }
 
+    // The sets themselves are checked by ReciCore's LearningScenariosTests and FavPairsTests.
+    func testLearnOnlyTheseTurnsIntoTheWayBackAfterARestartToo() {
+        _ = starWords(1)
+        let chip = app.buttons["deckChip"]
+        XCTAssertFalse(chip.label.hasPrefix("Избранное"), chip.label)
+        openFavourites(1)
+        XCTAssertEqual(app.buttons["learnFav"].label, "Учить только их")
+        app.buttons["learnFav"].tap(toTheCard)
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
+        XCTAssertTrue(chip.label.hasPrefix("Избранное"), chip.label)
+        restart()
+        openFavourites(1)
+        XCTAssertEqual(app.buttons["learnFav"].label, "Вернуть прежние слова")
+        app.buttons["learnFav"].tap(toTheCard)
+        XCTAssertTrue(chip.appears(within: uiWait))
+        XCTAssertFalse(chip.label.hasPrefix("Избранное"), chip.label)
+    }
+
+    func testTheEmptyCardScreenOffersTheWayBackWhenNoFavouriteIsLeft() {
+        _ = starWords(1)
+        openFavourites(1)
+        app.buttons["learnFav"].tap(toTheCard)
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
+        let star = app.descendants(matching: .any)["favStar"]
+        star.tap(.turned(star))
+        let back = app.buttons["favBack"]
+        app.buttons["next"].tap(.shows(back))
+        XCTAssertTrue(back.appears(within: uiWait))
+        back.tap(.hides(back))
+        let chip = app.buttons["deckChip"]
+        XCTAssertFalse(chip.label.hasPrefix("Избранное"), chip.label)
+    }
+
     func testTheFlagComesAfterTheTextAndTheStarScrollsAway() {
         let flag = app.buttons["Сообщить об ошибке"].firstMatch, star = app.buttons["Избранное"].firstMatch
         XCTAssertTrue(star.isHittable)
