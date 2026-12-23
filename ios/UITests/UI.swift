@@ -16,7 +16,7 @@ let uiQuiet: TimeInterval = 3
 struct Effect {
     let what: String
     let holds: () -> Bool
-    // Checked once uiQuiet has passed, not as soon as it holds: for a tap that must change nothing.
+    // Must hold all through uiQuiet, not only come to hold: for a tap that must change nothing.
     var quiet = false
     // Whether it must not hold before the tap; false for .unseen.
     var new = true
@@ -27,8 +27,8 @@ struct Effect {
     // An element goes.
     static func hides(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to go") { !el.exists } }
 
-    // Nothing changes: the element is still there with its label once uiQuiet has passed. For a
-    // tap that must open nothing.
+    // Nothing changes: the element stays there with its label for uiQuiet. For a tap that must
+    // open nothing.
     static func stays(_ el: XCUIElement) -> Effect {
         let label = el.label
         return Effect(what: "\(el) to stay «\(label)»", holds: { el.exists && el.label == label }, quiet: true)
@@ -77,6 +77,16 @@ func eventually(_ timeout: TimeInterval = uiWait, _ holds: () -> Bool) -> Bool {
         if Date() > end { return false }
         Thread.sleep(forTimeInterval: 0.1)
     }
+}
+
+// Whether [holds] does all the while until [timeout] runs out.
+private func throughout(_ timeout: TimeInterval, _ holds: () -> Bool) -> Bool {
+    let end = Date().addingTimeInterval(timeout)
+    while Date() < end {
+        if !holds() { return false }
+        Thread.sleep(forTimeInterval: 0.1)
+    }
+    return holds()
 }
 
 extension XCUIElement {
@@ -293,8 +303,7 @@ extension XCUIElement {
         }
         var sent = ProcessInfo.processInfo.systemUptime
         send()
-        if effect.quiet { Thread.sleep(forTimeInterval: uiQuiet) }
-        if eventually(effect.quiet ? 0 : uiWait, effect.holds) { return }
+        if effect.quiet ? throughout(uiQuiet, effect.holds) : eventually(uiWait, effect.holds) { return }
         if !effect.quiet, let log = touchLog(), systemTook(log, since: sent) {
             print("UI-RETRY: the system took the \(hold > 0 ? "hold" : "tap") on \(self) at \(file):\(line), sent at \(String(format: "%.2f", sent)): \(log)")
             sent = ProcessInfo.processInfo.systemUptime
