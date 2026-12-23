@@ -375,14 +375,14 @@ test("an adjective with a table of forms links its topics from the table, one wi
     assert.deepEqual(R.linksFor(indecl), ["adjectives", "comparison"], indecl.key);
 });
 
-test("search offers the Serbian letters only for the Serbian decks", async () => {
+test("search offers the letters of the language learned that the keyboard lacks", async () => {
     await withEnglish(async () => {
         assert.deepEqual(Decks.searchLetters().map(([a, l]) => [a, l.join("")]), [["ћирилица", "ђјљњћџ"], ["latinica", "čćđšž"]]);
         S.setPref("latinFirst", true);
         assert.deepEqual(Decks.searchLetters().map(([a]) => a), ["latinica", "ћирилица"]);
         S.setPref("latinFirst", false);
         await R.switchDeck("ru-sr");
-        assert.deepEqual(Decks.searchLetters(), []);
+        assert.deepEqual(Decks.searchLetters().map(([a, l]) => [a, l.join("")]), [["кириллица", "ёйщъыьэюя"]]);
     });
 });
 
