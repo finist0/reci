@@ -37,6 +37,7 @@ public enum Backup {
             prefs.lockMode = repo.prefs.lockMode
             // The progress goes to the deck in use.
             prefs.deckId = repo.prefs.deckId
+            repo.store.dropFavBefore()
             repo.prefs = prefs
         }
         repo.store.replaceProgress(progress)

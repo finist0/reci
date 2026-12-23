@@ -623,7 +623,7 @@ public enum LibraryBackup {
                     if Store.perLanguage.contains(k) { prefs[d.scoped(k)] = settings?[k] }
                     else if let settings { prefs[k] = settings[k] }
                 }
-                for k in ["currentKey","pendingAnswer","lastShown","courseSnapshot"] { prefs[d.scoped(k)] = nil }
+                for k in ["currentKey","pendingAnswer","lastShown","courseSnapshot","favBefore"] { prefs[d.scoped(k)] = nil }
             }
             if let route = image.route, let a = route["learned"] as? String, let b = route["translation"] as? String {
                 let available = Set(try db.pairs() + Decks.all.map(\.pair))

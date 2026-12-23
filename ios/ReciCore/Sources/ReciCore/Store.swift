@@ -139,9 +139,27 @@ public final class Store {
             stored[deck.scoped("courseSnapshot")] as? [String] != prefs.categories
     }
 
+    // What «Учить только их» in the favourites replaced: the sections learned before, for each
+    // pair under its native language. A course that all pairs of a language share has its own
+    // under "". The next savePrefs writes it.
+    func favBefore(_ native: String) -> [String] {
+        (stored[deck.scoped("favBefore")] as? [String: Any])?[native] as? [String] ?? []
+    }
+
+    func keepFavBefore(_ native: String, _ ids: [String]) {
+        var all = stored[deck.scoped("favBefore")] as? [String: Any] ?? [:]
+        all[native] = ids
+        stored[deck.scoped("favBefore")] = all
+    }
+
+    func dropFavBefore() { stored[deck.scoped("favBefore")] = nil }
+
     func publishCourse(_ ids: [String]) {
         let shipped = ids.filter { !$0.hasPrefix("S:") }
-        if ids.isEmpty || !shipped.isEmpty { prefs.categories = shipped }
+        if ids.isEmpty || !shipped.isEmpty {
+            prefs.categories = shipped
+            keepFavBefore("",favBefore(deck.native))
+        }
         stored[deck.scoped("courseSnapshot")] = prefs.categories
         savePrefs()
     }

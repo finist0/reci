@@ -748,7 +748,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(star.isSelected, "the star says the card is not starred")
         star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 0"]))
         XCTAssertTrue(app.staticTexts["Избранное · 0"].appears(within: uiWait))
-        XCTAssertFalse(app.buttons["learnFav"].exists, "nothing to learn in an empty list")
+        XCTAssertEqual(app.buttons["learnFav"].label, "Вернуть прежние слова", "nothing to learn in an empty list, but the way back")
     }
 
     // Stars the card on screen and the next ones; the headwords of the `n` words starred.

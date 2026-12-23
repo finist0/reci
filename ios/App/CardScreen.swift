@@ -456,6 +456,15 @@ struct Empty: View {
         VStack(spacing: 10) {
             Text(t("Здесь пока пусто")).font(.serif(22, .semibold)).foregroundStyle(p.word)
             Text(t("В выбранных разделах не осталось слов")).foregroundStyle(p.secondary)
+            if !model.repo.favSaved.isEmpty {
+                Button(t("Вернуть прежние слова")) {
+                    model.repo.learnFavSaved()
+                    model.syncShowing()
+                    model.changed()
+                }
+                .buttonStyle(.borderedProminent).tint(p.buttonFill)
+                .accessibilityIdentifier("favBack")
+            }
             Button(t("Выбрать слова")) { router.go(.categories) }.buttonStyle(.borderedProminent).tint(p.buttonFill)
         }
     }
