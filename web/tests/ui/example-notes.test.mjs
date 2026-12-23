@@ -68,7 +68,7 @@ test("the «?» stands only at the example that has a note; a tap opens the note
     assert.equal(await expanded(page), "false");
 });
 
-test("a Serbian word of a note opens its card, and the note is closed on the way back", async t => {
+test("a Serbian word of a note opens its card, and the note is still open on the way back", async t => {
     const { page } = await app(t);
     await card(page, HEAD);
     await asks(page);
@@ -77,9 +77,11 @@ test("a Serbian word of a note opens its card, and the note is closed on the way
     await page.waitFor("document.querySelector('.ex-note .lw')");
     await page.tap(".ex-note .lw");
     await page.waitFor("import('./v216/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? '') === 'кућа')");
+    assert.equal(await note(page), null);
     await page.tap('[data-act="back"]');
     await asks(page);
-    assert.equal(await note(page), null);
+    await noteIs(page, "«Кућа» женского рода.");
+    assert.equal(await expanded(page), "true");
 });
 
 test("a note is in the script of the cards", async t => {
@@ -127,7 +129,7 @@ test("the «?» of a note gone from the site goes at the tap", async t => {
     assert.equal(await note(page), null);
 });
 
-test("an answer that comes after its card has gone shows on no other card", async t => {
+test("an answer that comes while another card is open shows only on its own, on the way back", async t => {
     const held = [];
     const { page } = await app(t, {
         intercept: (req, res) => req.url.startsWith(SHARD) && held.push(res) > 0,
@@ -148,7 +150,7 @@ test("an answer that comes after its card has gone shows on no other card", asyn
     assert.ok(await page.stays("!document.querySelector('.ex-note:not(:empty), .ask-ex')", 1500));
     await page.tap('[data-act="back"]');
     await asks(page);
-    assert.equal(await note(page), null);
+    await noteIs(page, "«Кућа» женского рода.");
 });
 
 for (const [name, prefs] of [["the largest text, dark", { wordSize: 72, themeMode: "palette", theme: 7 }], ["the smallest text, light", { wordSize: 28, themeMode: "palette", theme: 2 }]]) {

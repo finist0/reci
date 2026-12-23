@@ -20,7 +20,7 @@ const FAILED = /^Не удалось загрузить пояснение <butt
 function view() {
     const files = { "index.json": fixture.index, "d8.json": fixture.shards.d8 };
     const held = [];
-    const s = { files, hold: false, release: () => held.splice(0).forEach(go => go()), redraws: [] };
+    const s = { files, entry: {}, hold: false, release: () => held.splice(0).forEach(go => go()), redraws: [] };
     globalThis.fetch = async url => {
         const name = url.split("/").pop();
         if (s.hold) await new Promise(go => held.push(go));
@@ -33,7 +33,7 @@ function view() {
         linked: (of, text) => `${of}: ${text}`,
         redraw: which => { s.redraws.push(which ?? "all"); waiting?.(); },
     });
-    s.show = async () => { const drawn = s.drawn(); s.v.show(deck, key); await drawn; };
+    s.show = async () => { const drawn = s.drawn(); s.v.show(s.entry, deck, key); await drawn; };
     // A tap, up to what its answer draws: the first drawing shows that the note is asked for.
     s.tap = async () => { s.v.toggle(deck, key, sentence); await s.drawn(); };
     s.note = () => s.v.note(key, sentence);
@@ -80,8 +80,39 @@ test("the «?» of a note gone from the site goes with it", async () => {
     assert.equal(s.redraws.at(-1), "all");
 });
 
-test("an answer that comes after its card has gone, or after its note was closed, shows nowhere", async () => {
-    for (const leave of [s => s.v.show(deck, "кућа"), s => s.v.toggle(deck, key, sentence)]) {
+test("an open note is open again on the way back to its screen, and on no other screen of the same card", async () => {
+    const s = view();
+    await s.show();
+    await s.tap();
+    s.v.show({}, deck, "кућа");
+    assert.equal(s.note(), "");
+    s.v.show({}, deck, key);
+    assert.equal(s.note(), "", "the same card opened once more starts with its notes closed");
+    s.v.show(s.entry, deck, key);
+    assert.equal(s.note(), `${key}: ${note}`);
+    assert.match(s.button(), /aria-expanded="true"/);
+});
+
+test("an answer that comes while another screen is shown waits on the screen it was asked in", async () => {
+    // Another card, and the same card on another screen.
+    for (const other of ["кућа", key]) {
+        const s = view();
+        await s.show();
+        s.hold = true;
+        s.v.toggle(deck, key, sentence);
+        s.v.show({}, deck, other);
+        const before = s.redraws.length;
+        s.release();
+        await new Promise(done => setTimeout(done, 100));
+        assert.equal(s.note(), "");
+        assert.equal(s.redraws.length, before);
+        s.v.show(s.entry, deck, key);
+        assert.equal(s.note(), `${key}: ${note}`);
+    }
+});
+
+test("an answer that comes after the next card has come on its screen, or after its note was closed, shows nowhere", async () => {
+    for (const leave of [s => s.v.show(s.entry, deck, "кућа"), s => s.v.toggle(deck, key, sentence)]) {
         const s = view();
         await s.show();
         s.hold = true;

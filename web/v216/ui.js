@@ -557,7 +557,7 @@ function details(w) {
     let out = "";
     const links = linksOf(w);
     const word = tourWord(w, links);
-    noteView.show(Decks.current(), w.key);
+    noteView.show(top(), Decks.current(), w.key);
     if (w.examples.length) {
         out += divider + sectionLabel(t("Примеры")) + '<div class="examples">' +
             w.examples.map((e, i) => exampleRow(e, links, w.pos === "phrase", "", word?.[0] === i ? word[1] : null, null, w.key)).join("") + "</div>";
@@ -626,7 +626,7 @@ function articleBody(w) {
     const compare = w.pos === "compare";
     const links = linksOf(w);
     const d = Decks.current();
-    noteView.show(d, w.key);
+    noteView.show(top(), d, w.key);
     // A comparison is titled by its meaning, else by the words it compares.
     const title = compare && !native(w.meanings[0] ?? "") ? `<div class="article-title" ${langAttr(d.target)} data-head>${esc(primary(w.cyr))}</div>`
         : `<div class="article-title" ${langAttr(d.native)} data-head>${nativeHtml(compare ? w.meanings[0] : w.cyr)}</div>`;

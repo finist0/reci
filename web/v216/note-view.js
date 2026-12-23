@@ -11,14 +11,14 @@ import { createNotes } from "./example-notes.js";
 // every example of the card.
 export function createNoteView({ act, linked, redraw }) {
     const notes = createNotes();
-    // What is open on the card on screen, by the sentence of the example: {text} once the note is
-    // in, {failed} when it did not come, neither while it is asked for. Another card starts with
-    // none, so an answer that comes after its card has gone is shown nowhere.
-    const opened = new Map();
-    let card = "";
+    // What is open on the card on screen: {card, opened}, kept on its entry in the history of the
+    // page, so that it is open again on the way back to it. opened holds by the sentence of the
+    // example {text} once the note is in, {failed} when it did not come, neither while it is asked
+    // for. An answer goes to the entry it was asked in, and shows only when that is on screen.
+    let shown = { card: "", opened: new Map() };
 
     async function load(deck, key, sentence) {
-        const state = {};
+        const state = {}, from = shown, { opened } = from;
         opened.set(sentence, state);
         redraw(sentence);
         const text = await notes.note(deck, key, sentence);
@@ -30,27 +30,28 @@ export function createNoteView({ act, linked, redraw }) {
         }
         if (text === null) state.failed = true;
         else state.text = text;
-        redraw(sentence);
+        if (from === shown) redraw(sentence);
     }
 
     return {
-        // The card drawn from now on.
-        show(deck, key) {
-            const id = deck.id + "\n" + key;
-            if (card !== id) opened.clear();
-            card = id;
+        // The card drawn from now on, on the entry of its screen. The next card on the same
+        // screen starts with nothing open.
+        show(entry, deck, key) {
+            const card = deck.id + "\n" + key;
+            if (entry.notes?.card !== card) entry.notes = { card, opened: new Map() };
+            shown = entry.notes;
             void notes.check(deck).then(changed => changed && redraw());
         },
         button: (deck, key, sentence) => (notes.has(deck, key, sentence)
-            ? `<button class="ask-ex" ${act("examplenote", sentence)} aria-label="${t("Пояснение к примеру")}" aria-expanded="${opened.has(sentence)}">?</button>` : ""),
+            ? `<button class="ask-ex" ${act("examplenote", sentence)} aria-label="${t("Пояснение к примеру")}" aria-expanded="${shown.opened.has(sentence)}">?</button>` : ""),
         note(key, sentence) {
-            const state = opened.get(sentence);
+            const state = shown.opened.get(sentence);
             if (!state) return "";
             if (state.failed) return `${t("Не удалось загрузить пояснение")} <button class="retry-ex" ${act("retrynote", sentence)}>${t("Повторить")}</button>`;
             return state.text === undefined ? "…" : linked(key, state.text);
         },
         toggle(deck, key, sentence) {
-            if (!opened.delete(sentence)) return void load(deck, key, sentence);
+            if (!shown.opened.delete(sentence)) return void load(deck, key, sentence);
             redraw(sentence);
         },
         load,
