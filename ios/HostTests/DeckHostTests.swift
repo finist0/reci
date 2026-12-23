@@ -178,7 +178,7 @@ final class DeckHostTests: XCTestCase {
         var reads = 0
         var claimed: DeckJob?
         let active = Task {
-            try await scan.run(manual:false,claim:{
+            try await scan.run(claim:{
                 reads += 1
                 if reads == 1 { return await withCheckedContinuation { gate = $0 } }
                 return try DeckJob.acquire(base:dir,create:false)
@@ -186,7 +186,7 @@ final class DeckHostTests: XCTestCase {
         }
         try await waitUntil { gate != nil }
         _ = try DeckJob.stage(base:dir) { try $0.stage(link:"https://example.invalid/late") }
-        try await scan.run(manual:true,claim:{ XCTFail("overlapping scan"); return nil }) { _ in XCTFail("early presentation") }
+        try await scan.run(claim:{ XCTFail("overlapping scan"); return nil }) { _ in XCTFail("early presentation") }
         gate?.resume(returning:nil)
         try await active.value
         XCTAssertEqual(reads,2)
