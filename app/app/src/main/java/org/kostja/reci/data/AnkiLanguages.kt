@@ -5,6 +5,9 @@ import java.util.Locale
 
 internal class AnkiLanguages(profiles: Map<String, String>) {
     data class Guess(val tag: String? = null, val confidence: String = "unknown")
+    // Close languages of one script that a short list mixes up: a few Serbian verbs read as
+    // Ukrainian more often than as Serbian. Serbian is written in both scripts.
+    private val confusable = mapOf("cy" to listOf("ru", "uk", "bg", "sr"), "la" to listOf("sr", "hr", "bs", "pl"))
     private val word = Regex("""\p{L}[\p{L}\p{M}]*""")
     private val url = Regex("""https?://[^\s\p{Z}\u0085]+""", RegexOption.IGNORE_CASE)
     private val cyrillicStress = Regex("""([\u0400-\u052f])[\u0300\u0301]+""")
@@ -160,22 +163,43 @@ internal class AnkiLanguages(profiles: Map<String, String>) {
         val translation get() = tags.values.map { it.second.joinToString(" ") }.distinct().joinToString(" ")
     }
 
-    fun pair(sample: Sample, learnedHint: String = "", translationHint: String = ""): Languages =
-        Languages(guess(sample.words, learnedHint, sample.sharedTitle), guess(sample.meanings, translationHint))
+    // course is the pair learned now, [learned, translation]: within a confusable group a
+    // "possible" guess gives way to its language of the same role, else to the other one,
+    // but never to the language of the other column.
+    fun pair(sample: Sample, learnedHint: String = "", translationHint: String = "", course: List<String> = emptyList()): Languages {
+        val word = guess(sample.words, learnedHint, sample.sharedTitle)
+        val meaning = guess(sample.meanings, translationHint)
+        val learned = preferCourse(word, sample.words, course, meaning.tag)
+        return Languages(learned, preferCourse(meaning, sample.meanings, course.reversed(), learned.tag))
+    }
 
-    fun guess(values: List<String>, hint: String = "", title: String = ""): Guess {
+    private fun preferCourse(guess: Guess, values: List<String>, order: List<String>, other: String?): Guess {
+        if (guess.confidence != "possible") return guess
+        val group = sampled(values)?.script?.let { confusable[it] }.orEmpty()
+        val tag = order.firstOrNull { it in group && it != other }?.takeIf { guess.tag in group }
+        return if (tag != null) Guess(tag, "possible") else guess
+    }
+
+    private data class Sampled(val unique: List<String>, val words: List<String>, val script: String)
+
+    // Up to 200 evenly spaced distinct values with letters, their words and their script; null
+    // for fewer than three.
+    private fun sampled(values: List<String>): Sampled? {
         val n = minOf(values.size, 200)
         val unique = (0 until n).map {
             val sample = values[(it.toLong() * values.size / n).toInt()]
             url.replace(Normalizer.normalize(sample, Normalizer.Form.NFC), "")
         }.filter { word.containsMatchIn(it) }.distinct()
-        if (unique.size < 3) return Guess()
-        val text = unique.joinToString(" ").take(16000)
-        val words = tokens(text)
+        if (unique.size < 3) return null
+        val words = tokens(unique.joinToString(" ").take(16000))
+        return Sampled(unique, words, scriptOf(words.joinToString("")))
+    }
+
+    fun guess(values: List<String>, hint: String = "", title: String = ""): Guess {
+        val (unique, words, script) = sampled(values) ?: return Guess()
         val counts = grams(words)
         if (counts.isEmpty()) return Guess()
         val joined = words.joinToString("")
-        val script = scriptOf(joined)
         fun direct(tag: String) = Guess(tag, if (tag == "zh" || unique.size < 5) "possible" else "likely")
         val labels = tokens(hint)
         if (('і' in joined && joined.any { it in "ыэ" }) || joined.any { it in "ѓќѕўәқңөұүһғĉĝĥĵŝŭ" }) return Guess()

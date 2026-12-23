@@ -300,9 +300,9 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         AnkiReader.read(file, requireNotNull(file.parentFile), separator, header, limits = limits)
 
     // One pass over the notes gathers everything the review shows, family is
-    // the deck this import updates.
+    // the deck this import updates and course the pair learned now.
     fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null, family: String? = null,
-               progress: (Int,Int) -> Unit = { _,_ -> }): ImportReview {
+               course: List<String> = emptyList(), progress: (Int,Int) -> Unit = { _,_ -> }): ImportReview {
         val sample = AnkiLanguages.Sample()
         val hints = AnkiLanguages.Hints(source, mappings)
         val library = family?.let { ImportLibrary(ctx) }
@@ -315,7 +315,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
                     comparison.add(card)
                 }
             }
-            val languages = detector.pair(sample, hints.learned, hints.translation)
+            val languages = detector.pair(sample, hints.learned, hints.translation, course)
             return ImportReview(preview, languages.learned, languages.translation, comparison.change, comparison.changes, comparison.unchanged)
         } finally { library?.close() }
     }
