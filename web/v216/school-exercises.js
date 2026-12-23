@@ -49,10 +49,11 @@ function choice(type, row, prompt, answer, wrong, next) {
 }
 
 // What a sense says, for telling two senses apart: its parts between commas without the remarks in
-// brackets, so that "что" and "что (союз)" are one sense, and "около, примерно" shares one with "около".
-export function senseParts(text) {
-    const parts = text.replace(/\([^()]*\)/g, " ").split(/[,;/]/).map(p => fold(p, "")).filter(Boolean);
-    return parts.length ? parts : [fold(text, "")].filter(Boolean);
+// brackets, so that "что" and "что (союз)" are one sense, and "около, примерно" shares one with "около". lang is the language of the sense: a Serbian one may be
+// in either script.
+export function senseParts(text, lang) {
+    const parts = text.replace(/\([^()]*\)/g, " ").split(/[,;/]/).map(p => fold(p, lang)).filter(Boolean);
+    return parts.length ? parts : [fold(text, lang)].filter(Boolean);
 }
 
 // Entries by their length, each {at, length, ...}, at its place in the list.
@@ -85,17 +86,18 @@ function nearby({buckets, longest}, length, reach, at, limit, fits) {
 }
 
 // The headwords of a dictionary, each [word, senses], for real words a misspelling must not be and
-// for answers a short list lacks. Made once for all the lists of a pair.
-export function poolOf(words, lang) {
+// for answers a short list lacks. Made once for all the lists of a pair, lang the language learned and
+// translation that of the senses.
+export function poolOf(words, lang, translation) {
     const byKey = new Map();
     for (const [word, meanings] of words) {
         const key = fold(word, lang);
         if (!key) continue;
         let e = byKey.get(key);
         if (!e) byKey.set(key, e = {key, at:byKey.size, word, length:length(word), parts:new Set()});
-        for (const m of meanings) for (const p of senseParts(m)) e.parts.add(p);
+        for (const m of meanings) for (const p of senseParts(m, translation)) e.parts.add(p);
     }
-    return {byKey, sizes:byLength(byKey.values())};
+    return {translation, byKey, sizes:byLength(byKey.values())};
 }
 
 // The rows {key, word, meanings, example, exampleTr} of a private deck as the exercises read them.
@@ -108,7 +110,7 @@ export function deckOf(rows, lang, pool) {
         if (!word) words.set(key, word = {key, at:words.size, word:row.word, length:length(key), parts:new Set(), forms:[]});
         if (form) word.forms.push(form);
         for (const m of row.meanings) {
-            const parts = senseParts(m), sense = parts.join(",");
+            const parts = senseParts(m, pool.translation), sense = parts.join(",");
             for (const p of parts) word.parts.add(p);
             if (sense && !senses.has(sense)) senses.set(sense, {at:word.at, length:length(m), text:m, parts});
         }
@@ -120,21 +122,28 @@ export function deckOf(rows, lang, pool) {
         const sharing = bySense.get(p);
         if (sharing) sharing.push(w); else bySense.set(p, [w]);
     }
-    return {rows:items, lang, pool, words, told, bySense, sizes:byLength(told), senses:byLength(senses.values()), asked:{}};
+    return {rows:items, lang, pool, words, told, bySense, sizes:byLength(told), senses:byLength(senses.values()), strangers:new Set(), asked:{}};
 }
 
+const shares = (a, b) => !!a && [...a.parts].some(p => b.parts.has(p));
 const sharing = (deck, word) => [...word.parts].map(p => deck.bySense.get(p));
 
 // The words that would be right answers too: those sharing a sense with this one, itself included.
 const related = (deck, word) => new Set([word, ...sharing(deck, word).flat()]);
 
-// Whether the deck has so many words that are not. Counting those of each sense settles it for
-// nearly every word, without a set of them.
+// Whether the deck has so many words that are not. The words found so for other rows are tried
+// first: the ones that suit one row mostly suit the next, whatever senses most of the deck shares.
 function unrelated(deck, word, count) {
-    const lists = sharing(deck, word);
-    if (deck.told.length - lists.reduce((n, l) => n + l.length, 0) >= count) return true;
-    if (lists.some(l => l.length === deck.told.length)) return false;
-    return deck.told.length - related(deck, word).size >= count;
+    const {told, strangers} = deck;
+    let found = 0;
+    for (const w of strangers) if (!shares(w, word) && ++found >= count) return true;
+    if (sharing(deck, word).some(l => l.length === told.length)) return false;
+    for (const w of told) {
+        if (strangers.has(w) || shares(w, word)) continue;
+        strangers.add(w);
+        if (++found >= count) return true;
+    }
+    return false;
 }
 
 function levenshtein(a, b) {
@@ -288,8 +297,6 @@ function gap(example) {
     if (at < 0 || parts.some((p, i) => p[1] && i !== at)) return null;
     return opening(parts.slice(0, at).map(p => p[0]).join(""), plain(parts[at][0]));
 }
-
-const shares = (a, b) => !!a && [...a.parts].some(p => b.parts.has(p));
 
 // The wrong words for a gap: the marked forms of the other words' examples, then the other words,
 // then dictionary headwords of about its length. A word sharing a sense with the right one could
