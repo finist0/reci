@@ -54,11 +54,11 @@ final class DeckImportUITests: XCTestCase {
         choose("translationLanguage","en")
     }
 
-    // The system document picker, with the same identifier on iOS 18 and 26.
-    private var documentPicker: XCUIElement { app.otherElements["Browse View (Picker)"] }
-    // It opens in a folder under «Обзор», with no Cancel there: a swipe down closes the sheet.
+    // The navigation bar of the system document picker: the same identifier to save and to open.
+    private var documentPicker: XCUIElement { app.navigationBars["FullDocumentManagerViewControllerNavigationBar"] }
+    // The save picker shows no Cancel: a swipe down closes the sheet in both modes.
     private func closeDocumentPicker() {
-        let title = app.shown(documentPicker.navigationBars.staticTexts.firstMatch)
+        let title = app.shown(documentPicker.staticTexts.firstMatch)
         let from = title.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
         from.press(forDuration:0.1,thenDragTo:from.withOffset(CGVector(dx:0,dy:app.windows.firstMatch.frame.height * 0.6)),
                    withVelocity:.fast,thenHoldForDuration:0)
@@ -81,17 +81,23 @@ final class DeckImportUITests: XCTestCase {
         app.openSettingsRoot()
         app.enterSettings("data")
         app.shown(app.buttons["Сохранить всю библиотеку"].firstMatch).tap(.shows(documentPicker))
-        let field = documentPicker.textFields.firstMatch
+        let field = app.otherElements["Browse View (Picker)"].textFields.firstMatch
         XCTAssertTrue(field.appears(within:uiWait))
         let name = "exchange-" + String(UUID().uuidString.prefix(8))
         app.shown(field).takeFocus()
         field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:(field.value as? String)?.count ?? 0) + name)
         // The button that saves is «Переместить» on iOS 18 and «Сохранить» on iOS 26.
-        let save = documentPicker.navigationBars.buttons.matching(NSPredicate(format:"label IN %@",["Переместить","Сохранить"] as NSArray)).firstMatch
+        let save = documentPicker.buttons.matching(NSPredicate(format:"label IN %@",["Переместить","Сохранить"] as NSArray)).firstMatch
         app.shown(save).tap(.hides(documentPicker))
         app.shown(app.buttons["Восстановить всю библиотеку"].firstMatch).tap(.shows(documentPicker))
-        let file = documentPicker.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",name)).firstMatch
-        XCTAssertTrue(file.appears(within:uiWait),"The saved library should be visible in the document picker")
+        // The open picker starts in «Недавние», empty right after the save: the saved file is under «Обзор».
+        let file = app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",name)).firstMatch
+        let location = app.cells.matching(NSPredicate(format:"label BEGINSWITH %@","На iPhone")).firstMatch
+        let browse = app.tabBars["DOC.browsingModeTabBar"].buttons["Обзор"]
+        let found = Effect(what:"the saved library or the «На iPhone» location to show") { file.exists || location.exists }
+        if !found.holds() { browse.tap(found) }
+        // «Обзор» may show its list of locations rather than the folder it last saved into.
+        if !file.exists { app.shown(location).tap(.shows(file)) }
         let replace = app.alerts.buttons["Заменить"]
         app.shown(file).tap(.shows(replace))
         replace.tap()
