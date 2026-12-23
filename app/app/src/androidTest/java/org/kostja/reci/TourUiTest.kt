@@ -182,7 +182,7 @@ class TourUiTest {
         val count = Prefs.cardCount
         val demo = Tours.demoWord()!!
         val before = Repo.progress(demo)
-        val favourites = Repo.words.count { Repo.progress(it).fav }
+        val favourites = Repo.words.count { Repo.starred(it) }
         // Taps on the dimmed targets: the star, «Знаю», the deck, the settings.
         val targets = listOf("card.star", "card.know", "card.deck", "card.settings", "card.flag", "card.word")
         for (step in 0 until 5) {
@@ -199,7 +199,7 @@ class TourUiTest {
         assertEquals(key, Prefs.currentKey)
         assertEquals(count, Prefs.cardCount)
         assertEquals(before, Repo.progress(demo))
-        assertEquals(favourites, Repo.words.count { Repo.progress(it).fav })
+        assertEquals(favourites, Repo.words.count { Repo.starred(it) })
         assertEquals(key, Repo.current()?.key)
         assertFalse(has("tour"))
         assertFalse("still on the card", has("lockOffer"))

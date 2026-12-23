@@ -40,7 +40,8 @@ object Renamed {
             { -it.lapses }, { it.streak }, { it.last },
         ) > 0
         val w = if (ahead) old else kept
-        return w.copy(fav = kept.fav || old.fav, seen = Schedule.counter(kept.seen, old.seen), last = maxOf(kept.last, old.last))
+        val favs = (kept.favs.keys + old.favs.keys).sorted().associateWith { kept.starredIn(it) || old.starredIn(it) }
+        return w.copy(fav = kept.fav || old.fav, favs = favs, seen = Schedule.counter(kept.seen, old.seen), last = maxOf(kept.last, old.last))
     }
 
     // A learned word's interval; a word learned again after a failed check keeps the one it had.

@@ -476,7 +476,7 @@ fun ReportDialog(w: Word, deck: String = Decks.current.id, onDismiss: () -> Unit
                 val imported = form
                 val card = if (imported != null) importedCard(w, problem!!, imported.parts) else JSONObject()
                     .put("key", w.key.take(120)).put("word", Translit.plain(w.cyr).take(120)).put("problem", problem)
-                    .put("latin", Prefs.latinFirst).put("stress", Prefs.accentMode).put("deck", w.alternateTranslation?.let { Decks.pick(Decks.current.target, it).id } ?: deck)
+                    .put("latin", Prefs.latinFirst).put("stress", Prefs.accentMode).put("deck", deck)
                 Telemetry.sendFeedback("card", text.text.trim().toString(), card, mail, Env.of(ctx), picture.json, toast)
                 onDismiss()
             }) { Text(t("Отправить")) }

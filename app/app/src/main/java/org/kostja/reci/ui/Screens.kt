@@ -1322,7 +1322,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                         )
                         if (w.pos != "note" && w.pos != "compare") {
                             Text(
-                                w.meanings.joinToString(" · ").let { if (w.imported) it else Prefs.native(it, w.alternateTranslation?.let { tag -> Decks.pick(Decks.current.target,tag) } ?: Decks.current) },
+                                w.meanings.joinToString(" · ").let { if (w.imported) it else Prefs.native(it) },
                                 fontSize = 14.sp,
                                 color = p.secondary,
                                 maxLines = 1,
@@ -1344,7 +1344,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, l
                         }
                     }
                     if (favs) {
-                        val fav = Repo.progress(w).fav
+                        val fav = Repo.starred(w)
                         Box(
                             Modifier
                                 .then(if (w.key == starKey) Modifier.tourAnchor("fav.star") else Modifier)

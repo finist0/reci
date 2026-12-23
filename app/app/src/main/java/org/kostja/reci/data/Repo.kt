@@ -90,20 +90,10 @@ object Repo {
         d.id.takeIf { d.words.isNotEmpty() && (categories.isEmpty() || categories.any { !it.startsWith("S:") }) }.orEmpty()
     }
 
+    private fun hasLibrary() = ctx.getDatabasePath("import-library.db").exists()
+
     private fun attachImports(builtin: List<Word>, d: Deck): List<Word> {
-        val extra = ArrayList<Word>()
-        val needed = progress.filterValues { it.fav }.keys.toMutableSet()
-        needed.removeAll(builtin.map { it.key }.toSet())
-        if (needed.isNotEmpty()) {
-            for (other in Decks.all.filter { it.target == d.target && it.id != d.id && it.words.isNotEmpty() }) {
-                for ((key,w) in builtInCards(other, needed)) {
-                    extra += w.copy(alternateTranslation = other.native)
-                    needed.remove(key)
-                }
-                if (needed.isEmpty()) break
-            }
-        }
-        if (!ctx.getDatabasePath("import-library.db").exists()) return builtin + extra
+        if (!hasLibrary()) return builtin
         libraryRevision = library.revision
         deckSections = library.sections(d.target,d.native)
         sections = deckSections.associate { it.id to (if (it.familyName == it.name) it.name else it.familyName + " · " + it.name) }
@@ -130,16 +120,15 @@ object Repo {
             }
             if (published) Prefs.saveShippedCategories(d, categories)
         }
-        return builtin + extra + library.cards(d.target).mapNotNull { r ->
+        return builtin + library.cards(d.target).mapNotNull { r ->
             val state = r.progress
-            if (r.translation != d.native && state?.fav != true) return@mapNotNull null
+            if (r.translation != d.native) return@mapNotNull null
             if (state != null) progress[r.id] = state
             val senses = importedSenses(r.meaning)
             Word(key = r.id, cyr = r.word, acc = "", pos = "imported", gram = "", ruGram = "",
                 ruNoun = "", forms = "", meanings = senses.map { it.text }, senses = senses, level = -1, topic = "", rank = 0,
                 examples = importedExamples(r.example, r.gloss), syn = emptyList(), ant = emptyList(), related = emptyList(), note = r.note,
-                importedLearned = d.target, importedTranslation = r.translation,
-                importedSections = if (d.native == r.translation) r.sections else emptySet())
+                importedLearned = d.target, importedTranslation = r.translation, importedSections = r.sections)
         }
     }
     private lateinit var db: ProgressDb
@@ -410,19 +399,11 @@ object Repo {
             afterLoad { main.post { swap(list, deck) } }
             return
         }
-        if (Decks.privateTargets.isEmpty()) {
-            // Publish a shipped patch immediately, including progress under old spellings.
-            // Only stars missing from this dictionary need an off-thread lookup.
-            val missing = progress.filterValues { it.fav }.keys.toMutableSet()
-            for (word in list) {
-                if (missing.isEmpty()) break
-                missing.remove(word.key)
-                missing.removeAll(word.was.toSet())
-            }
-            if (missing.isEmpty()) {
-                publishPatch(list)
-                return
-            }
+        // Publish a shipped patch immediately, including progress under old spellings. Only the
+        // cards of imported decks need an off-thread read.
+        if (!hasLibrary()) {
+            publishPatch(list)
+            return
         }
         io.execute {
             if (deck == Prefs.deck) {
@@ -675,9 +656,13 @@ object Repo {
         }
     }
 
+    // An imported card belongs to one pair and keeps the plain star.
     fun toggleFav(w: Word) {
-        if (!restoringBackup) update(w) { it.copy(fav = !it.fav) }
+        val native = Decks.current.native
+        if (!restoringBackup) update(w) { if (w.imported) it.copy(fav = !it.fav) else it.withStar(native, !it.starredIn(native)) }
     }
+
+    fun starred(w: Word) = progress(w).starredIn(Decks.current.native)
 
     private fun pendingKey() = runCatching { JSONObject(Prefs.pendingAnswer).optString("key") }.getOrNull()
 
@@ -809,7 +794,6 @@ object Repo {
     fun inCategory(w: Word, id: String): Boolean {
         val p = progress[w.key]
         return when {
-            w.alternateTranslation != null || (w.imported && w.importedTranslation != Decks.current.native) -> id == "M:fav" && p?.fav == true
             w.imported && !id.startsWith("M:") -> id in w.importedSections
             id.startsWith("L") -> id.length == 2 && id[1] - '0' == w.level
             id.startsWith("T:") -> id.length == w.topic.length + 2 && id.endsWith(w.topic)
@@ -817,7 +801,7 @@ object Repo {
             // UNSURE is left over from the removed «Почти» answer.
             id == "M:dontknow" -> p?.state == State.DONT_KNOW || p?.state == State.UNSURE
             id == "M:known" -> p?.state == State.KNOWN
-            id == "M:fav" -> p?.fav == true
+            id == "M:fav" -> p?.starredIn(Decks.current.native) == true
             else -> false
         }
     }
@@ -832,7 +816,6 @@ object Repo {
         }
         for (w in words) {
             val known = progress[w.key]?.state == State.KNOWN
-            if (w.alternateTranslation != null) { if (inCategory(w, "M:fav")) add("M:fav", known); continue }
             if (w.level > 0) add("L${w.level}", known)
             if (w.level == 0) add("X:${w.pos}", known)
             if (w.imported) w.importedSections.forEach { add(it, known) } else add("T:${w.topic}", known)
@@ -997,7 +980,7 @@ object Repo {
     }
 
     // Only shipped card snapshots can be decoded before the library supplies their origin.
-    private fun snapshot(w: Word) = if (w.imported || w.alternateTranslation != null) null else WordJson.write(w)
+    private fun snapshot(w: Word) = if (w.imported) null else WordJson.write(w)
 
     // The card on screen. Null until the first step(1) picks one.
     fun current(): Word? {

@@ -4,8 +4,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import org.json.JSONObject
 
-class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(ctx, name, null, 5) {
+class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(ctx, name, null, 6) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE progress (key TEXT PRIMARY KEY, state INTEGER NOT NULL, " +
@@ -13,7 +14,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
                 "due INTEGER NOT NULL DEFAULT 0, step INTEGER NOT NULL DEFAULT 0, " +
                 "phase INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, " +
                 "show_at INTEGER NOT NULL DEFAULT 0, ivl INTEGER NOT NULL DEFAULT 0, " +
-                "ease INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0)"
+                "ease INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0, favs TEXT)"
         )
     }
 
@@ -35,6 +36,15 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
             db.execSQL("ALTER TABLE progress ADD COLUMN ease INTEGER NOT NULL DEFAULT 0")
             db.execSQL("ALTER TABLE progress ADD COLUMN lapses INTEGER NOT NULL DEFAULT 0")
         }
+        // The star of each translation (Progress.favs); null: the star of fav in all of them. A file
+        // opened by an older app after this one has the column under that app's version.
+        if (oldVersion < 6 && !hasColumn(db, "favs")) db.execSQL("ALTER TABLE progress ADD COLUMN favs TEXT")
+    }
+
+    private fun hasColumn(db: SQLiteDatabase, name: String) = db.rawQuery("PRAGMA table_info(progress)", null).use { c ->
+        var found = false
+        while (!found && c.moveToNext()) found = c.getString(1) == name
+        found
     }
 
     // The database of a later version, after that app was replaced by this one (adb install -d):
@@ -50,7 +60,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
     }
 
     internal fun visitRows(visit: (String,Progress) -> Unit) {
-        readableDatabase.rawQuery("SELECT key, state, fav, seen, last, due, step, phase, streak, show_at, ivl, ease, lapses FROM progress", null).use { c ->
+        readableDatabase.rawQuery("SELECT key, state, fav, seen, last, due, step, phase, streak, show_at, ivl, ease, lapses, favs FROM progress", null).use { c ->
             while (c.moveToNext()) {
                 visit(c.getString(0),Progress(
                     state = State.entries.getOrElse(c.getInt(1)) { State.NEW },
@@ -65,6 +75,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
                     ivl = c.getInt(10),
                     ease = c.getInt(11),
                     lapses = c.getInt(12),
+                    favs = if (c.isNull(13)) emptyMap() else Backup.decodeFavs(JSONObject(c.getString(13))),
                 ))
             }
         }
@@ -120,6 +131,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
             put("ivl", p.ivl)
             put("ease", p.ease)
             put("lapses", p.lapses)
+            if (p.favs.isEmpty()) putNull("favs") else put("favs", Backup.encodeFavs(p.favs).toString())
         }
 
     fun clear() {

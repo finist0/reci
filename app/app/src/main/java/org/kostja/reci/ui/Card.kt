@@ -502,7 +502,7 @@ private fun DeckChip(word: Word?, onCategories: () -> Unit, modifier: Modifier) 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
 private fun Star(w: Word, modifier: Modifier, onList: () -> Unit) {
-    val fav = Repo.progress(w).fav
+    val fav = Repo.starred(w)
     Box(
         modifier
             .size(44.dp)

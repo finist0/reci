@@ -19,6 +19,10 @@ object Backup {
         .apply { if (p.ivl != 0) put("ivl", p.ivl) }
         .apply { if (p.ease != 0) put("ease", p.ease) }
         .apply { if (p.lapses != 0) put("lapses", p.lapses) }
+        .apply { if (p.favs.isNotEmpty()) put("favs", encodeFavs(p.favs)) }
+
+    internal fun encodeFavs(favs: Map<String, Boolean>) = JSONObject().apply { favs.forEach { (k, v) -> put(k, v) } }
+    internal fun decodeFavs(o: JSONObject) = o.keys().asSequence().associateWith { o.getBoolean(it) }
 
     internal fun decode(p: JSONObject) = Progress(
         state = State.entries.getOrElse(p.optInt("state")) { State.NEW },
@@ -34,6 +38,7 @@ object Backup {
         ivl = p.optInt("ivl").coerceAtLeast(0),
         ease = p.optInt("ease").coerceAtLeast(0),
         lapses = p.optInt("lapses").coerceAtLeast(0),
+        favs = p.optJSONObject("favs")?.let(::decodeFavs) ?: emptyMap(),
     )
 
     // Retry positions and the clock use the same origin. A multiple of

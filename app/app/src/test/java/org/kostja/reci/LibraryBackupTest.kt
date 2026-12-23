@@ -153,6 +153,20 @@ class LibraryBackupTest {
         assertTrue(early > 0 && early < rows.getJSONObject("later").getLong("showAt"))
     }
 
+    @Test fun theStarOfEachTranslationSurvivesAFullBackup() {
+        image("max-clock.recibackup").use { LibraryBackup.restore(ctx,it) }
+        val star = Progress(fav = true, favs = mapOf("ru" to false, "en" to true))
+        ProgressDb(ctx).use { it.put("кућа",star) }
+        val bytes = ByteArrayOutputStream().also { LibraryBackup.export(ctx,it) }
+        ProgressDb(ctx).use { it.clear() }
+        LibraryBackup.read(ctx,bytes.toByteArray().inputStream()).use { backup ->
+            val row = backup.scopes.getValue("sr").getJSONObject("progress").getJSONObject("кућа")
+            assertTrue(row.getJSONObject("favs").getBoolean("en"))
+            LibraryBackup.restore(ctx,backup)
+        }
+        assertEquals(star,ProgressDb(ctx).use { it.loadAll()["кућа"] })
+    }
+
     @Test fun overdueOrderSpansPrivateAndShippedProgress() {
         image("overdue-order.recibackup").use { LibraryBackup.restore(ctx,it) }
         val bytes = ByteArrayOutputStream().also { LibraryBackup.export(ctx,it) }

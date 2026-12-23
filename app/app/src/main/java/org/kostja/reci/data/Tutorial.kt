@@ -109,7 +109,7 @@ object Tutorial {
             if (Prefs.useMarks) add("marks")
             if (Prefs.reviewKnown) add("review")
             add("lock")
-            if (Repo.words.any { Repo.progress(it).fav }) add("favs")
+            if (Repo.words.any { Repo.starred(it) }) add("favs")
         },
         reader = reader,
     )

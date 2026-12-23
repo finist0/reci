@@ -171,7 +171,7 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
             if (e.has("phase")) assertEquals("phase of ${w.key}", phases[e.getString("phase")], p.phase)
             if (e.has("streak")) assertEquals("streak of ${w.key}", e.getInt("streak"), p.streak)
             if (e.has("state")) assertEquals("state of ${w.key}", states[e.getString("state")], p.state)
-            if (e.has("fav")) assertEquals("fav of ${w.key}", e.getBoolean("fav"), p.fav)
+            if (e.has("fav")) assertEquals("star of ${w.key}", e.getBoolean("fav"), Repo.starred(w))
             if (e.has("seen")) assertEquals("times ${w.key} was shown", e.getInt("seen"), p.seen)
             if (e.has("step")) assertEquals("checks passed by ${w.key}", e.getInt("step"), p.step)
             if (e.has("ivl")) assertEquals("ivl of ${w.key}", e.getInt("ivl"), p.ivl)

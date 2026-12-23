@@ -45,7 +45,6 @@ data class Word(
     val was: List<String> = emptyList(),
     // The words of forms with stress marks, when the dictionary has them (Accents.withForms).
     val formsAcc: List<String> = emptyList(),
-    val alternateTranslation: String? = null,
     val importedLearned: String? = null,
     val importedTranslation: String? = null,
     val importedSections: Set<String> = emptySet(),
@@ -73,7 +72,13 @@ data class Progress(
     val ivl: Int = 0,
     val ease: Int = 0,
     val lapses: Int = 0,
-)
+    // The decks of one language learned share a record, but each translation keeps its own star.
+    // A record without one for a translation, as 2.15 saved them all, has the star of fav there.
+    val favs: Map<String, Boolean> = emptyMap(),
+) {
+    fun starredIn(native: String) = favs[native] ?: fav
+    fun withStar(native: String, on: Boolean) = copy(favs = favs + (native to on))
+}
 
 enum class Order(private val ru: String) {
     SEQ("По частоте"),

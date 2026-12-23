@@ -125,18 +125,7 @@ fun WordBody(
     // Off on the lock screen card: a dialog over the keyguard would lead into the locked app.
     explainMarks: Boolean = true,
 ) {
-    val alternate = w.alternateTranslation
-    if (alternate == null) {
-        CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
-    } else {
-        val source = Decks.pick(Decks.current.target, alternate)
-        Column {
-            Text(Decks.name(alternate), color = LocalPalette.current.secondary)
-            CompositionLocalProvider(LocalShown provides Shown(source)) {
-                CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
-            }
-        }
-    }
+    CardTextScale { WordText(w, slide, onGrammar, hideWord, onReveal, explainMarks) }
 }
 
 @Composable
@@ -152,7 +141,6 @@ private fun WordText(
         var covered by rememberSaveable(w.key, slide) { mutableStateOf(slide) }
         CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides LocalPalette.current.text) {
             Column {
-                if (w.importedTranslation != Decks.current.native) w.importedTranslation?.let { Text(Decks.name(it)) }
                 if (hideWord) Text(t("Показать слово"), Modifier.clickable(onClick = onReveal))
                 else Unscaled {
                     BoxWithConstraints(Modifier.fillMaxWidth()) {

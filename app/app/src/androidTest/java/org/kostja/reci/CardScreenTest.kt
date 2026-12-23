@@ -254,7 +254,7 @@ class CardScreenTest {
         assertEquals(setOf("M:fav"), Prefs.categories)
         compose.waitUntil(5_000) { Repo.current()?.key == word }
         star.performClick()
-        assertTrue(Repo.progress(Repo.word(word)!!).fav.not())
+        assertTrue(Repo.starred(Repo.word(word)!!).not())
         star.performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNodeWithText("Избранное · 0").assertIsDisplayed()
@@ -265,15 +265,15 @@ class CardScreenTest {
     fun theStarSaysWhetherTheCardIsStarred() {
         val star = compose.onNodeWithContentDescription("Избранное")
         val w = Repo.word(current())!!
-        assertFalse(Repo.progress(w).fav)
+        assertFalse(Repo.starred(w))
         star.assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)).assertIsOff()
         star.performClick()
         compose.waitForIdle()
-        assertTrue(Repo.progress(w).fav)
+        assertTrue(Repo.starred(w))
         star.assertIsOn()
         star.performClick()
         compose.waitForIdle()
-        assertFalse(Repo.progress(w).fav)
+        assertFalse(Repo.starred(w))
         star.assertIsOff()
     }
 

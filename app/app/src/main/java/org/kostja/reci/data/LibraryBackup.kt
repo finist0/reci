@@ -316,6 +316,11 @@ internal object LibraryBackup {
     private fun strictProgress(p: JSONObject, clockMax: Long = Backup.FULL_CLOCK_MAX) {
         for (key in p.keys()) {
             if (key == "fav") { require(p.get(key) is Boolean); continue }
+            if (key == "favs") {
+                val favs = p.get(key) as? JSONObject ?: error("invalid progress field")
+                for (native in favs.keys()) require(favs.get(native) is Boolean)
+                continue
+            }
             val max = when (key) {
                 "state","phase" -> 3L
                 "ivl" -> 365L

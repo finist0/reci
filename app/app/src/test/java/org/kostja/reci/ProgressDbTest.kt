@@ -2,6 +2,7 @@ package org.kostja.reci
 
 import android.database.sqlite.SQLiteDatabase
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Progress
@@ -59,16 +60,41 @@ class ProgressDbTest {
 
     @Test
     fun aDatabaseOfALaterVersionOpensAndKeepsWorking() {
-        val path = app.getDatabasePath("progress-v6.db").apply { parentFile?.mkdirs() }
-        ProgressDb(app, "progress-v6.db").apply { loadAll() }.close()
+        val path = app.getDatabasePath("progress-v7.db").apply { parentFile?.mkdirs() }
+        ProgressDb(app, "progress-v7.db").apply { loadAll() }.close()
         SQLiteDatabase.openDatabase(path.path, null, SQLiteDatabase.OPEN_READWRITE).use { db ->
             db.execSQL("ALTER TABLE progress ADD COLUMN later INTEGER NOT NULL DEFAULT 0")
             db.execSQL("INSERT INTO progress (key, state, fav, seen, last, due, step, phase, later) VALUES ('кућа', 3, 0, 8, 1, 1770000000000, 2, 3, 7)")
-            db.version = 6
+            db.version = 7
         }
-        val db = ProgressDb(app, "progress-v6.db")
+        val db = ProgressDb(app, "progress-v7.db")
         assertEquals(Progress(State.KNOWN, false, 8, 1, due = 1770000000000, step = 2, phase = 3), db.loadAll()["кућа"])
         val p = Progress(State.KNOWN, false, 9, 2, due = 1771000000000, step = 3, phase = 3, ivl = 65, ease = 320)
+        db.put("кућа", p)
+        assertEquals(p, db.loadAll()["кућа"])
+        db.close()
+    }
+
+    @Test
+    fun aStarOfEachTranslationIsKeptBesideTheOneOf215() {
+        version4("progress-v4c.db")
+        val db = ProgressDb(app, "progress-v4c.db")
+        val saved = db.loadAll().getValue("кућа")
+        assertTrue(saved.fav)
+        assertEquals(emptyMap<String, Boolean>(), saved.favs)
+        val p = Progress(fav = true, favs = mapOf("ru" to false, "en" to true))
+        db.put("кућа", p)
+        assertEquals(p, db.loadAll()["кућа"])
+        db.close()
+    }
+
+    @Test
+    fun aDatabaseLeftByAnOlderAppAfterThisOneOpensAgain() {
+        val path = app.getDatabasePath("progress-back.db").apply { parentFile?.mkdirs() }
+        ProgressDb(app, "progress-back.db").apply { loadAll() }.close()
+        SQLiteDatabase.openDatabase(path.path, null, SQLiteDatabase.OPEN_READWRITE).use { it.version = 5 }
+        val db = ProgressDb(app, "progress-back.db")
+        val p = Progress(favs = mapOf("en" to true))
         db.put("кућа", p)
         assertEquals(p, db.loadAll()["кућа"])
         db.close()

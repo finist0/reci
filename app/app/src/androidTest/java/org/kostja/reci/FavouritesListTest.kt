@@ -86,7 +86,7 @@ class FavouritesListTest {
 
     private fun row(w: Word) = compose.onNodeWithText(Prefs.headword(w))
 
-    private fun fav(w: Word) = Repo.progress(w).fav
+    private fun fav(w: Word) = Repo.starred(w)
 
     private fun reopen() {
         compose.onNodeWithContentDescription("Назад").performClick()

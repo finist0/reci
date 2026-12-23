@@ -290,7 +290,7 @@ class TourScreensUiTest {
         assertEquals(targets.toSet(), tapped)
         assertEquals(listOf(setOf("fav.star", "list.tick"), setOf("fav.learn")), seen)
         // Still starred, not learned, and the choice of what to learn is the same.
-        for (w in starred) assertTrue(Repo.progress(w).fav)
+        for (w in starred) assertTrue(Repo.starred(w))
         for (w in starred) assertTrue(Repo.progress(w).state != State.KNOWN)
         assertEquals(chosen, Prefs.categories)
         // The tick told here covers the tour of a list.
