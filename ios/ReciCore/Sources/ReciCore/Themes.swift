@@ -95,7 +95,7 @@ extension Prefs {
     public var currentThemeMode: String {
         if let themeMode { return themeMode }
         if theme != 2 { return "palette" }
-        return Season.current(on: Season.today()) != Season.none ? WinterTheme.winterDefault : "auto"
+        return Season.of(Season.today()) != Season.none ? WinterTheme.winterDefault : "auto"
     }
     public var winterTheme: WinterTheme? { WinterTheme(rawValue: currentThemeMode) }
     // The theme as the statistics count it.

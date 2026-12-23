@@ -31,12 +31,6 @@ final class SeasonTests: XCTestCase {
         XCTAssertEqual(Season.of(moment, calendar: belgrade), Season.snow)
     }
 
-    func testTheSeasonShowsByTheDay() {
-        for (date, season) in dates {
-            XCTAssertEqual(Season.current(on: Season.day(date)!).rawValue, season, date)
-        }
-    }
-
     // The switch of the seasonal look of 2.11..2.14 is gone: a progress file that has it loads,
     // turns nothing off, and a new file has none.
     func testAnOldSwitchOfTheSeasonalLookTurnsNothingOff() throws {

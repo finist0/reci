@@ -455,7 +455,7 @@ final class AppModel: ObservableObject {
     var palette: Palette { Palette(prefs.palette(systemDark: systemDark)) }
 
     // The season of the day (SeasonDay.swift).
-    var season: Season { Season.current(on: SeasonDay.today) }
+    var season: Season { Season.of(SeasonDay.today) }
 
     var windowStyle: UIUserInterfaceStyle {
         prefs.currentThemeMode == "auto" ? .unspecified : (palette.dark ? .dark : .light)
