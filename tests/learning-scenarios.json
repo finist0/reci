@@ -560,5 +560,125 @@
       {"do": "tick", "word": "x", "on": false},
       {"expect": {"word": "x", "phase": "learned", "state": "known", "hidden": {"compare": 1, "note": 0}}}
     ]
+  },
+  {
+    "name": "turning off learning only the favourites brings back the sections and the words learned before",
+    "settings": {"categories": ["L3", "L4"], "order": 1},
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"}, {"do": "answer", "a": "know"},
+      {"do": "skim", "count": 3, "answer": "know"},
+      {"do": "next"}, {"do": "remember", "as": "c"}, {"do": "fav"},
+      {"expect": {"activeCount": 20, "favSaved": []}},
+      {"do": "favOnly"},
+      {"expect": {"categories": ["M:fav"], "order": 1, "favSaved": ["L3", "L4"]}},
+      {"do": "next"},
+      {"expect": {"current": "c"}},
+      {"do": "skim", "count": 2, "answer": "know"},
+      {"do": "favOff"},
+      {"expect": {"categories": ["L3", "L4"], "order": 1, "favSaved": []}},
+      {"do": "next"}, {"do": "until", "word": "a", "max": 30, "answer": "know"},
+      {"expect": {"word": "a", "phase": "recall", "activeCount": 20}}
+    ]
+  },
+  {
+    "name": "choosing other sections while only the favourites are learned drops what they replaced",
+    "settings": {"categories": ["L3"]},
+    "steps": [
+      {"do": "next"}, {"do": "fav"},
+      {"do": "favOnly"},
+      {"do": "choose", "categories": ["L4", "M:fav"], "order": 0},
+      {"expect": {"categories": ["L4", "M:fav"], "favSaved": []}},
+      {"do": "favOff"},
+      {"expect": {"categories": ["L4", "M:fav"]}},
+      {"do": "choose", "categories": ["M:fav"], "order": 0},
+      {"expect": {"favSaved": []}}
+    ]
+  },
+  {
+    "name": "a new order of the favourites alone keeps what they replaced and stays after them",
+    "settings": {"categories": ["L3"], "order": 0},
+    "steps": [
+      {"do": "next"}, {"do": "fav"},
+      {"do": "favOnly"},
+      {"do": "choose", "categories": ["M:fav"], "order": 2},
+      {"expect": {"categories": ["M:fav"], "order": 2, "favSaved": ["L3"]}},
+      {"do": "favOff"},
+      {"expect": {"categories": ["L3"], "order": 2, "favSaved": []}}
+    ]
+  },
+  {
+    "name": "with no favourite left to learn the sections learned before still come back",
+    "settings": {"categories": ["L3"]},
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"}, {"do": "answer", "a": "know"},
+      {"do": "next"}, {"do": "remember", "as": "c"}, {"do": "fav"},
+      {"do": "favOnly"},
+      {"do": "next"},
+      {"expect": {"current": "c"}},
+      {"do": "fav"},
+      {"expect": {"word": "c", "fav": false, "favSaved": ["L3"]}},
+      {"do": "answer", "a": "long"}, {"do": "next"},
+      {"expect": {"exhausted": true, "favSaved": ["L3"], "categories": ["M:fav"]}},
+      {"do": "favOff"},
+      {"expect": {"exhausted": false, "categories": ["L3"], "favSaved": []}},
+      {"do": "next"}, {"do": "until", "word": "a", "max": 40, "answer": "know"},
+      {"expect": {"word": "a", "phase": "recall"}}
+    ]
+  },
+  {
+    "name": "a word whose star is taken off is not shown any more while only the favourites are learned",
+    "settings": {"categories": ["L3"]},
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"}, {"do": "fav"},
+      {"do": "next"}, {"do": "remember", "as": "c"}, {"do": "fav"},
+      {"do": "favOnly"},
+      {"do": "next"}, {"do": "next"},
+      {"expect": {"current": "c"}},
+      {"do": "fav"},
+      {"do": "next"},
+      {"expect": {"current": "a"}},
+      {"do": "next"},
+      {"expect": {"current": "a", "exhausted": false}},
+      {"do": "fav"},
+      {"do": "next"},
+      {"expect": {"exhausted": true, "favSaved": ["L3"]}},
+      {"do": "favOff"},
+      {"expect": {"exhausted": false, "categories": ["L3"]}}
+    ]
+  },
+  {
+    "name": "learning only the favourites and the way back, each pressed twice, count once",
+    "settings": {"categories": ["L3"]},
+    "steps": [
+      {"do": "next"}, {"do": "fav"},
+      {"do": "favOnly"}, {"do": "favOnly"},
+      {"expect": {"favSaved": ["L3"]}},
+      {"do": "favOff"}, {"do": "favOff"},
+      {"expect": {"categories": ["L3"], "favSaved": []}}
+    ]
+  },
+  {
+    "name": "favourites chosen as the whole set by hand have nothing to go back to",
+    "settings": {"categories": ["L3"]},
+    "steps": [
+      {"do": "choose", "categories": ["M:fav"], "order": 0},
+      {"expect": {"favSaved": []}},
+      {"do": "favOnly"},
+      {"expect": {"categories": ["M:fav"], "favSaved": []}},
+      {"do": "favOff"},
+      {"expect": {"categories": ["M:fav"]}}
+    ]
+  },
+  {
+    "name": "what the favourites replaced outlives a restart",
+    "settings": {"categories": ["L3", "X:note"]},
+    "steps": [
+      {"do": "next"}, {"do": "fav"},
+      {"do": "favOnly"},
+      {"do": "restart"},
+      {"expect": {"categories": ["M:fav"], "favSaved": ["L3", "X:note"]}},
+      {"do": "favOff"},
+      {"expect": {"categories": ["L3", "X:note"]}}
+    ]
   }
 ]

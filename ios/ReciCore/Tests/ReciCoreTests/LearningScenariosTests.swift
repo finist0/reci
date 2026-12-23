@@ -103,6 +103,10 @@ final class LearningScenariosTests: XCTestCase {
                 p.activeSize = st["activeSize"] as! Int
                 repo.prefs = p
             case "showArticlesAgain": repo.showArticlesAgain(st["pos"] as! String)
+            // «Учить только их» in the favourites, the way back from it, and the choice of sections.
+            case "favOnly": repo.learnFavOnly()
+            case "favOff": repo.learnFavSaved()
+            case "choose": repo.setCategories(st["categories"] as! [String], order: st["order"] as! Int)
             case "showAgain": repo.markShown(try current())
             case "restart":
                 repo = Repo(store: Store(dir: repo.store.dir), words: Fixtures.words)
@@ -161,7 +165,7 @@ final class LearningScenariosTests: XCTestCase {
         static let known: Set<String> = [
             "word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses", "current",
             "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots", "articlesAlternate",
-            "kindsAt", "keyAt", "notSeen", "sameAs", "answered",
+            "kindsAt", "keyAt", "notSeen", "sameAs", "answered", "categories", "favSaved", "order", "exhausted",
         ]
 
         func expect(_ e: [String: Any]) throws {
@@ -218,6 +222,10 @@ final class LearningScenariosTests: XCTestCase {
                 let n = Set(collected.filter { $0.kind != "compare" && $0.kind != "note" }.map(\.key)).count
                 try check(n == v, "different words: \(n)")
             }
+            if let v = e["categories"] as? [String] { try check(repo.categories.sorted() == v, "sections learned: \(repo.categories)") }
+            if let v = e["favSaved"] as? [String] { try check(repo.favSaved.sorted() == v, "sections the favourites replaced: \(repo.favSaved)") }
+            if let v = e["order"] as? Int { try check(repo.prefs.order == v, "order: \(repo.prefs.order)") }
+            if let v = e["exhausted"] as? Bool { try check(repo.exhausted == v, "nothing left to show: \(repo.exhausted)") }
             if let h = e["hidden"] as? [String: Int] {
                 for (pos, n) in h { try check(repo.hiddenArticles(pos) == n, "hidden \(pos): \(repo.hiddenArticles(pos))") }
             }

@@ -1,0 +1,106 @@
+// Two tabs over one storage and one library: what «Учить только их» replaced in one pair outlives
+// what the other tab writes for its own.
+
+import { test, after } from "node:test";
+import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { mergePreview } from "../v216/import-library.js";
+
+const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
+const storage = new Map();
+globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
+globalThis.document = { addEventListener() {} };
+globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(read(url)), text: async () => read(url) });
+
+// Each tab has modules of its own.
+const dir = mkdtempSync(join(tmpdir(), "reci-tabs-"));
+after(() => rmSync(dir, { recursive: true }));
+async function openTab(name) {
+    cpSync(new URL("../v216", import.meta.url), join(dir, name), { recursive: true });
+    const load = file => import(pathToFileURL(join(dir, name, file)));
+    return { R: await load("repo.js"), S: await load("store.js") };
+}
+
+const state = { families: [mergePreview({ id: "f", name: "Travel", learned: "sr", translation: "ru", cards: [], sections: [] },
+    { cards: [{ guid: "g", notetypeId: "1", noteId: "1", word: "воз", meaning: "поезд", sections: [{ id: "1", name: "Travel" }] }] })],
+progress: new Map(), selections: new Map(), revision: 1 };
+const channels = [];
+let told = [];
+function connection() {
+    const channel = {};
+    channels.push(channel);
+    const db = {
+        channel,
+        snapshot: async choose => { choose?.(state.families); return structuredClone(state); },
+        revision: async () => state.revision,
+        select: async (l, t, ids) => {
+            state.selections.set(JSON.stringify([l, t]), ids);
+            for (const c of channels) if (c !== channel) told.push(c.onmessage?.({ data: "study" }));
+        },
+        initializeSelection: async (l, t, ids) => {
+            const key = JSON.stringify([l, t]);
+            if (!state.selections.has(key)) await db.select(l, t, ids);
+            return state.selections.get(key);
+        },
+    };
+    return db;
+}
+const heard = async () => { const all = told; told = []; await Promise.all(all); };
+
+const a = await openTab("a"), b = await openTab("b");
+
+async function start() {
+    channels.length = 0;
+    storage.clear();
+    storage.set("reci.prefs", JSON.stringify({ deck: "sr-ru" }));
+    state.selections.clear();
+    for (const tab of [a, b]) {
+        tab.S.rereadBackup();
+        await tab.R.load(connection());
+    }
+    await heard();
+    await a.R.setCategories(["L2"], 0);
+    await a.R.learnFavOnly();
+    await heard();
+}
+
+async function reload(tab, deck) {
+    await tab.S.prefsWritten();
+    tab.S.rereadBackup();
+    await tab.R.load(connection());
+    await tab.R.switchDeck(deck);
+}
+
+for (const [name, act] of [
+    ["opens the other pair", () => b.R.switchDeck("sr-en")],
+    ["learns only the favourites of the other pair", async () => {
+        await b.R.switchDeck("sr-en");
+        await b.R.setCategories(["L5"], 0);
+        await b.R.learnFavOnly();
+    }],
+]) test("a tab keeps its way back when another one " + name, async () => {
+    await start();
+    await act();
+    await b.S.prefsWritten();
+    await heard();
+    assert.deepEqual(a.R.favSaved(), ["L2"]);
+    await reload(a, "sr-ru");
+    assert.deepEqual(a.R.categories(), ["M:fav"]);
+    assert.deepEqual(a.R.favSaved(), ["L2"]);
+});
+
+test("a tab goes back to what another one replaced last in the same pair", async () => {
+    await start();
+    assert.deepEqual(b.R.favSaved(), ["L2"]);
+    await a.R.learnFavSaved();
+    await a.R.setCategories(["L5"], 0);
+    await a.R.learnFavOnly();
+    await heard();
+    assert.deepEqual(b.R.favSaved(), ["L5"]);
+    await b.R.learnFavSaved();
+    await heard();
+    assert.deepEqual(a.R.categories(), ["L5"]);
+});

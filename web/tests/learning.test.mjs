@@ -104,6 +104,10 @@ function run(sc) {
             S.setPref("pendingAnswer", { ...S.prefs.pendingAnswer, before });
         },
         showArticlesAgain: st => R.showArticlesAgain(st.pos),
+        // «Учить только их» in the favourites, the way back from it, and the choice of sections.
+        favOnly: () => R.learnFavOnly(),
+        favOff: () => R.learnFavSaved(),
+        choose: st => R.setCategories(st.categories, st.order),
         pick: st => {
             const pool = R.words.filter(w => w.level === st.level);
             const coll = new Intl.Collator("sr");
@@ -144,7 +148,8 @@ function run(sc) {
 
     const known = new Set(["word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses",
         "current", "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots",
-        "articlesAlternate", "kindsAt", "keyAt", "notSeen", "sameAs", "answered"]);
+        "articlesAlternate", "kindsAt", "keyAt", "notSeen", "sameAs", "answered",
+        "categories", "favSaved", "order", "exhausted"]);
     const expect = e => {
         for (const k of Object.keys(e)) assert.ok(known.has(k), `unknown expectation ${k}`);
         if ("word" in e) {
@@ -177,6 +182,10 @@ function run(sc) {
             const n = new Set(collected.filter(c => c[2] !== "compare" && c[2] !== "note").map(c => c[1])).size;
             assert.equal(n, e.distinctWords, "different words");
         }
+        if ("categories" in e) assert.deepEqual([...R.categories()].sort(), e.categories, "sections learned");
+        if ("favSaved" in e) assert.deepEqual([...R.favSaved()].sort(), e.favSaved, "sections the favourites replaced");
+        if ("order" in e) assert.equal(S.prefs.order, e.order, "order");
+        if ("exhausted" in e) assert.equal(R.exhausted, e.exhausted, "nothing left to show");
         if ("hidden" in e) for (const [pos, n] of Object.entries(e.hidden)) assert.equal(R.hiddenArticles(pos), n, `hidden ${pos}`);
         if ("articleSlots" in e) {
             for (const [n, , k] of collected) assert.equal(k === "compare" || k === "note", n % 5 === 4, `card ${n} is an article`);
