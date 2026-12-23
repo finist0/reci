@@ -63,10 +63,10 @@ export async function openLibraryScreen(auto,changed,school) {
         const queued = (await jobs()).filter(row => !row.reserved);
         const initial = hash ? queued.find(j => j.id === hash[2]) : queued[0];
         if (auto && !initial && !hash) return;
-        await screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,school);
+        return screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,school);
     };
-    if (navigator.locks) await navigator.locks.request("reci-import-review",{ifAvailable:true},work);
-    else await work(true);
+    // The deck to study in columns when the screen closed for it.
+    return navigator.locks ? navigator.locks.request("reci-import-review",{ifAvailable:true},work) : work(true);
 }
 
 async function screen(initial,initialError,changed,school) {
@@ -87,7 +87,10 @@ async function screen(initial,initialError,changed,school) {
     let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
     let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
-    let draft = null, dictionary, listing = false;
+    let draft = null, dictionary, listing = false, columns;
+    // Columns read the deck from the study projection, which holds the pair learned.
+    const ownPair = f => f.learned === school.deck().target && f.translation === school.deck().native;
+    const studyColumns = id => button(t("Учить столбиком"),() => { columns = id; dialog.close(); });
     async function catalogue(id) {
         library ??= await ImportLibrary.open(indexedDB,false);
         const snapshot = await library?.snapshot(families => families.find(f => f.id === id)?.learned ?? "");
@@ -271,7 +274,9 @@ async function screen(initial,initialError,changed,school) {
             return;
         }
         if (family) {
-            body.append(node("h3",family.name),node("p",impactText())); nameField(family.name);
+            body.append(node("h3",family.name),node("p",impactText()));
+            if (ownPair(family)) body.append(studyColumns(family.id));
+            nameField(family.name);
             body.append(button(t("Переименовать"),() => run(() => managed("rename"))));
             languages(family.learned,family.translation);
             body.append(button(t("Изменить языки"),() => run(() => managed("correct"))),
@@ -396,9 +401,10 @@ async function screen(initial,initialError,changed,school) {
         if (problem) { message.textContent = t(errors[problem]); return; }
         run(async () => {
             library ??= await ImportLibrary.open();
-            await library.commit({name:title,learned:d.target,translation:d.native},List.previewOf(draft.rows,title),revision);
+            const id = await library.commit({name:title,learned:d.target,translation:d.native},List.previewOf(draft.rows,title),revision);
             draft = null;
             await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
+            body.prepend(studyColumns(id));
         });
     }
     function textOptions() {
@@ -567,5 +573,6 @@ async function screen(initial,initialError,changed,school) {
             else if (job?.target && !family) message.textContent = t("Исходная колода удалена. Подтвердите новый импорт.");
         },true);
         await ended;
+        return columns;
     } finally { clearInterval(heartbeat); worker?.terminate(); library?.channel?.close(); library?.db.close(); dialog.remove(); }
 }

@@ -98,3 +98,19 @@ export function previewOf(rows, name, guid = () => crypto.randomUUID()) {
     return {cards:rows.map(r => ({guid:guid(), word:r.word, meaning:r.meanings.join("; "), example:r.example,
         exampleTranslation:r.exampleTr, note:r.note, sections:[{id:"list", name}]}))};
 }
+
+// The rows of a private deck studied in columns: {key, word, meanings}, in the deck's order.
+export const columnRows = (family, senses) => family.cards.map(c => ({key:c.id, word:c.fields[0], meanings:senses(c.fields[1])}));
+
+// The card a long press opens for a row: the dictionary's card of the headword, else the row's own.
+export const cardKey = (row, index, lang) => index.get(fold(row.word, lang))?.key ?? row.key;
+
+// The row order shuffled (Fisher-Yates); random gives a number in [0, 1).
+export function shuffled(order, random = Math.random) {
+    const out = [...order];
+    for (let i = out.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+}

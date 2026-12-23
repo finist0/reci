@@ -20,6 +20,8 @@ import * as Tours from "./tours.js";
 import * as Tour from "./tour.js";
 import * as Season from "./season.js";
 import * as S from "./share.js";
+import * as List from "./school-list.js";
+import { importedSenses } from "./anki/anki-text.js";
 
 const esc = D.esc;
 
@@ -139,7 +141,8 @@ function saveScroll(entry) {
 }
 
 // The help is not counted in the statistics.
-const UNCOUNTED = new Set(["howto"]);
+// The server counts only the screens it knows.
+const UNCOUNTED = new Set(["howto", "columns"]);
 
 // The tour of a screen, if it has one (tours.js). The tour of the forms tells a tap on a case,
 // which only the table of a noun has: on an adjective or a verb it would wait for a target that
@@ -2123,7 +2126,43 @@ function qrScreen(e) {
     </div>`;
 }
 
+// --- A private deck in columns (school-list.js) ---
+
+let listIndex = null;
+// The dictionary of the deck learned by headword, for the card a row opens.
+function listDictionary() {
+    if (listIndex?.words !== R.words) listIndex = {words:R.words, index:List.dictionaryIndex(R.words, Decks.current().target)};
+    return listIndex.index;
+}
+
+const columnFamily = e => R.sectionFamilies().find(f => f.id === e.arg);
+const columnRows = f => List.columnRows(f, text => importedSenses(text).map(s => s.text));
+const COLUMN_SIDES = [["", "Оба столбика"], ["word", "Скрыть слова"], ["meaning", "Скрыть переводы"]];
+
+// A hidden half is not in the page until it is shown, so a screen reader does not read it out.
+function columnsScreen(e) {
+    const f = columnFamily(e);
+    if (!f) return `<div class="screen-col">${header("")}</div>`;
+    const rows = columnRows(f), hide = e.hide ?? "";
+    if (e.order?.length !== rows.length) e.order = rows.map((_, i) => i);
+    e.shown ??= new Set();
+    const side = ([value, label]) => `<button class="chip ${hide === value ? "on" : ""}" role="radio" aria-checked="${hide === value}" ${act("colhide", value)}>${esc(t(label))}</button>`;
+    const cell = (text, hidden) => (hidden ? '<span class="col-hidden"></span>' : esc(text));
+    return `<div class="screen-col">${header(f.name)}
+        <div class="flow tabs" role="radiogroup" aria-label="${esc(t("Столбики"))}">${COLUMN_SIDES.map(side).join("")}</div>
+        <div class="flow"><button class="chip" ${act("colshuffle")}>${esc(t("Перемешать"))}</button></div>
+        <div class="scroll list columns" data-scroll="columns">${e.order.map(i => {
+            const r = rows[i], open = e.shown.has(r.key);
+            const word = primary(r.word), meaning = native(r.meanings.join("; "));
+            const hideWord = hide === "word" && !open, hideMeaning = hide === "meaning" && !open;
+            return `<button class="col-row" ${act("colreveal", r.key)} data-long="colcard"${hide ? ` aria-expanded="${open}"` : ""}
+                aria-label="${esc(hideWord ? meaning : hideMeaning ? word : word + " — " + meaning)}"><span class="col-word">${cell(word, hideWord)}</span><span class="col-meaning">${cell(meaning, hideMeaning)}</span></button>`;
+        }).join("")}</div>
+    </div>`;
+}
+
 const screens = {
+    columns: columnsScreen,
     pair: pairScreen,
     schools: schoolsScreen,
     shareapp: shareAppScreen,
@@ -2453,7 +2492,7 @@ async function openImport(auto = false) {
     importOpen = true;
     try {
         const {openLibraryScreen} = await import("./import-screen.js");
-        await openLibraryScreen(auto,async publication => {
+        const columns = await openLibraryScreen(auto,async publication => {
             await R.importChanged(publication);
             if (publication) {
                 show = null;
@@ -2461,6 +2500,7 @@ async function openImport(auto = false) {
                 home();
             }
         },{deck:Decks.current,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))});
+        if (columns) go("columns", columns);
     } catch { if (!auto || incoming) alert(t("Не удалось прочитать или сохранить колоду")); }
     finally {
         importOpen = false;
@@ -2519,6 +2559,24 @@ const actions = {
         render();
     },
     detail: arg => go("detail", arg),
+    colhide: side => {
+        const e = top();
+        e.hide = side;
+        e.shown = new Set();
+        render();
+    },
+    colshuffle: () => {
+        const e = top();
+        e.order = List.shuffled(e.order);
+        e.shown = new Set();
+        render();
+    },
+    colreveal: key => {
+        const e = top();
+        if (!e.hide) return;
+        if (!e.shown.delete(key)) e.shown.add(key);
+        render();
+    },
     // The popup of a case in the table of forms: a tap on a case opens it, on the open one closes it.
     case: (arg, el) => caseOpen(top().caseOpen === arg ? null : arg, el === document.activeElement, arg),
     caseref: arg => {
@@ -2941,6 +2999,10 @@ const longActions = {
     learned: () => answer(KNOWN, true),
     list: el => go("list", el.dataset.arg),
     favorites: () => go("list", "M:fav"),
+    colcard: el => {
+        const row = columnRows(columnFamily(top())).find(r => r.key === el.dataset.arg);
+        go("detail", List.cardKey(row, listDictionary(), Decks.current().target));
+    },
 };
 
 // What a hold does, from a finger, a mouse or the keyboard.
