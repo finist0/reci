@@ -85,11 +85,14 @@ const inside = (html, tag) => [...html.matchAll(new RegExp("<" + tag + "\\b[^>]*
 // a control character no deck editor types: a line that starts with it names
 // the part of speech of the senses below, and a sense line that has it inside
 // ends with a note, shown under the sense. A meaning without it is split into
-// senses at line breaks, semicolons and sense numbers.
+// senses at line breaks, semicolons and sense numbers. Numbers count only in a
+// list that starts with "1." or "1)" on a line of its own: "Pos. 2)" or a year
+// inside a rule or sentence is text.
 const senseMark = "\u0001";
 export function importedSenses(text) {
     if (!text.includes(senseMark)) {
-        const senses = text.split(/(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)/u).map(s => s.trim()).filter(Boolean);
+        const separator = /(?:^|\n)[ \t]*1[.)]\s/.test(text) ? /(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)/u : /[;\n]+/u;
+        const senses = text.split(separator).map(s => s.trim()).filter(Boolean);
         return (senses.length ? senses : [text]).map(s => ({text:s, label:"", note:""}));
     }
     const senses = [];

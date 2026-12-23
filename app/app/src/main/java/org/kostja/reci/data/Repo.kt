@@ -13,16 +13,19 @@ import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val senseSeparator = Regex("""(?:(?:^|[;\s]+)\d+[.)]\s+|[;\n]+)""")
+private val numberedSenses = Regex("""(?:^|\n)[ \t]*1[.)]\s""")
+private val senseNumber = Regex("""(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)""")
+private val senseBreak = Regex("""[;\n]+""")
 
 // A meaning keeps the structure of a dictionary entry in its lines, marked by a control character
 // no deck editor types: a line that starts with it names the part of speech of the senses below,
 // and a sense line that has it inside ends with a note, shown under the sense. A meaning without it
-// is split into senses at line breaks, semicolons and sense numbers.
+// is split into senses at line breaks, semicolons and sense numbers. Numbers count only in a list that
+// starts with "1." or "1)" on a line of its own: "Pos. 2)" or a year inside a rule or sentence is text.
 internal const val SENSE_MARK = "\u0001"
 
 internal fun importedSenses(text: String): List<Sense> {
-    if (SENSE_MARK !in text) return text.split(senseSeparator).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }.map { Sense(it) }
+    if (SENSE_MARK !in text) return text.split(if (numberedSenses.containsMatchIn(text)) senseNumber else senseBreak).map { it.trim() }.filter { it.isNotEmpty() }.ifEmpty { listOf(text) }.map { Sense(it) }
     var label = ""
     return text.split('\n').mapNotNull { line ->
         val at = line.indexOf(SENSE_MARK)

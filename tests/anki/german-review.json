@@ -124,10 +124,32 @@
       "exampleTranslation": 5
     }
   ],
-  "senses": [
-    "1. der Sport; das Spiel\n3. die Mannschaft",
-    "der Sport",
-    "das Spiel",
-    "die Mannschaft"
+  "senseCases": [
+    [
+      "1. der Sport; das Spiel\n3. die Mannschaft",
+      "der Sport",
+      "das Spiel",
+      "die Mannschaft"
+    ],
+    [
+      "und = main clause (verb in pos. 2)\ndass = subclause (verb at the end)",
+      "und = main clause (verb in pos. 2)",
+      "dass = subclause (verb at the end)"
+    ],
+    [
+      "Two uses: 1) a rule, 2) an exception",
+      "Two uses: 1) a rule, 2) an exception"
+    ],
+    [
+      "Das Haus stammt aus dem Jahr 1912. \nDer Garten ist groß.",
+      "Das Haus stammt aus dem Jahr 1912.",
+      "Der Garten ist groß."
+    ],
+    [
+      "1) to go\n2) to drive; to ride",
+      "to go",
+      "to drive",
+      "to ride"
+    ]
   ]
 }
