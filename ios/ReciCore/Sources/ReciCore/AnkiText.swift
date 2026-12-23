@@ -25,7 +25,8 @@ enum AnkiText {
                 if name.hasPrefix("#") {
                     let hex = name.lowercased().hasPrefix("#x")
                     let n = UInt32(name.dropFirst(hex ? 2 : 1), radix: hex ? 16 : 10) ?? 0
-                    replacement = n == 0 ? "\u{FFFD}" : UnicodeScalar(n).map(String.init) ?? "\u{FFFD}"
+                    // U+0001 to U+0003 are the reader's own marks.
+                    replacement = (1...3).contains(n) ? "" : n == 0 ? "\u{FFFD}" : UnicodeScalar(n).map(String.init) ?? "\u{FFFD}"
                 }
                 if let replacement { result.replaceCharacters(in: match.range, with: replacement) }
             }
@@ -44,7 +45,7 @@ enum AnkiText {
     private static let underline = try! NSRegularExpression(pattern: #"(?i)<u\b"#)
     private static let rule = try! NSRegularExpression(pattern: #"(?i)<hr\b"#)
     private static let definitionExamples = try! NSRegularExpression(pattern: #"(?i)<dl\b[\s\S]*?</dl>"#)
-    private static let usage = try! NSRegularExpression(pattern: #"^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026]*)$"#)
+    private static let usage = try! NSRegularExpression(pattern: #"^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026\u0002\u0003]*)$"#)
     private static let quotes = try! NSRegularExpression(pattern: #"^(\u0002?)["\u201c\u201e]\s*|\s*["\u201d](\u0003?)$"#)
     private static let star = try! NSRegularExpression(pattern: #"\*([^*\s](?:[^*]*[^*\s])?)\*"#)
 
@@ -58,6 +59,17 @@ enum AnkiText {
         return s
     }
     private static func starred(_ s: String) -> String { replace(star, s, with: String(AnkiHtml.markOpen) + "$1" + String(AnkiHtml.markClose)) }
+    // Each example of a dictionary entry stands alone: a mark it leaves open closes at its end.
+    private static func balanced(_ s: String) -> String {
+        var depth = 0, out = String.UnicodeScalarView()
+        for c in s.unicodeScalars {
+            if c == AnkiHtml.markClose && depth == 0 { continue }
+            if c == AnkiHtml.markOpen { depth += 1 } else if c == AnkiHtml.markClose { depth -= 1 }
+            out.append(c)
+        }
+        for _ in 0..<depth { out.append(AnkiHtml.markClose) }
+        return String(out)
+    }
     private static func escape(_ c: Unicode.Scalar, into out: inout String.UnicodeScalarView) {
         if c == "\\" || c == "[" || c == "]" { out.append("\\") }
         out.append(c)
@@ -109,6 +121,13 @@ enum AnkiText {
                 else { escape(c, into: &out) }
             }
             if depth > 0 { flush() }
+            // A deck that sets the whole example in bold marks no word in it.
+            let whole = Word.markedParts(String(out))
+            if whole.count == 1 && whole[0].marked {
+                out = String.UnicodeScalarView()
+                for c in whole[0].text.unicodeScalars { escape(c, into: &out) }
+                marked = false
+            }
             lines.append(marked || length == 0 ? String(out) : markWord(String(out), word, length))
         }
         return lines.joined(separator: "\n")
@@ -196,7 +215,7 @@ enum AnkiText {
         var examples = [(sentence: String, translation: String)]()
         for dd in inside(wiki, "dd") {
             let parts = try flat(dd, marks: true).components(separatedBy: "\u{2015}").map { $0.trimmingCharacters(in: fieldWhitespace) }
-            if parts.count > 1, !parts[0].isEmpty, !parts[1].isEmpty { examples.append((parts[0], unmark(parts[1]))) }
+            if parts.count > 1, !parts[0].isEmpty, !parts[1].isEmpty { examples.append((balanced(parts[0]), unmark(parts[1]))) }
         }
         if let last = rule.matches(in: source, range: NSRange(source.startIndex..., in: source)).last, let cut = Range(last.range, in: source) {
             let tail = String(source[cut.lowerBound...])
@@ -204,8 +223,8 @@ enum AnkiText {
                 for li in inside(tail, "li") {
                     let text = try starred(flat(li, marks: true)).replacingOccurrences(of: "*", with: ""), ns = text as NSString
                     guard let m = usage.firstMatch(in: text, range: NSRange(location: 0, length: ns.length)) else { continue }
-                    examples.append((replace(quotes, ns.substring(with: m.range(at: 1)), with: "$1$2"),
-                                     unmark(ns.substring(with: m.range(at: 2))).trimmingCharacters(in: fieldWhitespace) + ns.substring(with: m.range(at: 3))))
+                    examples.append((balanced(replace(quotes, ns.substring(with: m.range(at: 1)), with: "$1$2")),
+                                     unmark(ns.substring(with: m.range(at: 2))).trimmingCharacters(in: fieldWhitespace) + unmark(ns.substring(with: m.range(at: 3)))))
                 }
             }
         }

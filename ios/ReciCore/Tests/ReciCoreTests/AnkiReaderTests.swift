@@ -278,8 +278,9 @@ final class AnkiReaderTests: XCTestCase {
     }
 
     func testAWiktionaryDictionaryExportKeepsGlossesAsSensesAndUsageLinesAsExamples() throws {
-        // The second deck hides markup in comments and hidden elements; none of it may count.
-        for name in ["serbian-wiktionary", "dictionary-hidden"] {
+        // The second deck hides markup in comments and hidden elements; none of it may count. The
+        // third marks its examples badly: no mark may spill into the next example.
+        for name in ["serbian-wiktionary", "dictionary-hidden", "dictionary-marks"] {
             let cards = try AnkiText.map(read(name + ".tsv")).cards
             let fixture = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent(name + ".json"))) as? [String: Any])
             let want = try XCTUnwrap(fixture["cards"] as? [String: [String: Any]])
