@@ -30,6 +30,9 @@ jobs:
         run: .venv/bin/python -m unittest discover -s data/scripts -p 'test_*.py'
       - name: dict/ matches the dictionary and the releases
         run: .venv/bin/python data/scripts/build_patches.py --check
+      # A reworded example drops its note: the build stops until the note is written again.
+      - name: dict/notes/ matches the example notes and the decks
+        run: .venv/bin/python data/scripts/build_example_notes.py --check
       # The word index of each deck is made from the cards and the Russian forms: both must be
       # made again after a change of the cards.
       - name: The Russian forms match the decks
