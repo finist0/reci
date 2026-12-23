@@ -1,20 +1,75 @@
 package org.kostja.reci
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.ActivityManager
 import android.os.ParcelFileDescriptor
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.kostja.reci.lock.LockActivity
+import org.kostja.reci.lock.LockService
 
 // Runs a shell command of the device and returns its output. The output is read to its end:
 // the command has finished by then.
 fun shellOut(cmd: String): String =
     ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd))
         .use { it.readBytes().decodeToString() }
+
+// Fails as soon as what must not change does, and passes once it held for [ms].
+fun holds(why: String, ms: Long, check: () -> Boolean) {
+    val end = SystemClock.uptimeMillis() + ms
+    while (SystemClock.uptimeMillis() < end) {
+        assertTrue(why, check())
+        SystemClock.sleep(50)
+    }
+    assertTrue(why, check())
+}
+
+// Waits until [done], [ms] at most, and tells whether it came.
+fun comes(ms: Long, done: () -> Boolean): Boolean {
+    val end = SystemClock.uptimeMillis() + ms
+    while (!done()) {
+        if (SystemClock.uptimeMillis() >= end) return false
+        SystemClock.sleep(50)
+    }
+    return true
+}
+
+// Turns the screen off and on, as a user would, and returns the lock card once it is on screen,
+// or null. The service that shows it must be on.
+fun lockCardAfterScreenOff(): LockActivity? {
+    val inst = InstrumentationRegistry.getInstrumentation()
+    val ctx = inst.targetContext
+    fun card(vararg stages: Stage): LockActivity? {
+        var card: LockActivity? = null
+        inst.runOnMainSync {
+            card = stages.flatMap { ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(it) }.filterIsInstance<LockActivity>().firstOrNull()
+        }
+        return card
+    }
+    // The service listens for the screen once it has started.
+    @Suppress("DEPRECATION")
+    val started = comes(10_000) {
+        ctx.getSystemService(ActivityManager::class.java).getRunningServices(Int.MAX_VALUE).any { it.service.className == LockService::class.java.name && it.foreground }
+    }
+    assertTrue("the service of the lock card did not start", started)
+    inst.waitForIdleSync()
+    shellOut("input keyevent KEYCODE_SLEEP")
+    assertTrue("the screen did not go off", comes(10_000) { !ctx.getSystemService(PowerManager::class.java).isInteractive })
+    // The card starts as the screen goes off. A device may start it only with the screen on again.
+    comes(1_500) { card(Stage.CREATED, Stage.STARTED, Stage.RESUMED, Stage.PAUSED, Stage.STOPPED) != null }
+    shellOut("input keyevent KEYCODE_WAKEUP")
+    comes(10_000) { card(Stage.RESUMED) != null }
+    return card(Stage.RESUMED)
+}
 
 // The permission to draw over other apps is an app op of the device, not a setting of the app:
 // it outlives the test that changed it and the uninstall of the settings by freshPrefs. A class

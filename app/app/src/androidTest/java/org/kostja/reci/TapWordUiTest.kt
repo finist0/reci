@@ -310,8 +310,7 @@ class TapWordUiTest {
         assertTrue("no star on a card only looked at", compose.onAllNodesWithContentDescription("Избранное").fetchSemanticsNodes().isEmpty())
         assertEquals("sr-ru", Prefs.deck)
         // The card holds the deck once the tap has let it go.
-        Thread.sleep(1_500)
-        assertTrue("the deck went from under its card", OtherDecks.held("ru-sr") != null)
+        holds("the deck went from under its card", 1_500) { OtherDecks.held("ru-sr") != null }
         activity!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         awaitCard("велики")
         compose.waitUntil(10_000) { !ruSrHeld() }

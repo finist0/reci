@@ -31,7 +31,6 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.WordJson
 import org.kostja.reci.data.t
-import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.WinterTheme
@@ -347,19 +346,7 @@ class StoreScreenshots {
             Overlay.allow(true)
             Prefs.lockEnabled = true
             LockService.sync(ctx)
-            Thread.sleep(1000)
-            shell("input keyevent KEYCODE_SLEEP")
-            Thread.sleep(1500)
-            shell("input keyevent KEYCODE_WAKEUP")
-            var card: LockActivity? = null
-            for (i in 0 until 50) {
-                inst.runOnMainSync {
-                    card = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED)
-                        .filterIsInstance<LockActivity>().firstOrNull()
-                }
-                if (card != null) break
-                Thread.sleep(200)
-            }
+            val card = lockCardAfterScreenOff()
             shot("2-lock-phrase")
             inst.runOnMainSync { card?.finish() }
         } finally {

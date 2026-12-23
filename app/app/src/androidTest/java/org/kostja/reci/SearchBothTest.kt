@@ -286,9 +286,10 @@ class SearchBothTest {
             openSearch()
             // Only the deck searched along has the Russian word.
             field.performTextInput("помощь")
-            Thread.sleep(2000)
-            compose.waitForIdle()
-            assertEquals("", live())
+            holds("told before the cards came", 2_000) {
+                compose.waitForIdle()
+                live().isEmpty()
+            }
         } finally {
             gate.countDown()
         }
