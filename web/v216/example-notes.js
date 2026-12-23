@@ -3,13 +3,17 @@
 // to the dictionary patches, in small files by card key (shards) with an index of every note.
 // The index, fetched once a day, tells which examples have a note before anything else is
 // fetched; a shard is fetched when a note in it is asked for. The service worker keeps both for
-// later visits, so a shard is taken only when it has the hash the index names, and asked from
-// the network past that cache when the copy kept does not. A note belongs to its sentence,
-// whatever its place on the card. The same as data/ExampleNotes.kt and ReciCore
+// later visits, so a shard is taken only when it has the hash the index names; when the copy kept
+// does not, one of the two is old, and both are asked past that cache. A note belongs to its
+// sentence, whatever its place on the card. The same as data/ExampleNotes.kt and ReciCore
 // ExampleNotes.swift; tests/example-notes.json keeps the three and the build in step.
+
+import { timeout } from "./net.js";
 
 const DROPPED = /[\u0300\u0301\u0302\u0304\u030f\u0311[\]{}]/g;
 const RETRY = 60 * 60 * 1000;
+// How long an answer is waited for: a tap on an example gives up after it, whatever it asks for.
+const WAIT = 10_000;
 
 // The sentence without the brackets and braces of the card and without stress marks.
 export const normalize = sentence => sentence.normalize("NFD").replace(DROPPED, "").normalize("NFC");
@@ -72,51 +76,62 @@ const localDay = t => new Date(t).toDateString();
 export function createNotes({ get = (url, init) => fetch(url, init), base = "../dict/notes/", now = Date.now } = {}) {
     const decks = new Map();
     const slot = deck => {
-        if (!decks.has(deck.id)) decks.set(deck.id, { index: null, body: null, checkedDay: "", triedAt: -Infinity, checking: false });
+        if (!decks.has(deck.id)) decks.set(deck.id, { index: null, body: null, checkedDay: "", triedAt: -Infinity, checking: null });
         return decks.get(deck.id);
     };
-    const text = async (url, init) => {
+    const text = async (deck, name, init) => {
         try {
-            const res = await get(url, init);
+            const res = await get(base + deck.id + "/" + name + ".json", init);
             return res.ok ? await res.text() : null;
         } catch {
             return null;
         }
     };
 
+    // Reads the site's index; true when it is not the one read before.
+    async function readIndex(deck, init) {
+        const s = slot(deck), t = now();
+        const body = await text(deck, "index", init);
+        const index = body === null ? null : parseIndex(body);
+        if (!index) return false;
+        s.checkedDay = localDay(t);
+        if (s.body === body) return false;
+        Object.assign(s, { index, body });
+        return true;
+    }
+
+    const has = (deck, key, sentence) => slot(deck).index?.ids.has(noteId(key, sentence)) ?? false;
+
+    // Whether the shard is the one the index names.
+    const named = async (deck, name, body) => body !== null && await sha256(body) === slot(deck).index.shards.get(name);
+
     return {
         // Whether the example has a note, by the index read: false until check() has read it.
-        has: (deck, key, sentence) => slot(deck).index?.ids.has(noteId(key, sentence)) ?? false,
+        has,
 
         // Fetches the site's index once a local day; a failed fetch is tried again an hour later
-        // at the earliest. True when has() may answer otherwise than before.
-        async check(deck) {
+        // at the earliest. True when has() may answer otherwise than before; a call made while
+        // the index is fetched gets the answer of that fetch.
+        check(deck) {
             const s = slot(deck), t = now();
-            if (s.checking || s.checkedDay === localDay(t) || t - s.triedAt < RETRY) return false;
-            s.checking = true;
+            if (s.checking) return s.checking;
+            if (s.checkedDay === localDay(t) || t - s.triedAt < RETRY) return Promise.resolve(false);
             s.triedAt = t;
-            try {
-                const body = await text(base + deck.id + "/index.json");
-                const index = body === null ? null : parseIndex(body);
-                if (!index) return false;
-                s.checkedDay = localDay(t);
-                if (s.body === body) return false;
-                Object.assign(s, { index, body });
-                return true;
-            } finally {
-                s.checking = false;
-            }
+            s.checking = readIndex(deck, { signal: timeout(WAIT) }).finally(() => (s.checking = null));
+            return s.checking;
         },
 
-        // The note on an example, or null when it has none or its shard did not come whole.
+        // The note on an example. null when it did not come; and when the example has none, or
+        // none any more by an index read anew here: has() tells which.
         async note(deck, key, sentence) {
-            const index = slot(deck).index, shard = shardOf(key);
-            const sha = index?.ids.has(noteId(key, sentence)) ? index.shards.get(shard) : undefined;
-            if (!sha) return null;
-            const url = base + deck.id + "/" + shard + ".json";
-            let body = await text(url);
-            if (body === null || await sha256(body) !== sha) body = await text(url, { cache: "no-store" });
-            if (body === null || await sha256(body) !== sha) return null;
+            if (!has(deck, key, sentence)) return null;
+            const name = shardOf(key), signal = timeout(WAIT);
+            let body = await text(deck, name, { signal });
+            if (!await named(deck, name, body)) {
+                const past = { signal, cache: "no-store" };
+                [body] = await Promise.all([text(deck, name, past), readIndex(deck, past)]);
+                if (!has(deck, key, sentence) || !await named(deck, name, body)) return null;
+            }
             const notes = parseShard(body, deck.target);
             return notes && findNote(notes, key, sentence);
         },
