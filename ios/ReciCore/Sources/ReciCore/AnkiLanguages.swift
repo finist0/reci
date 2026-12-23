@@ -278,6 +278,15 @@ struct AnkiLanguages {
            Self.tokens(title.components(separatedBy:"::")[0]).contains(where: { word in
                Self.aliases["sr"]?.split(separator:" ").contains(Substring(word)) == true
            }) { return Guess(tag:"sr",confidence:"possible") }
+        // A deck title that names one language outweighs a close language we do not
+        // support: a list of German infinitives reads almost as well as Dutch.
+        let titleWords = Self.tokens(title.components(separatedBy:"::")[0])
+        let titled = ranks.filter { r in Self.aliases[r.tag]?.split(separator:" ").contains(where: { titleWords.contains(String($0)) }) == true }
+        if titled.count == 1, titled[0].score >= 15, best.score - titled[0].score < 18,
+           ranks.contains(where: { $0.tag.hasPrefix("und-") && best.score - $0.score < 18 }),
+           ranks.filter({ best.score - $0.score < 18 }).allSatisfy({ $0.tag == titled[0].tag || $0.tag.hasPrefix("und-") }) {
+            return Guess(tag: titled[0].tag, confidence: "possible")
+        }
         let minimum = regional ? 12 : (best.hinted ? 2 : 4)
         if ranks.contains(where: { $0.tag.hasPrefix("und-") && best.score - $0.score < 18 }) || best.score < 15 || margin < minimum ||
             (unique.count < 5 && regional) { return Guess() }
