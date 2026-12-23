@@ -218,6 +218,18 @@ final class PatchedReferenceUITests: XCTestCase {
         XCTAssertTrue(example("Ја читам књигу").hasPrefix("Я читаю книгу"))
     }
 
+    // The row of a topic found by the search has its group in the letters of its title.
+    func testATopicFoundByTheSearchShowsItsGroupInLatin() {
+        settings { app.pick(app.buttons["Latinica"].firstMatch) }
+        let field = app.textFields["searchField"]
+        app.buttons["search"].tap(.shows(field))
+        field.takeFocus()
+        field.typeText("glagolski vid")
+        let topic = app.buttons.matching(label(beginning: "Glagolski vid: ")).firstMatch
+        XCTAssertTrue(app.inList(topic))
+        XCTAssertTrue(topic.label.hasSuffix("Glagoli"), topic.label)
+    }
+
     // A Russian verb links the aspect topic of the patched reference from its grammar line.
     func testAVerbLinksTheTopicOnAspectOfThePatchedReference() {
         openReference()

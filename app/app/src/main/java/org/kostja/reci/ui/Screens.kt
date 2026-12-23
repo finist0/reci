@@ -1009,7 +1009,7 @@ private fun HitRow(
                     markedGrammar(AnnotatedString(Grammar.shownTitle(tp)), tp.title, false, typed, highlight, head = true)
                 }
                 Text(title, fontSize = 17.sp, color = p.word, fontWeight = FontWeight.SemiBold)
-                Text(tp.group, fontSize = 14.sp, color = p.secondary)
+                Text(Grammar.shownTitle(tp.group), fontSize = 14.sp, color = p.secondary)
             }
             w!!.pos == "compare" || w.pos == "note" -> {
                 val meaning = w.meanings.firstOrNull().orEmpty()

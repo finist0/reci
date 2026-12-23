@@ -164,6 +164,22 @@ class GrammarUiTest {
     }
 
     @Test
+    fun aTopicFoundByTheSearchShowsItsTitleAndGroupInLatinLetters() {
+        Prefs.latinFirst = true
+        publishRussianReference()
+        switchTo("ru-sr")
+        compose.waitUntil(30_000) { Grammar.topic("aspect") != null }
+        launch()
+        compose.awaitCard()
+        compose.onNodeWithContentDescription("Поиск").performClick()
+        compose.awaitSearch()
+        compose.onNode(hasSetTextAction()).performTextInput("vid glagola")
+        val row = hasText("Vid glagola чита́ть") and hasText("Glagoli")
+        compose.waitUntil(10_000) { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(row).assertIsDisplayed()
+    }
+
+    @Test
     fun aVerbOfADeckWithAReferenceLinksItsAspect() {
         publishRussianReference()
         switchTo("ru-sr")

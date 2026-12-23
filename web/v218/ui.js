@@ -1405,7 +1405,7 @@ function ownHitRow(key, other = "", tag = "") {
     if (key.startsWith("topic:")) {
         const tp = R.topic(key.slice(6));
         return tp ? `<button class="row" ${act("ref", tp.id)}><span class="row-top"><span class="row-word" data-head>${topicHeading(tp.title)}</span></span>
-            <span class="row-sub">${esc(tp.group)}</span></button>` : "";
+            <span class="row-sub">${esc(topicTitle(tp.group))}</span></button>` : "";
     }
     const w = R.word(key);
     if (!w) return "";

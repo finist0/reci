@@ -660,7 +660,7 @@ struct SearchScreen: View {
             Button { router.go(.topic(tp.id, found: typed)) } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.ui(17, .semibold)).foregroundStyle(p.word)
-                    Text(tp.group).font(.ui(14)).foregroundStyle(p.secondary)
+                    Text(model.prefs.refTitle(tp.group)).font(.ui(14)).foregroundStyle(p.secondary)
                 }
                 .multilineTextAlignment(.leading)
             }

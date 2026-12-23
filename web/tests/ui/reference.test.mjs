@@ -104,6 +104,15 @@ test("a reference for Serbs reads Serbian in Latin letters and Russian as writte
     assert.deepEqual(page.errors, []);
 });
 
+test("a topic found by the search shows its title and group in Latin letters", async t => {
+    const page = await app(t, { deck: "ru-sr", uiLang: "ru", latinFirst: true });
+    await page.tap('[data-act="search"]');
+    await page.type("padezi");
+    await page.waitFor("document.querySelector('.row[data-act=ref]')");
+    assert.deepEqual(await texts(page, ".row[data-act=ref] .row-word"), ["Padeži"]);
+    assert.deepEqual(await texts(page, ".row[data-act=ref] .row-sub"), ["Imenice"]);
+});
+
 test("in Cyrillic with no stress marks a reference for Serbs shows none in Russian either", async t => {
     const page = await app(t, { deck: "ru-sr", uiLang: "sr", latinFirst: false, accentMode: 2 });
     await reference(page);
