@@ -25,8 +25,9 @@ object SearchCore {
     )
 
     // The search index of a deck. The text is folded on the first search that asks for it, once
-    // even when two searches ask at the same time.
-    class Index(val deck: Deck, val docs: List<Doc>) {
+    // even when two searches ask at the same time. forms: the places in docs of the imported
+    // Serbian cards by the forms of their headwords, by the strict key and by the loose one.
+    class Index(val deck: Deck, val docs: List<Doc>, internal val forms: Map<String, List<Int>> = emptyMap(), internal val looseForms: Map<String, List<Int>> = emptyMap()) {
         internal val texts: List<List<Field>> by lazy { docs.map { fields(it.raw(), it.literal) } }
     }
 
@@ -48,6 +49,9 @@ object SearchCore {
         a['њ'.code - 0x400] = "nj"
         a['џ'.code - 0x400] = "dž"
     }
+
+    // Serbian by its primary subtag: an imported deck may name its script or region (sr-Latn).
+    fun serbian(lang: String) = lang == "sr" || lang.startsWith("sr-")
 
     private fun nfc(s: String) = Normalizer.normalize(s, Normalizer.Form.NFC)
     private fun nfd(s: String) = Normalizer.normalize(s, Normalizer.Form.NFD)
@@ -100,8 +104,8 @@ object SearchCore {
         s = s.lowercase().replace('ё', 'е')
         // A Serbian letter with a mark goes into Latin letters apart from it (NFD), so the text of
         // such letters is put into Latin after the pass.
-        val later = lang == "sr" && !s.all(::stable)
-        val sr = lang == "sr" && !later
+        val later = serbian(lang) && !s.all(::stable)
+        val sr = serbian(lang) && !later
         val sb = StringBuilder(s.length + 4)
         var gap = false
         var i = 0
@@ -277,18 +281,30 @@ object SearchCore {
 
     private fun fields(raw: List<Pair<String, String>>, literal: Boolean = false) = raw.mapNotNull { (lang, text) ->
         val strict = if (literal) literalKey(text) else fold(text, lang)
-        if (strict.isEmpty()) null else Field(lang, strict, if (!literal && lang == "sr") loose(strict) else strict)
+        if (strict.isEmpty()) null else Field(lang, strict, if (!literal && serbian(lang)) loose(strict) else strict)
     }
 
     // The search index of a deck: its cards and the sections of its reference with their
-    // headwords and the items of their translations folded.
-    fun index(deck: Deck, words: List<Word>, topics: List<GrammarTopic> = emptyList()): Index {
+    // headwords and the items of their translations folded. The cards of an imported deck that
+    // teaches Serbian are folded as ours are, and found by the forms of their headword too when
+    // our deck has it: forms(head) gives them folded, for the headword folded. Those of other
+    // languages are matched as written.
+    fun index(deck: Deck, words: List<Word>, topics: List<GrammarTopic> = emptyList(), forms: (String) -> List<String> = { emptyList() }): Index {
         val docs = ArrayList<Doc>(words.size + topics.size)
+        val strictForms = HashMap<String, MutableList<Int>>()
+        val looseForms = HashMap<String, MutableList<Int>>()
+        val literal = !serbian(deck.target)
         for (w in words) {
             if (w.imported) {
                 val translation = requireNotNull(w.importedTranslation)
                 val translations = w.meanings.map { translation to it }
-                docs += Doc(w.key, "words", 0, w.rank, fields(listOf(deck.target to w.cyr), true), fields(translations, true), true) {
+                if (!literal) {
+                    for (f in forms(fold(w.cyr, deck.target))) {
+                        strictForms.getOrPut(f) { ArrayList(1) } += docs.size
+                        looseForms.getOrPut(loose(f)) { ArrayList(1) } += docs.size
+                    }
+                }
+                docs += Doc(w.key, "words", 0, w.rank, fields(listOf(deck.target to w.cyr), literal), fields(translations, literal), literal) {
                     translations + w.examples.flatMap { listOf(deck.target to plainExample(it.text), translation to it.tr) } + (translation to w.note)
                 }
             } else docs += Doc(w.key, typeOf(w), 0, w.rank, fields(cardTitles(w, deck)), fields(cardTranslations(w, deck))) { cardTexts(w, deck) }
@@ -298,7 +314,7 @@ object SearchCore {
             split(tp.title, deck.native, deck.target, titles)
             docs += Doc("topic:${tp.id}", "articles", 1, i, fields(titles), emptyList()) { topicTexts(tp, deck) }
         }
-        return Index(deck, docs)
+        return Index(deck, docs, strictForms, looseForms)
     }
 
     // The direction of the search a user left: the language of the query, "" for either. A
@@ -349,7 +365,7 @@ object SearchCore {
         for (l in langs) {
             val key = fold(query, l)
             if (key.isNotEmpty()) {
-                val q = if (plain && l == "sr") loose(key) else key
+                val q = if (plain && serbian(l)) loose(key) else key
                 qs[l] = q to " $q"
             }
         }
@@ -358,6 +374,10 @@ object SearchCore {
         val hits = ArrayList<Hit>()
         indexes.forEachIndexed { di, ix ->
             val all = if (settings.inText && !settings.skipText) ix.texts else null
+            // An imported card a whole form of its headword finds, by two letters at least as a
+            // translation: one letter is a form of many words.
+            val own = ix.deck.target
+            val formed = qs[own]?.takeIf { typed >= TEXT_MIN }?.let { (if (plain) ix.looseForms else ix.forms)[it.first] }.orEmpty().toHashSet()
             ix.docs.forEachIndexed { i, doc ->
                 if (i % 256 == 255) check()
                 if (doc.type in settings.off) return@forEachIndexed
@@ -373,6 +393,7 @@ object SearchCore {
                     val q = queries[f.lang] ?: continue
                     take(f.lang, titleTier(if (plain) f.loose else f.strict, q.first, q.second), 0)
                 }
+                if (i in formed) take(own, 0, 1)
                 if (settings.inText && typed >= TEXT_MIN) {
                     for (f in doc.trans) {
                         val q = queries[f.lang] ?: continue
@@ -441,7 +462,7 @@ object SearchCore {
                 to += e
             }
         }
-        if (!plain || lang != "sr") return Spans(out.toString(), from.toIntArray(), to.toIntArray())
+        if (!plain || !serbian(lang)) return Spans(out.toString(), from.toIntArray(), to.toIntArray())
         // The loose key: the letters a keyboard without Serbian lacks, and dj as d.
         val lo = StringBuilder()
         val lf = ArrayList<Int>()
@@ -515,7 +536,7 @@ object SearchCore {
             if (lang.isEmpty() || (dir.isNotEmpty() && lang != dir)) continue
             val key = fold(query, lang)
             if (key.isEmpty()) continue
-            val q = if (plain && lang == "sr") loose(key) else key
+            val q = if (plain && serbian(lang)) loose(key) else key
             val f = foldedSpans(shown, lang, plain) { quoted[it] != (k == 1) }
             var p = f.out.indexOf(q)
             while (p >= 0) {

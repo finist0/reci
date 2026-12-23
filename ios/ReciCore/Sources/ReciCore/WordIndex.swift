@@ -323,6 +323,27 @@ public enum WordIndex {
             return at.sorted().map { keys[$0] }
         }
 
+        // The forms of the cards whose headword is the folded k, homonyms together, folded. The
+        // forms of a card follow its headword in the table.
+        public func forms(_ k: String) -> [String] {
+            let k16 = Array(k.utf16)
+            var out: [String] = [], seen = Set<String>()
+            for c in cards(k) where heads[c] == k16 {
+                var (lo, hi) = (0, card.count)
+                while lo < hi {
+                    let mid = (lo + hi) / 2
+                    if card[mid] < Int32(c) { lo = mid + 1 } else { hi = mid }
+                }
+                var e = lo + 1
+                while e < card.count && card[e] == Int32(c) {
+                    let f = String(decoding: Array(heads[c].prefix(Int(fromHead[e]))) + text[Int(start[e])..<Int(end[e])], as: UTF16.self)
+                    if seen.insert(f).inserted { out.append(f) }
+                    e += 1
+                }
+            }
+            return out
+        }
+
         // The cards each of the words opens, as resolve gives them for an Index.
         public func resolve(_ words: some Collection<String>, self own: String = "") -> [String: [String]] {
             var out: [String: [String]] = [:]
