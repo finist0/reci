@@ -124,6 +124,7 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
     await send("Page.addScriptToEvaluateOnNewDocument", { source: `
         window.reciServer = location.origin + "/srv";
         window.reciToday = ${JSON.stringify(today)};
+        addEventListener("click", () => (window.reciClicked = true), true);
         try {
             if (!localStorage.getItem("reci.telemetry")) localStorage.setItem("reci.telemetry", ${JSON.stringify(JSON.stringify(telemetry))});
             if (!sessionStorage.getItem("reci.preset")) {
@@ -195,11 +196,14 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
         // from a hold by the times of the events too, and a busy page acks the start of a touch
         // late: the times are given, or a tap would last as long as the page was busy.
         async tap(sel, text = "", hold = 0) {
+            await page.eval("window.reciClicked = false");
             const { x, y } = await page.point(sel, text);
             const start = Date.now() / 1000;
             await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }], timestamp: start });
             await sleep(hold || 40);
             await send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + (hold || 40) / 1000 });
+            // A busy page gets the click long after the touch. A disabled button never gets one.
+            if (!hold) await page.waitFor("window.reciClicked !== false", 2000).catch(() => {});
             await sleep(200);
         },
         longPress: (sel, text = "") => page.tap(sel, text, 800),
