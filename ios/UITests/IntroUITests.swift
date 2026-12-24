@@ -109,9 +109,9 @@ final class IntroUITests: XCTestCase {
     func testADeckOfALanguageTheAppDoesNotHaveIsStudiedAtOnce() {
         launchForAnImport()
         app.shown(app.buttons["pairImport"]).tap(.shows(app.buttons["importFile"]))
-        app.buttons["importFile"].tap(.shows(app.buttons["previewImport"]))
-        app.shown(app.buttons["previewImport"]).tap(.shows(app.buttons["studyImport"]))
-        XCTAssertFalse(app.buttons["saveImport"].exists)
+        // On an iPhone SE the button that goes on is below the edge of the form, and not made yet.
+        app.buttons["importFile"].tap(.shows(app.buttons["Поменять поля местами"]))
+        app.shown(app.buttons["previewImport"]).tap(.shows(app.staticTexts["Аудио и изображения не импортируются."]))
         for (id, tag) in [("learnedLanguage", "fi"), ("translationLanguage", "ru")] {
             let field = app.searchFields.firstMatch
             app.shown(app.buttons[id]).tap(.shows(field))
@@ -120,7 +120,9 @@ final class IntroUITests: XCTestCase {
             app.buttons["languageCode"].tap(.hides(field))
         }
         let word = app.staticTexts["headword"]
-        app.shown(app.buttons["studyImport"]).tap(.hides(app.buttons["studyImport"]))
+        let study = app.shown(app.buttons["studyImport"])
+        XCTAssertFalse(app.buttons["saveImport"].exists)
+        study.tap(.hides(study))
         XCTAssertTrue(eventually(uiLoad) { word.exists && ["kala", "talo"].contains(word.label) })
         app.terminate()
         launch(["-uitest", "-uitest-intro"])

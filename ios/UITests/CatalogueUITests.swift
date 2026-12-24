@@ -38,6 +38,10 @@ final class CatalogueUITests: XCTestCase {
     private func text(_ part: String) -> XCUIElement {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
     }
+    // The first screens of an import, by what stands high on them: on an iPhone SE the button that
+    // goes on is below the edge, and a form does not make it until it is scrolled to.
+    private var fields: XCUIElement { app.buttons["Поменять поля местами"] }
+    private var review: XCUIElement { app.staticTexts["Аудио и изображения не импортируются."] }
     private func openCatalogue() { tap("openCatalogue", .shows(app.staticTexts["deck:sr-ru-words"])) }
     private func type(_ field: XCUIElement, _ text: String) {
         app.shown(field).takeFocus()
@@ -59,7 +63,7 @@ final class CatalogueUITests: XCTestCase {
         try launch()
         openCatalogue()
         tap("deckGet:sr-ru-words", .shows(app.staticTexts["pain — bread"]))
-        tap("previewImport", .shows(app.buttons["saveImport"]))
+        tap("previewImport", .shows(review))
         XCTAssertEqual(app.shown(app.textFields["deckName"]).value as? String, "Deck of Ana")
         let family = app.buttons["importFamily"].firstMatch
         tap("saveImport", .shows(family))
@@ -73,8 +77,8 @@ final class CatalogueUITests: XCTestCase {
     func testADeckOfAPageIsAddedFromTheFileChosenByHand() throws {
         try launch()
         openCatalogue()
-        tap("deckFile:sr-ru-hand", .shows(app.buttons["previewImport"]))
-        tap("previewImport", .shows(app.buttons["saveImport"]))
+        tap("deckFile:sr-ru-hand", .shows(fields))
+        tap("previewImport", .shows(review))
         XCTAssertEqual(app.shown(app.textFields["deckName"]).value as? String, "Deck of Boris")
         let family = app.buttons["importFamily"].firstMatch
         tap("saveImport", .shows(family))
@@ -93,12 +97,12 @@ final class CatalogueUITests: XCTestCase {
         try launch()
         openCatalogue()
         for (id, sample, title) in [("deckGet:sr-ru-words", "pain — bread", "Deck of Ana"), ("deckFile:sr-ru-hand", "", "Deck of Boris")] {
-            tap(id, .shows(app.buttons["previewImport"]))
+            tap(id, .shows(fields))
             relaunch()
             tap("myDecks", .shows(app.buttons["resumeImport"]))
-            tap("resumeImport", .shows(app.buttons["previewImport"]))
+            tap("resumeImport", .shows(fields))
             if !sample.isEmpty { XCTAssertTrue(app.shown(app.staticTexts[sample]).exists) }
-            tap("previewImport", .shows(app.buttons["saveImport"]))
+            tap("previewImport", .shows(review))
             XCTAssertEqual(app.shown(app.textFields["deckName"]).value as? String, title)
             tap("saveImport", .shows(app.buttons["importFamily"].firstMatch))
             XCTAssertFalse(app.buttons["offerThis"].exists, "it is in the catalogue")
@@ -116,7 +120,7 @@ final class CatalogueUITests: XCTestCase {
         tap("downloadImport", .shows(app.staticTexts["deadDeck"]))
         XCTAssertTrue(text("изменился после нашей проверки").exists)
         XCTAssertTrue(app.descendants(matching: .any)["changedPage"].firstMatch.exists)
-        XCTAssertFalse(app.buttons["previewImport"].exists)
+        XCTAssertFalse(fields.exists)
     }
 
     func testADeadLinkIsToldOfByItselfAndAMessageHasTheAnswerChosen() throws {
@@ -142,7 +146,7 @@ final class CatalogueUITests: XCTestCase {
         tap("deckGet:sr-ru-words", .shows(app.staticTexts["deadDeck"]))
         XCTAssertTrue(text("изменился после нашей проверки").exists)
         XCTAssertTrue(app.descendants(matching: .any)["changedPage"].firstMatch.exists)
-        XCTAssertFalse(app.buttons["previewImport"].exists)
+        XCTAssertFalse(fields.exists)
     }
 
     func testWithoutAnAnswerNothingIsTold() throws {
@@ -181,8 +185,8 @@ final class CatalogueUITests: XCTestCase {
 
     func testADeckOfOnesOwnIsOfferedAfterItsImportByTheButtonAlone() throws {
         try launch()
-        tap("importFile", .shows(app.buttons["previewImport"]))
-        tap("previewImport", .shows(app.buttons["saveImport"]))
+        tap("importFile", .shows(fields))
+        tap("previewImport", .shows(review))
         for id in ["learnedLanguage", "translationLanguage"] {
             let field = app.searchFields.firstMatch
             tap(id, .shows(field))

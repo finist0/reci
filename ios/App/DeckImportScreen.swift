@@ -116,6 +116,9 @@ struct DeckImportScreen: View {
                 }
             }
             .scrollContentBackground(.hidden)
+            // On a small screen the button that goes on is below the edge, which may fall right
+            // between two rows: the indicator tells that there is more.
+            .scrollIndicatorsFlash(trigger:step)
             .background(model.palette.bg)
             .tint(model.palette.accent)
             .overlay(alignment:.bottom) { ImportToast(model:model) }
@@ -177,6 +180,12 @@ struct DeckImportScreen: View {
         } message: { Text(impact) }
     }
 
+    // What the form asks now; none while it works.
+    private enum Step { case none, message, fields, review }
+    private var step: Step {
+        if studying || session.busy { return .none }
+        return session.review != nil ? .review : session.document != nil ? .fields : session.form != nil ? .message : .none
+    }
     private static let types: [UTType] = ["apkg","colpkg","csv","tsv","txt"].compactMap { UTType(filenameExtension:$0) } + [.plainText]
     // The first start still asks for the languages: no deck is learned yet, so nothing here goes by
     // its languages, and an import is studied at once.
