@@ -242,9 +242,10 @@ private fun ListDraftView(s: ImportSession, d: ListDraft) {
 @Composable
 private fun DraftRow(d: ListDraft, row: SchoolList.Row) = Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
     // The text as typed: the row keeps it parted into senses, so a field showing the row would
-    // drop a separator or a space the moment it is typed.
-    var typed by rememberSaveable { mutableStateOf(row.meanings.joinToString("; ")) }
-    OutlinedTextField(typed,{ typed = it; d.retype(row.word,it) },
+    // drop a separator or a space the moment it is typed. Senses it did not give are shown instead.
+    var typed by rememberSaveable { mutableStateOf("") }
+    val text = if (SchoolList.retyped(row,typed).meanings == row.meanings) typed else row.meanings.joinToString("; ")
+    OutlinedTextField(text,{ typed = it; d.retype(row.word,it) },
         modifier=Modifier.fillMaxWidth().testTag("translation-" + row.word),label={ Text(row.word) },
         supportingText=if (row.meanings.isEmpty()) ({ Text(t("Нужен перевод")) }) else null)
     Row(verticalAlignment=Alignment.CenterVertically) {
