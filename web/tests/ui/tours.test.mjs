@@ -43,7 +43,7 @@ const SHOWN = "document.querySelector('.tour-layer:not([hidden])')?.dataset.show
 // The next screen of a step, once its tips are placed and it is read out, the last thing it does.
 async function step(page, before = null) {
     await page.waitFor(`(s => !!s && s !== ${JSON.stringify(before)})(${SHOWN})`);
-    await page.waitFor("document.querySelector('[data-tour-live]').textContent");
+    await page.waitFor(`document.querySelector('.tour-layer').dataset.said === ${SHOWN}`);
     return inspect(page);
 }
 
@@ -534,6 +534,9 @@ test("a screen reader hears each step from the main tip, which takes the focus",
     await page.waitFor("document.querySelector('[data-tour-live]').textContent !== ''");
     s = await inspect(page);
     assert.equal(s.live, [...s.text, ...s.tips.map(p => p.text)].join("\n"));
+    // Said once: it does not stay after the buttons to be read again.
+    await page.waitFor("document.querySelector('[data-tour-live]').textContent === ''");
+    assert.equal(await page.eval(SHOWN), s.key);
     await page.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 });
     s = await step(page, s.key);
     assert.ok(s.focus);

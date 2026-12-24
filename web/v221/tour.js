@@ -439,6 +439,10 @@ function next(parts, steps, more = false, shown = []) {
 let layer = null;
 let lastSpoken = "";
 let lastFocus = "";
+let liveTimer = 0;
+// How long a step stays in the live region, which stands after the buttons: a screen reader that
+// goes on through the tour would read the whole step a second time there.
+const SAID_MS = 7000;
 // The placements of the last layout, kept while nothing they depend on changes.
 let cache = { sig: "", placements: [] };
 
@@ -476,6 +480,7 @@ function hide() {
     if (!layer) return;
     layer.hidden = true;
     delete layer.dataset.shown;
+    delete layer.dataset.said;
     lastSpoken = "";
     lastFocus = "";
     cache = { sig: "", placements: [] };
@@ -618,13 +623,19 @@ function show(steps, at, step, ids, inView, more, onCard) {
     if (spoken !== lastSpoken || focusKey !== lastFocus) {
         lastSpoken = spoken;
         live.textContent = "";
-        setTimeout(() => run && (live.textContent = spoken), 50);
+        clearTimeout(liveTimer);
+        liveTimer = setTimeout(() => {
+            if (!run) return;
+            live.textContent = spoken;
+            layer.dataset.said = focusKey;
+            liveTimer = setTimeout(() => (live.textContent = ""), SAID_MS);
+        }, 50);
     }
     if (focusKey !== lastFocus) {
         lastFocus = focusKey;
         main.focus({ preventScroll: true });
     }
-    // For the tests: the step and the screen of it on show.
+    // For the tests: the step and the screen of it on show; said: once it is in the live region.
     layer.dataset.shown = focusKey;
 }
 
