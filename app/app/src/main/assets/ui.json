@@ -2600,9 +2600,9 @@
   "en": "**Tap any word** for its card, if it has one. **Hold** the text to copy it without stress marks",
   "sr": "**Додирни било коју реч** — њена картица, ако постоји. **Задржи** — може да се копира без акцената"
  },
- "Слово на вашем языке открывает свою карточку во второй колоде только касанием: в действиях текста его нет.": {
-  "en": "A word in your language opens its card in the second deck only by a tap: the actions of the text do not have it.",
-  "sr": "Реч на вашем језику отвара своју картицу у другом шпилу само додиром: у радњама текста је нема."
+ "Слово на вашем языке открывает свою карточку во второй колоде тоже через действия текста.": {
+  "en": "A word in your language opens its card in the second deck by the actions of the text too.",
+  "sr": "Реч на вашем језику такође отвара своју картицу у другом шпилу преко радњи текста."
  },
  "Карточки слов текста и «Скопировать» без ударений — в его действиях": {
   "en": "The cards of the words and “Copy” without stress marks are in the text's actions",

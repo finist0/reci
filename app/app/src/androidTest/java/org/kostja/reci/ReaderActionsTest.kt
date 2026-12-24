@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -34,6 +35,7 @@ import org.kostja.reci.ui.ReciTheme
 import org.kostja.reci.ui.Shown
 import org.kostja.reci.ui.WordBody
 import org.kostja.reci.ui.WordCards
+import org.kostja.reci.ui.readerRuns
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -45,11 +47,18 @@ class ReaderActionsTest {
     @get:Rule
     val compose = createComposeRule()
 
+    private val noReader = readerRuns
+
     @Before
     fun freshStart() {
         FakeServer.install(closeNotice = true)
         freshPrefs()
         waitIo()
+    }
+
+    @After
+    fun noReaderRuns() {
+        readerRuns = noReader
     }
 
     private fun switchTo(deck: String) {
@@ -97,6 +106,20 @@ class ReaderActionsTest {
         val text = longText()
         val first = cardsOf(text.fetchSemanticsNode()).take(31).map { t("Открыть карточку: %s", Prefs.headword(Repo.word(it)!!)) }
         assertEquals(first, told(text))
+    }
+
+    // An article of few Serbian words and many Russian ones: the cards of its own deck go first, and
+    // the Russian words have the rest.
+    @Test
+    fun theCardsOfTheDeckComeBeforeTheWordsOfTheUsersLanguage() {
+        readerRuns = { true }
+        show(Repo.word("note:srpska-skola-obicaji")!!)
+        val full = SemanticsMatcher("has 31 actions") { it.config.getOrNull(SemanticsActions.CustomActions).orEmpty().size == 31 }
+        compose.waitUntil(20_000) { compose.onAllNodes(full, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        val text = compose.onNode(full, useUnmergedTree = true)
+        val own = cardsOf(text.fetchSemanticsNode()).map { t("Открыть карточку: %s", Prefs.headword(Repo.word(it)!!)) }
+        assertTrue("no Serbian word opens a card", own.isNotEmpty())
+        assertEquals(own, told(text).take(own.size))
     }
 
     // The same text as an example of an imported card, in a deck with a card for each of its words.

@@ -185,7 +185,6 @@ func shownPiece(_ p: Lemmas.Piece, own: Bool, _ prefs: Prefs) -> String {
 struct LinkedText: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.shown) private var sh
     // On a card the text follows the font size of the settings (CardScale.swift).
     @Environment(\.cardScale) private var k
@@ -317,7 +316,9 @@ struct LinkedText: View {
         let found = marks(all, own: own)
         let below = under.map { chunks($0, own: false) }
         let belowFound = below.flatMap { marks($0, own: false) }
-        let keys: [String] = (all + (below ?? [])).flatMap(\.pieces).flatMap { $0.keys ?? [] }
+        let pieces = (all + (below ?? [])).flatMap(\.pieces)
+        let keys: [String] = pieces.flatMap { $0.keys ?? [] }
+        let foreign: [AwayWord] = pieces.compactMap { p in p.foreign.map { AwayWord(word: $0, shown: p.text) } }
         VStack(alignment: .leading, spacing: 2) {
             flow(all, found, font: font, headFont: headFont, color: model.palette.text, lead: lead, target: target)
             if let below {
@@ -330,7 +331,7 @@ struct LinkedText: View {
         .contentShape(Rectangle())
         .textSelection(.disabled)
         .copyable(copied)
-        .modifier(ReaderActions(on: voiceOver, text: Translit.copied(copied), cards: once(keys)))
+        .modifier(ReaderActions(text: Translit.copied(copied), cards: once(keys), foreign: foreign, away: otherDeck))
     }
 
     // The runs of a text laid out as a paragraph, each word that opens cards a word of its own.
@@ -402,46 +403,153 @@ extension AppModel {
         let words = await Task.detached(priority: .userInitiated) { Dict.cards(deck: d, keys: keys, patch: kept?.read()) }.value
         return words.isEmpty ? nil : OtherDecks.Held(deck: d, words: words)
     }
+
+    // The cards the words open in deck d, by Lemmas.lookupKey, from its word index: the deck itself
+    // is not loaded. None for a deck whose patch came without an index: there only a tap finds them.
+    func cardsOf(_ words: [String], in d: Deck) async -> [String: [String]] {
+        if words.isEmpty { return [:] }
+        if d.id == deck.id { return await lookUp(Set(words)) }
+        guard let look = await LemmaCache.index(d, kept: dict.kept(d)) else { return [:] }
+        return look.resolve(words)
+    }
 }
 
-// With VoiceOver: the text is one element, the cards its words open and the copy in its actions.
-private struct ReaderActions: ViewModifier {
+// A word of the other language in a text: as the text has it, and as the card shows it.
+struct AwayWord: Equatable {
+    let word: String
+    let shown: String
+}
+
+// With VoiceOver: the text is one element, the cards its words open and the copy in its actions,
+// then its words of the other language (foreign) that have a card in the deck away. Those are named
+// as the text has them, as on Android: which have a card the word index of that deck tells, and no
+// card of it is read before one is asked for.
+struct ReaderActions: ViewModifier {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.shown) private var sh
-    let on: Bool
+    // Tests set running, as no VoiceOver is on their simulators, and are told the actions of each
+    // text by offered.
+    @MainActor static var running = false
+    @MainActor static var offered: ((String, [Action]) -> Void)?
+
+    struct Action {
+        let title: String
+        let run: @MainActor () -> Void
+    }
+
+    var on = true
     let text: String
     let cards: [String]
+    var foreign: [AwayWord] = []
+    var away: String?
     // On a card only looked at before its deck is in, the cards the words open: the few cards read
     // for the card itself have none of them.
     @State private var read: OtherDecks.Held?
+    // The cards of the words of the other language, by Lemmas.lookupKey.
+    @State private var known: [String: [String]] = [:]
+    // The cards a word of several offers, and that word.
+    @State private var choice: [Word] = []
+    @State private var chosen = ""
+    @State private var choosing = false
+
+    private var awayDeck: Deck? { away.flatMap { id in Decks.all.first { $0.id == id } } }
 
     private func card(_ k: String) -> Word? {
         sh.word(model, k) ?? (read?.deck.id == sh.other?.deck.id ? read?.byKey[k] : nil)
     }
 
+    // The deck is held before its card opens, so that the card, once there, is read alone at once.
+    private func open(_ key: String, _ d: Deck) {
+        guard d.id != model.deck.id else { return router.go(.detail(key)) }
+        let mine = "reader:" + UUID().uuidString
+        OtherDecks.shared.hold(d.id, mine, dir: model.repo.store.dir) { [dict = model.dict] in dict.stored($0) }
+        router.go(.detail(key, deck: d.id))
+        OtherDecks.shared.releaseSoon(d.id, mine)
+    }
+
+    // The cards of a word of several, to choose from. They are read alone; the user may have left
+    // the card or opened another word meanwhile.
+    private func offer(_ keys: [String], _ word: String, _ d: Deck) {
+        wordTaps += 1
+        let tap = wordTaps, at = router.path
+        Task {
+            var found: [Word] = keys.compactMap { model.repo.word($0) }
+            if d.id != model.deck.id {
+                let alone = await model.cardsAlone(d, keys)
+                found = alone?.words ?? []
+            }
+            guard wordTaps == tap, router.path == at, !found.isEmpty else { return }
+            choice = found
+            chosen = word
+            choosing = true
+        }
+    }
+
+    private var actions: [Action] {
+        var out: [Action] = []
+        for k in cards {
+            guard let w = card(k) else { continue }
+            out.append(Action(title: t("Открыть карточку: %s", sh.prefs(model).headword(w))) { router.go(.detail(k, deck: sh.other?.deck.id)) })
+        }
+        out.append(Action(title: t("Скопировать")) { UIPasteboard.general.string = text })
+        guard let d = awayDeck else { return out }
+        var had: Set<String> = []
+        for f in foreign {
+            let key = Lemmas.lookupKey(f.word, target: d.target)
+            guard let keys = known[key], let first = keys.first, had.insert(key).inserted else { continue }
+            out.append(Action(title: t("Открыть карточку: %s", f.shown)) {
+                if keys.count == 1 { open(first, d) } else { offer(keys, f.shown, d) }
+            })
+        }
+        return out
+    }
+
+    // A card to choose, in one line: its headword, its part of speech and its first meaning.
+    private func line(_ w: Word, _ prefs: Prefs) -> String {
+        [prefs.headword(w), Labels.pos(w.pos), prefs.native(w.meanings.first ?? "")].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
     func body(content: Content) -> some View {
-        if on {
+        if on && (voiceOver || Self.running) {
             let missing: [String] = sh.other == nil ? [] : cards.filter { sh.word(model, $0) == nil }
+            let actions = self.actions
+            let _ = Self.offered?(text, actions)
             content
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(text)
                 .accessibilityActions {
-                    ForEach(cards, id: \.self) { k in
-                        if let w = card(k) {
-                            Button(t("Открыть карточку: %s", sh.prefs(model).headword(w))) { router.go(.detail(k, deck: sh.other?.deck.id)) }
+                    ForEach(Array(actions.enumerated()), id: \.offset) { _, a in Button(a.title) { a.run() } }
+                }
+                .confirmationDialog(chosen, isPresented: $choosing, titleVisibility: .visible) {
+                    if let d = awayDeck {
+                        ForEach(choice, id: \.key) { w in
+                            Button(line(w, awayPrefs(d))) { open(w.key, d) }
                         }
                     }
-                    Button(t("Скопировать")) { UIPasteboard.general.string = text }
                 }
                 .task(id: [sh.other?.deck.id ?? ""] + missing) {
                     guard let d = sh.other?.deck, !missing.isEmpty else { return }
                     let alone = await model.cardsAlone(d, missing)
                     if !Task.isCancelled { read = alone }
                 }
+                .task(id: [away ?? ""] + foreign.map(\.word)) {
+                    known = [:]
+                    guard let d = awayDeck else { return }
+                    let found = await model.cardsOf(foreign.map(\.word), in: d)
+                    if !Task.isCancelled { known = found }
+                }
         } else {
             content
         }
+    }
+
+    // The settings with the languages and scripts of deck d.
+    private func awayPrefs(_ d: Deck) -> Prefs {
+        var p = model.prefs
+        p.deckId = d.id
+        return p
     }
 }
 
@@ -775,7 +883,6 @@ enum ImportedLinks {
 struct ImportedText: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.shown) private var sh
     let w: Word
     let text: String
@@ -802,7 +909,7 @@ struct ImportedText: View {
             .task(id: opens ? sh.other.map { ObjectIdentifier($0) } ?? ObjectIdentifier(model.repo) : nil) {
                 if opens { index = await model.importedIndex(sh.other) } else { index = nil }
             }
-            .modifier(ReaderActions(on: voiceOver && opens, text: String(shown.characters), cards: once(keys)))
+            .modifier(ReaderActions(on: opens, text: String(shown.characters), cards: once(keys)))
     }
 
     func content(_ index: ImportedIndex?, accent: Color) -> (AttributedString, [String]) {

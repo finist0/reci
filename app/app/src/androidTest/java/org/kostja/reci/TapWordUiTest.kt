@@ -428,6 +428,28 @@ class TapWordUiTest {
         InstrumentationRegistry.getInstrumentation().runOnMainSync { open.action() }
     }
 
+    // A word of the user's language has an action too, where it has a card; no deck is loaded for it.
+    @Test
+    fun aScreenReaderOpensTheCardsOfRussianWordsByActions() {
+        readerRuns = { true }
+        open("велики")
+        val shown = note(bigTip)
+        compose.waitUntil(20_000) { actionFor(shown, "форма") != null }
+        assertEquals("an action for a word without a card", null, actionFor(shown, "выделенном"))
+        assertTrue("the Russian deck is loaded before the action", !ruSrHeld())
+        act(shown, "форма")
+        compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("форма") }
+    }
+
+    // A form of two cards offers both, as a tap on it does.
+    @Test
+    fun theActionOfARussianFormOfTwoCardsOffersBoth() {
+        readerRuns = { true }
+        open("велики")
+        act(note(bigTip), "стоит")
+        compose.waitUntil(20_000) { compose.onAllNodesWithTag("card-choice").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     // The cards the words of a card open have their actions before its deck is in, as the tap works.
     @Test
     fun aScreenReaderHasTheActionsBeforeTheDeckIsIn() {

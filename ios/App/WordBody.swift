@@ -604,8 +604,7 @@ struct Details: View {
 // The words a card lists, each with a dash and its translation. The word opens its card or says
 // itself. With glosses, the translation is a text of the user's language whose words open cards
 // as those of a note do (LinkedText), and a tap on it never opens the word. Without them (a
-// comparison) or with VoiceOver, where a note's words of the user's language have no action
-// either, the whole row is one button.
+// comparison) or with VoiceOver, the whole row is one button that opens the word.
 struct RelatedList: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router

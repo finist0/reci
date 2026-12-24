@@ -34,17 +34,50 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(cards("resica",example:false),[],"a note opens only its links")
     }
 
-    // The actions of VoiceOver open these cards, named by their headwords, with their deck not loaded.
+    // The names of the cards the words of a card only looked at open, with their deck not loaded.
     func testVoiceOverHasTheNamesOfCardsBeforeTheirDeckIsIn() async throws {
-        LockDeck.loadTables()
-        let store = Store(dir:try directory())
-        store.switchDeck("sr-ru")
-        let model = AppModel(studyStore:store)
+        let model = try serbian()
         let ru = try XCTUnwrap(Decks.all.first { $0.id == "ru-sr" })
         let alone = await model.cardsAlone(ru,["стоять"])
         XCTAssertEqual(alone?.words.map(\.key),["стоять"])
         XCTAssertNil(OtherDecks.shared.held("ru-sr"))
         XCTAssertFalse(OtherDecks.shared.loading("ru-sr"))
+    }
+
+    private func serbian() throws -> AppModel {
+        LockDeck.loadTables()
+        let store = Store(dir:try directory())
+        store.switchDeck("sr-ru")
+        return AppModel(studyStore:store)
+    }
+
+    // A text on the screen with VoiceOver: its cards, the copy, then its Russian words that have a
+    // card, each once. Their deck is loaded only for the one opened.
+    func testVoiceOverIsOfferedTheCardsOfRussianWordsOnATextShown() async throws {
+        let model = try serbian(), router = Router()
+        var offered: [ReaderActions.Action] = []
+        ReaderActions.running = true
+        ReaderActions.offered = { told, actions in if told.contains("ыыыы") { offered = actions } }
+        defer {
+            ReaderActions.running = false
+            ReaderActions.offered = nil
+        }
+        let links = [Lemmas.lookupKey("кућа",target:"sr"):["кућа"]]
+        let text = LinkedText(text:"{кућа}: грязь стоит, грязь, ыыыы",own:false,links:links)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene:scene)
+        window.rootViewController = UIHostingController(rootView:text.environmentObject(model).environmentObject(router))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        try await waitUntil { offered.count > 2 }
+        let own = model.prefs.headword(try XCTUnwrap(model.repo.word("кућа")))
+        XCTAssertEqual(offered.map(\.title),[t("Открыть карточку: %s",own),t("Скопировать"),t("Открыть карточку: %s","грязь"),t("Открыть карточку: %s","стоит")])
+        XCTAssertNil(OtherDecks.shared.held("ru-sr"))
+        XCTAssertFalse(OtherDecks.shared.loading("ru-sr"))
+        offered[2].run()
+        XCTAssertEqual(router.path,[.detail("грязь",deck:"ru-sr")])
+        // The deck held for that card is let go again: the other tests start without it.
+        try await waitUntil { OtherDecks.shared.held("ru-sr") == nil && !OtherDecks.shared.loading("ru-sr") }
     }
 
     private func waitUntil(_ ready: () -> Bool) async throws {

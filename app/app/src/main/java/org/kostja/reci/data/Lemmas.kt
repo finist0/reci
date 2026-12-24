@@ -303,9 +303,14 @@ object LemmaCache {
 
     // The index of deck d: the one the app carries, or the one that came with its patch; null for
     // a patch that came without one, or a deck without an index.
-    // Read outside the lock: a lookup does not wait for a read of another deck, nor for the read
-    // ahead of the other deck (readAhead), which it reads itself if it is not done.
-    fun shipped(d: Deck): Lookup? {
+    // Read outside the lock of the lookups kept: a lookup does not wait for a read of another deck.
+    // The texts of a card may all ask at once: one of them reads and the others wait for it. None
+    // waits for the read ahead of the other deck (readAhead), which goes at a low priority.
+    fun shipped(d: Deck): Lookup? = synchronized(reading.getOrPut(d.id) { Any() }) { read(d) }
+
+    private val reading = java.util.concurrent.ConcurrentHashMap<String, Any>()
+
+    private fun read(d: Deck): Lookup? {
         if (d.words.isEmpty()) return null
         val from = if (DictUpdate.patched(d)) "patch " + (DictUpdate.indexId(d) ?: return null) else "shipped"
         synchronized(this) { kept[d.id]?.takeIf { it.first == from }?.let { return it.second } }
@@ -329,7 +334,7 @@ object LemmaCache {
         if (readingAhead) return
         readingAhead = true
         val other = Lemmas.otherDeck(Decks.current, Decks.all) ?: return
-        Thread({ runCatching { shipped(other) } }, "index-ahead").apply { priority = Thread.MIN_PRIORITY }.start()
+        Thread({ runCatching { read(other) } }, "index-ahead").apply { priority = Thread.MIN_PRIORITY }.start()
     }
 
     // The forms of a headword for SearchCore.index of deck d, from the index of our deck that

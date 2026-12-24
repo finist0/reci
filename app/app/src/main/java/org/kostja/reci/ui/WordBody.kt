@@ -751,7 +751,8 @@ private fun shown(sh: Shown, p: Lemmas.Piece, own: Boolean) = Prefs.marked(p.tex
 // The words are no LinkAnnotations: Compose puts a clickable box over each, which takes the press
 // from the selection, so a long press on such a word selects nothing and its release opens the
 // card. The text itself watches for taps instead and takes nothing from a press; a screen reader
-// gets an action for each card the text opens.
+// gets an action for each card the text opens, and for each word of the other language that has
+// a card, which does what a tap on that word does.
 @Composable
 internal fun LinkedText(
     text: String,
@@ -848,12 +849,31 @@ internal fun LinkedText(
     val named by produceState<OtherDecks.Held?>(null, d.id, nameless) {
         value = if (nameless.isEmpty()) null else withContext(Dispatchers.IO) { OtherDecks.peek(d.id, nameless) }
     }
+    // The words of the other language that have a card, by its index alone: its deck is not loaded.
+    // After the links, so that the first card is not held up by it.
+    val asked = if (reader && links != null) foreign.map { it.second[0] }.distinct() else emptyList()
+    val known by produceState(emptyList<String>(), other, asked) {
+        val od = Decks.all.firstOrNull { it.id == other }
+        value = if (od == null || asked.isEmpty()) emptyList() else withContext(Dispatchers.Default) {
+            val look = if (od.id == Decks.current.id) LemmaCache.of(od, Repo.words) else LemmaCache.shipped(od)
+            val found = look?.resolve(asked).orEmpty()
+            asked.filter { Lemmas.lookupKey(it, od.target) in found }.distinctBy { Lemmas.lookupKey(it, od.target) }
+        }
+    }
     val opens = if (onGrammar == null || cards.isEmpty() && foreign.isEmpty()) Modifier else Modifier
         .onPlaced { placed[0] = it }
         .pointerInput(Unit) { awaitTaps({ placed[0]!!.localToRoot(it) }) { tapped(it) } }
         .semantics {
             cardActions(cards.mapNotNull { k ->
                 (sh.word(k) ?: named?.byKey?.get(k))?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } }
+            } + known.mapNotNull { word ->
+                val at = foreign.firstOrNull { it.second[0] == word }?.first ?: return@mapNotNull null
+                CustomAccessibilityAction(t("Открыть карточку: %s", annotated.text.substring(at))) {
+                    val tap = ++wordTaps
+                    val under = layout?.getBoundingBox(at.first) ?: Rect.Zero
+                    scope.launch { openOther(other!!, word, tap, onGrammar) { keys, held -> otherChoice = Triple(under, keys, held) } }
+                    true
+                }
             })
         }
     Box {
