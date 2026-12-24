@@ -2836,6 +2836,42 @@
   "en": "Instead of a hold: Shift+F10 on the keyboard, the right button of the mouse.",
   "sr": "Уместо држања: Shift+F10 на тастатури, десни тастер миша."
  },
+ "Можно отвечать не только кнопками?": {
+  "en": "Can I answer in other ways than the buttons?",
+  "sr": "Може ли да се одговара и без дугмади?"
+ },
+ "Да: Настройки → Карточки и обучение → «Как отвечать».": {
+  "en": "Yes: Settings → Cards and learning → “How to answer”.",
+  "sr": "Да: Подешавања → Картице и учење → „Како одговарати”."
+ },
+ "«Буквами на экране»: нажимайте буквы и слоги по порядку. Лишняя кнопка вздрогнет и в слово не попадёт.": {
+  "en": "“Letters on screen”: tap the letters and parts of the word in order. A wrong one shakes and stays out of the word.",
+  "sr": "„Словима на екрану”: додирујте слова и слогове по реду. Погрешно дугме задрхти и не улази у реч."
+ },
+ "«Змейкой из букв»: ведите линию от отмеченной буквы по соседним или нажимайте их по одной. Шаг назад снимет последнюю.": {
+  "en": "“Letter snake”: draw a line from the marked letter through its neighbours, or tap them one by one. A step back takes the last one off.",
+  "sr": "„Змијицом од слова”: превуците линију од означеног слова преко суседних или их додирујте једно по једно. Корак назад скида последње."
+ },
+ "Нажимайте буквы по одной, начиная с начала слова.": {
+  "en": "Tap the letters one by one, from the beginning of the word.",
+  "sr": "Додирујте слова једно по једно, од почетка речи."
+ },
+ "«С клавиатуры»: напишите слово в поле.": {
+  "en": "“Keyboard”: type the word in the field.",
+  "sr": "„С тастатуре”: напишите реч у пољу."
+ },
+ "В буквах и змейке ответ без ошибок — «Знаю», с одной — решаете вы, с двумя и больше — «Не знаю».": {
+  "en": "With letters and the snake no mistake is “Know”, after one you decide, two or more are “Don't know”.",
+  "sr": "Код слова и змијице без грешке је „Знам”, после једне одлучујете ви, а две или више су „Не знам”."
+ },
+ "Выражения, длинные ответы и карточка на экране блокировки остаются с кнопками.": {
+  "en": "Phrases, long answers and the card on the lock screen keep the buttons.",
+  "sr": "Изрази, дуги одговори и картица на закључаном екрану остају са дугмадима."
+ },
+ "Выражения и длинные ответы остаются с кнопками.": {
+  "en": "Phrases and long answers keep the buttons.",
+  "sr": "Изрази и дуги одговори остају са дугмадима."
+ },
  "Когда выученное слово придёт снова?": {
   "en": "When does a learned word come again?",
   "sr": "Када научена реч поново долази?"
