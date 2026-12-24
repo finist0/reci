@@ -71,6 +71,19 @@ abstract class HostileDeckChecks {
         }
     }
 
+    @Test fun aDeckThatHoldsTheReaderTooLongIsRefused() {
+        val source = deck(List(600) { listOf("w$it", "m", "", "") })
+        var now = 0L
+        fun limits(step: Long) = AnkiLimits(clock = { now += step; now })
+        assertEquals(600, AnkiReader.map(source, mapping, limits(100)).count)
+        assertEquals("limit", codeOf { AnkiReader.map(source, mapping, limits(1000)) })
+        // The clock counts the work of this thread and not the time it slept.
+        val clock = AnkiLimits().clock
+        val before = clock()
+        Thread.sleep(300)
+        assertTrue("slept as work", clock() - before < 250)
+    }
+
     private fun <T> inFolder(work: (File) -> T): T {
         val dir = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "hostile").apply { mkdirs() }
         try { return work(dir) } finally { dir.deleteRecursively() }

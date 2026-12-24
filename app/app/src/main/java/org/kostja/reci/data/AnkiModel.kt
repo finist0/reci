@@ -66,4 +66,7 @@ internal class AnkiPreview(val count: Int, val first: List<AnkiCard>, val types:
 
 internal data class AnkiLimits(val input: Int = 64 * 1024 * 1024, val collection: Int = 64 * 1024 * 1024,
                                val notes: Int = 100000, val cards: Int = 50000,
-                               val cleanBytes: Int = 64 * 1024 * 1024)
+                               val cleanBytes: Int = 64 * 1024 * 1024,
+                               // The time of this thread a hostile text may take without 256 notes done. Not the time of
+                               // the clock: the system may stop the app in the middle of a sound deck.
+                               val stallMillis: Long = 120_000, val clock: () -> Long = android.os.SystemClock::currentThreadTimeMillis)

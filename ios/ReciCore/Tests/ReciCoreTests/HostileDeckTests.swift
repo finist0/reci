@@ -69,6 +69,18 @@ final class HostileDeckTests: XCTestCase {
         }
     }
 
+    func testADeckThatHoldsTheReaderTooLongIsRefused() throws {
+        let source = deck((0..<600).map { ["w\($0)", "m", "", ""] })
+        var now = 0.0
+        func limits(_ step: Double) -> AnkiLimits { AnkiLimits(clock: { now += step; return now }) }
+        XCTAssertEqual(try AnkiText.map(source, mappings: mapping, limits: limits(0.1)).count, 600)
+        XCTAssertThrowsError(try AnkiText.map(source, mappings: mapping, limits: limits(1)), "", isLimit)
+        // The clock counts the work of this thread and not the time it slept.
+        let clock = AnkiLimits().clock, before = clock()
+        Thread.sleep(forTimeInterval: 0.3)
+        XCTAssertLessThan(clock() - before, 0.25)
+    }
+
     private func file(_ name: String, _ text: String) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

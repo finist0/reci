@@ -683,8 +683,10 @@ internal object AnkiReader {
         }
         var index = 0
         val size = source.summary.size
+        var since = limits.clock()
         source.forEachNote { original ->
-            if (++index % 256 == 0 || index == size) progress(index,size)
+            if (++index % 256 == 0 || index == size) { progress(index,size); since = limits.clock() }
+            else if (limits.clock() - since > limits.stallMillis) throw AnkiError("limit")
             if (Thread.currentThread().isInterrupted) throw java.util.concurrent.CancellationException()
             val n = chosen(original, sections) ?: return@forEachNote
             val card = convert(n)

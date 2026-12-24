@@ -686,9 +686,11 @@ enum AnkiText {
             return card
         }
         let size = source.summary.size
+        var since = limits.clock()
         try source.scan { original in
             done += 1
-            if done % 256 == 0 || done == size { progress(done, size) }
+            if done % 256 == 0 || done == size { progress(done, size); since = limits.clock() }
+            else if limits.clock() - since > limits.stall { throw AnkiError("limit") }
             try Task.checkCancellation()
             guard let n = select(original) else { return }
             try drained {

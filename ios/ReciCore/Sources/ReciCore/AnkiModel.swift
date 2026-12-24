@@ -104,6 +104,14 @@ struct AnkiLimits {
     var input = 64 * 1024 * 1024
     var collection = 128 * 1024 * 1024
     var notes = 100000, cards = 50000, cleanBytes = 64 * 1024 * 1024
+    // The seconds of this thread a hostile text may take without 256 notes done. Not the time of the
+    // clock: the system may stop the app in the middle of a sound deck.
+    var stall = 120.0
+    var clock: () -> Double = {
+        var t = timespec()
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t)
+        return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9
+    }
 }
 
 public struct AnkiMapping {
