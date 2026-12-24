@@ -3604,6 +3604,18 @@
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
   "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или линк до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
  },
+ "Кнопка «?» с пояснением к примеру появилась ещё у 270 с лишним частых сербских слов с переводом на русский.": {
+  "en": "The “?” button with an explanation of an example has come to over 270 more frequent Serbian words, in the deck with Russian translations.",
+  "sr": "Дугме „?” са објашњењем примера добило је још преко 270 честих српских речи, у шпилу са преводом на руски."
+ },
+ "Надписи на цветных кнопках читаются лучше: на светлых кнопках они теперь тёмные.": {
+  "en": "Labels on coloured buttons are easier to read: on pale buttons they are now dark.",
+  "sr": "Натписи на обојеним дугмадима лакше се читају: на светлим дугмадима сада су тамни."
+ },
+ "VoiceOver открывает карточки слов из текстов ваших колод: они есть в действиях текста.": {
+  "en": "VoiceOver opens the cards of the words in the texts of your own decks: find them in the actions of the text.",
+  "sr": "VoiceOver отвара картице речи из текстова ваших шпилова: налазе се у радњама текста."
+ },
  "Отвечать можно по-новому: собрать слово из букв на экране или провести змейкой по полю букв. Откройте Настройки → Карточки и обучение → «Как отвечать», ввод с клавиатуры теперь там же.": {
   "en": "There are new ways to answer: build the word from letters on the screen, or draw a line through a field of letters. Open Settings → Cards and learning → “How to answer”; typing the word is there now, too.",
   "sr": "Може да се одговара и на нове начине: саставите реч од слова на екрану или превуците линију преко поља са словима. Отворите Подешавања → Картице и учење → „Како одговарати”, где је сада и куцање речи."
