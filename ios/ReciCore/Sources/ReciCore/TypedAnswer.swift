@@ -68,7 +68,7 @@ public enum TypedAnswer {
     private static let unspaced: Set<String> = ["ja", "zh", "yue", "th", "lo", "km", "my", "bo"]
 
     // An imported deck may name a script or a region: sr-Latn.
-    private static func primary(_ lang: String) -> String { String(lang.lowercased().prefix { $0 != "-" }) }
+    static func primary(_ lang: String) -> String { String(lang.lowercased().prefix { $0 != "-" }) }
 
     // Letters, digits and marks, with one space for whatever stands between them.
     private static func words(_ text: String) -> String {
@@ -95,10 +95,12 @@ public enum TypedAnswer {
         replace(pattern, in: s, with: "\u{1}").components(separatedBy: "\u{1}")
     }
 
+    // The signs a dictionary puts between the parts of one word: auf|fallen, um·schreiben.
+    private static let joints = #"(\S)[|·‧\u00ad](?=\S)"#
+
     // An English verb may be written with "to" or without it.
     private static func key(_ text: String, _ p: String) -> String {
-        // The signs a dictionary puts between the parts of one word: auf|fallen, um·schreiben.
-        let s = replace(#"(\S)[|·‧\u00ad](?=\S)"#, in: text, with: "$1")
+        let s = replace(joints, in: text, with: "$1")
         if folded.contains(p) { return SearchCore.fold(s, p) }
         let k = words(SearchCore.literalKey(s))
         return p == "en" && k.hasPrefix("to ") ? String(k.dropFirst(3)) : k
@@ -173,6 +175,30 @@ public enum TypedAnswer {
         let k = key(withoutBrackets(withoutSquare(answer)), primary(lang))
         return !k.isEmpty && k.split(separator: " ").count <= maxWords
     }
+
+    // The one way to write the answer that letter tiles build (LetterTiles), with what stands before
+    // the word itself and is given: an article, the "to" of an English verb.
+    static func whole(_ answer: String, lang: String) -> (given: String, text: String) {
+        let p = primary(lang), plain = withoutSquare(answer)
+        let part = split(plain, by: breaks)[0]
+        let some = [split(part, by: commas)[0], part].map(withoutBrackets).first { !key($0, p).isEmpty && !minor($0, p) }
+        let all = replace(joints, in: some ?? replace("[()]", in: plain, with: " "), with: "$1").trimmingCharacters(in: .whitespacesAndNewlines)
+        // The first side of a slash: "le" of le/la, but all of "der Hund" of der Hund/die Hunde.
+        var words = [String]()
+        for word in split(all, by: #"\s+"#) {
+            let sides = split(word, by: "[/／]")
+            words.append(sides[0])
+            if sides.count > 1 && minor(sides[1], p) && !minor(sides[0], p) { break }
+        }
+        let text = withoutObjects(words.joined(separator: " "), p)
+        guard let r = text.range(of: #"^\p{L}+(?:['’]|\s+)(?=\S)"#, options: .regularExpression) else { return ("", text) }
+        let lead = String(text[r]), rest = String(text[r.upperBound...])
+        let article = articles[p]?.contains(key(lead, p)) == true || p == "en" && key(lead, "") == "to"
+        return article && !rest.components(separatedBy: " ").allSatisfy({ minor($0, p) }) ? (lead, rest) : ("", text)
+    }
+
+    // Every way to write the answer that passes for it.
+    static func accepted(_ answer: String, lang: String) -> [String] { variants(answer, primary(lang)).full }
 
     // Unicode scalars, not characters: the three languages of the ports count characters differently.
     private static func letters(_ s: String) -> [String] { s.unicodeScalars.map { String($0) } }

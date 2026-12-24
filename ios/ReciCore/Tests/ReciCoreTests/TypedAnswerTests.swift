@@ -45,4 +45,11 @@ final class TypedAnswerTests: XCTestCase {
             XCTAssertEqual(TypedAnswer.typeable(r[1] as! String, pos: r[2] as! String, lang: r[0] as! String), r[3] as! Bool, "\(r[1])")
         }
     }
+
+    func testTheTilesBuildOneWayToWriteTheAnswerAfterItsArticle() {
+        for r in rows(fx["whole"]) {
+            let w = TypedAnswer.whole(r[1] as! String, lang: r[0] as! String)
+            XCTAssertEqual([w.given, w.text], [r[2] as! String, r[3] as! String], "\(r[1])")
+        }
+    }
 }
