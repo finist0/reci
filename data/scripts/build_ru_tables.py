@@ -30,6 +30,7 @@ Usage: build_ru_tables.py <ru.jsonl> [--check]
 
 import json
 import re
+import subprocess
 import sys
 import unicodedata
 from pathlib import Path
@@ -450,6 +451,10 @@ def main(argv):
         return 0 if OUT.read_text(encoding="utf-8") == text and KEYS.read_text(encoding="utf-8") == keys else 1
     OUT.write_text(text, encoding="utf-8")
     KEYS.write_text(keys, encoding="utf-8")
+    # A tap opens a card by the forms of its table too.
+    import build_ru_forms  # needs pymorphy3
+    build_ru_forms.write()
+    subprocess.run(["node", str(ROOT / "data/scripts/build_index.mjs")], check=True)
     return 0
 
 

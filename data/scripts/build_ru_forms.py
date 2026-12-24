@@ -11,8 +11,10 @@ from it that data/ru-derived.tsv lists and their forms, so that a tap on "дья
 "дьявол". A form of a derived word that is a word of another card is left out (столовой of
 столовая, абсурдно the adverb), as a derived word that has a card of its own is, and so are its
 comparatives with по- (победнее). A noun pymorphy3 knows only as an adjective or a participle
-(подчинённый, заключённый) gets the forms of a man, a woman and several of that one. A headword pymorphy3 does not know as such and with no derived
-words has no line.
+(подчинённый, заключённый) gets the forms of a man, a woman and several of that one. A form of the
+table the card shows (assets/forms-ru.json) that would open no card is added (счастьем: pymorphy3
+has it under счастие), so build_ru_tables.py runs before this. A headword without any forms has no
+line.
 
 Usage: python data/scripts/build_ru_forms.py [--check]
 --check: exit 1 if data/ru-forms.tsv is not what it would write.
@@ -28,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "app/app/src/main/assets"
 OUT = ROOT / "data/ru-forms.tsv"
 DERIVED = ROOT / "data/ru-derived.tsv"
+TABLES = ASSETS / "forms-ru.json"
 
 # The parts of speech of pymorphy3 that a card's part of speech may be.
 POS = {
@@ -40,6 +43,8 @@ POS = {
 }
 # Forms pymorphy3 gives wrong: it has the short forms of the participle for the adjective.
 ADDED = {("напряжённый", "adj"): ["напряжённа", "напряжённо", "напряжённы"]}
+# Forms of a table that are another word in nearly every text: клёв, клёва (of клёвый) is a bite of fish.
+OTHER_WORDS = {"клёв", "клёва"}
 # Participles are words of their own.
 LEFT_OUT = {"PRTF", "PRTS"}
 STRESS = "́̀"
@@ -80,17 +85,31 @@ def forms_as_adjective(morph, word):
     return []
 
 
+def is_name(morph, form):
+    """Whether the form is a first name as well. An unknown form is guessed at and often taken for one."""
+    return any(p.is_known and {"Name", "nomn"} in p.tag for p in morph.parse(form))
+
+
+def tables():
+    """The forms in the tables of the apps, by the key of the card, without their stress."""
+    out = {}
+    for key, rows in json.loads(TABLES.read_text(encoding="utf-8"))["words"].items():
+        cells = " ".join(v for row, v in rows.items() if row != "note").replace("/", " ").split()
+        out[key] = {"".join(c for c in f if c not in STRESS) for f in cells} - {"-"}
+    return out
+
+
 def headwords():
     decks = json.loads((ASSETS / "decks.json").read_text(encoding="utf-8"))
-    seen = set()
+    seen = {}
     for d in decks:
         if d["target"] != "ru":
             continue
         for w in json.loads((ASSETS / d["words"]).read_text(encoding="utf-8")):
             word = "".join(c for c in w["cyr"] if c not in STRESS)
-            if w["pos"] in POS and " " not in word and (word, w["pos"]) not in seen:
-                seen.add((word, w["pos"]))
-                yield word, w["pos"]
+            if w["pos"] in POS and " " not in word:
+                seen.setdefault((word, w["pos"]), set()).add(w["key"])
+    return seen
 
 
 # The derived words of each noun, from data/ru-derived.tsv.
@@ -105,16 +124,27 @@ def derived():
 
 def table():
     morph = pymorphy3.MorphAnalyzer()
-    words = sorted(headwords())
+    keys, shown = headwords(), tables()
+    words = sorted(keys)
     own = {(w, pos): sorted({*forms_of(morph, w, pos), *ADDED.get((w, pos), [])}) for w, pos in words}
     for (w, pos), forms in own.items():
         # A noun with no paradigm of its own ends in -ый, -ий or -ой when it is such a word.
         if pos == "noun" and not forms and w.endswith(("ый", "ий", "ой")):
-            own[w, pos] = forms_as_adjective(morph, w)
+            own[w, pos] = forms = forms_as_adjective(morph, w)
     # The cards each word is the headword or a form of.
     cards = {}
     for card, forms in own.items():
         for f in [card[0].lower()] + forms:
+            cards.setdefault(plain(f), set()).add(card)
+    # A form pymorphy3 gives no card is taken from the table the card shows (счастьем, which it has
+    # under счастие). One that opens another card already keeps opening that alone, and a first
+    # name (Маша) does not open the card of a verb (махать).
+    for (w, pos), forms in own.items():
+        extra = {f for k in keys[w, pos] for f in shown.get(k, ())
+                 if not cards.get(plain(f)) and f not in OTHER_WORDS and not is_name(morph, f)}
+        own[w, pos] = sorted(extra.union(forms))
+    for card, forms in own.items():
+        for f in forms:
             cards.setdefault(plain(f), set()).add(card)
     more = derived()
     lines = []

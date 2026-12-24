@@ -46,6 +46,23 @@ class DerivedWordsTest(unittest.TestCase):
             self.assertNotIn("заключённый", self.cards.get(word, set()), word)
             self.assertNotIn("служащий", self.cards.get(word, set()), word)
 
+    def test_a_form_of_the_table_opens_the_card_where_the_dictionary_has_none(self):
+        # Under another headword (счастие, деньга), a participle, a noun said to have no plural.
+        for word, card in [("счастьем", "счастье"), ("деньгами", "деньги"), ("кроссовками", "кроссовка"),
+                           ("потрясающего", "потрясающий"), ("уверены", "уверенный"), ("ожерелий", "ожерелье")]:
+            self.assertEqual(self.cards[word], {card}, word)
+
+    def test_a_form_of_the_table_that_opens_a_card_already_opens_no_second_one(self):
+        for word, card in [("поезжай", "поехать"), ("нулём", "нуль"), ("достигну", "достигнуть"), ("старше", "старший")]:
+            self.assertEqual(self.cards[word], {card}, word)
+
+    def test_a_first_name_is_no_form_of_a_verb(self):
+        self.assertNotIn("маша", self.cards)
+
+    def test_a_form_that_is_another_word_in_most_texts_opens_no_card(self):
+        for word in ["клёв", "клёва"]:
+            self.assertNotIn("клёвый", self.cards.get(word, set()), word)
+
     def test_the_short_forms_of_an_adjective_like_a_participle_open_it(self):
         for word in ["напряжённа", "напряжённы", "напряжён"]:
             self.assertIn("напряжённый", self.cards[word], word)

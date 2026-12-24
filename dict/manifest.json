@@ -100,6 +100,18 @@
    "sha256": "f91bccb193295d0cf5dc5294eb25103100e9eb14d039f2c482bbff621dd1db07",
    "size": 11440927
   },
+  "d0ec9d410e0aca790b049d0d245e4bb1": {
+   "release": "v2.20",
+   "deck": "ru-sr",
+   "file": "patch-d0ec9d410e0aca790b049d0d245e4bb1.json",
+   "sha256": "b3bcc10d6b9fb72587b97ea667ef620278aebb8ff8a118910a3c0c10d64f040f",
+   "size": 896,
+   "index": {
+    "file": "index-ru-252e38d75d42ab4d.txt",
+    "sha256": "252e38d75d42ab4dfdda3c08eef2126d7f9e50a46dd5676db3ba96c42f0b535e",
+    "size": 909545
+   }
+  },
   "4a5304e81713f9672758a7256d7356cf": {
    "release": "v2.18",
    "deck": "ru-sr",
@@ -107,9 +119,9 @@
    "sha256": "c25b1d82649699756ef53731ab1af712326cc0d2b3f36d77c881c2f1e074716a",
    "size": 8962,
    "index": {
-    "file": "index-ru-9e5c7ecbba04fe0a.txt",
-    "sha256": "9e5c7ecbba04fe0ad731254c26a20586e6b88417d11a8dbf081c0c858bbd0660",
-    "size": 908193
+    "file": "index-ru-252e38d75d42ab4d.txt",
+    "sha256": "252e38d75d42ab4dfdda3c08eef2126d7f9e50a46dd5676db3ba96c42f0b535e",
+    "size": 909545
    }
   },
   "9acbd161708211aa6799db1a685bb56f": {
@@ -190,6 +202,18 @@
    "sha256": "49810df1c0e4af537564b3ec7bd57a539a39df88cc4e0171b65fc374ec684cf9",
    "size": 1645713
   },
+  "34646b61e678ce58218aa34b4a409d8b": {
+   "release": "v2.20",
+   "deck": "ru-en",
+   "file": "patch-34646b61e678ce58218aa34b4a409d8b.json",
+   "sha256": "b0fea58b895bfca139afd83e3b6bbb5f53efdab9e0aaaee8d4d3aab9efdd8b17",
+   "size": 843,
+   "index": {
+    "file": "index-ru-252e38d75d42ab4d.txt",
+    "sha256": "252e38d75d42ab4dfdda3c08eef2126d7f9e50a46dd5676db3ba96c42f0b535e",
+    "size": 909545
+   }
+  },
   "e55157045b01335ce4da8ce9f160dd33": {
    "release": "v2.18",
    "deck": "ru-en",
@@ -197,9 +221,9 @@
    "sha256": "86b609c5a4265f714450048802424b289395f699fd83dcf98b8fd60446e1f10b",
    "size": 6866,
    "index": {
-    "file": "index-ru-9e5c7ecbba04fe0a.txt",
-    "sha256": "9e5c7ecbba04fe0ad731254c26a20586e6b88417d11a8dbf081c0c858bbd0660",
-    "size": 908193
+    "file": "index-ru-252e38d75d42ab4d.txt",
+    "sha256": "252e38d75d42ab4dfdda3c08eef2126d7f9e50a46dd5676db3ba96c42f0b535e",
+    "size": 909545
    }
   },
   "357acd28738da018452d6fe5a912c113": {
