@@ -1614,7 +1614,7 @@
  },
  "предложный": {
   "en": "prepositional",
-  "sr": "предложни"
+  "sr": "предлошки"
  },
  "Краткая форма": {
   "en": "Short form",
@@ -1626,7 +1626,7 @@
  },
  "После предлога местоимение начинается с «н»:": {
   "en": "After a preposition the pronoun begins with “н”:",
-  "sr": "После предлога заменица почиње са „н”:"
+  "sr": "После предлога заменица на почетку добија још једно слово:"
  },
  "О живых винительный падеж как родительный:": {
   "en": "For living beings the accusative is like the genitive:",
@@ -2750,11 +2750,11 @@
  },
  "Буквы, которых нет на клавиатуре. Можно и без них: jabloko найдёт яблоко": {
   "en": "Letters your keyboard lacks. You can do without them: jabloko finds яблоко",
-  "sr": "Слова којих нема на тастатури. Може и без њих: jabloko налази яблоко"
+  "sr": "Слова којих нема на тастатури. Може и без њих: jabloko налази руску реч за јабуку"
  },
  "«Показать буквы» — буквы, которых нет на клавиатуре. Можно и без них: jabloko найдёт яблоко": {
   "en": "“Show letters”: letters your keyboard lacks. You can do without them: jabloko finds яблоко",
-  "sr": "„Прикажи слова” — слова којих нема на тастатури. Може и без њих: jabloko налази яблоко"
+  "sr": "„Прикажи слова” — слова којих нема на тастатури. Може и без њих: jabloko налази руску реч за јабуку"
  },
  "Здесь не только грамматика: разборы похожих слов, заметки, выражения": {
   "en": "Not only grammar here: similar words compared, notes, phrases",
@@ -3074,7 +3074,7 @@
  },
  "Пишите сербскими буквами, любой азбукой, можно и без č, š, ž: jabloko найдёт яблоко.": {
   "en": "Type in Serbian letters of either alphabet, also without č, š, ž: jabloko finds яблоко.",
-  "sr": "Пишите српским словима, било којим писмом, може и без č, š, ž: jabloko налази яблоко."
+  "sr": "Пишите српским словима, било којим писмом, може и без č, š, ž: jabloko налази руску реч за јабуку."
  },
  "Нужные буквы — в ряду под полем; значок клавиатуры показывает и прячет его.": {
   "en": "The letters are in a row under the field; the keyboard icon shows and hides it.",
@@ -3085,7 +3085,7 @@
   "sr": "Претрага гледа и у други шпил, у ком се учи други језик: српски и у руском, и обрнуто. Његова картица се отвара само за преглед, шпил се не мења."
  },
  "Чип с глобусом выбирает словарь поиска: любую пару языков. Чужие карточки тоже открываются только посмотреть.": {
-  "en": "The chip with the globe picks the dictionary to search: any pair of languages. Cards of another pair open only to look at too.",
+  "en": "The chip with the globe picks the dictionary to search: any pair of languages. Cards of another pair also open, but only to look at.",
   "sr": "Чип са глобусом бира речник за претрагу: било који пар језика. Картице другог пара такође се отварају само за преглед."
  },
  "Словарь поиска": {
@@ -3574,7 +3574,7 @@
  },
  "В «Моих колодах» есть каталог готовых колод Anki для разных языков. Колоду оттуда можно добавить, предложить свою или сообщить о проблеме.": {
   "en": "“My decks” has a catalogue of ready-made Anki decks for different languages. You can add a deck from it, suggest your own or report a problem.",
-  "sr": "У „Мојим шпиловима” је каталог готових Anki шпилова за разне језике. Шпил одатле можете да додате, предложите свој или пријавите проблем."
+  "sr": "У „Мојим шпиловима” је каталог готових Anki шпилова за разне језике. Можете да додате шпил одатле, предложите свој или пријавите проблем."
  },
  "У русских слов есть таблицы форм с ударениями, а у сербских местоимений и числительных — таблицы склонения. Нажмите «склонение», «формы» или «спряжение» на карточке.": {
   "en": "Russian words have tables of their forms with stress, and Serbian pronouns and numerals have declension tables. Tap “declension”, “forms” or “conjugation” on the card.",
@@ -3590,7 +3590,7 @@
  },
  "На карточках из своих колод видны жирный шрифт, курсив и списки, а ссылки и слова в примерах открывают карточки той же колоды.": {
   "en": "Cards of your own decks show bold, italics and lists, and links and words in the examples open cards of the same deck.",
-  "sr": "На картицама из ваших шпилова виде се подебљана слова, курзив и листе, а везе и речи у примерима отварају картице истог шпила."
+  "sr": "На картицама из ваших шпилова виде се подебљана слова, курзив и листе, а линкови и речи у примерима отварају картице истог шпила."
  },
  "Добавлены сербские числительные и другие частые слова, новые русские слова, выражения и разборы. Исправлены ударения и переводы.": {
   "en": "New cards: Serbian numerals and other common words, Russian words, phrases and comparisons. Stress marks and translations are corrected.",
@@ -3880,7 +3880,7 @@
   "sr": "Где се види колико је научено?"
  },
  "В Настройках → «Мой прогресс»: сколько слов выучено и сколько в работе, сколько проверок в ближайшие дни и какие слова даются труднее всего.": {
-  "en": "In Settings → “My progress”: how many words are learned and in progress, how many checks come in the next days and which words are the hardest.",
+  "en": "In Settings → “My progress”: how many words are learned and in progress, how many checks are due in the next few days and which words are the hardest.",
   "sr": "У Подешавањима → „Мој напредак”: колико је речи научено, а колико се учи, колико провера долази наредних дана и које су речи најтеже."
  },
  "Считаются карточки языков, выбранных сейчас, вместе с вашими колодами.": {
@@ -3892,14 +3892,14 @@
  "Предложения": {"en": "Sentences", "sr": "Реченице"},
  "Не скачивается": {"en": "It does not download", "sr": "Не преузима се"},
  "Не читается": {"en": "It cannot be read", "sr": "Не може да се прочита"},
- "Ссылка не работает": {"en": "The link is dead", "sr": "Веза не ради"},
- "Не удалось скачать колоду. Проверьте интернет и попробуйте ещё раз.": {"en": "The deck could not be downloaded. Check the Internet connection and try again.", "sr": "Шпил није преузет. Проверите интернет и покушајте поново."},
- "Каталог не загрузился. Проверьте интернет или обновите приложение.": {"en": "The catalogue did not load. Check the Internet connection or update the app.", "sr": "Каталог није учитан. Проверите интернет или ажурирајте апликацију."},
- "Файла этой колоды по ссылке больше нет": {"en": "The file of this deck is no longer at its link", "sr": "Датотеке овог шпила више нема на вези"},
+ "Ссылка не работает": {"en": "The link is dead", "sr": "Линк не ради"},
+ "Не удалось скачать колоду. Проверьте интернет и попробуйте ещё раз.": {"en": "The deck could not be downloaded. Check the internet connection and try again.", "sr": "Шпил није преузет. Проверите интернет и покушајте поново."},
+ "Каталог не загрузился. Проверьте интернет или обновите приложение.": {"en": "The catalogue did not load. Check the internet connection or update the app.", "sr": "Каталог није учитан. Проверите интернет или ажурирајте апликацију."},
+ "Файла этой колоды по ссылке больше нет": {"en": "The file of this deck is no longer at its link", "sr": "Датотеке овог шпила више нема на том линку"},
  "Файл колоды изменился после нашей проверки, поэтому он не загружен. Новый файл можно взять на странице колоды.": {"en": "The deck's file has changed since we checked it, so it was not loaded. The new file is on the deck's page.", "sr": "Датотека шпила се променила после наше провере, па није учитана. Нову датотеку можете узети на страници шпила."},
  "Сообщить о проблеме": {"en": "Report a problem", "sr": "Пријави проблем"},
  "Каталог колод": {"en": "Deck catalogue", "sr": "Каталог шпилова"},
- "Готовые колоды Anki, которые сделали другие люди.": {"en": "Anki decks made by other people.", "sr": "Готови Anki шпилови које су направили други људи."},
+ "Готовые колоды Anki, которые сделали другие люди.": {"en": "Ready-made Anki decks by other people.", "sr": "Готови Anki шпилови које су направили други људи."},
  "Открыть каталог": {"en": "Open the catalogue", "sr": "Отвори каталог"},
  "Загрузка колоды…": {"en": "Loading the deck…", "sr": "Учитавање шпила…"},
  "Загрузка каталога…": {"en": "Loading the catalogue…", "sr": "Учитавање каталога…"},
@@ -3923,12 +3923,12 @@
  "Проблема с колодой": {"en": "Problem with a deck", "sr": "Проблем са шпилом"},
  "Подробнее, если нужно": {"en": "Details, if needed", "sr": "Детаљније, ако треба"},
  "Выберите, что не так": {"en": "Choose what is wrong", "sr": "Изаберите шта није у реду"},
- "название и ссылка колоды, версия приложения, устройство и настройки": {"en": "the deck's name and link, the app's version, your device and settings", "sr": "назив и веза шпила, верзија апликације, уређај и подешавања"},
- "ссылка и языки колоды, версия приложения, устройство и настройки": {"en": "the deck's link and languages, the app's version, your device and settings", "sr": "веза и језици шпила, верзија апликације, уређај и подешавања"},
+ "название и ссылка колоды, версия приложения, устройство и настройки": {"en": "the deck's name and link, the app's version, your device and settings", "sr": "назив шпила и линк, верзија апликације, уређај и подешавања"},
+ "ссылка и языки колоды, версия приложения, устройство и настройки": {"en": "the deck's link and languages, the app's version, your device and settings", "sr": "линк и језици шпила, верзија апликације, уређај и подешавања"},
  "Коротко о колоде": {"en": "A few words about the deck", "sr": "Укратко о шпилу"},
- "Если колоды из каталога по ссылке больше нет, уходит и то, какая это колода, и код ошибки.": {"en": "If a deck of the catalogue is no longer at its link, which deck it is and the error code are sent too.", "sr": "Ако шпила из каталога више нема на вези, шаље се и који је то шпил и код грешке."},
- "Мы узнаем об этом: номер колоды в каталоге и код ошибки уйдут с анонимной статистикой.": {"en": "We will learn of it: the deck's id in the catalogue and the error code go with the anonymous statistics.", "sr": "Сазнаћемо за ово: ознака шпила у каталогу и код грешке иду уз анонимну статистику."},
- "Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию.": {"en": "We need a link to the deck's page or file on the Internet. We will check the deck and its licence before adding it to the catalogue.", "sr": "Потребна је веза до странице или датотеке шпила на интернету. Проверићемо шпил и лиценцу пре него што га додамо у каталог."},
+ "Если файла колоды из каталога по ссылке больше нет или он изменился, уходит и то, какая это колода, и код ошибки.": {"en": "If the file of a catalogue deck is gone from its link or has changed, which deck it is and the error code are sent too.", "sr": "Ако датотеке шпила из каталога више нема на том линку или је измењена, шаље се и који је то шпил и код грешке."},
+ "Мы узнаем об этом: номер колоды в каталоге и код ошибки уйдут с анонимной статистикой.": {"en": "We will find out: the deck's catalogue id and the error code go with the anonymous statistics.", "sr": "Сазнаћемо за ово: ознака шпила у каталогу и код грешке иду уз анонимну статистику."},
+ "Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию.": {"en": "We need a link to the deck's page or file on the internet. We will check the deck and its licence before adding it to the catalogue.", "sr": "Потребан је линк ка страници или датотеци шпила на интернету. Проверићемо шпил и лиценцу пре него што га додамо у каталог."},
  "Предложить эту колоду в каталог": {"en": "Suggest this deck for the catalogue", "sr": "Предложи овај шпил за каталог"},
  "Хотите учить другой язык? Можно импортировать колоду Anki для любого языка.": {"en": "Want to learn another language? You can import an Anki deck for any language.", "sr": "Желите да учите други језик? Можете да увезете Anki шпил за било који језик."},
  "Импортировать колоду": {"en": "Import a deck", "sr": "Увези шпил"},
