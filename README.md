@@ -46,31 +46,41 @@ and return for a check just like the built-in ones. The search works as a dictio
 ## What is inside
 
 - **Four language pairs:**
-  - Serbian with English translations: 16,000 cards with 12,500 words, 2,500 phrases and
-    idioms, 380 comparisons of similar words and 630 notes on the language and customs;
-  - Russian with English translations: 8,800 words with stress, forms and examples, 340
-    comparisons and notes;
+  - Serbian with English translations: 16,500 cards with 12,800 words, 2,500 phrases and
+    idioms, 380 comparisons of similar words and 630 notes on the language and customs, and
+    a grammar reference in English, 27 topics with tables;
+  - Russian with English translations: almost 9,000 words with stress, forms and
+    examples, 350 comparisons and notes;
   - Serbian with Russian translations: the same words and phrases, and a grammar
-    reference in Russian, 26 topics with tables;
-  - Russian with Serbian translations: the same 8,800 words, 400 comparisons and notes
-    on language and customs.
+    reference in Russian, 27 topics with tables;
+  - Russian with Serbian translations: the same words, 450 comparisons and notes on
+    language and customs, and a reference on Russian grammar in Serbian, 25 topics with
+    tables.
+- **Tables of forms** for Serbian and Russian nouns, adjectives, verbs, pronouns and
+  numerals.
 - **Your own decks, for any language:**
   - import an Anki deck (`.apkg`), a text table (`.csv`, `.tsv`, `.txt`) or a link to one:
     [how to do it](#own-decks);
+  - or take a ready-made deck from the catalogue in "My decks";
   - the phone's or browser's voice reads the words if it has one for the language.
 - **Your own word lists.** Type or paste words; the app looks up missing translations in
   Wiktionary. Study the list as a column or with five kinds of exercises.
-- **A dictionary.** Search by word or by translation, in the built-in decks and in your own.
+- **A dictionary:**
+  - search by word or by translation, in the built-in decks and in your own;
+  - pick the pair of languages to search;
+  - Serbian words are found by their Ijekavian spelling too: *vrijeme* finds *време*.
+- **My progress:** how many words are learned and in progress, how many checks are coming,
+  which words are the hardest.
 - **Typed answers,** if you want them: turn them on in the settings.
 - **Choose in the settings** what you learn ("Learning") and the translations ("Translated
   into"). A learned word stays learned with any translation.
-- **Almost 30,000 Serbian and over 18,000 Russian examples** with translations, synonyms,
+- **Over 30,000 Serbian and over 18,000 Russian examples** with translations, synonyms,
   antonyms, related words, all stressed.
 - **Interface in English, Serbian or Russian.** A new install takes it from the phone's
   language; it can be changed in the settings.
 - **The first start asks what to learn and the language of the translations,** preset by the
-  phone's language. Then the app on a phone offers to set up the card on the lock
-  screen.
+  phone's language. A button there leads to importing a deck for any other language. Then
+  the app on a phone offers to set up the card on the lock screen.
 - **Cyrillic or Latin script** for Serbian, three ways to show stress, pronunciation.
 - **Eight colour themes**, light and dark.
 - **No sign-up, no text messages.** Open source.
@@ -95,8 +105,11 @@ How the next card is chosen, in detail (in Russian): [docs/learning.md](docs/lea
 ## Your own decks
 
 1. Settings → "My decks", or "What to learn" → "My decks".
-2. Choose a file, or paste a direct link to it. A file can also come from the "Share" menu of
-   another app.
+2. Choose where the deck comes from:
+   - a file, also from the "Share" menu of another app;
+   - a direct link to a file;
+   - the deck catalogue: Anki decks made by other people, for different languages. Some
+     download in the app, for the others you get the file from the deck's page.
 3. Check the languages and which field is the word and which the translation.
 4. Save. The sections of the deck appear in "What to learn", next to the built-in ones.
 
