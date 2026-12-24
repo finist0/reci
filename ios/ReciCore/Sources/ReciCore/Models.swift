@@ -317,6 +317,8 @@ public struct Progress: Codable, Equatable {
     // The decks of one language learned share a record, but each translation keeps its own star.
     // A record without one for a translation, as 2.15 saved them all, has the star of fav there.
     public var favs: [String: Bool] = [:]
+    // When the word was learned first (Schedule.firstLearned); 0: unknown or not learned.
+    public var learnedAt = 0
 
     public init() {}
 
@@ -327,7 +329,7 @@ public struct Progress: Codable, Equatable {
         return p
     }
 
-    enum CodingKeys: String, CodingKey { case state, fav, seen, last, due, step, phase, streak, showAt, ivl, ease, lapses, favs }
+    enum CodingKeys: String, CodingKey { case state, fav, seen, last, due, step, phase, streak, showAt, ivl, ease, lapses, favs, learnedAt }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -345,6 +347,7 @@ public struct Progress: Codable, Equatable {
         ivl = max(0, (try? c.decodeIfPresent(Int.self, forKey: .ivl)) ?? 0)
         ease = max(0, (try? c.decodeIfPresent(Int.self, forKey: .ease)) ?? 0)
         lapses = max(0, (try? c.decodeIfPresent(Int.self, forKey: .lapses)) ?? 0)
+        learnedAt = max(0, (try? c.decodeIfPresent(Int.self, forKey: .learnedAt)) ?? 0)
         favs = try c.decodeIfPresent([String: Bool].self, forKey: .favs) ?? [:]
     }
 
@@ -363,6 +366,7 @@ public struct Progress: Codable, Equatable {
         if ivl != 0 { try c.encode(ivl, forKey: .ivl) }
         if ease != 0 { try c.encode(ease, forKey: .ease) }
         if lapses != 0 { try c.encode(lapses, forKey: .lapses) }
+        if learnedAt != 0 { try c.encode(learnedAt, forKey: .learnedAt) }
         if !favs.isEmpty { try c.encode(favs, forKey: .favs) }
     }
 }

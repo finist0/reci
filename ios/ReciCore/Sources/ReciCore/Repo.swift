@@ -373,6 +373,7 @@ public final class Repo {
         var p = cur
         p.state = before.state; p.phase = before.phase; p.streak = before.streak; p.step = before.step
         p.due = before.due; p.showAt = before.showAt; p.ivl = before.ivl; p.ease = before.ease; p.lapses = before.lapses
+        p.learnedAt = before.learnedAt
         let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true)) : advance(w, p, a)
         guard put(w, next) else { return .rejected }
         ticked[w.key] = nil
@@ -509,7 +510,7 @@ public final class Repo {
         if (first.before.state == Mark.known) == on {
             let b = first.before
             p.state = b.state; p.phase = b.phase; p.streak = b.streak; p.step = b.step; p.due = b.due; p.showAt = b.showAt
-            p.ivl = b.ivl; p.ease = b.ease; p.lapses = b.lapses
+            p.ivl = b.ivl; p.ease = b.ease; p.lapses = b.lapses; p.learnedAt = b.learnedAt
             guard put(w, p) else { return false }
             if w.imported { invalidateAnswer() }
             answers[w.key] = first.answer
@@ -520,7 +521,7 @@ public final class Repo {
             return true
         }
         if !on {
-            p.state = Mark.new; p.phase = Repo.recall; p.streak = 0; p.step = 0; p.due = 0; p.ivl = 0; p.showAt = 0
+            p.state = Mark.new; p.phase = Repo.recall; p.streak = 0; p.step = 0; p.due = 0; p.ivl = 0; p.showAt = 0; p.learnedAt = 0
         } else if p.phase == Repo.learned {
             p.state = Mark.known
             p = Schedule.passed(p, now: now())
@@ -664,6 +665,13 @@ public final class Repo {
 
     private var queueKey = ""
     private var queueCache: [Word] = []
+
+    // The numbers of «Мой прогресс», of the cards of the pair learned now.
+    public func progressStats(zone: TimeZone = .current) -> StudyStats {
+        let cats = categories
+        let items = words.filter { !$0.isArticle }.map { StudyStats.Item(key: $0.key, progress: progress($0), chosen: learnable($0, cats)) }
+        return StudyStats(items, now: now(), zone: zone, reviewKnown: prefs.reviewKnown)
+    }
 
     // Everything learnable in the chosen order; every fifth item is a phrase when both are chosen.
     private func queue() -> [Word] {

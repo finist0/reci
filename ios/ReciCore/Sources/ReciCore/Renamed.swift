@@ -38,11 +38,14 @@ public enum Renamed {
         return m
     }
 
-    // Both keys were studied: the record further along wins whole (order: tests/renamed.json).
+    // Both keys were studied: the record further along wins whole (order: tests/renamed.json), but the
+    // word was learned on the earlier of the days known.
     public static func merge(_ kept: Progress, _ old: Progress) -> Progress {
         let a = weight(old)
         let b = weight(kept)
         var w = a.lexicographicallyPrecedes(b) || a == b ? kept : old
+        let learnedAt = [kept, old].map(Schedule.firstLearned).filter { $0 > 0 }.min()
+        if let learnedAt, learnedAt != Schedule.firstLearned(w) { w.learnedAt = learnedAt }
         w.fav = kept.fav || old.fav
         w.favs = Dictionary(uniqueKeysWithValues: Set(kept.favs.keys).union(old.favs.keys).map { ($0, kept.starred(in: $0) || old.starred(in: $0)) })
         w.seen = Schedule.counter(kept.seen, old.seen)

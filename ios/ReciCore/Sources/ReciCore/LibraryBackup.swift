@@ -341,7 +341,7 @@ public enum LibraryBackup {
             case "state","phase": maximum = 3
             case "ivl": maximum = 365
             case "ease": maximum = 350
-            case "due","last": maximum = 9007199254740991
+            case "due","last","learnedAt": maximum = 9007199254740991
             case "showAt": maximum = clockMax
             case "step","streak","lapses","seen": maximum = 2147483647
             default: throw Backup.Failure.notAProgressFile

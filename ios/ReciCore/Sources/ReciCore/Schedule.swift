@@ -37,6 +37,13 @@ public enum Schedule {
     // The interval a learned word was given; Renamed weighs records by it too.
     static func ivl(_ p: Progress) -> Int { p.ivl == 0 ? oldLadder[min(p.step, oldLadder.count - 1)] : p.ivl }
 
+    // When the word was learned first; 0 when nothing tells it. A record without learnedAt still
+    // does before its first check, which is due an interval after that day.
+    static func firstLearned(_ p: Progress) -> Int {
+        if p.learnedAt != 0 { return p.learnedAt }
+        return p.ivl != 0 && p.step == 0 && p.lapses == 0 ? max(0, p.due - p.ivl * day) : 0
+    }
+
     // «Не знаю» while recalling. A word relearned after a check has paid for it with the lapse.
     public static func missed(_ p: Progress) -> Progress {
         var p = p
@@ -44,10 +51,14 @@ public enum Schedule {
         return p
     }
 
-    // The word has just been learned: by the third «Знаю», or by a long press.
+    // The word has just been learned: by the third «Знаю», or by a long press. Learned again after
+    // a failed check, it keeps the date of the first time, known or not.
     public static func learned(_ p: Progress, now: Int, long: Bool) -> Progress {
         var p = p
-        if p.ivl == 0 { p.ivl = (long ? longIvl : firstIvl) * ease(p) / easeStart }
+        if p.ivl == 0 {
+            p.ivl = (long ? longIvl : firstIvl) * ease(p) / easeStart
+            p.learnedAt = now
+        }
         p.step = 0
         p.due = now + p.ivl * day
         return p
@@ -61,6 +72,7 @@ public enum Schedule {
         let late = p.due == 0 ? 0 : (now - p.due) / day
         let i = ivl(p), e = ease(p)
         var p = p
+        p.learnedAt = firstLearned(p)
         p.ivl = min(maxIvl, max(i + 1, (i + min(late / 2, i)) * e / 100))
         p.ease = min(easeMax, e + easePass)
         p.step = Schedule.counter(p.step, 1)
@@ -75,6 +87,7 @@ public enum Schedule {
         var i = ivl(p) * 100 / e
         if p.lapses > 0 && p.step == 0 { i = i * 100 / e }
         var p = p
+        p.learnedAt = firstLearned(p)
         p.ivl = max(minRelearn, i)
         p.ease = e
         p.lapses = Schedule.counter(p.lapses, 1)

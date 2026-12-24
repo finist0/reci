@@ -58,6 +58,7 @@ final class GlassHold {
 
 enum SettingsPage: String, Hashable {
     case root = "Настройки"
+    case progress = "Мой прогресс"
     case learning = "Карточки и обучение"
     case themes = "Тема"
     case lock = "Экран блокировки и разрешения"
@@ -107,6 +108,7 @@ struct SettingsScreen: View {
                     VStack(spacing: 0) {
                         switch current {
                         case .root: rootContent
+                        case .progress: progressContent
                         case .learning: learningContent
                         case .lock: lockContent
                         case .data: dataContent
@@ -159,6 +161,7 @@ struct SettingsScreen: View {
         let deck = model.deck
         let prefs = model.prefs
         progressCard
+        Panel { section(.progress) }.padding(.top, 6)
         // First, so that the help is found before the settings it explains.
         Panel(anchor: "settings.help") {
             navRow(t("Как пользоваться"), t("Все неочевидные приёмы"), id: "help") { router.go(.help) }
@@ -458,11 +461,103 @@ struct SettingsScreen: View {
     }
 
 
+    private static let weekdays = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"]
+    // How many hard words the screen lists.
+    private static let hardShown = 20
+
+    // Rows of numbers in words, the counterpart of SettingsProgress in SettingsScreen.kt.
+    @ViewBuilder private var progressContent: some View {
+        let s = model.repo.progressStats()
+        let shown = s.hard.prefix(Self.hardShown).compactMap { hard in model.repo.word(hard.key).map { ($0, hard.lapses) } }
+        Group {
+            GroupTitle(text: Decks.name(model.deck.target))
+            Panel {
+                numberRow(t("Выучено"), "\(s.known)")
+                Line()
+                numberRow(t("Из них знаю прочно"), "\(s.strong)", t("Проверяются раз в три недели или реже"))
+                Line()
+                numberRow(t("В работе"), "\(s.working)")
+                Line()
+                numberRow(t("Ещё не начато"), "\(s.fresh)")
+            }
+            GroupTitle(text: t("Проверки"))
+            Panel {
+                if let r = s.reviews {
+                    numberRow(t("Ждут сейчас"), "\(r.now)")
+                    ForEach(r.days.indices, id: \.self) { i in
+                        Line()
+                        if i == 0 {
+                            numberRow(t("Ещё сегодня"), "\(r.days[i])")
+                        } else if i == 1 {
+                            numberRow(t("Завтра"), "\(r.days[i])")
+                        } else {
+                            numberRow(t(Self.weekdays[(s.weekday + i) % 7]), "\(r.days[i])", row: "day \(i)")
+                        }
+                    }
+                    Line()
+                    numberRow(t("Всего за 30 дней"), t("не меньше %d", r.month))
+                    note(t("Считаются выученные слова выбранных разделов. Новые и забытые слова добавят проверок."))
+                } else {
+                    note(t("Проверка выученных слов выключена в «Карточки и обучение».")).padding(.top, 12)
+                }
+            }
+        }
+        Group {
+            GroupTitle(text: t("Когда выучено"))
+            Panel {
+                numberRow(t("За последние 5 дней"), "\(s.recent)")
+                Line()
+                numberRow(t("Раньше"), "\(s.earlier)")
+                if s.undated > 0 {
+                    Line()
+                    numberRow(t("Дата неизвестна"), "\(s.undated)", t("Выучены до того, как приложение стало запоминать день"))
+                }
+            }
+            GroupTitle(text: t("Трудные слова"))
+            Panel {
+                ForEach(shown.indices, id: \.self) { i in
+                    let (w, lapses) = shown[i]
+                    if i > 0 { Line() }
+                    navRow(model.prefs.primary(w.cyr), (w.meanings.prefix(1).map { model.prefs.native($0) } + [t("не вспомнили: %d", lapses)])
+                        .joined(separator: " · "), id: "hard:" + w.key) { router.go(.detail(w.key)) }
+                }
+                if shown.isEmpty {
+                    note(t("Здесь появятся слова, которые вы не вспомнили на проверке три раза или больше.")).padding(.top, 12)
+                } else if s.hard.count > shown.count {
+                    note(t("Показано %d из %d", shown.count, s.hard.count))
+                }
+            }
+        }
+    }
+
+    // A number with its name, which VoiceOver reads together.
+    private func numberRow(_ title: String, _ value: String, _ summary: String? = nil, row: String? = nil) -> some View {
+        let p = model.palette
+        return HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.ui(16)).foregroundStyle(p.text)
+                if let summary { Text(summary).font(.ui(13)).foregroundStyle(p.secondary) }
+            }
+            .multilineTextAlignment(.leading)
+            Spacer()
+            Text(value).font(.ui(16)).foregroundStyle(p.secondary)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 13)
+        .accessibilityElement(children: .combine)
+        .layoutRow(row ?? title)
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(.ui(13)).foregroundStyle(model.palette.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 18).padding(.bottom, 12)
+    }
+
     private var progressCard: some View {
         let p = model.palette
-        let all = model.repo.words.count
-        let known = model.repo.words.filter { model.repo.progress($0).state == Mark.known }.count
-        let dontKnow = model.repo.words.filter { [Mark.dontKnow, Mark.unsure].contains(model.repo.progress($0).state) }.count
+        let stats = model.repo.progressStats()
+        let known = stats.known
+        let all = known + stats.working + stats.fresh
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .lastTextBaseline) {
                 Text("\(known)").font(.serif(40, .semibold)).foregroundStyle(p.word).accessibilityIdentifier("knownCount")
@@ -470,7 +565,7 @@ struct SettingsScreen: View {
             }
             ProgressView(value: all > 0 ? Double(known) / Double(all) : 0).tint(p.known)
             HStack(spacing: 16) {
-                Label("\(dontKnow) " + t("не знаю"), systemImage: "circle.fill").labelStyle(DotLabel(color: markDontKnow))
+                Label("\(stats.unknown) " + t("не знаю"), systemImage: "circle.fill").labelStyle(DotLabel(color: markDontKnow))
                 Label("\(model.repo.todayCount) " + t("сегодня"), systemImage: "circle.fill").labelStyle(DotLabel(color: p.accent))
             }
             .font(.ui(13)).foregroundStyle(p.secondary)
