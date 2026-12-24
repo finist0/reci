@@ -40,7 +40,7 @@ besvest	besvijest	besvijesti,besviješću
 bez odeće	bez odjeće	
 bez reči	bez riječi	
 bezbednost	bezbjednost	
-bezmerno voleti	bezmerno voljeti	
+bezmerno voleti	bezmjerno voljeti	
 bezobrazna reč	bezobrazna riječ	
 bezosećajan	bezosjećajan	bezosjećajna,bezosjećajne,bezosjećajni,bezosjećajnih,bezosjećajnija,bezosjećajnije,bezosjećajnijeg,bezosjećajnijega,bezosjećajnijem,bezosjećajnijemu,bezosjećajniji,bezosjećajnijih,bezosjećajnijim,bezosjećajnijima,bezosjećajnijoj,bezosjećajnijom,bezosjećajniju,bezosjećajnim,bezosjećajnima,bezosjećajno,bezosjećajnog,bezosjećajnoga,bezosjećajnoj,bezosjećajnom,bezosjećajnome,bezosjećajnomu,bezosjećajnu,najbezosjećajnija,najbezosjećajnije,najbezosjećajnijeg,najbezosjećajnijega,najbezosjećajnijem,najbezosjećajnijemu,najbezosjećajniji,najbezosjećajnijih,najbezosjećajnijim,najbezosjećajnijima,najbezosjećajnijoj,najbezosjećajnijom,najbezosjećajniju
 bezosećajno	bezosjećajno	
@@ -435,6 +435,7 @@ nameravati	namjeravati	namjerava,namjeravah,namjeravahu,namjeravaj,namjeravajmo,
 namerno	namjerno	
 namestiti	namjestiti	namjeste,namjesti,namjestih,namjestim,namjestimo,namjestismo,namjestiste,namjestite,namjestiće,namjestićemo,namjestićete,namjestićeš,namjestiću,namjestiš,namjestiše
 nameštaj	namještaj	namještaja,namještajem,namještaju
+nameštati	namještati	
 napiti se do besvesti	napiti se do besvijesti	
 naposletku	naposljetku	
 napred	naprijed	
@@ -656,8 +657,9 @@ poletanje	polijetanje	polijetanja,polijetanjem,polijetanju
 poletati	polijetati	polijetah,polijetahu,polijetanje,polijetasmo,polijetaste,polijetaće,polijetaćemo,polijetaćete,polijetaćeš,polijetaću,polijetaše,polijeće,polijećem,polijećemo,polijećete,polijećeš,polijeći,polijećimo,polijećite,polijeću,polijećući
 poleteti	poletjeti	poletio,poletje,poletjeh,poletjela,poletjele,poletjeli,poletjelo,poletjesmo,poletjeste,poletjevši,poletjeće,poletjećemo,poletjećete,poletjećeš,poletjeću,poletješe
 poludeti	poludjeti	poludio,poludje,poludjeh,poludjela,poludjele,poludjeli,poludjelo,poludjesmo,poludjeste,poludjeće,poludjećemo,poludjećete,poludjećeš,poludjeću,poludješe
-pomeriti napred	pomeriti naprijed	
-pomeriti se napred	pomeriti se naprijed	
+pomeriti napred	pomjeriti naprijed	
+pomeriti se	pomjeriti	
+pomeriti se napred	pomjeriti se naprijed	
 pomešati	pomiješati	pomiješa,pomiješah,pomiješaj,pomiješajmo,pomiješajte,pomiješaju,pomiješam,pomiješamo,pomiješasmo,pomiješaste,pomiješate,pomiješavši,pomiješaće,pomiješaćemo,pomiješaćete,pomiješaćeš,pomiješaću,pomiješaš,pomiješaše
 pomešati babe i žabe	pomiješati babe i žabe	
 ponedeljak	ponedjeljak	ponedjeljaka,ponedjeljci,ponedjeljcima,ponedjeljka,ponedjeljke,ponedjeljkom,ponedjeljku,ponedjeljče

@@ -27,7 +27,7 @@ beleg biljeg;beleška bilješka;beležiti bilježiti;beležnica bilježnica;beo 
 cvileti cviljeti;delimično djelomično;lenj lijen;lenjost lijenost;lešnik lješnjak;obeležiti obilježiti
 obeležje obilježje;presto prijestol;prestonica prijestolnica;proliv proljev;sedeti sjediti;sticati stjecati
 vredeti vrijediti;zabeleška zabilješka;zabeležiti zabilježiti;bdenje bdjenje;brzinomer brzinomjer
-creva crijeva;izneveriti iznevjeriti;legati lijegati;lečenje liječenje;mehur mjehur;najpre najprije
+creva crijeva;izneveriti iznevjeriti;legati lijegati;lečenje liječenje;mehur mjehur;najpre najprije;nameštati namještati
 obezbeđenje obezbjeđenje;posedeti posjediti;osvetliti osvijetliti;pesništvo pjesništvo;pevanje pjevanje;poletanje polijetanje
 poverenik povjerenik;predosećati predosjećati;premeštati premještati;prispeti prispjeti
 razdeljak razdjeljak;seckati sjeckati;sletanje slijetanje;sleteti sletjeti;streljački strjeljački
@@ -52,6 +52,7 @@ SPELLED = dict(p.split() for p in """
 čovek čovjek;čoveče čovječe;slepo slijepo;pešački pješački;presedam presjedam;presednem presjednem
 proleteti proletjeti;poživeti poživjeti;promenljiv promjenljiv;ceo cio;dve dvije;grejanje grijanje;besne bijesne
 razume razumije;sedeti sjediti;sedeći sjedeći;sedi sjedi;sledeći sljedeći;svetle svijetle;promeni promijeni
+pomeriti pomjeriti;bezmerno bezmjerno
 """.replace("\n", ";").strip(";").split(";"))
 # Words whose spelling starts as another word does (njegov): their spelling is taken as a form.
 WHOLE = {"negovati", "negovateljica"}

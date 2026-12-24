@@ -212,8 +212,11 @@ test("an Ijekavian spelling finds the Ekavian card after what is as typed", asyn
     for (const line of ij.list) assert.ok(shipped.has(line), line);
     // Words paired with another word, or spelled the same in Ijekavian, are not in it.
     const all = ijekavian([...shipped].join("\n"));
-    for (const [query, word] of [["riječi", "reći"], ["vidio", "video igra"], ["sijedjeti", "sedeti"], ["vjedro", "vedro"], ["svijeta", "sveta trojica"]])
-        assert.ok(!all(query, false)?.has(word), `${query}: ${word}`);
+    for (const [query, word, plain] of [["rijeci", "reći", true], ["vidio", "video igra"], ["sijedjeti", "sedeti"], ["vjedro", "vedro"], ["svijeta", "sveta trojica"]])
+        assert.ok(!all(query, !!plain)?.has(word), `${query}: ${word}`);
+    // A card of its own, and each word of a phrase.
+    for (const [query, word] of [["namještati", "nameštati"], ["pomjeriti naprijed", "pomeriti napred"], ["bezmjerno voljeti", "bezmerno voleti"]])
+        assert.ok(all(query, false)?.has(word), `${query}: ${word}`);
 });
 
 test("a key of an imported card loosens to what a keyboard without its marks types", () => {
