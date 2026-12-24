@@ -20,7 +20,7 @@ SOURCES = [
     (ROOT / "ios" / "App", "*.swift"),
     (ROOT / "ios" / "ReciCore" / "Sources", "*.swift"),
     (ROOT / "ios" / "Widget", "*.swift"),
-    (ROOT / "web" / "v219", "*.js"),
+    (ROOT / "web" / "v220", "*.js"),
 ]
 LIT = r'"((?:[^"\\\n]|\\.)*)"'
 CALL = re.compile(r'\b(?:t|tIn\([^,()]+,)\s*\(?\s*' + LIT)

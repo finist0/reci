@@ -6,7 +6,7 @@ import kotlin.math.ceil
 import kotlin.math.sqrt
 
 // The five exercises over a word list, made from a seed so that the three ports give the same
-// questions: the same as web/v219/school-exercises.js and ReciCore/SchoolExercises.swift;
+// questions: the same as web/v220/school-exercises.js and ReciCore/SchoolExercises.swift;
 // tests/school-exercises.json holds the questions all three must make.
 //
 // A private deck may hold tens of thousands of cards, so the rows are read once, into a Deck, and

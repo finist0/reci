@@ -21,7 +21,7 @@ test("a showing and the lastShown that marks it are saved in one write",async ()
         db:idb,channel:{},revision:async () => 1,
         snapshot:async choose => { choose([]); return {families:[],revision:1,progress:new Map(),selections:new Map()}; },
     };
-    const R = await import("../v219/repo.js");
+    const R = await import("../v220/repo.js");
     await R.load(db);
     while (queue.length) queue.shift()();
     R.step(1);

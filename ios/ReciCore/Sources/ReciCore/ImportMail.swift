@@ -1,6 +1,6 @@
 import Foundation
 
-// The mail a user can write us after a failed import, as web/v219/import-mail.js makes it.
+// The mail a user can write us after a failed import, as web/v220/import-mail.js makes it.
 public enum ImportMail {
     public static let address = "reci.serbian.app@gmail.com"
     // Chrome on Windows drops an external link longer than 2048 characters without a word.

@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const G = await import("../v219/grammar.js");
+const G = await import("../v220/grammar.js");
 
 const fixture = name => JSON.parse(readFileSync(new URL(`../../tests/${name}`, import.meta.url), "utf-8"));
 const TEXT = fixture("grammar-text.json");

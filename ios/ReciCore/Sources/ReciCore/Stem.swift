@@ -2,7 +2,7 @@ import CSnowball
 
 // The Snowball stemmers (BSD, licenses/snowball-3.2.1.txt) of the languages an imported deck is
 // searched by stems in: SearchCore.index. The same languages as Android Stem.kt and
-// web/v219/search.js STEMMERS; tests/search-imported.json "stems" keeps the three in step.
+// web/v220/search.js STEMMERS; tests/search-imported.json "stems" keeps the three in step.
 public enum Stem {
     private static let names = ["da": "danish", "de": "german", "en": "english", "es": "spanish", "fr": "french",
                                 "it": "italian", "nl": "dutch", "no": "norwegian", "nb": "norwegian", "nn": "norwegian",

@@ -19,8 +19,8 @@ const raw = "Front: zar\nBack: <b>surely</b> [1]";
 // One card in a family "Dictionary" from a link, its note kept as the reader keeps it.
 async function seed(page, guid = "zar") {
     await page.eval(`(async (raw, guid) => {
-        const {ImportLibrary} = await import("./v219/import-library.js");
-        const {deflateSync} = await import("./v219/vendor/anki/fflate.mjs");
+        const {ImportLibrary} = await import("./v220/import-library.js");
+        const {deflateSync} = await import("./v220/vendor/anki/fflate.mjs");
         const db = await ImportLibrary.open();
         try {
             const note = {type:"Basic",fields:["Front","Back",null,null,null],raw:deflateSync(new TextEncoder().encode(raw))};
@@ -29,7 +29,7 @@ async function seed(page, guid = "zar") {
             await db.commit({id:"course",name:"Dictionary",learned:"sr",translation:"en",origin:"https://example.org/deck.apkg"},
                 {cards:[card]},await db.revision());
             const [family] = (await db.snapshot()).families;
-            await (await import("./v219/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
+            await (await import("./v220/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
         } finally { db.channel?.close(); db.db.close(); }
     })(${JSON.stringify(raw)}, ${JSON.stringify(guid)})`);
     await page.waitFor('document.querySelector("[data-imported-text] .headword")?.textContent === "zar"');
@@ -104,7 +104,7 @@ test("a report sends the card's snapshot unless removed", async t => {
 test("the notes of a family go with it, and a library of the first version opens with its data", async t => {
     const [page] = await app(t);
     const result = await page.eval(`(async () => {
-        const {ImportLibrary} = await import("./v219/import-library.js");
+        const {ImportLibrary} = await import("./v220/import-library.js");
         const name = "notes-fixture";
         const old = await new Promise((ok, fail) => {
             const req = indexedDB.open(name, 1);

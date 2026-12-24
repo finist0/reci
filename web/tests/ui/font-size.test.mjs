@@ -10,7 +10,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { serve, launch } from "./chrome.mjs";
-import { DONT_KNOW, KNOWN } from "../../v219/store.js";
+import { DONT_KNOW, KNOWN } from "../../v220/store.js";
 
 const fixture = JSON.parse(readFileSync(new URL("../../../tests/font-size.json", import.meta.url), "utf-8"));
 const scale = size => Math.min(Math.max(size, fixture.min), fixture.max) / fixture.default;
@@ -29,7 +29,7 @@ async function app(t, width = 390, height = 844) {
 }
 
 async function setSize(page, size) {
-    await page.eval(`import('./v219/store.js').then(S => S.setPref("wordSize", ${size}))`);
+    await page.eval(`import('./v220/store.js').then(S => S.setPref("wordSize", ${size}))`);
     await page.waitFor(`document.documentElement.style.getPropertyValue('--word-size') === '${size}px'`);
 }
 
@@ -153,7 +153,7 @@ test("a card opened from the search follows the size", async t => {
 
 test("a comparison shown as a card follows the size, its title too", async t => {
     const page = await app(t);
-    await page.eval("import('./v219/repo.js').then(R => R.setCategories(['X:compare']))");
+    await page.eval("import('./v220/repo.js').then(R => R.setCategories(['X:compare']))");
     await page.waitFor("document.querySelector('.card-body .article-title')");
     const base = await texts(page);
     await setSize(page, fixture.max);

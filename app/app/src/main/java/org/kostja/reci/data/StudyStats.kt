@@ -4,7 +4,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 // The numbers of «Мой прогресс» and of the progress card of the settings. A pure function of the
-// records, the time and the time zone of the device; web/v219/study-stats.js and StudyStats.swift
+// records, the time and the time zone of the device; web/v220/study-stats.js and StudyStats.swift
 // are ports of this file, and tests/study-stats.py is the model all three are checked against.
 class StudyStats(
     val known: Int,
