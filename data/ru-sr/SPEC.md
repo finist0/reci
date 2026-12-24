@@ -61,15 +61,18 @@ Examples:
 ## Stress
 
 - A combining acute U+0301 right after the stressed vowel: `рабо́та`, `[пи́шешь]`.
-- `data/scripts/check_ru_stress.py <dump>` compares every stressed word with Wiktionary and fails on
-  a difference. A right form the dump lacks goes into `data/ru-stress-allowed.tsv` with the reason.
+- `build_json.py` compares every stressed word with Wiktionary and stops on a difference. It says so
+  when the dump is missing: `RECI_RU_DUMP` names it. `data/scripts/check_ru_stress.py <dump>` is the
+  same check on its own. A headword, `syn`, `ant` and `related.ru` must have the stress of that very
+  word, not of a form spelled the same. A right form the dump has otherwise goes into
+  `data/ru-stress-allowed.tsv` with the reason. The words the dump lacks are listed: look them up.
 - `ё` is always stressed and takes no mark: `ещё`, `[пришёл]`.
 - Words of one syllable take no mark: `дом`, `[был]`. Every word of two or more syllables in
   `acc`, the brackets, `syn`, `ant`, `related.ru` and `forms` has exactly one mark.
 - So has every Russian word the Serbian text quotes: in a note, a title, a meaning, a translation,
   `{по отноше́нию к}`. The build rejects a card with a Russian word of two syllables or more
   left bare there, once it has told the Russian words from the Serbian (see Notes). An ending
-  (`-ого`), a prefix (`полу-`) and a preposition that leans on the next word (`обо мне`) take
+  (`-ого`), a prefix (`полу-`, `кое-`) and a preposition that leans on the next word (`обо мне`) take
   none.
 - Use the standard dictionary stress (Зализняк); where two are allowed, the more common one.
 

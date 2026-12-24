@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import tempfile
 import unittest
@@ -8,17 +10,22 @@ import check_ru_stress as c
 DUMP = [{"word": "жалкий", "forms": [{"form": "жа́лкая"}, {"form": "žálkaja", "tags": ["romanization"]}]},
         {"word": "замок", "forms": [{"form": "за́мок"}, {"form": "замо́к"}]},
         {"word": "мятеж", "forms": [{"form": "мяте́ж"}]},
+        {"word": "метод", "senses": [{"tags": ["masculine"]}], "forms": [{"form": "ме́тод"}]},
+        {"word": "метод", "senses": [{"tags": ["form-of", "genitive"]}], "forms": [{"form": "мето́д"}]},
         {"word": "край", "forms": [{"form": "кра́ю"}]},
         {"word": "кое-что", "forms": [{"form": "ко́е-что́"}]}]
 
 
 class Stress(unittest.TestCase):
-    def check(self, card, allowed=()):
+    def compare(self, card, allowed=(), dump=DUMP):
         with tempfile.TemporaryDirectory() as d:
-            dump, cards = Path(d, "ru.jsonl"), Path(d, "cards.jsonl")
-            for path, rows in ((dump, DUMP), (cards, [{"key": "k", **card}])):
+            paths = Path(d, "ru.jsonl"), Path(d, "cards.jsonl")
+            for path, rows in zip(paths, (dump, [{"key": "k", **card}])):
                 path.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows), encoding="utf-8")
-            return [(w, right) for _, _, w, right in c.mismatches(dump, [cards], allowed)]
+            return c.compare(paths[0], [paths[1]], allowed)
+
+    def check(self, card, allowed=()):
+        return [(w, right) for _, _, w, right in self.compare(card, allowed)[0]]
 
     def test_every_text_of_a_card_is_compared(self):
         for card in ({"acc": "жалка́я"}, {"note": "то је {жалка́я}"}, {"examples": [{"ru": "[Жалка́я] попытка"}]},
@@ -31,6 +38,31 @@ class Stress(unittest.TestCase):
     def test_a_secondary_stress_may_be_left_out(self):
         self.assertEqual(self.check({"note": "ко́е-что́, кое-что́"}), [])
         self.assertEqual([w for w, _ in self.check({"note": "ко́е-что"})], ["ко́е-что"])
+
+    def test_a_word_of_the_card_needs_its_own_stress(self):
+        for card in ({"acc": "мето́д"}, {"syn": ["мето́д"]}, {"ant": ["мето́д"]}, {"related": [{"ru": "мето́д", "sr": "метод"}]}):
+            self.assertEqual(self.check(card), [("мето́д", ["ме́тод"])])
+        self.assertEqual(self.check({"note": "нема {мето́д}", "examples": [{"ru": "много [мето́д]"}]}), [])
+        self.assertEqual(self.check({"related": [{"ru": "много мето́д", "sr": "много метода"}]}), [])
+
+    def test_the_words_the_dump_lacks_are_listed(self):
+        self.assertEqual(self.compare({"note": "хемингуэ́й, жа́лкая"})[1], [("cards.jsonl", "k", "хемингуэ́й")])
+
+    def test_a_dump_without_the_words_fails(self):
+        for dump in ([], [{"word": "dog", "forms": [{"form": "dogs"}]}]):
+            with self.assertRaises(ValueError):
+                self.compare({"note": "жа́лкая"}, dump=dump)
+        with tempfile.TemporaryDirectory() as d, self.assertRaises(OSError):
+            c.compare(Path(d, "none.jsonl"), [], ())
+
+    def test_run_tells_whether_all_is_right(self):
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as out:
+            dump, cards = Path(d, "ru.jsonl"), Path(d, "cards.jsonl")
+            dump.write_text(json.dumps(DUMP[0]) + "\n", encoding="utf-8")
+            for word, ok in (("жа́лкая", True), ("жалка́я", False)):
+                cards.write_text(json.dumps({"key": "k", "note": word}) + "\n", encoding="utf-8")
+                self.assertEqual(c.run(dump, [cards]), ok)
+        self.assertIn("WRONG STRESS\tcards.jsonl\tk\tжалка́я", out.getvalue())
 
     def test_the_allowed_forms_pass(self):
         self.assertEqual([w for w, _ in self.check({"note": "краю́"})], ["краю́"])

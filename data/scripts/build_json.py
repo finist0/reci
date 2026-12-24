@@ -11,6 +11,7 @@ generated entries only carry the frequency rank of their source candidate.
 import difflib
 import functools
 import json
+import os
 import re
 import subprocess
 import sys
@@ -18,6 +19,7 @@ import unicodedata
 from pathlib import Path
 
 import build_patches
+import check_ru_stress
 import mixed_text
 from accent_examples import to_lat
 
@@ -35,6 +37,9 @@ DECKS = {
 DECK = DECKS[sys.argv[sys.argv.index("--deck") + 1] if "--deck" in sys.argv else "sr-ru"]
 SRC = DECK["src"]
 OUT = DECK["out"]
+
+# The Wiktionary dump the Russian stresses are compared with, too big for the repository.
+RU_DUMP = Path(os.environ["RECI_RU_DUMP"] if "RECI_RU_DUMP" in os.environ else ROOT.parent / "reci.serbian.local" / "raw" / "kaikki" / "ru.jsonl")
 
 TOPICS = {
     "basic", "people", "family", "body", "health", "home", "food", "clothes", "city",
@@ -671,12 +676,22 @@ def check_was(words):
     return errs
 
 
+def check_stress(paths):
+    """Stop the build of a Russian deck on a stress Wiktionary gives otherwise."""
+    if "RECI_RU_DUMP" not in os.environ and not RU_DUMP.exists():
+        print(f"STRESSES NOT CHECKED: no {RU_DUMP}; name the dump in RECI_RU_DUMP", file=sys.stderr)
+    elif not check_ru_stress.run(RU_DUMP, paths):
+        sys.exit("wrong stresses, see above: the deck is not built")
+
+
 def main():
     words, where = {}, {}
     bad = 0
     en = load_en() if "en" in DECK else {}
     untranslated = {}
     files = [Path(f) for f in sys.argv[sys.argv.index("--files") + 1:]] if "--files" in sys.argv else sorted(SRC.glob("*.jsonl"))
+    if DECK["target"] == "ru":
+        check_stress(files if "--files" in sys.argv else sorted(DECK.get("en", SRC).glob("*.jsonl")))
     for path in files:
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if not line.strip():
