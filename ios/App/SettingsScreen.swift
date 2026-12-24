@@ -257,9 +257,7 @@ struct SettingsScreen: View {
             choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode) { i in model.set { $0.cardMode = i } }
             Text(modeText).font(.ui(13)).foregroundStyle(p.secondary).padding(.horizontal, 18).padding(.bottom, 12)
             Line()
-            toggle(t("Вводить слово с клавиатуры"), prefs.cardMode == 2 ? t("В режиме «Слово» вводить нечего") : t("Поле для ввода вместо кнопки «Показать слово»"), prefs.typeAnswer) { v in
-                model.set { $0.typeAnswer = v }
-            }
+            answering
             Line()
             choice(t("Слов в работе одновременно"), sizes.map(String.init), max(0, sizes.firstIndex(of: prefs.activeSize) ?? 0)) { i in
                 model.set { $0.activeSize = sizes[i] }
@@ -853,6 +851,43 @@ struct SettingsScreen: View {
             .accessibilityIdentifier(title)
         }
         .padding(.leading, 18).padding(.trailing, 8).padding(.vertical, 6)
+        .layoutRow(title)
+    }
+
+    // «Как отвечать»: what asks for the hidden word. Its names take two lines on a phone, which a
+    // segmented control has no room for.
+    @ViewBuilder private var answering: some View {
+        let p = model.palette
+        let prefs = model.prefs
+        let title = t("Как отвечать")
+        let options = [t("Кнопками"), t("Буквами на экране"), t("С клавиатуры")]
+        let selected = prefs.typeAnswer ? 2 : prefs.letterTiles ? 1 : 0
+        let notes = [t("Вспомните слово и откройте его кнопкой."), t("Соберите слово из букв и слогов: среди них есть лишние."), t("Напишите слово в поле.")]
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.ui(16)).foregroundStyle(p.text)
+            HStack(spacing: 0) {
+                ForEach(options.indices, id: \.self) { i in
+                    Button {
+                        model.set {
+                            $0.letterTiles = i == 1
+                            $0.typeAnswer = i == 2
+                        }
+                    } label: {
+                        Text(options[i]).font(.ui(14, i == selected ? .semibold : .regular)).foregroundStyle(i == selected ? p.accent : p.secondary)
+                            .multilineTextAlignment(.center).padding(.horizontal, 6).padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .background(RoundedRectangle(cornerRadius: 14).fill(i == selected ? p.card : .clear))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(i == selected ? .isSelected : [])
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(3).background(RoundedRectangle(cornerRadius: 17).fill(p.panel))
+            Text(prefs.cardMode == 2 ? t("В режиме «Слово» вводить нечего") : notes[selected]).font(.ui(13)).foregroundStyle(p.secondary)
+        }
+        .padding(.horizontal, 18).padding(.vertical, 12)
         .layoutRow(title)
     }
 

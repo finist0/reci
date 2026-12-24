@@ -74,7 +74,7 @@ public enum LetterTiles {
         var at = 0
         var id = 1
         public internal(set) var tiles: [Tile?]
-        var tried = Set<Int>()
+        public internal(set) var tried = Set<Int>()
         // The wrong tiles taken, each with how many letters stood then.
         var misses = [(at: Int, text: String)]()
 

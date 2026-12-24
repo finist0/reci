@@ -1,7 +1,7 @@
 import ReciCore
 import SwiftUI
 
-// «Вводить слово с клавиатуры» on the card: what TypedAnswer checks, as the card shows it.
+// «С клавиатуры» on the card: what TypedAnswer checks, as the card shows it.
 
 // The field that stands where the word is hidden. An empty answer is «Не помню».
 struct TypingField: View {
@@ -46,7 +46,9 @@ struct TypingField: View {
     }
 }
 
-private func verdictText(_ v: TypedAnswer.Verdict) -> String? {
+// slips: the wrong tiles taken, none where the word was typed.
+func verdictText(_ v: TypedAnswer.Verdict, slips: Int = 0) -> String? {
+    if slips > 0 { return slips == 1 ? t("Почти: одна ошибка") : t("Ошибок: %d", slips) }
     switch v.kind {
     case .empty: return nil
     case .right: return t("Верно")
@@ -68,9 +70,10 @@ private func verdictText(_ v: TypedAnswer.Verdict) -> String? {
 struct VerdictBox: View {
     @EnvironmentObject var model: AppModel
     let verdict: TypedAnswer.Verdict
+    var slips = 0
 
     var body: some View {
-        if let title = verdictText(verdict) {
+        if let title = verdictText(verdict, slips: slips) {
             let p = model.palette
             let k = CGFloat(FontSize.scale(model.prefs.wordSize))
             VStack(alignment: .leading, spacing: 4) {

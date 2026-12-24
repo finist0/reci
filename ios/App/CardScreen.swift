@@ -8,6 +8,7 @@ struct CardScreen: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var phase
     @State private var reporting: Word?
+    @StateObject private var moves = TileMoves()
 
     var body: some View {
         let p = model.palette
@@ -17,6 +18,7 @@ struct CardScreen: View {
         let demo = engine.running?.id == Tours.card ? model.tourDemo : nil
         let shown = demo ?? model.showing.flatMap { model.repo.word($0.key) }
         let typing = demo == nil && model.asksTyping
+        let building = demo == nil && model.asksTiles
         let verdict = demo == nil && model.showing?.revealed == true ? model.showing?.verdict : nil
         // On a short screen the bars around the card get tighter, so the card keeps room for its text.
         GeometryReader { screen in
@@ -37,8 +39,8 @@ struct CardScreen: View {
                         CardText(w: w, top: short ? 16 : 22, onReport: { reporting = w }) {
                             VStack(alignment: .leading, spacing: 6) {
                                 if let stage = s.stage { StageLabel(text: stage) }
-                                if let verdict { VerdictBox(verdict: verdict) }
-                                WordBody(w: w, covered: s.covered, hideWord: s.recall && !s.revealed, typing: typing,
+                                if let verdict { VerdictBox(verdict: verdict, slips: s.tiles?.slips ?? 0) }
+                                WordBody(w: w, covered: s.covered, hideWord: s.recall && !s.revealed, typing: typing, building: building,
                                          onUncover: { model.uncover() }, onReveal: { model.reveal() })
                             }
                         }
@@ -57,9 +59,12 @@ struct CardScreen: View {
                 .overlay { SeasonIcons() }
                 // The strip on the statistics moves the card: it waits until the card tour is over.
                 if model.showing != nil && model.telemetry.state.enabled && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice() }
-                // Once the typed word is checked, the buttons are there whatever the setting: a near
+                if building, let s = model.showing, let tiles = s.tiles, let w = shown {
+                    TileRows(state: tiles, lang: w.importedLearned ?? model.deck.target).id(s.id)
+                }
+                // Once the word is checked, the buttons are there whatever the setting: a near
                 // miss is graded by them.
-                if (model.prefs.useMarks || verdict != nil) && !typing, let w = shown {
+                if (model.prefs.useMarks || verdict != nil) && !typing && !building, let w = shown {
                     let answered = demo == nil ? model.showing?.answered : nil
                     let check = demo == nil && model.repo.isDue(model.repo.shownProgress(w))
                     if short {
@@ -77,7 +82,10 @@ struct CardScreen: View {
             }
             // The frosted glass of the winter themes draws the picture of the screen, which fills
             // the screen to its edges, behind each surface: it needs where that picture lies.
+            .overlay { FlyingTile() }
+            .environmentObject(moves)
             .coordinateSpace(name: WinterBackdrop.space)
+            .onChange(of: TileRoom(screen.size, wordSize: model.prefs.wordSize), initial: true) { _, room in model.makeRoom(room) }
             .environment(\.winterBackdrop, winter.map { theme -> WinterBackdrop in
                 let inset = screen.safeAreaInsets
                 return WinterBackdrop(

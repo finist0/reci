@@ -18,7 +18,10 @@ struct Showing {
     var mode: Int
     // Counted as shown: not while the card tour shows its own card over it.
     var counted = false
-    // What was typed for the word, once it is checked.
+    // The word as it is built from tiles, with the alphabet it is asked in.
+    var tiles: LetterTiles.State? = nil
+    var tilesLatin = false
+    // What was typed or built for the word, once it is checked.
     var verdict: TypedAnswer.Verdict? = nil
 }
 
@@ -109,6 +112,13 @@ final class AppModel: ObservableObject {
         if let i = args.firstIndex(of: "-uitest-wordsize"), i + 1 < args.count, let n = Int(args[i + 1]) {
             var p = repo.prefs
             p.wordSize = n
+            repo.prefs = p
+        }
+        // UI tests: "-uitest-tiles" asks for the words by «Буквами на экране».
+        if args.contains("-uitest-tiles") {
+            var p = repo.prefs
+            p.cardMode = 1
+            p.letterTiles = true
             repo.prefs = p
         }
         // UI tests: "-uitest-current KEY" puts that word on the card screen as the card of the
@@ -617,6 +627,7 @@ final class AppModel: ObservableObject {
             s.stage = stageLabel(w)
             showing = s
         }
+        layTiles()
         // Counted once it is seen: the card tour shows its own card over it.
         if showing?.counted == false && !TourEngine.shared.holdsCard {
             if w.imported {
@@ -647,16 +658,89 @@ final class AppModel: ObservableObject {
         changed()
     }
 
-    // «Вводить слово с клавиатуры»: whether the card on screen waits for its word to be typed.
+    // «С клавиатуры»: whether the card on screen waits for its word to be typed.
     var asksTyping: Bool {
-        guard prefs.typeAnswer, let s = showing, s.recall, !s.revealed, let w = repo.word(s.key) else { return false }
-        return TypedAnswer.typeable(w.cyr, pos: w.pos, lang: w.importedLearned ?? deck.target)
+        prefs.typeAnswer && typeable
+    }
+
+    private var typeable: Bool {
+        guard let s = showing, s.recall, !s.revealed, let w = repo.word(s.key) else { return false }
+        return isTypeable(w)
+    }
+
+    private func isTypeable(_ w: Word) -> Bool { TypedAnswer.typeable(w.cyr, pos: w.pos, lang: w.importedLearned ?? deck.target) }
+
+    // «Буквами на экране»: whether the card on screen waits for its word to be put together. Not
+    // so where there is nothing to choose from (LetterTiles.start).
+    var asksTiles: Bool { showing?.tiles != nil && showing?.revealed == false }
+
+    // What the card screen has room for, told by the screen. A word begun keeps its tiles.
+    func makeRoom(_ room: TileRoom) {
+        tileRoom = room
+        layTiles()
+    }
+
+    private var tileRoom: TileRoom?
+
+    // The tiles of the card on screen follow from its showing, so they are the same after a restart.
+    private func layTiles() {
+        guard let room = tileRoom, var s = showing, !s.revealed, let w = repo.word(s.key) else { return }
+        guard prefs.letterTiles, !prefs.typeAnswer, typeable else {
+            if s.tiles != nil { showing?.tiles = nil }
+            return
+        }
+        let latin = !w.imported && deck.target == "sr" && prefs.latinFirst
+        if s.tiles != nil && s.tilesLatin == latin { return }
+        s.tilesLatin = latin
+        s.tiles = LetterTiles.start(
+            w.cyr, lang: w.importedLearned ?? deck.target, seed: LetterTiles.seedOf(s.id), meanings: w.meanings,
+            native: w.importedTranslation ?? deck.native, latin: latin,
+            others: TypedAnswer.synonyms(w, repo.words), pool: poolOfTiles(), count: room.count, longest: room.longest)
+        showing = s
+    }
+
+    // Some words of the deck, for the letters of a language without a table of its own.
+    private var tilePool: (repo: Repo, words: [String])?
+
+    private func poolOfTiles() -> [String] {
+        if let kept = tilePool, kept.repo === repo { return kept.words }
+        let all = repo.words.filter(isTypeable)
+        let words = stride(from: 0, to: all.count, by: max(1, (all.count + 299) / 300)).map { all[$0].cyr }
+        tilePool = (repo, words)
+        return words
+    }
+
+    // A tap on a tile; nil for one that is gone. The last one lands before the card opens.
+    func takeTile(_ id: Int, columns: Int) -> LetterTiles.Tap? {
+        guard let s = showing, !s.revealed, let tiles = s.tiles else { return nil }
+        let (now, how) = LetterTiles.tap(tiles, id, columns: columns)
+        guard let how, how != .again else { return how }
+        showing?.tiles = now
+        guard now.done else { return how }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: UInt64(flyTime * 1e9))
+            guard showing?.id == s.id, showing?.revealed == false, showing?.tiles?.done == true else { return }
+            let v = LetterTiles.verdict(now)
+            judge(v)
+            if let said = verdictText(v, slips: now.slips) { UIAccessibility.post(notification: .announcement, argument: said) }
+        }
+        return how
+    }
+
+    // «Не помню» at the tiles.
+    func giveUp() {
+        reveal()
+        answer(Mark.dontKnow, learned: false)
     }
 
     // The word is shown and the verdict answers for the user; a near miss waits for the buttons.
     func checkTyped(_ typed: String) {
         guard let s = showing, let w = repo.word(s.key) else { return }
         let v = TypedAnswer.check(typed, w.cyr, lang: w.importedLearned ?? deck.target) { TypedAnswer.synonyms(w, repo.words) }
+        judge(v)
+    }
+
+    private func judge(_ v: TypedAnswer.Verdict) {
         showing?.verdict = v
         reveal()
         if let knows = TypedAnswer.knows(v.kind) { answer(knows ? Mark.known : Mark.dontKnow, learned: false) }

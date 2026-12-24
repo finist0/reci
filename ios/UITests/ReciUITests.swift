@@ -1221,12 +1221,13 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(mark("markKnow").waitForExistence(timeout: uiQuiet))
     }
 
-    // The mode «Перевод» and «Вводить слово с клавиатуры» turned on, and the switches of [more] turned over.
+    // The mode «Перевод» and «С клавиатуры» turned on, and the switches of [more] turned over.
     private func turnTypingOn(_ more: [String] = []) {
         openSettings()
         app.enterSettings("learning")
         reach(app.buttons["Перевод"].firstMatch).tap(.selected(app.buttons["Перевод"].firstMatch))
-        for title in ["Вводить слово с клавиатуры"] + more {
+        reach(app.buttons["С клавиатуры"].firstMatch).tap(.selected(app.buttons["С клавиатуры"].firstMatch))
+        for title in more {
             let row = app.switches[title].firstMatch
             let on = reach(row).value as? String == "1"
             row.tap(at: CGVector(dx: 0.95, dy: 0.5), .value(row, in: [on ? "0" : "1"]))
