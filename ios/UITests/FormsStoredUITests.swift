@@ -99,6 +99,21 @@ final class FormsStoredUITests: XCTestCase {
         XCTAssertFalse(el("forms-wait").exists)
     }
 
+    // Words whose widest form is too wide for a cell of any iPhone at the full size and fits the
+    // smallest one's made smaller. A row of them is one line of forms high, on an iPad too: its
+    // height is under that of two lines even at the smallest size. The adjective has the name of
+    // the case above its forms.
+    func testLongFormsGetSmallerRatherThanBreak() {
+        for size in ["UICTContentSizeCategoryL", "UICTContentSizeCategoryAccessibilityXXXL"] {
+            for (word, row, limit) in [("подполковник", "forms-stored-cases-ins", 40.0), ("пожизненный", "forms-stored-sg-nom", 60.0)] {
+                russianForms(word, first: row, args: ["-UIPreferredContentSizeCategoryName", size])
+                let r = app.shown(el(row))
+                XCTAssertLessThan(r.frame.height, CGFloat(limit), "\(word) \(size): \(r.label)")
+                XCTAssertLessThanOrEqual(r.frame.maxX, app.windows.firstMatch.frame.maxX, "\(word) \(size)")
+            }
+        }
+    }
+
     func testARussianVerbShowsItsPersonsAndItsFuture() {
         russianForms("читать", first: "forms-stored-pres-я")
         XCTAssertTrue(label("forms-stored-pres-он / она / оно").contains("чита\u{301}ет"), label("forms-stored-pres-он / она / оно"))

@@ -103,17 +103,25 @@ struct FormsScreen: View {
         return primary(q) + " — " + own
     }
 
-    // The size of the forms: a form longer than its column, such as градовима on a small phone,
-    // makes the forms of the table smaller, all alike, down to formMinPoints; one too long even
-    // then breaks where it must.
+    // The size of the forms of the table: a form longer than its column, such as градовима on a
+    // small phone, makes them smaller (fittedPoints).
     private func formSize(_ rows: [Forms.TableRow], numbers: Int) -> CGFloat {
-        guard tableWidth > 0, numbers > 0, let font = UIFont.serif(Self.formPoints, .semibold) else { return Self.formPoints }
+        guard tableWidth > 0, numbers > 0 else { return Self.formPoints }
         let room = (tableWidth - 16 - Self.caseColumn) / CGFloat(numbers) - 2 * Self.cellPad
-        let widest = rows.flatMap { [$0.sg, $0.pl].compactMap { $0 } }
+        let forms = rows.flatMap { [$0.sg, $0.pl].compactMap { $0 } }
             .flatMap { model.prefs.primary($0.noun).components(separatedBy: " / ") }
-            .map { ($0 as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-        if widest <= room { return Self.formPoints }
-        return max(Self.formMinPoints, (Self.formPoints * room / widest * 2).rounded(.down) / 2)
+        return Self.fittedPoints(forms.map { ($0, room) }, Self.formPoints, .semibold).size
+    }
+
+    // The size at which each of the forms fits its room: the full one, or less where one is too wide,
+    // all alike, down to formMinPoints; one too long even then (fits is false) breaks where it must.
+    fileprivate static func fittedPoints(_ forms: [(form: String, room: CGFloat)], _ full: CGFloat, _ weight: Font.Weight) -> (size: CGFloat, fits: Bool) {
+        guard let font = UIFont.serif(full, weight) else { return (full, true) }
+        // The width of the form that fills its room the most, as a part of that room.
+        let fill = forms.map { ($0.form as NSString).size(withAttributes: [.font: font]).width / max($0.room, 1) }.max() ?? 0
+        if fill <= 1 { return (full, true) }
+        let size = (full / fill * 2).rounded(.down) / 2
+        return (max(formMinPoints, size), size >= formMinPoints)
     }
 
     // A row per case: the short name of the case, a button of its own, then the phrases of the
@@ -501,6 +509,7 @@ private struct StoredForms: View {
     @EnvironmentObject var model: AppModel
     let w: Word
     let tb: Forms.StoredTable
+    @State private var width: CGFloat = 0
 
     var body: some View {
         let p = model.palette
@@ -516,6 +525,11 @@ private struct StoredForms: View {
             ForEach(model.repo.storedLinksFor(w), id: \.self) { id in TableLink(id: id) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GeometryReader { g in
+            Color.clear
+                .onAppear { width = g.size.width }
+                .onChange(of: g.size.width) { _, w in width = w }
+        })
     }
 
     // The remark under a table, by the id its entry gives; the example in the language learned
@@ -532,6 +546,37 @@ private struct StoredForms: View {
 
     // The column of the persons of a Russian verb: "он / она / оно" on one line.
     private static let wordColumn: CGFloat = 108
+    private static let sectionPad: CGFloat = 10
+    private static let cellGap: CGFloat = 4
+    private static let cellPad: CGFloat = 6
+    private static let points: CGFloat = 16
+
+    // The forms of a line of a cell as they stand in it, each but the last with its "/".
+    private func pieces(_ l: Forms.StoredLine) -> [String] {
+        let forms = model.prefs.primary(model.prefs.marked(l.text)).components(separatedBy: " / ")
+        return forms.enumerated().map { $0.offset < forms.count - 1 ? $0.element + " /" : $0.element }
+    }
+
+    // The column of the name of a row; none where the name is empty or stands above the forms.
+    private func nameColumn(_ s: Forms.StoredSection, _ r: Forms.StoredRow) -> CGFloat {
+        s.head.count > 2 || r.label.isEmpty ? 0 : s.labels == "words" ? Self.wordColumn : FormsScreen.caseColumn
+    }
+
+    // The size of the forms of a section, as in the table of a noun.
+    private func fitted(_ s: Forms.StoredSection) -> (size: CGFloat, fits: Bool) {
+        guard width > 0 else { return (Self.points, true) }
+        let columns = CGFloat(max(s.head.count, 1))
+        var forms: [(form: String, room: CGFloat)] = []
+        for r in s.rows {
+            let column = (width - 2 * Self.sectionPad - nameColumn(s, r) - Self.cellGap * (columns - 1)) / columns
+            for c in r.cells {
+                let span = CGFloat(c.span)
+                let room = column * span + Self.cellGap * (span - 1) - 2 * Self.cellPad
+                forms += c.lines.flatMap { pieces($0) }.map { (form: $0, room: room) }
+            }
+        }
+        return FormsScreen.fittedPoints(forms, Self.points, .regular)
+    }
 
     // The whole name of a row: that of a case, a UI string, a word of the language learned or none.
     private func fullName(_ label: String, _ labels: String) -> String {
@@ -542,16 +587,17 @@ private struct StoredForms: View {
         let p = model.palette
         let wide = s.head.count > 2
         let columns = max(s.head.count, 1)
+        let fit = fitted(s)
         return VStack(alignment: .leading, spacing: 6) {
             if let title = s.title { SectionLabel(text: t(title)) }
             VStack(alignment: .leading, spacing: 8) {
                 if !s.head.isEmpty {
                     HStack(spacing: 0) {
                         if !wide { Color.clear.frame(width: FormsScreen.caseColumn, height: 1) }
-                        HStack(spacing: 4) {
+                        HStack(spacing: Self.cellGap) {
                             ForEach(s.head, id: \.self) { h in
                                 Text(t(h)).font(.ui(13, .semibold)).foregroundStyle(p.secondary)
-                                    .padding(.horizontal, 6).frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, Self.cellPad).frame(maxWidth: .infinity, alignment: .leading)
                             }
                         }
                     }
@@ -563,17 +609,17 @@ private struct StoredForms: View {
                         if wide {
                             VStack(alignment: .leading, spacing: 4) {
                                 if !r.label.isEmpty { Text(full).font(.ui(13, .semibold)).foregroundStyle(p.secondary) }
-                                cells(r, s.head, columns)
+                                cells(r, s.head, columns, fit)
                             }
                         } else {
                             HStack(alignment: .center, spacing: 0) {
                                 if !r.label.isEmpty {
                                     Text(s.labels == "cases" ? t(FormsScreen.caseShort[r.label] ?? r.label) : full)
                                         .font(.ui(13, .semibold)).foregroundStyle(p.secondary)
-                                        .frame(width: s.labels == "words" ? Self.wordColumn : FormsScreen.caseColumn, alignment: .leading)
+                                        .frame(width: nameColumn(s, r), alignment: .leading)
                                         .accessibilityLabel(full)
                                 }
-                                cells(r, s.head, columns)
+                                cells(r, s.head, columns, fit)
                             }
                         }
                     }
@@ -581,7 +627,7 @@ private struct StoredForms: View {
                     .accessibilityIdentifier("forms-stored-\(s.id)-" + r.label)
                 }
             }
-            .padding(10)
+            .padding(Self.sectionPad)
             .background(RoundedRectangle(cornerRadius: 14).fill(p.highlight.opacity(0.5)))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -589,29 +635,33 @@ private struct StoredForms: View {
 
     // The cells of a row in columns of the same width, which a zero-high row fixes: a cell spans
     // the columns whose forms it shares.
-    private func cells(_ r: Forms.StoredRow, _ head: [String], _ columns: Int) -> some View {
+    private func cells(_ r: Forms.StoredRow, _ head: [String], _ columns: Int, _ fit: (size: CGFloat, fits: Bool)) -> some View {
         let starts = r.cells.reduce(into: [0]) { $0.append($0.last! + $1.span) }
-        return Grid(alignment: .topLeading, horizontalSpacing: 4, verticalSpacing: 0) {
+        return Grid(alignment: .topLeading, horizontalSpacing: Self.cellGap, verticalSpacing: 0) {
             GridRow { ForEach(0..<columns, id: \.self) { _ in Color.clear.frame(maxWidth: .infinity, maxHeight: 0) } }
             GridRow {
                 ForEach(Array(r.cells.enumerated()), id: \.offset) { i, c in
-                    cell(c, Array(head.dropFirst(starts[i]).prefix(c.span))).gridCellColumns(c.span)
+                    cell(c, Array(head.dropFirst(starts[i]).prefix(c.span)), fit).gridCellColumns(c.span)
                 }
             }
         }
     }
 
-    private func cell(_ c: Forms.StoredCell, _ heads: [String]) -> some View {
+    // Two forms part only after their "/"; one of several words may part at its spaces only where it
+    // fits no line whole.
+    private func cell(_ c: Forms.StoredCell, _ heads: [String], _ fit: (size: CGFloat, fits: Bool)) -> some View {
         let p = model.palette, prefs = model.prefs
+        let (gap, kept) = fit.fits ? (" ", "\u{A0}") : (" /", "\u{A0}/")
         var text = Text("")
         for (i, l) in c.lines.enumerated() {
-            text = text + Text((i > 0 ? "\n" : "") + prefs.primary(prefs.marked(l.text))).foregroundColor(p.text)
+            let forms: String = pieces(l).map { $0.replacingOccurrences(of: gap, with: kept) }.joined(separator: " ")
+            text = text + Text((i > 0 ? "\n" : "") + forms).foregroundColor(p.text)
             if !l.note.isEmpty { text = text + Text(" " + prefs.primary(l.note)).foregroundColor(p.secondary) }
         }
         let spoken: String = c.lines.map { prefs.primary(prefs.marked($0.note.isEmpty ? $0.text : $0.text + " " + $0.note)) }.joined(separator: ", ")
         let names: String = heads.map { t($0) }.joined(separator: ", ")
-        return text.font(.serif(16)).fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, 6).padding(.vertical, 4)
+        return text.font(.serif(fit.size)).fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Self.cellPad).padding(.vertical, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 8).fill(p.card))
             .accessibilityLabel(names.isEmpty ? spoken : names + ": " + spoken)
