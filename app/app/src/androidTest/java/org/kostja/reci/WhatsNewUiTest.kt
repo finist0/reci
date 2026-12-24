@@ -87,6 +87,7 @@ class WhatsNewUiTest {
 
     @Test
     fun aFreshInstallIsNotToldAboutChanges() {
+        Prefs.whatsNewSeen = null
         update(two, "9.9", fresh = true)
         compose.onNodeWithTag("whatsNew").assertDoesNotExist()
         assertEquals("9.9", Prefs.whatsNewSeen)

@@ -44,6 +44,8 @@ import java.util.concurrent.TimeUnit
 // What the main screen shows over the cards is kept in the process, not in the settings: an
 // offer of the lock card an earlier class left up would stay over every later screen, since a
 // start does not look at the intro again while something is shown.
+// The news of this version count as seen: with the progress of an earlier class the first start of
+// the process would take the user for one from before the news, and tell them all.
 fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
     Intro.showing.value = Intro.Show.NONE
     if (Prefs.deck != "sr-ru") {
@@ -53,7 +55,7 @@ fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
     }
     val ctx = InstrumentationRegistry.getInstrumentation().targetContext
     ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear()
-        .putString("ui_lang", "ru").putString("deck", "sr-ru").also { it.more() }.commit()
+        .putString("ui_lang", "ru").putString("deck", "sr-ru").putString("whats_new_seen", BuildConfig.VERSION_NAME).also { it.more() }.commit()
     // A private library also retains the active course in the repository.
     if (Repo.categories != Prefs.categories) {
         Repo.setCategories(Prefs.categories)

@@ -316,7 +316,7 @@ class StoreScreenshots {
             // The settings keep naming the deck the dictionary was loaded for: else the switch to
             // the deck shot may find nothing to do and leave another deck's cards.
             ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear()
-                .putString("ui_lang", lang).putString("deck", Prefs.deck).commit()
+                .putString("ui_lang", lang).putString("deck", Prefs.deck).putString("whats_new_seen", BuildConfig.VERSION_NAME).commit()
             Repo.switchDeck(deck)
             waitIo()
             Repo.resetAll()

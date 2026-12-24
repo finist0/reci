@@ -46,8 +46,8 @@ object WhatsNew {
         return 0
     }
 
-    // The entries after the version seen last, up to the running one. A fresh install has
-    // nothing to compare with, so it is told nothing.
+    // The entries after the version seen last, up to the running one. A new user (fresh) has
+    // nothing to compare with, so they are told nothing.
     fun pick(entries: List<Entry>, version: String, seen: String?, fresh: Boolean): List<Entry> {
         val from = seen ?: if (fresh) version else BEFORE
         return entries.filter { compare(it.version, from) > 0 && compare(it.version, version) <= 0 }
@@ -58,9 +58,16 @@ object WhatsNew {
     fun checkOnce(ctx: Context) {
         if (checked) return
         checked = true
+        check(ctx)
+    }
+
+    // A new user is one with no progress, as on the iPhone. The install times do not tell: the
+    // store may update the app between the install and the first opening. This runs before the first
+    // card comes up and counts.
+    fun check(ctx: Context) {
         val info = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
         val json = ctx.assets.open("whatsnew.json").bufferedReader().use { it.readText() }
-        check(json, info.versionName ?: return, fresh = info.firstInstallTime == info.lastUpdateTime)
+        check(json, info.versionName ?: return, fresh = Prefs.whatsNewSeen == null && !ProgressDb.anyStored(ctx))
     }
 
     fun check(json: String, version: String, fresh: Boolean) {

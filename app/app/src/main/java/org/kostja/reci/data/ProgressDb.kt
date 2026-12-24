@@ -3,6 +3,7 @@ package org.kostja.reci.data
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONObject
 
@@ -139,5 +140,20 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
 
     fun clear() {
         writableDatabase.delete("progress", null, null)
+    }
+
+    companion object {
+        // Whether there is progress in any language. Only read, past the helper: the first start
+        // may be making the database of its deck at this moment, and a file without its table yet
+        // or held by that has no progress.
+        fun anyStored(ctx: Context) = ctx.databaseList().filter { it.startsWith("progress") && it.endsWith(".db") }.any { name ->
+            try {
+                SQLiteDatabase.openDatabase(ctx.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                    db.rawQuery("SELECT 1 FROM progress LIMIT 1", null).use { it.moveToFirst() }
+                }
+            } catch (_: SQLiteException) {
+                false
+            }
+        }
     }
 }

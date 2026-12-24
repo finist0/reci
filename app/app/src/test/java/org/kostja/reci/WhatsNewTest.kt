@@ -3,11 +3,15 @@ package org.kostja.reci
 import android.os.Looper
 import org.json.JSONArray
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Progress
+import org.kostja.reci.data.ProgressDb
+import org.kostja.reci.data.State
 import org.kostja.reci.data.WhatsNew
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -75,6 +79,27 @@ class WhatsNewTest {
         WhatsNew.check(json, "1.7", fresh = false)
         shadowOf(Looper.getMainLooper()).idle()
         assertTrue(WhatsNew.pending.value.isEmpty())
+    }
+
+    // The first opening after the store has updated the app once more since the install.
+    private fun openUpdated(): List<String> {
+        val app = RuntimeEnvironment.getApplication()
+        shadowOf(app.packageManager).getInternalMutablePackageInfo(app.packageName).apply { lastUpdateTime = firstInstallTime + 1000 }
+        WhatsNew.check(app)
+        shadowOf(Looper.getMainLooper()).idle()
+        return WhatsNew.pending.value.map { it.version }
+    }
+
+    @Test
+    fun aNewUserIsToldNothingWhenTheAppWasUpdatedBeforeItsFirstOpening() {
+        assertEquals(emptyList<String>(), openUpdated())
+        assertNotNull("the news of the next version come", Prefs.whatsNewSeen)
+    }
+
+    @Test
+    fun progressInAnyLanguageMeansAnUpdateFromBeforeTheWindow() {
+        ProgressDb(RuntimeEnvironment.getApplication(), "progress-ru-sr.db").use { it.put("дом", Progress(State.KNOWN)) }
+        assertTrue("1.7" in openUpdated())
     }
 
     @Test
