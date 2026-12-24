@@ -91,6 +91,49 @@ test("an Ijekavian spelling finds the Ekavian card, also in a search opened agai
     assert.deepEqual(page.errors, []);
 });
 
+// testTheResultsKeepTheirPlaceAsTheOtherDeckComesIn of SearchBothUITests.swift is its counterpart.
+test("the results keep their place as the other deck comes in", async t => {
+    let release;
+    const cards = new Promise(ok => (release = ok));
+    const slow = await serve({ intercept(req, res) {
+        if (!new URL(req.url, "http://x").pathname.endsWith("/words-ru-sr.json")) return false;
+        cards.then(() => res.writeHead(200, { "content-type": "application/json" }).end(readFileSync(new URL("../../../app/app/src/main/assets/words-ru-sr.json", import.meta.url))));
+        return true;
+    } });
+    t.after(() => (release(), slow.close()));
+    const page = await launch();
+    t.after(() => page.close());
+    await page.open(slow.url);
+    await openSearch(page);
+    await page.tap('[data-act="intext"]');
+    await page.eval("document.querySelector('[data-input=search]').focus()");
+    await page.type("дом");
+    // Found by its text; the other deck has headwords that go above it.
+    const row = "[...document.querySelectorAll('.row')].find(r => r.querySelector('.row-word').textContent === 'производ')";
+    await page.waitFor(`!!${row}`);
+    // Where the row stands at each drawing of the results, and how many are above it.
+    const before = await page.eval(`(() => {
+        const at = () => { const r = ${row}; return r ? [r.getBoundingClientRect().top, [...document.querySelectorAll(".row")].indexOf(r)] : null; };
+        ${row}.scrollIntoView({ block: "start" });
+        window.places = [];
+        new MutationObserver(() => places.push(at())).observe(document.querySelector("[data-results]"), { childList: true });
+        return at();
+    })()`);
+    const list = "document.querySelector('[data-scroll=search]')";
+    assert.ok(await page.eval(`${list}.scrollTop`) > 0, "the row is far down");
+    assert.equal(await page.eval("document.querySelectorAll('.row-deck').length"), 0, "the other deck is on its way");
+    release();
+    await page.waitFor("document.querySelector('.row-deck') && document.querySelector('[data-live]').textContent !== ''");
+    const places = await page.eval("places");
+    assert.ok(places.length >= 2 && places.every(p => p && Math.abs(p[0] - before[0]) <= 1), JSON.stringify([before, places]));
+    assert.ok(places.at(-1)[1] > before[1], "rows came in above it");
+    // Another query starts at the top.
+    await page.eval("document.querySelector('[data-input=search]').focus()");
+    await page.type("а");
+    assert.equal(await page.eval(`${list}.scrollTop`), 0);
+    assert.deepEqual(page.errors, []);
+});
+
 test("the direction of the deck learned looks in it alone, the other one in both", async t => {
     const page = await app(t);
     await openSearch(page);
