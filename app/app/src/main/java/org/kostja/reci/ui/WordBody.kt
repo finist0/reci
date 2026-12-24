@@ -63,6 +63,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
@@ -844,7 +845,7 @@ internal fun LinkedText(
         .onPlaced { placed[0] = it }
         .pointerInput(Unit) { awaitTaps({ placed[0]!!.localToRoot(it) }) { tapped(it) } }
         .semantics {
-            customActions = cards.mapNotNull { k -> sh.word(k)?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } } }
+            cardActions(cards.mapNotNull { k -> sh.word(k)?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } } })
         }
     Box {
         Text(annotated, fontFamily = fontFamily, fontSize = fontSize.card(), lineHeight = lineHeight.card(), color = color.takeOrElse { p.text }, onTextLayout = { layout = it },
@@ -967,9 +968,9 @@ private fun ImportedText(
         .onPlaced { placed[0] = it }
         .pointerInput(Unit) { awaitTaps({ placed[0]!!.localToRoot(it) }) { tapped(it) } }
         .semantics {
-            customActions = words.map { it.second[0] }.distinct().mapNotNull { k ->
+            cardActions(words.map { it.second[0] }.distinct().mapNotNull { k ->
                 sh.word(k)?.let { c -> CustomAccessibilityAction(t("Открыть карточку: %s", c.cyr)) { onGrammar("w:$k"); true } }
-            }
+            })
         }
     Text(annotated, modifier.then(opens).semantics { this[WordCards] = words.map { (r, keys) -> AnnotatedString.Range(keys.joinToString(" "), r.first, r.last + 1) } },
         fontFamily = fontFamily, fontSize = fontSize.card(), lineHeight = lineHeight.card(), color = color.takeOrElse { p.text }, onTextLayout = { layout = it })
@@ -1042,6 +1043,15 @@ internal fun wordAt(l: TextLayoutResult, words: List<Pair<IntRange, List<String>
         return keys to Rect(boxes.minOf { it.left }, boxes.minOf { it.top }, boxes.maxOf { it.right }, boxes.maxOf { it.bottom })
     }
     return null
+}
+
+// The actions of a text for a screen reader, one for each card it opens. Compose has ids for 32
+// actions of one element and throws when it is asked for one with as many: a text has the first of
+// them, one fewer, and the words after those open their cards by a tap alone.
+private const val MAX_ACTIONS = 31
+
+private fun SemanticsPropertyReceiver.cardActions(actions: List<CustomAccessibilityAction>) {
+    customActions = actions.take(MAX_ACTIONS)
 }
 
 // The words of a text that open cards, each with their keys, space separated. Not annotations of
