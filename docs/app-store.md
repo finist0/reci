@@ -174,7 +174,7 @@
 
 • Сербский кириллицей или латиницей, подпись другим алфавитом.
 • Произношение голосом телефона.
-• Ответ можно вводить с клавиатуры.
+• Ответ: кнопками, буквами на экране, змейкой из букв или с клавиатуры.
 • Долгое нажатие на «Знаю» сразу отмечает знакомое слово выученным.
 • Ошиблись — кнопка «назад» вернёт карточку, и ответ можно поменять.
 • Режимы «только перевод» и «только слово».
@@ -294,7 +294,7 @@ PRAKTIČNO
 
 • Srpski tekst ćirilicom ili latinicom.
 • Izgovor glasom telefona.
-• Odgovor može da se otkuca na tastaturi.
+• Odgovor: dugmadima, slovima na ekranu, zmijicom od slova ili s tastature.
 • Dug pritisak na „Znam“ odmah označava poznatu reč kao naučenu.
 • Pogrešili ste? Dugme „nazad“ vraća karticu, i odgovor može da se promeni.
 • Pretraga po reči i po prevodu, srpske reči se nalaze i po ijekavskom obliku.
@@ -401,7 +401,7 @@ LOCK SCREEN
 HANDY
 
 • Pronunciation in the phone's voice.
-• Type the answer on the keyboard if you like.
+• Four ways to answer: buttons, letters on the screen, a letter snake or the keyboard.
 • A long press on "Know" marks a word you already know as learned.
 • Answered by mistake? The back button brings the card back, and the answer can be changed.
 • Search by word or by translation; Serbian words are found by their Ijekavian spelling too.
@@ -476,7 +476,7 @@ color → colour, catalog → catalogue.
 | Подзаголовок | 30 символов | 29 | 29 | 30 | 30 |
 | Рекламный текст | 170 символов | 153 | 147 | 164 | 164 |
 | Ключевые слова | 100 байт | 99 | 100 | 98 | 93 |
-| Описание | 4000 символов | 3954 | 3899 | 3726 | 3722 |
+| Описание | 4000 символов | 3990 | 3933 | 3766 | 3762 |
 
 ## Что ещё понадобится в App Store Connect
 

@@ -125,7 +125,7 @@ Manage translations → Add your own translations.
 
 • Сербский кириллицей или латиницей.
 • Произношение голосом телефона.
-• Ответ можно вводить с клавиатуры.
+• Ответ: кнопками, буквами на экране, змейкой из букв или с клавиатуры.
 • Долгое нажатие на «Знаю»: слово сразу выучено.
 • Кнопка «назад» возвращает карточку, ответ можно поменять.
 • Поиск по слову и по переводу, сербские слова находятся и по иекавскому написанию.
@@ -222,7 +222,7 @@ Manage translations → Add your own translations.
 • Српски текст ћирилицом или латиницом.
 • Interfejs i latinicom: ruski jezik, ruske reči i rusko-srpski rečnik.
 • Изговор гласом телефона.
-• Одговор може да се откуца на тастатури.
+• Одговор: дугмадима, словима на екрану, змијицом од слова или с тастатуре.
 • Дуг притисак на „Знам“: реч је одмах научена.
 • Дугме „назад“ враћа картицу, одговор може да се промени.
 • Претрага по речи и по преводу, српске речи се налазе и по ијекавском облику.
@@ -307,7 +307,7 @@ YOUR OWN DECKS, ANY LANGUAGE
 HANDY
 
 • Pronunciation in the phone's voice.
-• Type the answer on the keyboard if you like.
+• Four ways to answer: buttons, letters on the screen, a letter snake or the keyboard.
 • A long press on "Know" marks a word you already know as learned.
 • The back button brings the last card back, and the answer can be changed.
 • Search by word or by translation; Serbian words are found by their Ijekavian spelling too.
@@ -405,7 +405,7 @@ PRAKTIČNO
 
 • Srpski tekst ćirilicom ili latinicom.
 • Izgovor glasom telefona.
-• Odgovor može da se otkuca na tastaturi.
+• Odgovor: dugmadima, slovima na ekranu, zmijicom od slova ili s tastature.
 • Dug pritisak na „Znam“ odmah označava poznatu reč kao naučenu.
 • Pogrešili ste? Dugme „nazad“ vraća karticu, i odgovor može da se promeni.
 • Pretraga po reči i po prevodu, srpske reči se nalaze i po ijekavskom obliku.
@@ -432,7 +432,7 @@ POŠTENO
 |---|---|---|---|---|---|
 | Название | 30 | 30 | 25 | 25 | 26 |
 | Краткое описание | 80 | 76 | 71 | 78 | 72 |
-| Полное описание | 4000 | 3540 | 3573 | 3236 | 3659 |
+| Полное описание | 4000 | 3576 | 3607 | 3276 | 3693 |
 
 ## Что ещё понадобится в Play Console
 

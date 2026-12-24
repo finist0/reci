@@ -71,7 +71,11 @@ and return for a check just like the built-in ones. The search works as a dictio
   - Serbian words are found by their Ijekavian spelling too: *vrijeme* finds *време*.
 - **My progress:** how many words are learned and in progress, how many checks are coming,
   which words are the hardest.
-- **Typed answers,** if you want them: turn them on in the settings.
+- **Four ways to answer.** Choose one in Settings, "Cards and learning", "How to answer":
+  - buttons: recall the word, then open it;
+  - letters on the screen: build the word from letters and parts of it, some of them wrong;
+  - a letter snake: draw a line through neighbouring letters, or tap them one by one;
+  - the keyboard: type the word.
 - **Choose in the settings** what you learn ("Learning") and the translations ("Translated
   into"). A learned word stays learned with any translation.
 - **Over 30,000 Serbian and over 18,000 Russian examples** with translations, synonyms,
