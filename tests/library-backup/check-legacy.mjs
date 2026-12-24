@@ -13,7 +13,10 @@ for (const name of ["progress-sample.json","progress-schedule.json","progress-sc
     const sample = JSON.parse(readFileSync("tests/"+name));
     old.importData(sample);
     now.importData(sample);
-    assert.equal(JSON.stringify(old.exportData()),JSON.stringify(now.exportData()),name);
+    const was = old.exportData(), is = structuredClone(now.exportData());
+    // Settings added since that release are not in its export.
+    for (const key of Object.keys(is.prefs)) if (!(key in was.prefs)) delete is.prefs[key];
+    assert.equal(JSON.stringify(was),JSON.stringify(is),name);
 }
 const fixture = JSON.parse(readFileSync("tests/library-backup/compatible.json"));
 now.importData(fixture);
