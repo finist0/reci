@@ -334,10 +334,25 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertFalse(app.buttons["importFile"].exists)
     }
 
+    // An element of the list draft. The Form holds only the rows near the screen, and shown() looks
+    // for one that is not there further down only: the search starts at the top.
+    private func inList(_ el: XCUIElement) -> XCUIElement {
+        let top = app.textFields["listName"]
+        for _ in 0..<15 where !el.exists && !top.exists { app.swipeDown(velocity:.slow) }
+        return app.shown(el)
+    }
+    // The rows added may stand below the screen, where they do not exist yet.
+    private func addWords() {
+        let words = app.descendants(matching:.any)["listWords"].firstMatch
+        app.shown(app.buttons["addListWords"]).tap(Effect(what:"the typed words to leave their field") {
+            words.exists && (words.value as? String ?? "").isEmpty
+        })
+    }
     // A field of the list draft with the text typed after what it holds; the return key of a
-    // one-line field puts the keyboard away.
+    // one-line field puts the keyboard away. On iOS 18 the frame of the field is that of its row,
+    // whose margin takes no focus.
     private func type(_ field: XCUIElement, _ text: String, clear: Bool = false) {
-        app.shown(field).tap(at:CGVector(dx:0.95,dy:0.5),.focus(field))
+        inList(field).tap(at:CGVector(dx:0.9,dy:0.5),.focus(field))
         let old = clear ? (field.value as? String ?? "").count : 0
         field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:old) + text)
     }
@@ -347,8 +362,12 @@ final class DeckImportUITests: XCTestCase {
     }
     // A row of the draft: the translation field shows the senses or its placeholder.
     private func checkRow(_ word: String, _ meanings: String, _ origin: String?) {
-        let field = app.shown(app.textFields["listMeaning-" + word])
+        let field = inList(app.textFields["listMeaning-" + word])
+        // The letters typed may still be going in when typeText returns.
+        _ = eventually(5) { field.value as? String == meanings }
         XCTAssertEqual(field.value as? String, meanings, word)
+        // The origin stands between the field and this button.
+        _ = inList(app.buttons["listRemove-" + word])
         let label = app.staticTexts["listOrigin-" + word]
         XCTAssertEqual(label.exists ? label.label : nil, origin, word)
     }
@@ -363,8 +382,7 @@ final class DeckImportUITests: XCTestCase {
         app.shown(app.buttons["makeList"]).tap(.shows(words))
         type(words,"kuća, molim\nnepoznato - neznano\nnepoznato drugo")
         type(app.textFields["listName"],"К пятнице\n")
-        let last = app.textFields["listMeaning-nepoznato drugo"]
-        app.shown(app.buttons["addListWords"]).tap(.shows(last))
+        addWords()
         XCTAssertEqual(words.value as? String ?? "","")
         app.shown(app.buttons["addListFavourites"]).tap(.unseen("the starred молим is in the draft already"))
         XCTAssertTrue(app.shown(app.staticTexts["Слов: 4"]).exists)
@@ -377,7 +395,8 @@ final class DeckImportUITests: XCTestCase {
 
         tap("saveList")
         XCTAssertTrue(listMessage("Впишите перевод или уберите слова без перевода"))
-        app.shown(app.buttons["listRemove-nepoznato drugo"]).tap(.hides(last))
+        let remove = app.buttons["listRemove-nepoznato drugo"]
+        inList(remove).tap(.hides(remove))
         let family = app.buttons["importFamily"]
         app.shown(app.buttons["saveList"]).tap(.shows(family))
         XCTAssertTrue(eventually { family.label == "К пятнице · sr → ru" }, family.label)
@@ -395,7 +414,7 @@ final class DeckImportUITests: XCTestCase {
         app.shown(app.buttons["makeList"]).tap(.shows(words))
         type(words,"кућа, pospanko, nepoznato")
         type(app.textFields["listName"],"Вики\n")
-        app.shown(app.buttons["addListWords"]).tap(.shows(app.textFields["listMeaning-pospanko"]))
+        addWords()
         let find = app.buttons["findInWiktionary"], ask = app.alerts.firstMatch
         XCTAssertEqual(app.shown(find).label,"Найти в Викисловаре: 2")
         find.tap(.shows(ask))
@@ -413,13 +432,13 @@ final class DeckImportUITests: XCTestCase {
     }
 
     // Makes a list and opens it in columns.
-    private func openColumns(_ name: String, _ text: String, last: String) {
+    private func openColumns(_ name: String, _ text: String) {
         openMyDecks()
         let words = app.descendants(matching:.any)["listWords"].firstMatch
         app.shown(app.buttons["makeList"]).tap(.shows(words))
         type(words,text)
         type(app.textFields["listName"],name + "\n")
-        app.shown(app.buttons["addListWords"]).tap(.shows(app.textFields["listMeaning-" + last]))
+        addWords()
         let study = app.buttons["studyColumns"]
         app.shown(app.buttons["saveList"]).tap(.shows(study))
         app.shown(study).tap(.shows(app.buttons["columnRow"].firstMatch))
@@ -428,7 +447,7 @@ final class DeckImportUITests: XCTestCase {
 
     func testAListInColumnsHidesASideShowsARowOnATapAndOpensTheCardOnAHold() throws {
         try launch()
-        openColumns("Столбик","kuća\nmolim\npospanko - соня",last:"pospanko")
+        openColumns("Столбик","kuća\nmolim\npospanko - соня")
         let molim = "пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)"
         XCTAssertEqual(columnRows,["кућа — дом; здание","молим — " + molim,"pospanko — соня"])
         let meanings = app.buttons["Скрыть переводы"], words = app.buttons["Скрыть слова"]
@@ -452,7 +471,7 @@ final class DeckImportUITests: XCTestCase {
 
     // Opens an exercise of a list just made.
     private func openDrill(_ title: String) {
-        openColumns("Задания","kuća, ćerka, džep, molim",last:"молим")
+        openColumns("Задания","kuća, ćerka, džep, molim")
         let first = app.buttons["drill:meaning"]
         app.buttons["Задания"].tap(.shows(first))
         XCTAssertTrue(first.label.contains("Вопросов: 4"),first.label)
@@ -559,7 +578,7 @@ final class DeckImportUITests: XCTestCase {
         app.shown(app.buttons["makeList"]).tap(.shows(words))
         type(words,"pospanko - соня")
         type(name,"Черновик\n")
-        app.shown(app.buttons["addListWords"]).tap(.shows(app.textFields["listMeaning-pospanko"]))
+        addWords()
         app.comeBack()
         relaunchKeepingTheImport()
         openMyDecks()
@@ -604,9 +623,8 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertTrue(listMessage("В избранном нет слов для этой пары языков"))
         type(app.descendants(matching:.any)["listWords"].firstMatch,"ђак")
         type(name,"\n")
-        let row = app.textFields["listMeaning-ђак"]
-        app.shown(app.buttons["addListWords"]).tap(.shows(row))
-        app.shown(app.buttons["listBack"]).tap(.hides(row))
+        addWords()
+        app.shown(app.buttons["listBack"]).tap(.shows(app.buttons["makeList"]))
         app.shown(app.buttons["makeList"]).tap(.shows(name))
         XCTAssertEqual(name.value as? String,"Пусто")
         checkRow("ђак","школьник; ученик","Из словаря")
