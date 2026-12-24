@@ -209,6 +209,8 @@ def check(e):
     for t in sr_fields + ru_fields + [e.get("gram", "")]:
         if bad := stray(t, cyr):
             errs.append(f"foreign letters {bad} in {t!r}")
+    if "level" in e and (e["pos"] == "phrase" or e["level"] not in range(1, len(LEVEL_BOUNDS) + 2)):
+        errs.append(f"level {e['level']!r} is not one of a word")
     # formsAcc are the words of forms with their stress marks: nothing else.
     shown = set(re.findall(r"[^\W\d_]+", re.sub(r"\{[^}]*\}", " ", e.get("forms", ""))))
     for a in e.get("formsAcc", []):
@@ -766,6 +768,21 @@ def add_tips(words, lines):
     return errs
 
 
+def set_levels(cards):
+    """Give the cards, sorted by rank, their levels by position in the frequency order.
+
+    Phrases live in their own section and take no slots there. A card which came to a deck already
+    in use names its level itself and takes no slot either: the levels of the other cards stay.
+    """
+    i = 0
+    for e in cards:
+        if e["pos"] in ("phrase", "compare", "note"):
+            e["level"] = 0
+        elif "level" not in e:
+            e["level"] = next((lvl for lvl, b in enumerate(LEVEL_BOUNDS, 1) if i < b), 5)
+            i += 1
+
+
 def main():
     words, where = {}, {}
     bad = 0
@@ -824,14 +841,7 @@ def main():
     out = sorted(words.values(), key=lambda e: (e["rank"], e["key"]))
     mismatches = 0
     nouns = serbian_nouns() if DECK["native"] == "sr" else None
-    # Phrases live in their own section and do not take slots in the frequency levels.
-    i = 0
-    for e in out:
-        if e["pos"] in ("phrase", "compare", "note"):
-            e["level"] = 0
-            continue
-        e["level"] = next((lvl for lvl, b in enumerate(LEVEL_BOUNDS, 1) if i < b), 5)
-        i += 1
+    set_levels(out)
     for e in out:
         # Flag nouns whose gender differs from the gender of the main Russian translation.
         if MORPH and e["pos"] == "noun" and DECK["native"] == "ru":

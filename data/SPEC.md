@@ -37,6 +37,7 @@ produce one card, with the smallest rank.
 | `meanings` | 1-4 Russian equivalents, most common first, each a few words |
 | `topic` | one of: basic people family body health home food clothes city transport travel nature weather animals time numbers colors work education money communication emotions character leisure culture tech society actions qualities abstract |
 | `rank` | the candidate's rank (integer) |
+| `level` | optional, 1 to 5: a card added to a deck already in use names its level itself and takes no slot in the count, so that the levels of the other cards stay; without it the build gives the level by rank |
 | `examples` | 2 objects `{"sr", "ru"}` (3 for the most frequent 300 words when the word has distinct senses) |
 | `syn` | 0-3 Serbian synonyms, only real ones |
 | `ant` | 0-3 Serbian antonyms, only real ones |

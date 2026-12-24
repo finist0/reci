@@ -46,6 +46,40 @@ class AnimacyCheckTest(unittest.TestCase):
         self.assertEqual(build_json.check(verb), ['"anim" on a card that is not a noun'])
 
 
+class LevelTest(unittest.TestCase):
+    """The levels go by position in the frequency order; a card added later names its own."""
+
+    def levels(self, cards):
+        build_json.set_levels(cards)
+        return {c["key"]: c["level"] for c in cards}
+
+    def deck(self):
+        return [{"key": f"w{i}", "pos": "noun", "rank": i} for i in range(build_json.LEVEL_BOUNDS[-1] + 2)]
+
+    def test_the_levels_change_at_the_bounds(self):
+        levels = self.levels(self.deck())
+        for level, bound in enumerate(build_json.LEVEL_BOUNDS, 1):
+            self.assertEqual((levels[f"w{bound - 1}"], levels[f"w{bound}"]), (level, level + 1))
+
+    def test_a_card_with_its_own_level_moves_no_other_card(self):
+        before = self.levels(self.deck())
+        added = [{"key": f"new{i}", "pos": "num", "rank": i, "level": 3} for i in range(20)]
+        after = self.levels(sorted(self.deck() + added, key=lambda c: (c["rank"], c["key"])))
+        self.assertEqual({k: v for k, v in after.items() if k in before}, before)
+        self.assertEqual({after[c["key"]] for c in added}, {3})
+
+    def test_phrases_have_no_level_and_take_no_slot(self):
+        before = self.levels(self.deck())
+        after = self.levels([{"key": "p", "pos": "phrase", "rank": 0}] + self.deck())
+        self.assertEqual(after.pop("p"), 0)
+        self.assertEqual(after, before)
+
+    def test_only_a_level_of_words_is_accepted(self):
+        self.assertEqual(build_json.check(noun(anim=True, level=5)), [])
+        for level in (0, 6, "3"):
+            self.assertEqual(build_json.check(noun(anim=True, level=level)), [f"level {level!r} is not one of a word"])
+
+
 class WasCheckTest(unittest.TestCase):
     """A card names in "was" the keys of cards merged into it; the apps move their progress."""
 
