@@ -18,7 +18,7 @@ fun ComposeTestRule.searchLive(): String = onAllNodesWithTag("searchLive").fetch
     ?.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
 
 // Waits for the number found. Until then the deck of the other direction or the hits of the text
-// may still come in, and a section they add puts the list back at the top, with new rows.
+// may still come in, and move the rows.
 fun ComposeTestRule.awaitFound() {
     // The number of the query or the setting before goes first.
     waitForIdle()

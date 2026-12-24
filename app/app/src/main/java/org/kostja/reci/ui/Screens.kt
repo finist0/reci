@@ -57,6 +57,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
@@ -68,6 +69,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -512,11 +515,25 @@ internal object SearchCache {
 
     fun of(deck: Deck, words: List<Word>, topics: List<GrammarTopic>): SearchCore.Index =
         peek(deck, words, topics) ?: SearchCore.index(deck, words, topics, LemmaCache.searchForms(deck), Stem.of(deck.target)).also { last = Triple(words, topics, it) }
+
+    // The last hits, with those of every deck searched: a search left for a card, or turned with
+    // the phone, comes back with them, and so to its place in the list.
+    var hits: TextHits? = null
+
+    // How many rows were opened with More in each section, and for what search.
+    var more: Pair<Any, SnapshotStateMap<String, Int>>? = null
 }
 
 // The rows a section shows before "More", and how many more each press shows.
 private const val SECTION_ROWS = 50
 private const val MORE_ROWS = 100
+
+// The room of a row whose deck is being read again, after a turn of the phone.
+private val ROW_HEIGHT = 64.dp
+
+// The hits: the indexes, query and settings they were found with, and what of these the user
+// asked for. Kept without the key, whose indexes go with their decks.
+internal class TextHits(val key: Any?, val asked: Any, val sections: List<SearchCore.Section>)
 
 private val TYPE_NAMES = mapOf("words" to "Слова и выражения", "compare" to "Похожие слова", "articles" to "Статьи")
 
@@ -571,20 +588,40 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     val heads = remember(indexes, typed, settings, inText) {
         if (indexes.isEmpty() || typed.isEmpty()) emptyList() else SearchCore.run(indexes, settings.copy(inText = inText, skipText = true), typed)
     }
-    var texts by remember { mutableStateOf<Pair<Any, List<SearchCore.Section>>?>(null) }
+    // What the user asked for, without what only comes in: an index, the Ijekavian spellings.
+    val asked = listOf(own.id, d.id, typed, dir, off, inText)
+    var texts by remember { mutableStateOf(SearchCache.hits) }
     val textKey = listOf(indexes, typed, settings)
-    LaunchedEffect(textKey, inText) {
+    val waiting = searched.any(onItsWay)
+    LaunchedEffect(textKey, inText, waiting) {
         if (indexes.isEmpty() || !inText || typed.isEmpty()) return@LaunchedEffect
+        // A turn of the phone reads the second deck again: its hits kept from before stay meanwhile.
+        if (waiting && texts?.asked == asked) return@LaunchedEffect
         delay(150)
         val found = withContext(Dispatchers.Default) { SearchCore.run(indexes, settings.copy(inText = true), typed) { ensureActive() } }
-        texts = textKey to found
+        texts = TextHits(textKey, asked, found)
+        SearchCache.hits = TextHits(null, asked, found)
     }
-    val textReady = inText && texts?.first == textKey
-    val sections = if (textReady) texts!!.second else heads
+    // The hits found before another deck came in stay until those with it are found: the
+    // headwords alone would take the rows of the text away for a while, and with them the place
+    // in the list.
+    // As the screen is first drawn after a turn, the second deck is missing but not loading yet.
+    // Once it was on its way, only that counts: a deck that failed to load is not waited for.
+    var waited by remember { mutableStateOf(false) }
+    val missing = waiting || !waited && searched.any { indexOf(it) == null }
+    val late = (if (inText) texts else SearchCache.hits.takeIf { missing })?.takeIf { it.asked == asked }
+    val textReady = late?.key == textKey
+    val sections = late?.sections ?: heads
+    SideEffect {
+        if (waiting) waited = true
+        if (!inText && !missing && typed.isNotEmpty()) SearchCache.hits = TextHits(null, asked, heads)
+    }
     // Nothing is told while the text is still being searched, nor while a deck is loading or
     // being indexed: its hits may be all there is.
-    val pending = typed.isNotEmpty() && (searched.any(onItsWay) || inText && indexes.isNotEmpty() && !textReady)
-    val more = remember(typed, settings, inText) { mutableStateMapOf<String, Int>() }
+    val pending = typed.isNotEmpty() && (waiting || inText && indexes.isNotEmpty() && !textReady)
+    val more = remember(asked) {
+        SearchCache.more?.takeIf { it.first == asked }?.second ?: mutableStateMapOf<String, Int>().also { SearchCache.more = asked to it }
+    }
 
     Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
         Row(
@@ -716,11 +753,34 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
                 .testTag("searchLive"),
         )
         val many = sections.map { it.lang }.distinct().size > 1
-        // New hits start at the top. A list kept would hold on to the row it showed first: a
-        // type turned back on, or the text with a section the headwords lacked, would come in
-        // above it, out of sight. The same hits keep their place, after a turn of the screen too.
-        val ids = sections.map { "${it.lang}:${it.type}" }
-        val list = rememberSaveable(typed, settings, inText, ids, saver = LazyListState.Saver) { LazyListState() }
+        // Another query or setting starts at the top. Hits that only come in later, of the text or
+        // of another deck, leave the list where it was scrolled to: it holds on to the row it
+        // shows first. Not scrolled, that is the row of the letters, and they come in below it.
+        val list = rememberSaveable(asked, saver = LazyListState.Saver) { LazyListState() }
+        // Hits may come in above that row and push it past the rows its section shows: it stays
+        // open, not under More, and the list goes to it, as it finds a row by itself only nearby.
+        val pushed = remember(asked, sections) {
+            Snapshot.withoutReadObservation {
+                val row = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == list.firstVisibleItemIndex }?.key
+                var index = 1
+                sections.firstNotNullOfOrNull { s ->
+                    val id = "${s.lang}:${s.type}"
+                    val at = s.hits.indexOfFirst { "$id|$it" == row }
+                    val shown = SECTION_ROWS + (more[id] ?: 0)
+                    if (at >= shown) {
+                        more[id] = at + 1 - SECTION_ROWS
+                        index + 1 + at
+                    } else {
+                        index += 1 + minOf(s.total, shown) + if (s.total > shown) 1 else 0
+                        null
+                    }
+                }
+            }
+        }
+        DisposableEffect(asked, sections) {
+            if (pushed != null) list.requestScrollToItem(pushed, list.firstVisibleItemScrollOffset)
+            onDispose {}
+        }
         LazyColumn(Modifier.weight(1f), state = list) {
             // The letters slide in from the right over the results and stay at the top while the
             // results scroll under them. At the top of the list the results start below them, so
@@ -947,7 +1007,7 @@ private fun HitRow(
     val deckId = hit.substringBefore(':')
     val key = hit.substringAfter(':')
     val foreign = deckId != Decks.current.id
-    val sh = if (foreign) OtherDecks.held(deckId)?.let { Shown(it.deck, it) } ?: return else Shown()
+    val sh = if (foreign) OtherDecks.held(deckId)?.let { Shown(it.deck, it) } ?: return Spacer(Modifier.height(ROW_HEIGHT)) else Shown()
     val highlight = p.highlight
     val dir = foundDir()
     // A text of the row in the language own, from the card's text raw with its parts in { }.
