@@ -3568,9 +3568,9 @@
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
   "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или везу до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
  },
- "В «Настройках» появился экран «Мой прогресс»: сколько слов выучено и сколько в работе, сколько проверок впереди и какие слова даются труднее всего.": {
-  "en": "Settings have a new screen, “My progress”: how many words are learned and in progress, how many checks are coming and which words are the hardest.",
-  "sr": "У подешавањима је нови екран „Мој напредак”: колико је речи научено, а колико се учи, колико провера предстоји и које су речи најтеже."
+ "В «Настройках» появился экран «Мой прогресс»: сколько слов выучено и сколько в работе, сколько проверок впереди и какие слова даются труднее всего. Разборы и заметки больше не считаются словами, поэтому число слов стало меньше.": {
+  "en": "Settings have a new screen, “My progress”: how many words are learned and in progress, how many checks are coming and which words are the hardest. Comparisons and notes no longer count as words, so the number of words is smaller now.",
+  "sr": "У подешавањима је нови екран „Мој напредак”: колико је речи научено, а колико се учи, колико провера предстоји и које су речи најтеже. Поређења и белешке се више не рачунају као речи, па је број речи сада мањи."
  },
  "В «Моих колодах» есть каталог готовых колод Anki для разных языков. Колоду оттуда можно добавить, предложить свою или сообщить о проблеме.": {
   "en": "“My decks” has a catalogue of ready-made Anki decks for different languages. You can add a deck from it, suggest your own or report a problem.",
@@ -3583,6 +3583,10 @@
  "Поиск находит сербское слово и по иекавскому написанию: vrijeme найдёт «време». Чип с глобусом под полем выбирает, в какой паре языков искать.": {
   "en": "Search finds a Serbian word by its Ijekavian spelling too: vrijeme finds “време”. The chip with the globe under the field picks the pair of languages to search.",
   "sr": "Претрага налази српску реч и по ијекавском облику: „вријеме” налази „време”. Чип са глобусом испод поља бира језички пар у коме се тражи."
+ },
+ "Если вы учите русский, русские слова в поиске можно набирать и на сербской клавиатуре: jabloko найдёт «яблоко».": {
+  "en": "If you learn Russian, you can type Russian words in the search on a Serbian keyboard too: jabloko finds “яблоко”.",
+  "sr": "Ако учите руски, руске речи у претрази можете да куцате и на српској тастатури: jabloko налази руску реч за јабуку."
  },
  "Для тех, кто учит русский с переводом на сербский, появился справочник по русской грамматике на сербском.": {
   "en": "Those who learn Russian with Serbian translations now have a reference on Russian grammar, written in Serbian.",
