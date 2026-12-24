@@ -39,6 +39,8 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.FormBreaks
 import org.kostja.reci.ui.FormsScreen
 import org.kostja.reci.ui.ReciTheme
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 // How the table of forms fits a small phone, the counterpart of the 320 px test of
 // web/tests/ui/forms.test.mjs: the hint words stand above the form, so a form keeps a line of its
@@ -84,9 +86,9 @@ class FormsLayoutTest {
     private var scale by mutableFloatStateOf(1f)
     private var set = false
 
-    private fun show(word: String, width: Int = 320, height: Int = 568, scale: Float = 1f) {
+    private fun show(word: String, width: Int = 320, height: Int = 568, scale: Float = 1f, key: String = key(word), table: String = "forms-table") {
         compose.runOnIdle {
-            this.key = key(word)
+            this.key = key
             this.width = width
             this.height = height
             this.scale = scale
@@ -102,7 +104,7 @@ class FormsLayoutTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("forms-table").assertExists()
+        compose.onNodeWithTag(table).assertExists()
     }
 
     // The variants of the forms on screen that broke over two lines.
@@ -171,6 +173,77 @@ class FormsLayoutTest {
                 show(word, scale = scale)
                 inside("$word at $scale", 320)
             }
+        }
+    }
+
+    // Learns ru-sr for the length of the block, its tables in.
+    private fun russian(block: () -> Unit) {
+        switchTo("ru-sr")
+        try {
+            Forms.loadTables()
+            compose.waitUntil(30_000) { !Forms.tablesPending }
+            block()
+        } finally {
+            switchTo("sr-ru")
+        }
+    }
+
+    private fun switchTo(id: String) {
+        val switched = CountDownLatch(1)
+        Repo.switchDeck(id) { switched.countDown() }
+        assertTrue(switched.await(60, TimeUnit.SECONDS))
+        compose.waitForIdle()
+    }
+
+    // For each screen, nouns and adjectives whose widest form fits its cell at the smallest size
+    // but not at the full one. A "/" that starts a line breaks its form too.
+    @Test
+    fun theFormsOfARussianWordShrinkRatherThanBreakInTheirCells() = russian {
+        val screens = listOf(
+            Triple(320, 1f, listOf("привет", "браслет", "красивый", "холодный")),
+            Triple(360, 1f, listOf("информация", "инспектор", "следующий")),
+            Triple(412, 1f, listOf("подполковник", "сегодняшний")),
+            Triple(412, 1.3f, listOf("чемодан", "привычка", "последний", "восточный")),
+        )
+        for ((width, scale, words) in screens) for (word in words) {
+            show(word, width, 892, scale, key = word, table = tableOf(word))
+            assertEquals("$word at $width x$scale", emptyList<String>(), breaks())
+            insideStored(word, width)
+        }
+    }
+
+    // Pronouns with several forms in a cell, the words of the same test in the web.
+    @Test
+    fun theFormsOfAPronounPartOnlyAfterTheSlash() {
+        for (width in listOf(320, 360)) for (word in listOf("мој", "никакав", "његов")) {
+            val w = Repo.words.first { it.cyr == word && Forms.storedOf(it) != null }
+            show(word, width, key = w.key, table = "forms-stored-sg")
+            assertEquals("$word at $width", emptyList<String>(), breaks())
+            insideStored(word, width)
+        }
+    }
+
+    // The longest words break even at the smallest size, and stay inside the screen.
+    @Test
+    fun theLongestRussianWordsAndALargeFontKeepTheTableOnTheScreen() = russian {
+        for (scale in listOf(1f, 2f)) {
+            for (word in listOf("конфиденциальность", "несовершеннолетний")) {
+                show(word, scale = scale, key = word, table = tableOf(word))
+                insideStored(word, 320)
+            }
+        }
+    }
+
+    private fun tableOf(word: String) = "forms-stored-" + Forms.storedOf(Repo.word(word)!!)!!.sections.first().id
+
+    // Every cell of a stored table ends inside the screen.
+    private fun insideStored(word: String, width: Int) {
+        val cells = compose.onAllNodes(SemanticsMatcher.keyIsDefined(FormBreaks), useUnmergedTree = true)
+        val n = cells.fetchSemanticsNodes().size
+        assertTrue("$word: no cells", n >= 6)
+        for (i in 0 until n) {
+            val b = cells[i].getUnclippedBoundsInRoot()
+            assertTrue("$word, cell $i: ${b.left}..${b.right} of $width", b.right > b.left && b.right.value <= width + 0.5f)
         }
     }
 

@@ -60,6 +60,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -348,10 +349,22 @@ private fun StoredForms(w: Word, tb: Forms.StoredTable, open: (String) -> Unit) 
     TopicLinks(Grammar.storedLinksFor(w), open)
 }
 
+private const val STORED_SP = 16f
+private val STORED_GAP = 4.dp
+private val STORED_PAD = 6.dp
+private const val NBSP = "\u00a0"
+
+// The forms of a line of a cell as they stand in it, each but the last with its "/".
+private fun pieces(l: Forms.StoredLine): List<String> {
+    val forms = Prefs.primary(Prefs.marked(l.text)).split(" / ")
+    return forms.mapIndexed { i, f -> if (i < forms.lastIndex) "$f /" else f }
+}
+
 // A section of a stored table: with the three genders, the name of the case on a line of its own
 // above its forms, as in an adjective's table; with one or two columns, its short name before
 // them, the full one for TalkBack. The rows of the other sections have the name their label gives, a
-// UI string or a word of the language, or none. Each row is read whole.
+// UI string or a word of the language, or none. Each row is read whole. A form longer than its cell
+// makes the forms of the section smaller, as in the table of a noun.
 @Composable
 private fun StoredSection(s: Forms.StoredSection) {
     val p = LocalPalette.current
@@ -364,20 +377,42 @@ private fun StoredSection(s: Forms.StoredSection) {
         }
     }
     val label = nameColumnWidth(names, rememberTextMeasurer())
-    Column(
+    val density = LocalDensity.current
+    BoxWithConstraints(
         Modifier
             .fillMaxWidth()
             .background(p.highlight.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
             .padding(10.dp)
             .testTag("forms-stored-${s.id}"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        val style = LocalTextStyle.current.merge(TextStyle(fontFamily = Serif, fontSize = STORED_SP.sp))
+        val forms = s.rows.flatMap { r ->
+            val row = maxWidth - (if (wide || r.label.isEmpty()) 0.dp else label) - STORED_GAP * (r.cells.size - 1)
+            val columns = r.cells.sumOf { it.span }
+            r.cells.flatMap { c ->
+                // A row shares its width in whole pixels, so a cell may get one less.
+                val room = with(density) { (row * c.span / columns - STORED_PAD * 2).toPx() } - 1
+                c.lines.flatMap { l -> pieces(l) }.map { it to room }
+            }
+        }
+        val (size, tight) = fitForms(forms, style)
+        // Lines of one and a half of the letters, as the theme has them at the full size.
+        val fitted = style.copy(fontSize = size.sp, lineHeight = (size * 1.5f).sp, letterSpacing = if (tight) 0.sp else style.letterSpacing)
+        StoredRows(s, names, label, fitted, tight)
+    }
+}
+
+@Composable
+private fun StoredRows(s: Forms.StoredSection, names: List<String>, label: Dp, style: TextStyle, tight: Boolean) {
+    val p = LocalPalette.current
+    val wide = s.head.size > 2
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (s.head.isNotEmpty()) {
             Row {
                 if (!wide) Spacer(Modifier.width(label))
-                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(STORED_GAP)) {
                     for (h in s.head) {
-                        Text(t(h), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
+                        Text(t(h), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary, modifier = Modifier.weight(1f).padding(horizontal = STORED_PAD))
                     }
                 }
             }
@@ -392,7 +427,7 @@ private fun StoredSection(s: Forms.StoredSection) {
                         Text(full, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = p.secondary)
                         Spacer(Modifier.height(4.dp))
                     }
-                    StoredCells(r, s.head, Modifier)
+                    StoredCells(r, s.head, style, tight, Modifier)
                 }
             } else {
                 Row(Modifier.testTag(tag).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
@@ -403,7 +438,7 @@ private fun StoredSection(s: Forms.StoredSection) {
                             modifier = Modifier.width(label).semantics { contentDescription = full },
                         )
                     }
-                    StoredCells(r, s.head, Modifier.weight(1f))
+                    StoredCells(r, s.head, style, tight, Modifier.weight(1f))
                 }
             }
         }
@@ -411,30 +446,43 @@ private fun StoredSection(s: Forms.StoredSection) {
 }
 
 // The cells of a row, each as wide as the columns it spans, its lines one under another with the
-// note after the forms; TalkBack hears the heads of its columns first.
+// note after the forms; TalkBack hears the heads of its columns first. Two forms part only after
+// their "/"; one of several words may part at its spaces only where it fits no line whole (tight).
 @Composable
-private fun StoredCells(r: Forms.StoredRow, head: List<String>, modifier: Modifier) {
+private fun StoredCells(r: Forms.StoredRow, head: List<String>, style: TextStyle, tight: Boolean, modifier: Modifier) {
     val p = LocalPalette.current
-    Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(STORED_GAP)) {
         var at = 0
         for (c in r.cells) {
             val heads = head.drop(at).take(c.span).joinToString(", ") { t(it) }
             at += c.span
-            val text = buildAnnotatedString {
+            val whole = mutableListOf<IntRange>()
+            val shown = buildAnnotatedString {
                 c.lines.forEachIndexed { i, l ->
                     if (i > 0) append("\n")
-                    append(Prefs.primary(Prefs.marked(l.text)))
+                    pieces(l).forEachIndexed { k, f ->
+                        if (k > 0) append(" ")
+                        whole += length until length + f.length
+                        append(if (tight) f.replace(" /", NBSP + "/") else f.replace(" ", NBSP))
+                    }
                     if (l.note.isNotEmpty()) withStyle(SpanStyle(color = p.secondary)) { append(" " + Prefs.primary(l.note)) }
                 }
             }
+            var breaks by remember(shown) { mutableStateOf(emptyList<String>()) }
             Text(
-                text, fontFamily = Serif, fontSize = 16.sp, color = p.text,
+                shown, style = style, color = p.text,
+                onTextLayout = { l -> breaks = whole.filter { l.parts(it) }.map { shown.text.substring(it) } },
                 modifier = Modifier
                     .weight(c.span.toFloat())
                     .fillMaxHeight()
                     .background(p.card, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 6.dp, vertical = 4.dp)
-                    .semantics { contentDescription = (if (heads.isEmpty()) "" else "$heads: ") + text.text.replace("\n", ", ") },
+                    .padding(horizontal = STORED_PAD, vertical = 4.dp)
+                    .clearAndSetSemantics {
+                        val plain = shown.text.replace(NBSP, " ")
+                        text = AnnotatedString(plain)
+                        contentDescription = (if (heads.isEmpty()) "" else "$heads: ") + plain.replace("\n", ", ")
+                        formBreaks = breaks
+                    },
             )
         }
     }
@@ -643,6 +691,27 @@ private fun nameColumnWidth(names: List<String>, measurer: TextMeasurer): Dp {
     }
 }
 
+// The size in sp at which each of the forms fits its room, in pixels: the one of the style, or less
+// where one is too wide, down to FORM_MIN_SP. The letter spacing does not shrink with the font, so
+// the size the widths suggest is checked, and lowered further where a form still does not fit.
+// True beside it: one is too wide even at FORM_MIN_SP, and the forms drop that spacing before it
+// breaks: the longest nouns need it on an ordinary phone with the wider letters of Android 9.
+@Composable
+private fun fitForms(forms: List<Pair<String, Float>>, style: TextStyle): Pair<Float, Boolean> {
+    val measurer = rememberTextMeasurer()
+    return remember(forms, style, LocalDensity.current) {
+        // The width of the form that fills its room the most, as a part of that room.
+        fun fill(sp: Float) = forms.maxOfOrNull { (form, room) ->
+            measurer.measure(form, style.copy(fontSize = sp.sp), softWrap = false, maxLines = 1).size.width / maxOf(room, 1f)
+        } ?: 0f
+        val full = style.fontSize.value
+        val f = fill(full)
+        var s = if (f <= 1) full else maxOf(FORM_MIN_SP, kotlin.math.floor(full / f * 2) / 2)
+        while (s > FORM_MIN_SP && fill(s) > 1) s -= 0.5f
+        s to (fill(s) > 1)
+    }
+}
+
 // The cases in both numbers. The noun stands out on a line of its own, each of its variants
 // unbroken: a form longer than its column, such as градовима on a small phone, makes the forms of
 // the table smaller, all alike, down to FORM_MIN_SP; one too long even then breaks where it must.
@@ -666,18 +735,8 @@ private fun FormsTable(key: String, forms: Forms.Paradigm, open: (String) -> Uni
         val room = with(density) { ((maxWidth - caseColumn) / numbers - CELL_PAD * 2).toPx() }
         // Measured as Text draws it: over the style of the theme, whose letter spacing widens a form.
         val style = LocalTextStyle.current.merge(TextStyle(fontFamily = Serif, fontSize = FORM_SP.sp, fontWeight = FontWeight.SemiBold))
-        // The letter spacing does not shrink with the font, so the size the widths suggest is
-        // checked, and lowered further where a form still does not fit. A form too wide even at
-        // FORM_MIN_SP has the forms drop that spacing before it breaks: the longest nouns need it
-        // on an ordinary phone with the wider letters of Android 9.
-        val (size, tight) = remember(rows, style, density, room) {
-            val variants = rows.flatMap { listOfNotNull(it.sg, it.pl) }.flatMap { Prefs.primary(it.noun).split(" / ") }
-            fun widest(sp: Float) = variants.maxOfOrNull { measurer.measure(it, style.copy(fontSize = sp.sp), softWrap = false, maxLines = 1).size.width } ?: 0
-            val w = widest(FORM_SP)
-            var s = if (w <= room) FORM_SP else maxOf(FORM_MIN_SP, kotlin.math.floor(FORM_SP * room / w * 2) / 2)
-            while (s > FORM_MIN_SP && widest(s) > room) s -= 0.5f
-            s to (widest(s) > room)
-        }
+        val variants = rows.flatMap { listOfNotNull(it.sg, it.pl) }.flatMap { Prefs.primary(it.noun).split(" / ") }
+        val (size, tight) = fitForms(variants.map { it to room }, style)
         val cuts = remember(style, size, density) { hintCuts(measurer, style, size, density) }
         Column(Modifier.testTag("forms-table")) {
             Row(Modifier.padding(start = caseColumn, bottom = 6.dp)) {
@@ -763,6 +822,9 @@ private object BelowOrAbove : PopupPositionProvider {
     }
 }
 
+// Whether the characters of a range stand on more than one line.
+private fun TextLayoutResult.parts(r: IntRange) = getLineForOffset(r.first) != getLineForOffset(r.last)
+
 // The variants of a form that do not fit their line, for the tests: none but on the smallest
 // screens with the longest words.
 val FormBreaks = SemanticsPropertyKey<List<String>>("FormBreaks")
@@ -837,7 +899,7 @@ private fun Phrase(x: Forms.Phrase?, size: Float, tight: Boolean, cuts: Pair<Int
                     formBase = l.getLineBaseline(0)
                     var at = 0
                     breaks = noun.split(" / ").filter { v ->
-                        val split = l.getLineForOffset(at) != l.getLineForOffset(at + v.length - 1)
+                        val split = l.parts(at until at + v.length)
                         at += v.length + 3
                         split
                     }
