@@ -13,8 +13,8 @@
 - тексты обновляются с каждым выпуском, где появилось что-то новое для человека; описание
   меняется только вместе с новой версией, рекламный текст в любое время;
 - не обещаем работу без интернета и не пишем, что приложение ничего не отправляет;
-- описание каждой локализации начинается с того, что приложение учит сербскому и
-  русскому, а переводы есть на сербский, русский и английский.
+- описание каждой локализации начинается с того, что приложение в первую очередь для
+  сербского и русского, но учить можно любой язык, если загрузить свои карточки Anki.
 
 ## Языки страницы
 
@@ -49,20 +49,16 @@
   нашей локализации, а с English (U.K.) таких витрин почти нет.
 
 Название в каждой локализации должно быть своим: имя, которое уже занято (в том числе
-другой локализацией), App Store Connect не сохраняет. Apple сильнее всего ищет по
-названию, поэтому после бренда в нём стоит, чему учит страница. На иконке везде
-«НЕРодная речь», название с ней сходится (2.3.8).
+другой локализацией), App Store Connect не сохраняет. Название и подзаголовок общие, без
+языков: выучить можно любой. «Сербский» и «русский» стоят в ключевых словах и в описании.
+На иконке везде «НЕРодная речь», название с ней сходится (2.3.8).
 
 | Локализация | Название | Где читается |
 |---|---|---|
-| Russian | НЕРодная речь: сербский язык | Россия, США, Украина |
-| Croatian | Nerodna reč: ruski jezik | Сербия, Черногория, Босния, Хорватия |
-| English (U.K.) | Nerodnaya Rech: Learn Serbian | почти все витрины, кроме США и Японии |
-| English (U.S.) | Nerodnaya Rech: Learn Russian | США, Япония |
-
-«Learn Serbian» отдано English (U.K.): её страница открывается по русскому запросу
-«сербский язык» у русскоговорящих за границей, название «Learn Russian» ему бы
-противоречило. В США «learn serbian» собирается из названия и подзаголовка.
+| Russian | НЕРодная речь: изучение языков | Россия, США, Украина |
+| Croatian | Nerodna reč: učenje jezika | Сербия, Черногория, Босния, Хорватия |
+| English (U.K.) | Nerodnaya Rech: Languages | почти все витрины, кроме США и Японии |
+| English (U.S.) | Nerodnaya Rech: Flashcards | США, Япония |
 
 Ключевые слова:
 
@@ -72,9 +68,9 @@
 - Слова из названия и подзаголовка Apple ищет и так, в ключевых словах их не повторяем.
 - Фразы Apple собирает внутри одной локализации (название + подзаголовок + ключевые
   слова), но не между локализациями.
-- Русские слова стоят в ключевых словах только English (U.K.). Сербские «srpski»,
-  «ruski» в английских локализациях и «руски» в Croatian — слова сербского, которые
-  набирают их читатели.
+- Из английских локализаций русские слова стоят в ключевых словах только English (U.K.).
+  Сербские «srpski», «ruski» в английских локализациях и «руски» в Croatian — слова
+  сербского, которые набирают их читатели.
 - Название, подзаголовок и ключевые слова меняются только с новой версией, рекламный текст
   в любой момент.
 
@@ -83,13 +79,13 @@
 ### Название (до 30 символов)
 
 ```
-НЕРодная речь: сербский язык
+НЕРодная речь: изучение языков
 ```
 
 ### Подзаголовок (до 30 символов)
 
 ```
-Учить слова: карточки, словарь
+Карточки на экране блокировки
 ```
 
 ### Рекламный текст (до 170 символов)
@@ -103,21 +99,20 @@
 ### Ключевые слова (до 100 байт, через запятую)
 
 ```
-начинающих,фразы,идиомы,грамматика,русско,srpski,виджет
+сербский,русский,словарь,слова,учить,фразы,srpski,идиомы
 ```
 
-- Вместе с названием и подзаголовком собираются запросы «сербский язык», «учить
-  сербский», «сербские слова», «сербский словарь», «сербский для начинающих», «сербские
-  фразы», «грамматика сербского», «русско-сербский словарь».
+- Названий языков в названии и подзаголовке нет, поэтому «сербский» и «русский» стоят здесь
+  первыми.
 - «Разговорник» не пишем: разговорника по ситуациям в приложении нет, есть выражения и
   идиомы.
-- «Грамматика» честна только здесь: справочник по грамматике есть пока только в колоде
-  «сербский с русским переводом».
 
 ### Описание (до 4000 символов)
 
 ```
-НЕРодная речь учит сербскому и русскому языку. Переводы есть на сербский, русский и английский. Для другого языка импортируйте колоду Anki: её карточки тоже придут на экран блокировки. Поиск по слову и по переводу работает как словарь.
+НЕРодная речь помогает учить языки по карточкам на экране блокировки. В первую очередь приложение рассчитано на сербский и русский: для них есть готовые карточки. Но учить можно любой язык, если загрузить свои карточки Anki.
+
+Переводы есть на сербский, русский и английский. Поиск по слову и по переводу работает как словарь.
 
 Вы берёте телефон в руки десятки раз в день. Приложение превращает каждый такой момент в маленький урок: виджет на экране блокировки показывает слово с переводом, а круглые виджеты «Знаю» и «Не знаю» отвечают прямо оттуда. Десять секунд, и слово остаётся с вами.
 
@@ -200,13 +195,13 @@
 ### Naziv (do 30 znakova)
 
 ```
-Nerodna reč: ruski jezik
+Nerodna reč: učenje jezika
 ```
 
 ### Podnaslov (do 30 znakova)
 
 ```
-Učenje ruskog: kartice, rečnik
+Kartice na zaključanom ekranu
 ```
 
 ### Promotivni tekst (do 170 znakova)
@@ -218,12 +213,11 @@ Kartice na zaključanom ekranu: ruski, srpski ili bilo koji jezik iz vašeg Anki
 ### Ključne reči (do 100 bajtova, odvojene zarezom)
 
 ```
-učiti,početnike,jezika,rječnik,riječi,reči,akcenat,ćirilica,srpski,vidžet,rusko,руски
+ruski,srpski,rečnik,rječnik,reči,riječi,učiti,početnike,akcenat,ćirilica,руски
 ```
 
-- Вместе с названием и подзаголовком собираются запросы «ruski jezik», «učiti ruski
-  jezik», «ruski za početnike», «ruske reči», «ruski rečnik» / «rječnik», «rusko-srpski
-  rečnik» и «руски» кириллицей.
+- Названий языков в названии и подзаголовке нет, поэтому «ruski» и «srpski» стоят здесь
+  первыми, «руски» ещё и кириллицей.
 - Иекавские «rječnik» и «riječi» — для тех, кто ищет так в Хорватии, Боснии и
   Черногории.
 - «Gramatika» не пишем: справочник только на русском и про сербский, учащему русский он
@@ -232,7 +226,9 @@ učiti,početnike,jezika,rječnik,riječi,reči,akcenat,ćirilica,srpski,vidžet
 ### Opis (do 4000 znakova)
 
 ```
-Nerodna reč vas uči ruskom i srpskom jeziku, sa prevodima na srpski, ruski i engleski. Za drugi jezik uvezite Anki špil: i njegove kartice dolaze na zaključan ekran. Pretraga po reči i po prevodu radi kao rečnik. Na ruskom se zove „НЕРодная речь“, što znači „nematernji govor“.
+Nerodna reč pomaže da učite jezike pomoću kartica na zaključanom ekranu. Aplikacija je pre svega namenjena ruskom i srpskom: za njih ima gotove kartice. Ali možete da učite bilo koji jezik ako učitate svoje Anki kartice.
+
+Prevodi su na srpski, ruski i engleski. Pretraga po reči i po prevodu radi kao rečnik. Na ruskom se aplikacija zove „НЕРодная речь“, što znači „nematernji govor“.
 
 Telefon uzmete u ruke desetine puta dnevno. Aplikacija svaki taj trenutak pretvara u kratak čas: vidžet na zaključanom ekranu pokazuje reč sa prevodom, a okrugli vidžeti „Znam“ i „Ne znam“ odgovaraju pravo odatle. Deset sekundi, i reč ostaje s vama.
 
@@ -314,13 +310,13 @@ POŠTENO
 ### Name (up to 30 characters)
 
 ```
-Nerodnaya Rech: Learn Russian
+Nerodnaya Rech: Flashcards
 ```
 
 ### Subtitle (up to 30 characters)
 
 ```
-Serbian Vocabulary Flashcards
+Learn words on the lock screen
 ```
 
 ### Promotional text (up to 170 characters)
@@ -332,19 +328,20 @@ Flashcards on your lock screen: Serbian, Russian, or any language from your own 
 ### Keywords (up to 100 bytes, comma-separated)
 
 ```
-dictionary,words,cyrillic,latin,beginners,phrases,idioms,lock,screen,widget,srpski,ruski,cards
+serbian,russian,language,dictionary,vocabulary,cyrillic,beginners,phrases,widget,srpski,ruski
 ```
 
-- Вместе с названием и подзаголовком собираются «learn russian», «learn serbian»,
-  «serbian vocabulary», «flashcards», «serbian dictionary», «serbian cyrillic / latin»,
-  «for beginners», «phrases», «idioms», «lock screen widget», «srpski», «ruski».
+- Названий языков в названии и подзаголовке нет, поэтому «serbian» и «russian» стоят здесь
+  первыми.
 - Без «grammar»: в английском интерфейсе справочника грамматики нет. Без «stress»: оно
   приводит запросы про стресс.
 
 ### Description (up to 4000 characters)
 
 ```
-Nerodnaya Rech teaches Serbian and Russian, with translations into Serbian, Russian and English. For another language, import an Anki deck: its cards come to the lock screen too. Search by word or by translation works as a dictionary. The name is Russian for "non-native speech".
+Nerodnaya Rech helps you learn languages with flashcards on your lock screen. It is made first of all for Serbian and Russian, with ready-made cards for both. You can learn any other language too: just load your own Anki cards.
+
+Translations are into Serbian, Russian and English. Search by word or by translation works as a dictionary. The name is Russian for "non-native speech".
 
 You pick up your phone dozens of times a day. The app turns each of those moments into a short lesson: a widget on the lock screen shows a word with its translation, and the round "Know" and "Don't know" widgets answer right from there. Ten seconds, and the word stays with you.
 
@@ -420,13 +417,13 @@ HONEST
 ### Name (up to 30 characters)
 
 ```
-Nerodnaya Rech: Learn Serbian
+Nerodnaya Rech: Languages
 ```
 
 ### Subtitle (up to 30 characters)
 
 ```
-Russian Vocabulary Flashcards
+Flashcards on your lock screen
 ```
 
 ### Promotional text (up to 170 characters)
@@ -440,20 +437,14 @@ Flashcards on your lock screen: Serbian, Russian, or any language from your own 
 ### Keywords (up to 100 bytes, comma-separated)
 
 ```
-сербский,язык,учить,словарь,карточки,неродная,ruski,jezik
+serbian,russian,learn,сербский,русский,учить,словарь,srpski,ruski,jezik
 ```
 
-- Русские слова собирают «сербский язык», «учить сербский», «сербский словарь»,
-  «карточки» и «неродная речь» у русскоговорящих в 172 витринах.
-- `ruski,jezik` — для сербов в Германии, Австрии и Швейцарии, где Croatian не читается.
-- Английские запросы здесь держатся на названии и подзаголовке: «learn serbian», «learn
-  russian», «russian vocabulary flashcards». Английские ключевые слова English (U.S.)
-  (dictionary, cyrillic, lock screen, widget, beginners) за пределами США и Японии
-  перестают работать.
-- Слова честно описывают приложение, но это приём «чужой язык в дополнительной
-  локализации»: Apple его не любит, отказов за него пока не видно. Если проверка
-  спросит, ответ: приложение учит сербскому русскоговорящих, а в этих витринах русская
-  локализация не читается.
+- Русские слова — для русскоговорящих в 172 витринах, `srpski,ruski,jezik` — для сербов в
+  Германии, Австрии и Швейцарии, где Croatian не читается.
+- Это приём «чужой язык в дополнительной локализации»: Apple его не любит, отказов за него
+  пока не видно. Если проверка спросит, ответ: приложение учит сербскому русскоговорящих,
+  а в этих витринах русская локализация не читается.
 
 ### Description (up to 4000 characters)
 
@@ -468,11 +459,11 @@ Flashcards on your lock screen: Serbian, Russian, or any language from your own 
 
 | Текст | Предел | Russian | Croatian (сербский) | English (U.K.) | English (U.S.) |
 |---|---|---|---|---|---|
-| Название | 30 символов | 28 | 24 | 29 | 29 |
-| Подзаголовок | 30 символов | 30 | 30 | 29 | 29 |
+| Название | 30 символов | 30 | 26 | 25 | 26 |
+| Подзаголовок | 30 символов | 29 | 29 | 30 | 30 |
 | Рекламный текст | 170 символов | 153 | 147 | 164 | 164 |
-| Ключевые слова | 100 байт | 98 | 97 | 97 | 94 |
-| Описание | 4000 символов | 3695 | 3481 | 3325 | 3323 |
+| Ключевые слова | 100 байт | 99 | 90 | 98 | 93 |
+| Описание | 4000 символов | 3785 | 3588 | 3427 | 3425 |
 
 ## Что ещё понадобится в App Store Connect
 

@@ -13,7 +13,8 @@
 Как Play ищет:
 
 - Поля для ключевых слов нет. Ищут по названию, краткому и полному описанию на языке
-  страницы, поэтому в названии после бренда стоит, чему учит страница.
+  страницы, но название общее, без языков: выучить можно любой.
+  «Сербский» и «русский» стоят только в описаниях.
 - Нужные запросы вписаны в описания обычными фразами, каждый один-два раза, главные в
   первом абзаце. Списки слов, повторы, «#1», «best» и эмодзи правила Google запрещают.
 - Краткое описание в полном не повторяем.
@@ -22,8 +23,8 @@
 
 Правила для всех текстов:
 
-- начало полного описания каждого языка говорит, чему учит приложение, на какие языки
-  переводит и что для другого языка можно импортировать колоду;
+- полное описание каждого языка начинается с того, что приложение в первую очередь для
+  сербского и русского, но учить можно любой язык, если загрузить свои карточки Anki;
 - на Android нет виджета, есть карточка на экране блокировки: слово «виджет» не пишем;
 - не обещаем работу без интернета и не пишем, что приложение ничего не отправляет;
 - из чужих названий есть только Anki и Викисловарь: чьи колоды импортируются и где ищутся
@@ -42,7 +43,7 @@ Manage translations → Add your own translations.
   «Русский – ru-RU». Что стоит в консоли сейчас, не проверено.
 - **Совет: английский (en-US).** Языки без своей страницы — хорватский, боснийский,
   немецкий, казахский и другие. Читатель такой страницы скорее поймёт английский, чем
-  русский, а английское название «Nerodnaya Rech: Learn Serbian» записано латиницей.
+  русский, а английское название «Nerodnaya Rech: Languages» записано латиницей.
   Русскоговорящий с телефоном на русском всё равно увидит ru-RU.
 - Поменять, если консоль позволяет: Main store listing → Manage translations → Change
   default language.
@@ -52,7 +53,7 @@ Manage translations → Add your own translations.
 ### Название (до 30 символов)
 
 ```
-НЕРодная речь: сербский язык
+НЕРодная речь: изучение языков
 ```
 
 ### Краткое описание (до 80 символов)
@@ -64,11 +65,11 @@ Manage translations → Add your own translations.
 ### Полное описание (до 4000 символов)
 
 ```
-НЕРодная речь помогает учить сербский язык с самого начала. Вы берёте телефон в руки десятки раз в день, и каждый раз на экране блокировки ждёт сербское слово с ударением, примерами и переводом. Десять секунд, и слово остаётся с вами. Поиск по слову и по переводу работает как сербско-русский и русско-сербский словарь, а справочник объясняет грамматику сербского языка.
+НЕРодная речь помогает учить языки по карточкам на экране блокировки. В первую очередь приложение рассчитано на сербский и русский: для них есть готовые карточки. Но учить можно любой язык, если загрузить свои карточки Anki.
+
+Вы берёте телефон в руки десятки раз в день, и каждый раз на экране блокировки ждёт слово с переводом. Десять секунд, и слово остаётся с вами. Для сербского и русского у слов есть ударения и примеры, поиск работает как сербско-русский и русско-сербский словарь, а справочник объясняет грамматику сербского языка.
 
 Сербский можно учить с переводом на русский или английский, русский с переводом на сербский или английский.
-
-Учите другой язык? Импортируйте для него колоду Anki, и её карточки тоже будут ждать на экране блокировки.
 
 КАК ЭТО РАБОТАЕТ
 
@@ -143,7 +144,7 @@ Manage translations → Add your own translations.
 ### Назив (до 30 знакова)
 
 ```
-НЕРодная речь: руски језик
+НЕРодна реч: учење језика
 ```
 
 ### Кратак опис (до 80 знакова)
@@ -155,11 +156,11 @@ Manage translations → Add your own translations.
 ### Пун опис (до 4000 знакова)
 
 ```
-НЕРодная речь помаже да учите руски језик од почетка. Телефон узмете у руке десетине пута дневно, и сваки пут на закључаном екрану чека вас руска реч са акцентом, примерима и преводом. Десет секунди, и реч остаје с вама. Претрага по речи и по преводу ради као руско-српски и српско-руски речник.
+НЕРодна реч помаже да учите језике помоћу картица на закључаном екрану. Апликација је пре свега намењена руском и српском: за њих има готове картице. Али можете да учите било који језик ако учитате своје Anki картице.
 
-Учите неки други језик? Увезите Anki шпил за њега, и његове картице ће вас такође чекати на закључаном екрану.
+Телефон узмете у руке десетине пута дневно, и сваки пут на закључаном екрану чека вас реч са преводом. Десет секунди, и реч остаје с вама. Руске и српске речи имају акценте и примере, а претрага ради као руско-српски и српско-руски речник.
 
-Руски може да се учи са преводом на српски или енглески, а српски са преводом на руски или енглески. Име на руском значи „нематерњи говор“.
+Руски може да се учи са преводом на српски или енглески, а српски са преводом на руски или енглески. На руском се апликација зове „НЕРодная речь“, што значи „нематерњи говор“.
 
 КАКО ТО ФУНКЦИОНИШЕ
 
@@ -235,7 +236,7 @@ Manage translations → Add your own translations.
 ### Title (up to 30 characters)
 
 ```
-Nerodnaya Rech: Learn Serbian
+Nerodnaya Rech: Languages
 ```
 
 ### Short description (up to 80 characters)
@@ -247,9 +248,9 @@ Flashcards on your lock screen: Serbian, Russian or your Anki deck. Dictionary
 ### Full description (up to 4000 characters)
 
 ```
-Learn Serbian or Russian vocabulary with flashcards that wait on your lock screen. You pick up your phone dozens of times a day, and each time you see a word with its stress, examples and English translation. Ten seconds, and the word stays with you. Search by word or by translation works as a Serbian–English and Russian–English dictionary.
+Nerodnaya Rech helps you learn languages with flashcards on your lock screen. It is made first of all for Serbian and Russian, with ready-made cards for both. You can learn any other language too: just load your own Anki cards.
 
-Learning another language? Import an Anki deck for it, and its cards wait on your lock screen too.
+You pick up your phone dozens of times a day, and each time a word with its translation waits for you. Ten seconds, and the word stays with you. Serbian and Russian words come with stress and examples, and the search works as a Serbian–English and Russian–English dictionary.
 
 The name is Russian for "non-native speech".
 
@@ -317,7 +318,7 @@ HONEST
 ### Naziv (do 30 znakova)
 
 ```
-Nerodna reč: ruski jezik
+Nerodna reč: učenje jezika
 ```
 
 ### Kratak opis (do 80 znakova)
@@ -329,9 +330,9 @@ Kartice na zaključanom ekranu: ruski, srpski i vaši Anki špilovi. Rečnik
 ### Pun opis (do 4000 znakova)
 
 ```
-Nerodna reč pomaže da učite ruski jezik od početka. Telefon uzmete u ruke desetine puta dnevno, i svaki put na zaključanom ekranu čeka vas ruska reč sa akcentom, primerima i prevodom. Deset sekundi, i reč ostaje s vama. Pretraga po reči i po prevodu radi kao rusko-srpski i srpsko-ruski rečnik.
+Nerodna reč pomaže da učite jezike pomoću kartica na zaključanom ekranu. Aplikacija je pre svega namenjena ruskom i srpskom: za njih ima gotove kartice. Ali možete da učite bilo koji jezik ako učitate svoje Anki kartice.
 
-Učite neki drugi jezik? Uvezite Anki špil za njega, i njegove kartice će vas takođe čekati na zaključanom ekranu.
+Telefon uzmete u ruke desetine puta dnevno, i svaki put na zaključanom ekranu čeka vas reč sa prevodom. Deset sekundi, i reč ostaje s vama. Ruske i srpske reči imaju akcente i primere, a pretraga radi kao rusko-srpski i srpsko-ruski rečnik.
 
 Ruski može da se uči sa prevodom na srpski ili engleski, a srpski sa prevodom na ruski ili engleski. Na ruskom se aplikacija zove „НЕРодная речь“, što znači „nematernji govor“.
 
@@ -410,9 +411,9 @@ POŠTENO
 
 | Текст | Предел | ru-RU | sr | en-US | hr |
 |---|---|---|---|---|---|
-| Название | 30 | 28 | 26 | 29 | 24 |
+| Название | 30 | 30 | 25 | 25 | 26 |
 | Краткое описание | 80 | 76 | 71 | 78 | 72 |
-| Полное описание | 4000 | 3257 | 3175 | 2877 | 3295 |
+| Полное описание | 4000 | 3317 | 3262 | 2939 | 3348 |
 
 ## Что ещё понадобится в Play Console
 
