@@ -1366,6 +1366,40 @@ class ImportRoutesTest {
         }
     }
 
+    @Test fun aLetterTypedRightBeforeTheSaveIsInTheSavedList() {
+        Repo.resetAll()
+        waitIo()
+        val saved = java.util.concurrent.CompletableFuture<String>()
+        ImportActivity.createCoordinator = { context -> object : ImportCoordinator(context) {
+            override fun commitList(name: String, pair: LanguagePair, preview: org.kostja.reci.data.AnkiPreview): String {
+                saved.complete(preview.cards.single().meaning)
+                return "none"
+            }
+        } }
+        launch()
+        tap("Создать список")
+        type(compose.onNodeWithText("Название списка"),"Буква")
+        type(compose.onNodeWithText("Слова"),"pospanko – сон")
+        tap("Добавить слова")
+        reach(hasText("Слов: 1"))
+        val field = translation("pospanko")
+        field.requestFocus()
+        settleKeyboard(up = true)
+        val view = (field.fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view
+        var typed = false
+        // One turn of the main thread: nothing put off to a later one runs between the two.
+        scenario!!.onActivity {
+            val session = it.onRetainCustomNonConfigurationInstance() as ImportSession
+            val keys = view.onCreateInputConnection(android.view.inputmethod.EditorInfo())!!
+            // A keyboard may hold the word before the cursor as one it composes, and a letter would replace it.
+            keys.finishComposingText()
+            typed = keys.commitText("я",1)
+            session.saveList()
+        }
+        Assert.assertTrue("the field took the letter",typed)
+        Assert.assertEquals("соня",saved.get(60,java.util.concurrent.TimeUnit.SECONDS))
+    }
+
     @Test fun aSavedListIsSaidToBeSavedWhenTheDecksCannotBeReadAfterIt() {
         Repo.resetAll()
         waitIo()
