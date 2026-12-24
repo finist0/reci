@@ -680,5 +680,63 @@
       {"do": "favOff"},
       {"expect": {"categories": ["L3", "X:note"]}}
     ]
+  },
+  {
+    "name": "the day a word was learned stays through a failed check and learning it again",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "learnedDaysAgo": null}},
+      {"do": "answer", "a": "long"},
+      {"expect": {"word": "a", "learnedDaysAgo": 0, "stats": {"known": 1, "recent": 1, "earlier": 0, "undated": 0}}},
+      {"do": "next"}, {"do": "restart"},
+      {"do": "advanceDays", "days": 22},
+      {"do": "answerWord", "word": "a", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "recall", "learnedDaysAgo": 22, "stats": {"known": 0, "recent": 0, "earlier": 0, "undated": 0, "unknown": 1}}},
+      {"do": "tick", "word": "a", "on": true},
+      {"expect": {"word": "a", "phase": "learned", "learnedDaysAgo": 22, "stats": {"known": 1, "recent": 0, "earlier": 1, "undated": 0}}}
+    ]
+  },
+  {
+    "name": "a changed answer takes the day a word was learned back, also after a restart",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"},
+      {"do": "answer", "a": "dontknow"},
+      {"expect": {"word": "a", "phase": "intro", "learnedDaysAgo": null}},
+      {"do": "answer", "a": "long"},
+      {"do": "advanceDays", "days": 22},
+      {"do": "until", "word": "a", "max": 8, "answer": "know"},
+      {"do": "answer", "a": "dontknow"},
+      {"do": "restart"},
+      {"do": "answer", "a": "know"},
+      {"expect": {"word": "a", "phase": "learned", "learnedDaysAgo": 22}}
+    ]
+  },
+  {
+    "name": "an untick forgets the day a word was learned, a second tap gives it back",
+    "steps": [
+      {"do": "next"}, {"do": "remember", "as": "a"},
+      {"do": "answer", "a": "long"}, {"do": "next"},
+      {"do": "advanceDays", "days": 3},
+      {"do": "openList"},
+      {"do": "tick", "word": "a", "on": false},
+      {"expect": {"word": "a", "phase": "recall", "learnedDaysAgo": null}},
+      {"do": "tick", "word": "a", "on": true},
+      {"expect": {"word": "a", "phase": "learned", "learnedDaysAgo": 3}},
+      {"do": "tick", "word": "a", "on": false},
+      {"do": "openList"},
+      {"do": "tick", "word": "a", "on": true},
+      {"expect": {"word": "a", "phase": "learned", "learnedDaysAgo": 0}}
+    ]
+  },
+  {
+    "name": "a hidden article is not a known word",
+    "settings": {"categories": ["L3", "X:compare", "X:note"]},
+    "steps": [
+      {"do": "next"}, {"do": "untilArticle", "max": 10, "answer": "none"},
+      {"do": "answer", "a": "hide"},
+      {"expect": {"hidden": {"compare": 1, "note": 0}, "stats": {"known": 0, "recent": 0, "earlier": 0, "undated": 0}}}
+    ]
   }
 ]

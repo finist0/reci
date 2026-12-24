@@ -7,8 +7,9 @@ every row of tests/schedule.json. After a change to the model:
     python3 -I tests/schedule.py > tests/schedule.json
     python3 -I tests/schedule.py --examples    # the checks of a few typical words
 
-A progress record here is a dict of the schedule fields: step and due, and ivl, ease and lapses,
-which records of the versions before lack; a missing field is 0. Times are milliseconds.
+A progress record here is a dict of the schedule fields: step and due, and ivl, ease, lapses and
+learnedAt, which records of the versions before lack; a missing field is 0. Times are
+milliseconds. learnedAt is when the word was learned first, 0 when nothing tells it.
 """
 import json
 import sys
@@ -31,6 +32,16 @@ def ivl(p):
     return p.get("ivl", 0) or OLD_LADDER[min(p["step"], len(OLD_LADDER) - 1)]
 
 
+def first_learned(p):
+    """When the word was learned: as recorded, or, before its first check, an interval before the
+    check. A later check or a lapse moves due, so an old record tells nothing then."""
+    if p.get("learnedAt", 0):
+        return p["learnedAt"]
+    if p.get("ivl", 0) and p["step"] == 0 and p.get("lapses", 0) == 0:
+        return max(0, p["due"] - p["ivl"] * DAY)
+    return 0
+
+
 def missed(p):
     """Don't know while recalling: only the first learning lowers ease."""
     p = dict(p)
@@ -40,11 +51,13 @@ def missed(p):
 
 
 def learned(p, now, long=False):
-    """Third Know in recall, or a long press on a word not learned yet."""
+    """Third Know in recall, or a long press on a word not learned yet. A word relearned after a
+    lapse keeps the date of the first time, known or not."""
     p = dict(p)
     i = p.get("ivl", 0)
     if i == 0:
         i = (LONG_IVL if long else FIRST_IVL) * ease(p) // EASE_START
+        p["learnedAt"] = now
     p.update(ivl=i, step=0, due=now + i * DAY)
     return p
 
@@ -57,7 +70,8 @@ def passed(p, now):
     late = 0 if p["due"] == 0 else (now - p["due"]) // DAY
     i, e = ivl(p), ease(p)
     n = min(MAX_IVL, max(i + 1, (i + min(late // 2, i)) * e // 100))
-    p.update(ivl=n, ease=min(EASE_MAX, e + EASE_PASS), step=p["step"] + 1, due=now + n * DAY)
+    p.update(ivl=n, ease=min(EASE_MAX, e + EASE_PASS), step=p["step"] + 1, due=now + n * DAY,
+             learnedAt=first_learned(p))
     return p
 
 
@@ -69,7 +83,8 @@ def failed(p):
     i = ivl(p)
     for _ in range(2 if p.get("lapses", 0) > 0 and p["step"] == 0 else 1):
         i = i * 100 // e
-    p.update(ivl=max(MIN_RELEARN, i), ease=e, lapses=p.get("lapses", 0) + 1, step=0, due=0)
+    p.update(ivl=max(MIN_RELEARN, i), ease=e, lapses=p.get("lapses", 0) + 1, step=0, due=0,
+             learnedAt=first_learned(p))
     return p
 
 
@@ -133,9 +148,18 @@ CASES = [
     ("an old record at step 2", "fail", {"step": 2, "due": T0}, T0),
     ("a word learned before checks had a date fails to a week", "fail", {"step": 0, "due": 0}, T0),
     ("a Don't know before the check is due is a lapse", "fail", {"step": 1, "due": T0 + 10 * DAY, "ivl": 21, "ease": 310}, T0),
+    ("the first check of an old record saves the day the word was learned", "pass",
+     {"step": 0, "due": T0, "ivl": 6, "ease": 280}, T0 + 3 * DAY),
+    ("a failed first check saves the day the word was learned", "fail", {"step": 0, "due": T0, "ivl": 21}, T0),
+    ("a Know before the check is due leaves the day to the due date", "pass", {"step": 0, "due": T0, "ivl": 7}, T0 - DAY),
+    ("later checks keep the date", "pass", {"step": 1, "due": T0, "ivl": 21, "ease": 310, "learnedAt": T0 - 28 * DAY}, T0),
+    ("a lapse keeps the date", "fail", {"step": 2, "due": T0, "ivl": 65, "ease": 320, "learnedAt": T0 - 93 * DAY}, T0),
+    ("a word relearned keeps the date of the first time", "learn",
+     {"step": 0, "due": 0, "ivl": 19, "ease": 250, "lapses": 1, "learnedAt": T0 - 40 * DAY}, T0),
+    ("a check after relearning tells no date of an old record", "pass", {"step": 0, "due": T0, "ivl": 7, "ease": 280, "lapses": 1}, T0),
 ]
 
-FIELDS = ("step", "due", "ivl", "ease", "lapses")
+FIELDS = ("step", "due", "ivl", "ease", "lapses", "learnedAt")
 
 
 def table():

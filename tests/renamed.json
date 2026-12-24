@@ -1,5 +1,5 @@
 {
- "comment": "Cards merged into others: the progress kept under an old key moves to the card that names it in \"was\". cards: [key, keys it took over] in deck order; progress before, expect after. Further along means: a later phase; then the interval of the schedule (ivl, or for a learned record without it the old ladder [7, 21, 60, 180, 365] at its step; a word being learned again keeps its ivl); then the later due of a learned word; then fewer lapses; then a longer streak; then the later last view; on a tie the card's own. The winner goes over as it is, ivl, ease and lapses left out when it has none. fav is or-ed, and so is the star of each translation in favs (tests/pair-stars.json), seen added up, last the later one. Checked by web/tests/renamed.test.mjs, RenamedTest.kt and RenamedTests.swift. forget: the keys whose pending answer the app drops after the move (those it moved or replaced), since a changed answer rebuilds the record from the one shown before the move. Every runner also feeds expect back in: a second run changes nothing. deck: the cards of the case are those of that deck, and every runner also checks the deck: each card is there with that was and no card is left under a key in was, so the case fails when a merge is rolled back in the data.",
+ "comment": "Cards merged into others: the progress kept under an old key moves to the card that names it in \"was\". cards: [key, keys it took over] in deck order; progress before, expect after. Further along means: a later phase; then the interval of the schedule (ivl, or for a learned record without it the old ladder [7, 21, 60, 180, 365] at its step; a word being learned again keeps its ivl); then the later due of a learned word; then fewer lapses; then a longer streak; then the later last view; on a tie the card's own. The winner goes over as it is, ivl, ease and lapses left out when it has none. fav is or-ed, and so is the star of each translation in favs (tests/pair-stars.json), seen added up, last the later one, learnedAt the earlier of the days known, that of a record without it reckoned from its first check, and written only when it is not the winner's own. Checked by web/tests/renamed.test.mjs, RenamedTest.kt and RenamedTests.swift. forget: the keys whose pending answer the app drops after the move (those it moved or replaced), since a changed answer rebuilds the record from the one shown before the move. Every runner also feeds expect back in: a second run changes nothing. deck: the cards of the case are those of that deck, and every runner also checks the deck: each card is there with that was and no card is left under a key in was, so the case fails when a merge is rolled back in the data.",
  "cases": [
   {
    "name": "a word studied under the old key moves to the card that took it over, its schedule with it",
@@ -628,6 +628,187 @@
       "en": false,
       "ru": true
      }
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "both learned: the day of the record that lost goes over when it is the earlier one",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 2,
+     "last": 1767225600000,
+     "due": 1768953600000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 250,
+     "learnedAt": 1766448000000
+    },
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 2,
+     "last": 1767225600000,
+     "due": 1767830400000,
+     "step": 0,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 7,
+     "ease": 250,
+     "learnedAt": 1762905600000
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 4,
+     "last": 1767225600000,
+     "due": 1768953600000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 250,
+     "learnedAt": 1762905600000
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "both learned: a later day of the record that lost is dropped",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 2,
+     "last": 1767225600000,
+     "due": 1768953600000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 250,
+     "learnedAt": 1766448000000
+    },
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 2,
+     "last": 1767225600000,
+     "due": 1767830400000,
+     "step": 0,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 7,
+     "ease": 250,
+     "learnedAt": 1767225600000
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 4,
+     "last": 1767225600000,
+     "due": 1768953600000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 250,
+     "learnedAt": 1766448000000
+    }
+   },
+   "forget": [
+    "инјекција",
+    "ињекција"
+   ]
+  },
+  {
+   "name": "both learned: the day of a word not checked yet is known without being saved, and fills in an unknown one",
+   "cards": [
+    [
+     "инјекција",
+     [
+      "ињекција"
+     ]
+    ]
+   ],
+   "progress": {
+    "ињекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 2,
+     "last": 1767225600000,
+     "due": 1768953600000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 250
+    },
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 2,
+     "last": 1767225600000,
+     "due": 1767571200000,
+     "step": 0,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 7,
+     "ease": 250
+    }
+   },
+   "expect": {
+    "инјекција": {
+     "state": 3,
+     "fav": false,
+     "seen": 4,
+     "last": 1767225600000,
+     "due": 1768953600000,
+     "step": 1,
+     "phase": 3,
+     "streak": 0,
+     "showAt": 0,
+     "ivl": 21,
+     "ease": 250,
+     "learnedAt": 1766966400000
     }
    },
    "forget": [
