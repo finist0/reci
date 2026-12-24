@@ -1,7 +1,7 @@
 # Описание для Google Play
 
 Готовые тексты для карточки приложения в Google Play Console на четырёх языках, для версии
-2.17. Ограничения Google указаны в скобках, длина каждого текста проверена скриптом
+2.18. Ограничения Google указаны в скобках, длина каждого текста проверена скриптом
 (таблица после текстов).
 
 Каждый язык обращается к своему читателю:
@@ -89,19 +89,20 @@ Manage translations → Add your own translations.
 
 СЕРБСКИЙ
 
-• 16 000 карточек: 12 500 слов, 2 500 выражений и идиом, 380 разборов похожих слов, 670 заметок о языке.
-• Почти 30 000 примеров с переводом.
-• Справочник по грамматике: 26 тем с таблицами.
+• 16 500 карточек: 12 800 слов, 2 500 выражений и идиом, 380 разборов похожих слов, 670 заметок о языке.
+• Больше 30 000 примеров с переводом.
+• Справочник по грамматике: 27 тем с таблицами.
 
 РУССКИЙ
 
-• 8 800 слов с ударениями, формами и примерами.
-• 400 разборов похожих слов и заметок о языке и обычаях.
-• Больше 18 000 примеров с переводом.
+• Почти 9 000 слов с ударениями, формами и примерами.
+• 450 разборов похожих слов и заметок о языке и обычаях.
+• Больше 19 000 примеров с переводом.
 
 В ОБОИХ ЯЗЫКАХ
 
-• Ударения, род, формы, синонимы, антонимы и связанные слова.
+• Ударения, род, синонимы, антонимы и связанные слова.
+• Таблицы форм: склонение и спряжение.
 • Уровни от A1 до C1 и 30 тем: сербские слова для начинающих и для тех, кто уже говорит.
 
 ЧЕТЫРЕ ПАРЫ ЯЗЫКОВ
@@ -117,6 +118,7 @@ Manage translations → Add your own translations.
 • Свои карточки повторяются так же, как встроенные, и находятся в поиске.
 • Слова читает голос телефона, если он есть для этого языка.
 • Свой список слов: недостающие переводы приложение ищет в Викисловаре, учить можно столбиком и упражнениями.
+• Каталог готовых колод Anki для разных языков.
 • Аудио и картинки из колод не импортируются.
 
 УДОБНО
@@ -126,7 +128,9 @@ Manage translations → Add your own translations.
 • Ответ можно вводить с клавиатуры.
 • Долгое нажатие на «Знаю»: слово сразу выучено.
 • Кнопка «назад» возвращает карточку, ответ можно поменять.
-• Поиск по слову и по переводу, избранное.
+• Поиск по слову и по переводу, сербские слова находятся и по иекавскому написанию.
+• «Мой прогресс»: сколько выучено, сколько проверок впереди, какие слова труднее.
+• Избранное.
 • Восемь цветовых тем, светлые и тёмные.
 • Исправления карточек приходят сами, без обновления приложения.
 • Прогресс переносится файлом на другой телефон, iPhone или компьютер.
@@ -181,18 +185,20 @@ Manage translations → Add your own translations.
 
 РУСКИ
 
-• 8.800 речи са акцентима, облицима и примерима.
-• 400 поређења сличних речи и белешки о језику и обичајима: „идти или ехать?“
-• Више од 18.000 примера са преводом.
+• Скоро 9.000 речи са акцентима, облицима и примерима.
+• 450 поређења сличних речи и белешки о језику и обичајима: „идти или ехать?“
+• Више од 19.000 примера са преводом.
+• Приручник руске граматике на српском: 25 тема са табелама.
 
 СРПСКИ
 
-• 16.000 картица: 12.500 речи, 2.500 израза и идиома.
-• Приручник граматике на руском.
+• 16.500 картица: 12.800 речи, 2.500 израза и идиома.
+• Приручник српске граматике на руском и енглеском.
 
 У ОБА ЈЕЗИКА
 
 • Синоними, антоними и сродне речи, све са акцентима.
+• Табеле облика: деклинација и конјугација.
 • Нивои од A1 до C1 и 30 тема: руске речи за почетнике и за оне који већ говоре.
 
 ЧЕТИРИ ЈЕЗИЧКА ПАРА
@@ -208,6 +214,7 @@ Manage translations → Add your own translations.
 • Ваше картице се понављају исто као уграђене, и претрага их налази.
 • Речи чита глас телефона, ако га има за тај језик.
 • Ваш списак речи: преводе који недостају апликација тражи у Викиречнику, а учи се у колони и кроз вежбе.
+• Каталог готових Anki шпилова за разне језике.
 • Звук и слике из шпилова се не увозе.
 
 ПРАКТИЧНО
@@ -218,7 +225,9 @@ Manage translations → Add your own translations.
 • Одговор може да се откуца на тастатури.
 • Дуг притисак на „Знам“: реч је одмах научена.
 • Дугме „назад“ враћа картицу, одговор може да се промени.
-• Претрага по речи и по преводу, омиљено.
+• Претрага по речи и по преводу, српске речи се налазе и по ијекавском облику.
+• „Мој напредак“: колико је научено, колико провера предстоји, које су речи најтеже.
+• Омиљено.
 • Осам тема боја, светле и тамне.
 • Исправке картица стижу саме, без ажурирања апликације.
 • Напредак се преноси датотеком на други телефон, iPhone или рачунар.
@@ -264,16 +273,17 @@ HOW IT WORKS
 
 SERBIAN WITH ENGLISH TRANSLATIONS
 
-• 16,000 cards: 12,500 words, 2,500 phrases and idioms.
+• 16,500 cards: 12,800 words, 2,500 phrases and idioms.
 • 380 comparisons of similar words, such as уговор or договор.
 • 630 short notes on the language and customs.
-• Almost 30,000 examples with translations.
+• Over 30,000 examples with translations.
+• A grammar reference in English: 27 topics with tables.
 • Cyrillic or Latin script.
 
 RUSSIAN WITH ENGLISH TRANSLATIONS
 
-• 8,800 words with stress marks, forms and examples.
-• 340 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
+• Almost 9,000 words with stress marks, forms and examples.
+• 350 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
 • Over 18,000 examples with translations.
 
 ALSO INSIDE
@@ -283,6 +293,7 @@ ALSO INSIDE
 • Interface in English, Serbian or Russian.
 • Levels from A1 to C1 and 30 topics: Serbian for beginners and for those who already speak some.
 • Synonyms, antonyms and related words, all stressed.
+• Tables of forms: declension and conjugation.
 
 YOUR OWN DECKS, ANY LANGUAGE
 
@@ -290,6 +301,7 @@ YOUR OWN DECKS, ANY LANGUAGE
 • Your cards are repeated like the built-in ones, and the search finds them.
 • The phone's voice reads the words if it has one for the language.
 • Your own word list: the app looks up missing translations in Wiktionary, and you study it as a column or with exercises.
+• A catalog of ready-made Anki decks for different languages.
 • Audio and pictures of a deck are not imported.
 
 HANDY
@@ -298,7 +310,9 @@ HANDY
 • Type the answer on the keyboard if you like.
 • A long press on "Know" marks a word you already know as learned.
 • The back button brings the last card back, and the answer can be changed.
-• Search by word or by translation, favorites.
+• Search by word or by translation; Serbian words are found by their Ijekavian spelling too.
+• "My progress": words learned, checks to come, the hardest words.
+• Favorites.
 • Eight color themes, light and dark.
 • Card fixes arrive by themselves, without an app update.
 • Your progress moves with a file to another phone, an iPhone or a computer.
@@ -355,18 +369,20 @@ Ruski liči na srpski, i ta sličnost često vara. Ruske kartice sa prevodom na 
 
 RUSKI
 
-• 8.800 reči sa akcentima, oblicima i primerima.
-• 400 poređenja sličnih reči i beleški o jeziku i običajima: „идти ili ехать?“
-• Više od 18.000 primera sa prevodom.
+• Skoro 9.000 reči sa akcentima, oblicima i primerima.
+• 450 poređenja sličnih reči i beleški o jeziku i običajima: „идти ili ехать?“
+• Više od 19.000 primera sa prevodom.
+• Priručnik ruske gramatike na srpskom: 25 tema sa tabelama.
 
 SRPSKI
 
-• 16.000 kartica: 12.500 reči, 2.500 izraza i idioma.
-• Priručnik gramatike na ruskom.
+• 16.500 kartica: 12.800 reči, 2.500 izraza i idioma.
+• Priručnik srpske gramatike na ruskom i engleskom.
 
 U OBA JEZIKA
 
 • Sinonimi, antonimi i srodne reči, sve sa akcentima.
+• Tabele oblika: deklinacija i konjugacija.
 • Nivoi od A1 do C1 i 30 tema: ruske reči za početnike i za one koji već govore.
 
 ČETIRI JEZIČKA PARA
@@ -382,6 +398,7 @@ VAŠI ŠPILOVI, ZA BILO KOJI JEZIK
 • Vaše kartice se ponavljaju isto kao ugrađene, i pretraga ih nalazi.
 • Reči čita glas telefona, ako ga ima za taj jezik.
 • Vaš spisak reči: prevode koji nedostaju aplikacija traži u Vikirečniku, a uči se u koloni i kroz vežbe.
+• Katalog gotovih Anki špilova za razne jezike.
 • Zvuk i slike iz špilova se ne uvoze.
 
 PRAKTIČNO
@@ -391,7 +408,9 @@ PRAKTIČNO
 • Odgovor može da se otkuca na tastaturi.
 • Dug pritisak na „Znam“ odmah označava poznatu reč kao naučenu.
 • Pogrešili ste? Dugme „nazad“ vraća karticu, i odgovor može da se promeni.
-• Pretraga po reči i po prevodu, omiljeno.
+• Pretraga po reči i po prevodu, srpske reči se nalaze i po ijekavskom obliku.
+• „Moj napredak“: koliko je naučeno, koliko provera predstoji, koje su reči najteže.
+• Omiljeno.
 • Osam tema boja, svetle i tamne.
 • Ispravke kartica stižu same, bez ažuriranja aplikacije.
 • Napredak se prenosi datotekom na drugi telefon, iPhone ili računar.
@@ -413,7 +432,7 @@ POŠTENO
 |---|---|---|---|---|---|
 | Название | 30 | 30 | 25 | 25 | 26 |
 | Краткое описание | 80 | 76 | 71 | 78 | 72 |
-| Полное описание | 4000 | 3317 | 3262 | 2939 | 3348 |
+| Полное описание | 4000 | 3540 | 3573 | 3236 | 3659 |
 
 ## Что ещё понадобится в Play Console
 

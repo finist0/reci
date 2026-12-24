@@ -133,19 +133,19 @@
 
 СЕРБСКИЙ
 
-• 16 000 карточек: 12 500 слов, 2 500 выражений и идиом, 380 разборов похожих слов, 670 заметок о языке.
-• Почти 30 000 примеров с переводом, синонимы, антонимы, связанные слова.
-• Справочник по грамматике: 26 тем с таблицами склонений и спряжений.
+• 16 500 карточек: 12 800 слов, 2 500 выражений и идиом, 380 разборов похожих слов, 670 заметок о языке.
+• Больше 30 000 примеров с переводом, синонимы, антонимы, связанные слова.
+• Справочник по грамматике: 27 тем с таблицами склонений и спряжений.
 
 РУССКИЙ
 
-• 8 800 слов с ударениями, формами и примерами.
-• 400 разборов похожих слов и заметок о языке и обычаях.
-• Больше 18 000 примеров с переводом.
+• Почти 9 000 слов с ударениями, формами и примерами.
+• 450 разборов похожих слов и заметок о языке и обычаях.
+• Больше 19 000 примеров с переводом.
 
 В ОБОИХ ЯЗЫКАХ
 
-• Ударения у слов и формы: множественное число, спряжение, вид глагола.
+• Ударения и таблицы форм: склонение и спряжение.
 • Уровни от A1 до C1 и 30 тем: еда, транспорт, работа, семья и другие.
 
 ЧЕТЫРЕ ПАРЫ ЯЗЫКОВ
@@ -161,6 +161,7 @@
 • Свои карточки повторяются так же, как встроенные, и находятся в поиске.
 • Слова читает голос телефона, если он есть для этого языка.
 • Свой список слов: недостающие переводы приложение ищет в Викисловаре, учить можно столбиком и упражнениями.
+• Каталог готовых колод Anki для разных языков.
 • Аудио и картинки из колод не импортируются.
 
 ЭКРАН БЛОКИРОВКИ
@@ -177,7 +178,9 @@
 • Долгое нажатие на «Знаю» сразу отмечает знакомое слово выученным.
 • Ошиблись — кнопка «назад» вернёт карточку, и ответ можно поменять.
 • Режимы «только перевод» и «только слово».
-• Поиск по слову и по переводу, избранное.
+• Поиск по слову и по переводу, сербские слова находятся и по иекавскому написанию.
+• «Мой прогресс»: сколько выучено, сколько проверок впереди, какие слова труднее.
+• Избранное.
 • Восемь цветовых тем, светлые и тёмные.
 • Исправления карточек приходят сами, без обновления приложения.
 • Работает и на iPad.
@@ -213,15 +216,14 @@ Kartice na zaključanom ekranu: ruski, srpski ili bilo koji jezik iz vašeg Anki
 ### Ključne reči (do 100 bajtova, odvojene zarezom)
 
 ```
-ruski,srpski,rečnik,rječnik,reči,riječi,učiti,početnike,akcenat,ćirilica,руски
+ruski,srpski,rečnik,rječnik,reči,riječi,učiti,početnike,akcenat,ćirilica,руски,gramatika
 ```
 
 - Названий языков в названии и подзаголовке нет, поэтому «ruski» и «srpski» стоят здесь
   первыми, «руски» ещё и кириллицей.
 - Иекавские «rječnik» и «riječi» — для тех, кто ищет так в Хорватии, Боснии и
   Черногории.
-- «Gramatika» не пишем: справочник только на русском и про сербский, учащему русский он
-  не помогает.
+- «Gramatika»: в 2.18 есть справочник по русской грамматике на сербском.
 
 ### Opis (do 4000 znakova)
 
@@ -250,18 +252,20 @@ Ruski liči na srpski, i ta sličnost često vara. Ruske kartice sa prevodom na 
 
 RUSKI
 
-• 8.800 reči sa akcentima, oblicima i primerima.
-• 400 poređenja sličnih reči i beleški o jeziku i običajima: „идти ili ехать?“
-• Više od 18.000 primera sa prevodom.
+• Skoro 9.000 reči sa akcentima, oblicima i primerima.
+• 450 poređenja sličnih reči i beleški o jeziku i običajima: „идти ili ехать?“
+• Više od 19.000 primera sa prevodom.
+• Priručnik ruske gramatike na srpskom: 25 tema sa tabelama.
 
 SRPSKI
 
-• 16.000 kartica: 12.500 reči, 2.500 izraza i idioma.
-• Priručnik gramatike na ruskom.
+• 16.500 kartica: 12.800 reči, 2.500 izraza i idioma.
+• Priručnik srpske gramatike na ruskom i engleskom.
 
 U OBA JEZIKA
 
 • Sinonimi, antonimi i srodne reči, sve sa akcentima.
+• Tabele oblika: deklinacija i konjugacija.
 • Nivoi od A1 do C1 i 30 tema: hrana, prevoz, posao, porodica i druge.
 
 ČETIRI JEZIČKA PARA
@@ -277,6 +281,7 @@ VAŠI ŠPILOVI, ZA BILO KOJI JEZIK
 • Vaše kartice se ponavljaju isto kao ugrađene, i pretraga ih nalazi.
 • Reči čita glas telefona, ako ga ima za taj jezik.
 • Vaš spisak reči: prevode koji nedostaju aplikacija traži u Vikirečniku, a uči se u koloni i kroz vežbe.
+• Katalog gotovih Anki špilova za razne jezike.
 • Zvuk i slike iz špilova se ne uvoze.
 
 ZAKLJUČANI EKRAN
@@ -292,7 +297,9 @@ PRAKTIČNO
 • Odgovor može da se otkuca na tastaturi.
 • Dug pritisak na „Znam“ odmah označava poznatu reč kao naučenu.
 • Pogrešili ste? Dugme „nazad“ vraća karticu, i odgovor može da se promeni.
-• Pretraga po reči i po prevodu, omiljeno.
+• Pretraga po reči i po prevodu, srpske reči se nalaze i po ijekavskom obliku.
+• „Moj napredak“: koliko je naučeno, koliko provera predstoji, koje su reči najteže.
+• Omiljeno.
 • Osam tema boja, svetle i tamne.
 • Ispravke kartica stižu same, bez ažuriranja aplikacije.
 • Radi i na iPad-u.
@@ -333,8 +340,8 @@ serbian,russian,language,dictionary,vocabulary,cyrillic,beginners,phrases,widget
 
 - Названий языков в названии и подзаголовке нет, поэтому «serbian» и «russian» стоят здесь
   первыми.
-- Без «grammar»: в английском интерфейсе справочника грамматики нет. Без «stress»: оно
-  приводит запросы про стресс.
+- Без «grammar»: на английском есть только справочник по сербской грамматике, а страница
+  учит и русскому. Без «stress»: оно приводит запросы про стресс.
 
 ### Description (up to 4000 characters)
 
@@ -354,16 +361,17 @@ WHY IT WORKS
 
 SERBIAN WITH ENGLISH TRANSLATIONS
 
-• 16,000 cards: 12,500 words, 2,500 phrases and idioms.
+• 16,500 cards: 12,800 words, 2,500 phrases and idioms.
 • 380 comparisons of similar words, such as уговор or договор.
 • 630 short notes on the language and customs.
-• Almost 30,000 examples with translations.
+• Over 30,000 examples with translations.
+• A grammar reference in English: 27 topics with tables.
 • Cyrillic or Latin script.
 
 RUSSIAN WITH ENGLISH TRANSLATIONS
 
-• 8,800 words with stress marks, forms and examples.
-• 340 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
+• Almost 9,000 words with stress marks, forms and examples.
+• 350 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
 • Over 18,000 examples with translations.
 
 ALSO INSIDE
@@ -373,6 +381,7 @@ ALSO INSIDE
 • Interface in English, Serbian or Russian.
 • Levels from A1 to C1 and 30 topics: food, transport, work, family and more.
 • Synonyms, antonyms and related words, all stressed.
+• Tables of forms: declension and conjugation.
 
 YOUR OWN DECKS, ANY LANGUAGE
 
@@ -380,6 +389,7 @@ YOUR OWN DECKS, ANY LANGUAGE
 • Your cards are repeated like the built-in ones, and the search finds them.
 • The phone's voice reads the words if it has one for the language.
 • Your own word list: the app looks up missing translations in Wiktionary, and you study it as a column or with exercises.
+• A catalog of ready-made Anki decks for different languages.
 • Audio and pictures of a deck are not imported.
 
 LOCK SCREEN
@@ -394,7 +404,9 @@ HANDY
 • Type the answer on the keyboard if you like.
 • A long press on "Know" marks a word you already know as learned.
 • Answered by mistake? The back button brings the card back, and the answer can be changed.
-• Search by word or by translation, favorites.
+• Search by word or by translation; Serbian words are found by their Ijekavian spelling too.
+• "My progress": words learned, checks to come, the hardest words.
+• Favorites.
 • Eight color themes, light and dark.
 • Card fixes arrive by themselves, without an app update.
 • Works on iPad too.
@@ -448,7 +460,8 @@ serbian,russian,learn,сербский,русский,учить,словарь,
 
 ### Description (up to 4000 characters)
 
-Как у English (U.S.), но с британским написанием: favorites → favourites, color → colour.
+Как у English (U.S.), но с британским написанием: favorites → favourites,
+color → colour, catalog → catalogue.
 
 ## Длина текстов
 
@@ -462,8 +475,8 @@ serbian,russian,learn,сербский,русский,учить,словарь,
 | Название | 30 символов | 30 | 26 | 25 | 26 |
 | Подзаголовок | 30 символов | 29 | 29 | 30 | 30 |
 | Рекламный текст | 170 символов | 153 | 147 | 164 | 164 |
-| Ключевые слова | 100 байт | 99 | 90 | 98 | 93 |
-| Описание | 4000 символов | 3785 | 3588 | 3427 | 3425 |
+| Ключевые слова | 100 байт | 99 | 100 | 98 | 93 |
+| Описание | 4000 символов | 3954 | 3899 | 3726 | 3722 |
 
 ## Что ещё понадобится в App Store Connect
 
@@ -472,7 +485,7 @@ serbian,russian,learn,сербский,русский,учить,словарь,
 | Основная категория | Education (Образование) |
 | Дополнительная категория | Reference (Справочники) |
 | Цена | бесплатно |
-| Privacy Policy URL | https://finist0.github.io/reci/web/privacy.html |
+| Privacy Policy URL | https://finist0.github.io/reci/web/privacy.html; для Croatian (сербский текст) https://finist0.github.io/reci/web/privacy-sr.html |
 | Support URL | https://github.com/finist0/reci |
 | Copyright | 2026 Konstantin Khorenko |
 | Вход для проверки | не нужен: в приложении нет аккаунтов |
@@ -515,7 +528,8 @@ Apple просит снимки iPhone с Dynamic Island среднего раз
 2. В English (U.S.) поменять название на «Nerodnaya Rech: Learn Russian»: два одинаковых
    названия App Store Connect не сохранит.
 3. Вставить в English (U.K.) рекламный текст и ключевые слова из её раздела, описание
-   взять у English (U.S.) и поменять favorites → favourites, color → colour.
+   взять у English (U.S.) и поменять favorites → favourites,
+   color → colour, catalog → catalogue.
 4. Загрузить `en-` снимки iPhone и iPad.
 5. Обновить тексты остальных локализаций и отправить всё вместе с версией.
 
