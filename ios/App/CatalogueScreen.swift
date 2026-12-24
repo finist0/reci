@@ -19,11 +19,11 @@ struct CatalogueView: View {
     var body: some View {
         let course = model.deck.pair
         Section(t("Каталог колод")) {
-            Picker(t("Языки"),selection:Binding(get:{ browsing.pair },set:{ session.browsing?.pair = $0 })) {
-                ForEach(Catalogue.pairs(browsing.decks.map(\.pair),learn:course.learned,from:course.translation),id:\.pair) { item in
-                    Text(verbatim:name(item.pair.learned) + " → " + name(item.pair.translation) + " (\(item.count))").tag(Optional(item.pair))
-                }
-            }.accessibilityIdentifier("cataloguePair")
+            let pairs = Catalogue.pairs(browsing.decks.map(\.pair),learn:course.learned,from:course.translation)
+            if !pairs.isEmpty {
+                MenuChoice(title:t("Языки"),options:pairs.map { name($0.pair.learned) + " → " + name($0.pair.translation) + " (\($0.count))" },
+                           selected:pairs.firstIndex { $0.pair == browsing.pair } ?? 0,font:.body,id:"cataloguePair") { session.browsing?.pair = pairs[$0].pair }
+            }
         }
         ForEach(browsing.decks.filter { $0.pair == browsing.pair }) { deck in row(deck) }
         Section {
@@ -135,7 +135,7 @@ struct CatalogueFormView: View {
 
     private func languageButton(_ title: String, _ value: String, _ learned: Bool) -> some View {
         Button { language = DeckLanguage(learned:learned) } label: {
-            LabeledContent(t(title),value:value.isEmpty ? "—" : (model.locale.localizedString(forIdentifier:value) ?? value))
+            DeckLanguageLabel(model:model,title:t(title),value:value)
         }.accessibilityIdentifier(learned ? "offerLearned" : "offerTranslation")
     }
 

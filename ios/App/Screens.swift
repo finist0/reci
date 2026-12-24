@@ -522,6 +522,7 @@ struct SearchScreen: View {
             #endif
         }
         .background(p.bg.ignoresSafeArea())
+        .choiceHost()
         // The keyboard would cover the tips of the tour: it comes when the tour is over.
         .onAppear { if engine.running == nil && model.prefs.searchIme { focused = true } }
         .onChange(of: engine.running == nil) { _, over in
@@ -603,28 +604,15 @@ struct SearchScreen: View {
         .accessibilityIdentifier("dir:\(value)")
     }
 
-    // The pair of languages searched: a menu of all, the deck learned when none is picked. In the
+    // The pair of languages searched: a choice of all, the deck learned when none is picked. In the
     // accent colour while another pair is searched than the one learned.
     private var pairMenu: some View {
-        let p = model.palette
         let learned = model.deck
         let on = model.searched.id != learned.id
-        // The deck learned is no choice of a pair: the search follows it again.
-        let choice = Binding(get: { model.searched.id }, set: { id in model.set { $0.searchPair = id == learned.id ? nil : id } })
-        return Menu {
-            Picker(t("Словарь поиска"), selection: choice) {
-                ForEach(Decks.searchPairs(learned), id: \.id) { Text(verbatim: pairName($0)).tag($0.id) }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "globe").font(.system(size: 15, weight: .medium))
-                Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
-            }
-            .foregroundStyle(on ? .white : p.text)
-            .frame(height: 17)
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Capsule().fill(on ? p.buttonFill : p.card))
-            .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
+        let pairs = Decks.searchPairs(learned)
+        return ChoiceField(options: pairs.map(pairName), selected: pairs.firstIndex { $0.id == model.searched.id } ?? 0, lead: "globe", on: on) { i in
+            // The deck learned is no choice of a pair: the search follows it again.
+            model.set { $0.searchPair = pairs[i].id == learned.id ? nil : pairs[i].id }
         }
         .accessibilityLabel(t("Словарь поиска"))
         .accessibilityValue(pairName(model.searched))

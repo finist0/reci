@@ -125,6 +125,7 @@ struct SettingsScreen: View {
         }
         .frame(maxWidth: Self.compactSampleTest ? 375 : .infinity)
         .background(p.bg.ignoresSafeArea())
+        .choiceHost()
         .onDisappear { glassHold.flush("left") }
         .onChange(of: phase) { _, now in
             if now != .active { glassHold.flush("app not active") }
@@ -178,15 +179,17 @@ struct SettingsScreen: View {
             Panel {
                 let targets = Decks.targets
                 let natives = Decks.natives(deck.target)
-                menuChoice(t("Учу"), targets.map(Decks.name), targets.firstIndex(of: deck.target) ?? 0) { i in
+                // The three fields are of one width.
+                let widths = (targets + natives).map(Decks.name) + Decks.uiLangs.map(Decks.uiName)
+                menuChoice(t("Учу"), targets.map(Decks.name), widths, targets.firstIndex(of: deck.target) ?? 0) { i in
                     model.switchDeck(model.repo.store.pickLearned(targets[i]).id)
                 }
                 Line()
-                menuChoice(t("Перевод на"), natives.map(Decks.name), natives.firstIndex(of: deck.native) ?? 0) { i in
+                menuChoice(t("Перевод на"), natives.map(Decks.name), widths, natives.firstIndex(of: deck.native) ?? 0) { i in
                     model.switchDeck(Decks.pick(deck.target, natives[i]).id)
                 }
                 Line()
-                menuChoice(t("Язык интерфейса"), Decks.uiLangs.map(Decks.uiName),
+                menuChoice(t("Язык интерфейса"), Decks.uiLangs.map(Decks.uiName), widths,
                            Decks.uiLangs.firstIndex(of: prefs.uiLang) ?? 0) { i in model.set { $0.uiLang = Decks.uiLangs[i] } }
             }
         }
@@ -835,23 +838,10 @@ struct SettingsScreen: View {
     }
 
     // A menu rather than segments: a list of languages does not fit across a phone.
-    private func menuChoice(_ title: String, _ options: [String], _ selected: Int, _ onSelect: @escaping (Int) -> Void) -> some View {
-        let p = model.palette
-        return HStack {
-            Text(title).font(.ui(16)).foregroundStyle(p.text)
-            Spacer()
-            Picker(title, selection: Binding(get: { selected }, set: { i in
-                TouchLog.note("picked \(title) \(i)")
-                onSelect(i)
-            })) {
-                ForEach(options.indices, id: \.self) { i in Text(options[i]).tag(i) }
-            }
-            .pickerStyle(.menu)
-            .tint(p.accent)
-            .accessibilityIdentifier(title)
-        }
-        .padding(.leading, 18).padding(.trailing, 8).padding(.vertical, 6)
-        .layoutRow(title)
+    private func menuChoice(_ title: String, _ options: [String], _ widths: [String], _ selected: Int, _ onSelect: @escaping (Int) -> Void) -> some View {
+        MenuChoice(title: title, options: options, widths: widths, selected: selected, onSelect: onSelect)
+            .padding(.leading, 18).padding(.trailing, 12).padding(.vertical, 6)
+            .layoutRow(title)
     }
 
     // «Как отвечать»: what asks for the hidden word. Its names take two lines on a phone, which a

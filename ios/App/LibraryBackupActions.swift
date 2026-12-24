@@ -49,10 +49,8 @@ struct LibraryBackupActions: View {
             Button(t("Сохранить всю библиотеку")) { save(true) }.layoutRow(t("Сохранить всю библиотеку"))
             Text(t("Файл содержит текст ваших колод. Для восстановления нужна версия с импортом колод.")).font(.footnote)
             Button(t("Восстановить всю библиотеку")) { pick(true) }.layoutRow(t("Восстановить всю библиотеку"))
-            Picker(t("Язык совместимого файла"),selection:Binding(get:{ tag },set:{ selected = $0 })) {
-                ForEach(tags,id:\.self) { tag in Text(Decks.name(tag)).tag(tag) }
-            }
-            .layoutRow(t("Язык совместимого файла"))
+            MenuChoice(title:t("Язык совместимого файла"),options:tags.map(Decks.name),selected:tags.firstIndex(of:tag) ?? 0) { selected = tags[$0] }
+                .layoutRow(t("Язык совместимого файла"))
             Text(t("Только встроенные слова выбранного языка")).font(.footnote)
             Button(t("Сохранить прогресс в файл")) { save(false) }.layoutRow(t("Сохранить прогресс в файл"))
             Button(t("Загрузить прогресс из файла")) { pick(false) }.layoutRow(t("Загрузить прогресс из файла"))

@@ -8,6 +8,21 @@ struct DeckLanguage: Identifiable {
     var id: Bool { learned }
 }
 
+// A language of a deck: its list opens as a page to search in, so no arrows of a menu.
+struct DeckLanguageLabel: View {
+    let model: AppModel
+    let title: String
+    let value: String
+    var body: some View {
+        LabeledContent(title) {
+            HStack {
+                Text(value.isEmpty ? "—" : (model.locale.localizedString(forIdentifier:value) ?? value))
+                Image(systemName:"chevron.right").font(.ui(14)).foregroundStyle(model.palette.faint).accessibilityHidden(true)
+            }
+        }
+    }
+}
+
 private struct ImportMailOffer: View {
     let text: String
     @State private var note = ""
@@ -129,6 +144,8 @@ struct DeckImportScreen: View {
                 }
             }
         }
+        .choiceHost()
+        .environmentObject(model)
         .interactiveDismissDisabled(session.busy || session.draft.unsaved || studying || picker || language != nil)
         .onDisappear {
             // Saving and studying an import closes the screen over an unsaved list too.
@@ -215,21 +232,22 @@ struct DeckImportScreen: View {
         return Button {
             language = DeckLanguage(learned:learned)
         } label: {
-            LabeledContent(t(learned ? "Учу" : "Перевод на"), value:value.isEmpty ? "—" : (locale.localizedString(forIdentifier:value) ?? value))
+            DeckLanguageLabel(model:model,title:t(learned ? "Учу" : "Перевод на"),value:value)
         }.accessibilityIdentifier(learned ? "learnedLanguage" : "translationLanguage")
     }
     private var textOptions: some View {
         Section {
-            Picker(t("Разделитель"),selection:$session.separator) {
-                Text(t("Автоматически")).tag(UInt8?.none)
-                ForEach([UInt8(9),44,59,124,32,58],id:\.self) { code in
-                    Text(code == 9 ? "⇥" : code == 32 ? "␣" : String(UnicodeScalar(code))).tag(Optional(code))
-                }
+            let codes: [UInt8?] = [nil,9,44,59,124,32,58], html: [Bool?] = [nil,true,false]
+            let signs = codes.map { code -> String in
+                guard let code else { return t("Автоматически") }
+                return code == 9 ? "⇥" : code == 32 ? "␣" : String(UnicodeScalar(code))
+            }
+            let answers = [t("Автоматически"),t("Да"),t("Нет")]
+            MenuChoice(title:t("Разделитель"),options:signs,widths:signs + answers,selected:codes.firstIndex(of:session.separator) ?? 0,font:.body) {
+                session.separator = codes[$0]
             }.onChange(of:session.separator) { session.work { try await session.parse() } }
-            Picker("HTML",selection:$session.html) {
-                Text(t("Автоматически")).tag(Bool?.none)
-                Text(t("Да")).tag(Optional(true))
-                Text(t("Нет")).tag(Optional(false))
+            MenuChoice(title:"HTML",options:answers,widths:signs + answers,selected:html.firstIndex(of:session.html) ?? 0,font:.body) {
+                session.html = html[$0]
             }.onChange(of:session.html) { session.work { try await session.parse() } }
             Toggle(t("Первая строка содержит названия полей"),isOn:$session.header)
                 .onChange(of:session.header) { session.work { try await session.parse() } }
@@ -525,12 +543,11 @@ private struct DeckMappingForm: View {
     private func field(_ title: String, _ type: String, _ index: Int?, optional: Bool = false, excluded: Int? = nil,
                        change: @escaping (Int,inout AnkiMapping) -> Void) -> some View {
         let fields = document.fields[type] ?? []
-        return Picker(t(title),selection:Binding(get:{ index ?? -1 },set:{ i in
+        let choices = (optional ? [-1] : []) + fields.indices.filter { $0 != excluded }
+        return MenuChoice(title:t(title),options:choices.map { fields.indices.contains($0) ? fields[$0] : "—" },widths:fields,
+                          selected:choices.firstIndex(of:index ?? -1),font:.body) { i in
             guard var map = session.maps[type] else { return }
-            change(i,&map); session.maps[type] = map
-        })) {
-            if optional { Text("—").tag(-1) }
-            ForEach(fields.indices.filter { $0 != excluded },id:\.self) { i in Text(fields[i]).tag(i) }
+            change(choices[i],&map); session.maps[type] = map
         }
     }
 }
