@@ -16,6 +16,8 @@ for (const name of ["progress-sample.json","progress-schedule.json","progress-sc
     const was = old.exportData(), is = structuredClone(now.exportData());
     // Settings added since that release are not in its export.
     for (const key of Object.keys(is.prefs)) if (!(key in was.prefs)) delete is.prefs[key];
+    // That release copies a field of a record it does not know, a broken day too, which is dropped now.
+    for (const [key,p] of Object.entries(was.progress)) if (!("learnedAt" in is.progress[key])) delete p.learnedAt;
     assert.equal(JSON.stringify(was),JSON.stringify(is),name);
 }
 const fixture = JSON.parse(readFileSync("tests/library-backup/compatible.json"));
