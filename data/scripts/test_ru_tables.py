@@ -50,6 +50,18 @@ class Asset(unittest.TestCase):
         lines = b.OUT.read_text(encoding="utf-8").splitlines()
         self.assertEqual(sum(line.startswith('  "') for line in lines), len(self.words))
 
+    def test_the_two_imperatives_of_a_verb_agree(self):
+        for key, e in self.words.items():
+            if "imp" in e:
+                one, more = map(b.plain, e["imp"].split())
+                self.assertTrue(more in (one + "те", one[:-2] + "тесь"), f"{key}: {e['imp']}")
+
+    def test_the_accusative_plural_is_that_of_a_thing_or_of_a_living_being(self):
+        for key, e in self.words.items():
+            if self.cards[key]["pos"] == "noun" and "pl" in e and "f" not in e:
+                cells = e["pl"].split()
+                self.assertIn(cells[3], (cells[0], cells[1]), key)
+
     def test_every_fix_names_a_card(self):
         for key in b.read_fixes():
             self.assertIn(key, self.cards)
@@ -95,6 +107,58 @@ class Rules(unittest.TestCase):
         self.assertEqual(b.choose([reins, reasons], w, {}), reasons)
         self.assertIsNone(b.choose([reins, reasons], {}, {}), "nothing to choose by")
         self.assertEqual(b.choose([reins, reasons], {}, {"entry": "1"}), reins)
+
+    def test_a_fix_tells_a_living_being_from_a_thing(self):
+        d = entry("паук", "noun", cases("singular", f"пау{A}к", f"паука{A}", f"пауку{A}", f"пау{A}к", f"пауко{A}м", f"пауке{A}")
+                  + cases("plural", f"пауки{A}", f"пауко{A}в", f"паука{A}м", f"пауки{A}", f"паука{A}ми", f"паука{A}х"))
+        w = {"key": "паук", "cyr": "паук", "pos": "noun"}
+        accusatives = lambda e: [e["sg"].split()[3], e["pl"].split()[3], e.get("living"), e.get("plLiving")]
+        self.assertEqual(accusatives(b.entry(w, d, True)), [f"паука{A}", f"пауко{A}в", None, None])
+        self.assertEqual(accusatives(b.entry(w, d, False)), [f"пау{A}к", f"пауки{A}", None, None])
+        self.assertEqual(accusatives(b.entry(w, d, "both")), [f"пау{A}к", f"пауки{A}", f"паука{A}", f"пауко{A}в"])
+
+    def test_a_living_being_in_a_keeps_its_singular(self):
+        d = entry("акула", "noun", cases("singular", f"аку{A}ла", f"аку{A}лы", f"аку{A}ле", f"аку{A}лу", f"аку{A}лой", f"аку{A}ле")
+                  + cases("plural", f"аку{A}лы", f"аку{A}л", f"аку{A}лам", f"аку{A}лы", f"аку{A}лами", f"аку{A}лах"),
+                  head=[(f"аку{A}ла", "canonical")])
+        e = b.entry({"key": "акула", "cyr": "акула", "acc": f"аку{A}ла", "pos": "noun"}, d, True)
+        self.assertEqual([e["sg"].split()[3], e["pl"].split()[3]], [f"аку{A}лу", f"аку{A}л"])
+
+    def test_the_comparative_is_stressed_as_the_feminine_short_form(self):
+        self.assertEqual(b.suffix_stress(f"но{A}вее", f"нов нова{A} но{A}во но{A}вы"), f"нове{A}е")
+        self.assertEqual(b.suffix_stress(f"краси{A}вее", f"краси{A}в краси{A}ва краси{A}во краси{A}вы"), f"краси{A}вее")
+        self.assertEqual(b.suffix_stress("тяжёлее", f"тяжёл тяжела{A} тяжело{A} тяжелы{A}"), "тяжёлее")
+
+    def test_a_gerund_is_made_from_its_own_verb(self):
+        want = [["хочу"], ["хочешь"], ["хочет"], ["хотим"], ["хотите"], ["хотят"]]
+        self.assertIsNone(b.gerund([f"жела{A}я"], f"хоте{A}ть", want, [["хотел"]]))
+        self.assertEqual(b.gerund([f"жела{A}я", f"хотя{A}"], f"хоте{A}ть", want, [["хотел"]]), f"хотя{A}")
+        come = [["войду"], ["войдёшь"], ["войдёт"], ["войдём"], ["войдёте"], ["войдут"]]
+        self.assertEqual(b.gerund([f"войдя{A}"], f"войти{A}", come, [["вошёл"]]), f"войдя{A}")
+
+    def verb(self, forms="", persons=None, imperative=()):
+        present = zip(b.PERSONS, (f"тая{A}ю", f"тая{A}ешь", f"та{A}ет", f"тая{A}ем", f"тая{A}ете", f"та{A}ют"))
+        rows = [(f, f"{p} {n} present") for (p, n), f in present]
+        rows += [("та" + A + e, f"past {g}") for e, g in (("ял", "masculine singular"), ("яла", "feminine singular"),
+                                                          ("яло", "neuter singular"), ("яли", "plural"))]
+        rows += [(f, f"imperative second-person {n}") for f, n in imperative]
+        w = {"key": "таять", "cyr": "таять", "acc": f"та{A}ять", "pos": "verb", "gram": "несвр.", "forms": forms}
+        return b.entry(w, entry("таять", "verb", rows, head=[(f"та{A}ять", "canonical")]), persons=persons)
+
+    def test_a_verb_of_the_third_person_has_no_other(self):
+        own = ((f"та{A}й", "singular"), (f"та{A}йте", "plural"))
+        self.assertEqual(self.verb(f"та{A}ет, та{A}ял", imperative=own)["pres"], f"- - та{A}ет - - та{A}ют")
+        self.assertNotIn("imp", self.verb(f"та{A}ет, та{A}ял", imperative=own))
+        self.assertEqual(self.verb(f"тая{A}ю, та{A}ет", imperative=own)["pres"].count("-"), 0)
+        self.assertEqual(self.verb(f"та{A}ет", "all", own)["pres"].count("-"), 0)
+
+    def test_an_impersonal_verb_has_the_neuter_only(self):
+        e = self.verb(persons="none")
+        self.assertEqual((e["pres"], e["past"]), (f"- - та{A}ет - - -", f"- - та{A}яло -"))
+
+    def test_the_two_imperatives_are_of_one_kind(self):
+        e = self.verb(imperative=((f"вы{A}стави", "singular"), (f"вы{A}ставь", "singular"), (f"вы{A}ставьте", "plural")))
+        self.assertEqual(e["imp"], f"вы{A}ставь вы{A}ставьте")
 
 
 if __name__ == "__main__":

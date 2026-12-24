@@ -14,12 +14,14 @@ Each entry (the "words" of the file, by the card's key) is one of:
 - a noun: "sg" and "pl", the cases in the order of lang.cases (nom gen dat acc ins prep, then
   loc where the word has a locative in -у́, which is said after в or на, written without it), -
   for none, variants joined by /; a word of one number has only that row; the partitive (ча́ю) is
-  left out, the dump gives it to words that have it in set phrases only;
+  left out, the dump gives it to words that have it in set phrases only; "living" and "plLiving",
+  the accusative of a living being, where the card's word names a thing too (спу́тник);
 - an adjective or a word declined like one: "m", "n", "f" and "pl", the six cases, the
   accusative that of a thing, "living" and "plLiving" that of a living being, and "short"
   (the short forms m f n pl) and "comp" (the comparative and the superlative) where it has them;
 - a verb: "pres" or "fut" (the present of an imperfective, the future of a perfective) and
-  "past" (m f n pl), "imp" (2sg 2pl) and "ger" (the adverbial participles) where it has them.
+  "past" (m f n pl), "imp" (2sg 2pl) and "ger" (the adverbial participles) where it has them; a
+  verb whose card gives it in the third person only has no other persons and no imperative.
 The personal pronouns, whose table the dump gives for all of them at once, are written here.
 
 Usage: build_ru_tables.py <ru.jsonl> [--check]
@@ -198,17 +200,22 @@ PREPOSITION = re.compile(r"^(во?|на) ")
 def noun(forms, acc, stem, living):
     """The cases of a noun. stem: its accent class is a, the stress of the headword in every form,
     so that a form with another stress is one of a second, colloquial scheme (аэропорта́).
-    living: whether the accusative is that of a living being, None where the dump gives one."""
+    living: whether the accusative is that of a living being, or "both", for a noun the dump has
+    both of or gives the wrong one; None where the dump is right."""
     rows = {}
     for number in ("singular", "plural"):
         cells = [pick(forms, c, number) for c in CASES]
         if stem:
             cells = [[f for f in c if stressed(f) == stressed(normal(acc))] or c for c in cells]
-        if living is not None:
-            wanted, other = (cells[1], cells[0]) if living else (cells[0], cells[1])
-            cells[3] = [f for f in cells[3] if f in wanted or f not in other] or cells[3]
         if not any(cells):
             continue
+        if living is not None:
+            # The singular tells them apart in the declension of брат and дом only.
+            nominative, genitive = cells[0], cells[1]
+            if number == "plural" or plain(nominative[0])[-1] not in VOWELS and plain(genitive[0])[-1] in "ая":
+                cells[3] = genitive if living is True else nominative
+                if living == "both":
+                    rows["living" if number == "singular" else "plLiving"] = cell(genitive)
         locative = pick([(PREPOSITION.sub("", f), t) for f, t in forms], "locative", number) if number == "singular" else []
         rows["sg" if number == "singular" else "pl"] = " ".join(cell(c) for c in cells + ([locative] if locative else []))
     return rows or None
@@ -238,27 +245,71 @@ def adjective(forms, head):
     comp = [normal(re.sub(r"^\([^)]*\)", "", f)) for f, tags in head if "comparative" in tags]
     comp = [c for c in comp if FORM.match(c) and " " not in c]
     if comp:
-        e["comp"] = cell(comp)
+        e["comp"] = suffix_stress(cell(comp), e.get("short", ""))
     return e
 
 
-def verb(forms, perfective):
+def suffix_stress(comp, short):
+    """The comparative in -ее, stressed as the feminine short form is on its ending: the dump has
+    но́вее beside нова́."""
+    if plain(comp).endswith("ее") and "ё" not in comp and short:
+        feminine = short.split()[1]
+        if stressed(feminine) == sum(ch in VOWELS for ch in feminine) - 1:
+            return plain(comp)[:-1] + ACUTE + "е"
+    return comp
+
+
+def gerund(forms, infinitive, finite, past):
+    """The first of the adverbial participles that is made from a stem of its verb, or None: the
+    dump gives хоте́ть the one of another verb (жела́я), and misspelt ones (лжя, разоше́дшисься). A
+    stem with no vowel but the one the present loses (пью, вью) makes none in use."""
+    reflexive = plain(infinitive).endswith(("ся", "сь"))
+
+    def bare(f):
+        return plain(f).replace("ё", "е")[:-2 if reflexive else None]
+    stem, present = re.sub("т[ьи]$", "", bare(infinitive)), re.sub("[уюая]т$", "", bare(finite[5][0]))
+    man = bare(past[0][0]) if past[0] else stem
+    made = {present + e for e in "ая" if present[-1:] != "ь" and (e == "а") == (present[-1:] in "жшчщ")} | {stem + "я", "будучи"}
+    made |= {base + e for base in (stem, re.sub("л$", "", man)) for e in ("в", "вши", "ши")}
+    made |= {present + "ув", re.sub("шел$", "шедши", man)}
+    for f in forms:
+        if (not reflexive or plain(f).endswith("сь")) and bare(f) in made:
+            return f
+    return None
+
+
+def third_person(w, finite):
+    """Whether the card gives the verb in the third person only: it names none before it
+    ("случи́тся, случа́тся")."""
+    first = re.search(r"[а-яё\u0301]{2,}", re.sub(r"\{[^}]*\}\.?|\([^)]*\)", " ", nfc(w.get("forms", "")).lower()))
+    return bool(first) and normal(first[0]) in finite[2]
+
+
+def verb(w, forms, perfective, persons=None):
+    """The rows of a verb. persons: which of them it has where the card does not tell: "all", "3"
+    for the third ones, "none" for an impersonal verb (захо́чется, захоте́лось)."""
     e = {}
     tense = "future" if perfective else "present"
     finite = [pick(forms, p, n, tense) for p, n in PERSONS]
     # победи́ть and a few more have no first person singular.
     if not all(finite[1:]) or any(" " in f for c in finite for f in c):
         return None
-    e["fut" if perfective else "pres"] = " ".join(map(cell, finite))
+    persons = persons or ("3" if third_person(w, finite) else "all")
+    said = {"all": range(6), "3": (2, 5), "none": (2,)}[persons]
+    e["fut" if perfective else "pres"] = " ".join(cell(f) if i in said else "-" for i, f in enumerate(finite))
     past = [pick(forms, "past", g, "singular") for g in ("masculine", "feminine", "neuter")] + [pick(forms, "past", "plural")]
     if all(past):
-        e["past"] = " ".join(map(cell, past))
+        e["past"] = " ".join(cell(f) if persons != "none" or i == 2 else "-" for i, f in enumerate(past))
     imp = [pick(forms, "imperative", "second-person", n) for n in ("singular", "plural")]
-    if all(imp):
-        e["imp"] = " ".join(map(cell, imp))
-    ger = pick(forms, "adverbial", "past" if perfective else "present")
-    if ger:
-        e["ger"] = cell(ger)
+    if all(imp) and persons == "all":
+        # вы́стави goes with вы́ставите and вы́ставь with вы́ставьте, the dump mixes their order.
+        reflexive = plain(w["cyr"]).endswith(("ся", "сь"))
+        pairs = [(one, more) for one in imp[0] for more in imp[1]
+                 if re.sub("(?<=.)с[яь]$" if reflexive else "$^", "", plain(one)) + "те" == re.sub("сь$", "", plain(more))]
+        e["imp"] = " ".join(pairs[0]) if pairs else " ".join(map(cell, imp))
+    ger = gerund(pick(forms, "adverbial", "past" if perfective else "present"), w["cyr"], finite, past)
+    if ger and persons != "none":
+        e["ger"] = ger
     return e
 
 
@@ -313,13 +364,13 @@ def build(dump):
         fix = fixes.get(key, {})
         tables = []
         for d in found.get(key, []):
-            e = entry(w, d, {"yes": True, "no": False}.get(fix.get("living")))
+            e = entry(w, d, {"yes": True, "no": False, "both": "both"}.get(fix.get("living")), fix.get("persons"))
             if e and e not in tables:
                 tables.append(e)
         e = choose(tables, w, fix)
         if not e or "none" in fix:
             continue
-        e = {**e, **{r: v for r, v in fix.items() if r not in ("entry", "living", "loc")}}
+        e = {**e, **{r: v for r, v in fix.items() if r not in ("entry", "living", "loc", "persons")}}
         if "loc" in fix:
             e["sg"] = " ".join(e["sg"].split()[:len(CASES)])
         words[key] = {r: v for r, v in e.items() if v != "-"}
@@ -352,9 +403,9 @@ def headword(d):
     return " ".join(nfc(canon[0] if canon else d["word"]).split()[:len(d["word"].split())])
 
 
-def entry(w, d, living=None):
+def entry(w, d, living=None, persons=None):
     """The table of the card w from the dump's entry d, or None where d is another word (another
-    stress) or gives no whole table."""
+    stress) or gives no whole table; living, persons: as noun() and verb() take them."""
     acc = w.get("acc") or w["cyr"]
     if not same_stress(headword(d), acc):
         return None
@@ -362,7 +413,7 @@ def entry(w, d, living=None):
     head = [(nfc(f["form"]), set(f.get("tags", []))) for f in d.get("forms", []) if not f.get("source")]
     kind = d["pos"]
     if w["pos"] == "verb":
-        return verb(forms, w.get("gram", "").startswith("свр"))
+        return verb(w, forms, w.get("gram", "").startswith("свр"), persons)
     if w["pos"] == "noun":
         return noun(forms, acc, "accent-a" in classes(d), living)
     if kind != "noun" and pick(forms, "masculine", "nominative"):
@@ -384,7 +435,12 @@ def main(argv):
     if not argv or argv[0].startswith("-"):
         print(__doc__)
         return 2
-    text = write(build(argv[0]))
+    data = build(argv[0])
+    text = write(data)
+    # A changed dump or card can lose a word its table: say which ones went and came.
+    before = set(json.loads(OUT.read_text(encoding="utf-8"))["words"]) if OUT.exists() else set()
+    for what, keys in (("lost", before - set(data["words"])), ("new", set(data["words"]) - before)):
+        print(f"{what}: {len(keys)} {' '.join(sorted(keys))}".rstrip())
     if "--check" in argv:
         return 0 if OUT.read_text(encoding="utf-8") == text else 1
     OUT.write_text(text, encoding="utf-8")
