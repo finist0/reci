@@ -26,6 +26,10 @@ final class DeckImportUITests: XCTestCase {
         let button = app.buttons[id].firstMatch
         app.shown(button).tap()
     }
+    private func studyImport() {
+        let button = app.buttons["studyImport"].firstMatch
+        app.shown(button).tap(.hides(button))
+    }
     private func choose(_ id: String, _ tag: String) {
         tap(id)
         let field = app.searchFields.firstMatch
@@ -56,9 +60,12 @@ final class DeckImportUITests: XCTestCase {
 
     // The navigation bar of the system document picker: the same identifier to save and to open.
     private var documentPicker: XCUIElement { app.navigationBars["FullDocumentManagerViewControllerNavigationBar"] }
+    // The picker is drawn by another process, and shown() may not find its elements in the snapshot
+    // of the app: the taps in it only wait for them to stand still.
     // The save picker shows no Cancel: a swipe down closes the sheet in both modes.
     private func closeDocumentPicker() {
-        let title = app.shown(documentPicker.staticTexts.firstMatch)
+        let title = documentPicker.staticTexts.firstMatch
+        XCTAssertTrue(title.appears(within:uiWait))
         let from = title.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
         from.press(forDuration:0.1,thenDragTo:from.withOffset(CGVector(dx:0,dy:app.windows.firstMatch.frame.height * 0.6)),
                    withVelocity:.fast,thenHoldForDuration:0)
@@ -84,11 +91,11 @@ final class DeckImportUITests: XCTestCase {
         let field = app.otherElements["Browse View (Picker)"].textFields.firstMatch
         XCTAssertTrue(field.appears(within:uiWait))
         let name = "exchange-" + String(UUID().uuidString.prefix(8))
-        app.shown(field).takeFocus()
+        field.takeFocus()
         field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:(field.value as? String)?.count ?? 0) + name)
         // The button that saves is «Переместить» on iOS 18 and «Сохранить» on iOS 26.
         let save = documentPicker.buttons.matching(NSPredicate(format:"label IN %@",["Переместить","Сохранить"] as NSArray)).firstMatch
-        app.shown(save).tap(.hides(documentPicker))
+        save.tap(.hides(documentPicker))
         app.shown(app.buttons["Восстановить всю библиотеку"].firstMatch).tap(.shows(documentPicker))
         // The open picker starts in «Недавние», empty right after the save: the saved file is under «Обзор».
         let file = app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",name)).firstMatch
@@ -97,9 +104,9 @@ final class DeckImportUITests: XCTestCase {
         let found = Effect(what:"the saved library or the «На iPhone» location to show") { file.exists || location.exists }
         if !found.holds() { browse.tap(found) }
         // «Обзор» may show its list of locations rather than the folder it last saved into.
-        if !file.exists { app.shown(location).tap(.shows(file)) }
+        if !file.exists { location.tap(.shows(file)) }
         let replace = app.alerts.buttons["Заменить"]
-        app.shown(file).tap(.shows(replace))
+        file.tap(.shows(replace))
         replace.tap()
         XCTAssertTrue(app.staticTexts["Прогресс сохранён."].firstMatch.appears(within:uiWait))
     }
@@ -175,7 +182,7 @@ final class DeckImportUITests: XCTestCase {
                       "Expected the header-aware mapping bread — pain before swapping.\n\(app.debugDescription)")
         swap.tap(.shows(app.staticTexts["pain — bread"]))
         preview()
-        tap("studyImport")
+        studyImport()
         let word = app.staticTexts["headword"]
         let french = ["pain","lait","enfant","école","fleur","ami"]
         XCTAssertTrue(eventually(uiLoad) { word.exists && french.contains(word.label) },
@@ -243,7 +250,7 @@ final class DeckImportUITests: XCTestCase {
         try launch("file", contents: "#html:true\n#columns:Front\tBack\nda\t\"<pre><b>yes</b>\n\nconjunction\n<b>    that</b>\nда\n\n<u>da</u>\n</pre><hr>\"")
         openMyDecks()
         preview(learned: "sr")
-        tap("studyImport")
+        studyImport()
         XCTAssertTrue(app.staticTexts["headword"].appears(within: uiLoad))
         app.openSettingsRoot()
         app.enterSettings("learning")
@@ -262,7 +269,7 @@ final class DeckImportUITests: XCTestCase {
         try launch("file", fixture: "german-card")
         openMyDecks()
         preview(learned: "de")
-        tap("studyImport")
+        studyImport()
         let head = app.staticTexts["headword"]
         XCTAssertTrue(head.appears(within: uiLoad))
         XCTAssertEqual(head.label, "Welche Form passt hier zum deutschen Satz?")
@@ -279,7 +286,7 @@ final class DeckImportUITests: XCTestCase {
             try launch("file", fixture: "german-card")
             openMyDecks()
             preview(learned: "de")
-            tap("studyImport")
+            studyImport()
             XCTAssertTrue(app.staticTexts["headword"].appears(within: uiLoad))
             XCTAssertEqual(app.buttons["word-speaker"].exists, speaks, voices)
             app.openSettingsRoot()
@@ -575,7 +582,7 @@ final class DeckImportUITests: XCTestCase {
         tap("downloadImport")
         preview(learned:"sr")
         choose("translationLanguage","ru")
-        tap("studyImport")
+        studyImport()
         XCTAssertTrue(app.staticTexts["headword"].appears(within:uiLoad))
         openMyDecks()
         app.shown(app.buttons["makeList"]).tap(.shows(words))
