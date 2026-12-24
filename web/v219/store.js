@@ -98,6 +98,8 @@ const defaults = {
     // There, tiles with letters to put the word together. A page of an older version still open
     // knows only typeAnswer, so that one wins.
     letterTiles: false,
+    // The same in a field of letters, with a line drawn through them; wins over the tiles.
+    letterSnake: false,
     reviewKnown: true,
     accentMode: 1,
     accentKey: true,

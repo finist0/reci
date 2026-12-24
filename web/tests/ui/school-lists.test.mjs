@@ -217,7 +217,7 @@ test("a letter snake is walked from the marked cell through neighbours",async t 
         const word = await page.eval(`(${JSON.stringify(words)})[document.querySelector(".drill-prompt").textContent]`);
         const path = await page.eval(`(() => {
             const letters = [...${JSON.stringify(words)}[document.querySelector(".drill-prompt").textContent]];
-            const cells = [...document.querySelectorAll(".snake-cell")], size = Math.round(Math.sqrt(cells.length));
+            const cells = [...document.querySelectorAll(".letter-snake .letter-tile")], size = Math.round(Math.sqrt(cells.length));
             const walk = trail => {
                 if (trail.length === letters.length) return trail;
                 const at = trail.at(-1);
@@ -232,13 +232,30 @@ test("a letter snake is walked from the marked cell through neighbours",async t 
             return walk([cells.findIndex(c => c.classList.contains("start"))]);
         })()`);
         assert.ok(path,"the word can be walked");
-        assert.deepEqual(await page.eval('[...document.querySelectorAll(".snake-cell[aria-label]")].map(c => c.ariaLabel)'),[word[0] + ", Начало слова"]);
+        assert.equal(await page.eval('document.querySelector(".letter-tile.start").ariaLabel'),(word[0] === "ћ" ? "ћ, мягкое ћ" : word[0] === "џ" ? "џ, твёрдое џ" : word[0]) + ", Начало слова");
         if (i === 0) {
-            const wrong = await page.eval(`[...document.querySelectorAll(".snake-cell")].findIndex((c,k) => k !== ${path[0]})`);
-            await page.tap(`.snake-cell:nth-child(${wrong + 1})`);
-            assert.equal(await page.eval('document.querySelectorAll(".snake-cell.miss").length'),1);
+            // Beside the marked cell nothing is taken; a wrong letter after a right one is a mistake.
+            await page.draw([`.letter-tile[data-arg="${path[0] ? 0 : 1}"]`]);
+            assert.equal(await page.eval('document.querySelectorAll(".letter-tile.tried, .letter-tile.on").length'),0);
+            const [k, bad] = await page.eval(`(() => {
+                const path = ${JSON.stringify(path)}, cells = [...document.querySelectorAll(".letter-snake .letter-tile")], size = Math.round(Math.sqrt(cells.length));
+                for (let k = 0; k < path.length - 1; k++) for (const c of [path[k] - size, path[k] + 1, path[k] + size, path[k] - 1]) {
+                    if (c >= 0 && c < cells.length && !path.includes(c) && Math.abs(c % size - path[k] % size) < 2 && cells[c].textContent !== cells[path[k + 1]].textContent) return [k, c];
+                }
+            })()`);
+            await page.draw([...path.slice(0, k + 1), bad].map(c => `.letter-tile[data-arg="${c}"]`));
+            assert.equal(await page.eval('document.querySelectorAll(".letter-tile.tried").length'),1);
+            path.splice(0, k + 1);
         }
-        for (const cell of path) await page.tap(`.snake-cell:nth-child(${cell + 1})`);
+        // A tap on the last cell takes it off. Then by taps, and the next word by one line.
+        if (i === 1) {
+            await page.draw([`.letter-tile[data-arg="${path[0]}"]`]);
+            assert.equal(await page.eval('document.querySelectorAll(".letter-tile.on").length'),1);
+            await page.draw([`.letter-tile[data-arg="${path[0]}"]`]);
+            assert.equal(await page.eval('document.querySelectorAll(".letter-tile.on").length'),0);
+        }
+        if (i === 2) await page.draw(path.map(c => `.letter-tile[data-arg="${c}"]`));
+        else for (const cell of path) await page.draw([`.letter-tile[data-arg="${cell}"]`]);
         await page.waitFor('document.querySelector(".drill-verdict")');
         assert.equal(await page.eval('document.querySelector(".drill-verdict").textContent.trim()'),(i === 0 ? "Ошибка" : "Верно") + ": " + word);
         await page.tap('[data-act="drillnext"]');

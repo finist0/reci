@@ -310,6 +310,23 @@ input { font: inherit; color: var(--text); }
     .letter-tile::before { content: attr(data-key); position: absolute; top: 4px; left: 8px; color: var(--secondary); font: 11px var(--sans); }
     .letter-tile.flying::before { content: none; }
 }
+/* The field a word is drawn in: the cells touch, so a line is counted in cells, and the buttons in
+   them leave a gap where the line shows. The sides stay clear of the back gesture of a phone. */
+.letter-snake {
+    --k: min(var(--card-scale, 1), 1.35); --w: min(100% - 48px, var(--cols) * 70px);
+    position: relative; display: grid; grid-template-columns: repeat(var(--cols), 1fr); flex: none;
+    width: var(--w); margin: 2px calc((100% - var(--w)) / 2); touch-action: none; -webkit-user-select: none; user-select: none;
+}
+.letter-snake svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.letter-snake polyline { fill: none; stroke: var(--button); stroke-width: .5; stroke-linejoin: round; stroke-linecap: round; }
+.letter-snake .letter-tile { min-height: 0; aspect-ratio: 1; margin: 3px; touch-action: none; overflow: hidden; }
+.letter-snake .letter-tile.long { font-size: calc(17px * var(--k, 1)); }
+.letter-snake .letter-tile.start { box-shadow: inset 0 0 0 3px var(--button); }
+.letter-snake .letter-tile.on { background: var(--button); color: #fff; }
+.letter-snake .letter-tile.missed { background: var(--red); color: #fff; opacity: 1; }
+.letter-snake.done .letter-tile.on { background: var(--known); }
+.letter-snake.done polyline { stroke: var(--known); }
+.built .draw-hint { color: var(--secondary); font: 15px var(--sans); }
 /* Lying down, one row of them and «Не помню» beside the word leave room for what is asked. */
 @media (max-height: 480px) {
     .letter-tiles, .letter-tiles[data-count="8"] { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
@@ -913,18 +930,14 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     min-height: 48px; padding: 10px 14px; border-radius: 12px; text-align: start; font-size: 17px;
     background: var(--card); border: 1px solid var(--divider); color: var(--text); overflow-wrap: anywhere;
 }
-.drill-option.right, .snake-cell.on { background: var(--known); border-color: var(--known); color: #fff; }
-.drill-option.wrong, .snake-cell.miss { background: var(--red); border-color: var(--red); color: #fff; }
+.drill-option.right { background: var(--known); border-color: var(--known); color: #fff; }
+.drill-option.wrong { background: var(--red); border-color: var(--red); color: #fff; }
 .drill-option:disabled { opacity: 1; }
 .drill-verdict { text-align: center; font-weight: 600; margin: 0; }
 .drill-verdict.right { color: var(--known); }
 .drill-verdict.wrong { color: var(--red); }
-.snake { display: grid; grid-template-columns: repeat(var(--size), 1fr); gap: 6px; width: min(100%, calc(var(--size) * 64px)); margin: 0 auto; }
-.snake-cell {
-    aspect-ratio: 1; border-radius: 10px; font: 600 20px var(--serif); color: var(--word);
-    background: var(--card); border: 1px solid var(--divider); -webkit-touch-callout: none; user-select: none;
-}
-.snake-cell.start { border: 3px solid var(--button); }
+/* Lying down too, there is room beside the field to scroll by. */
+.drill .letter-snake { --w: min(100%, var(--cols) * clamp(40px, (100vh - 200px) / var(--rows), 70px)); }
 
 .tiles { padding: 4px 14px 20px; display: flex; flex-direction: column; gap: 6px; }
 .tiles .group { padding-left: 12px; padding-right: 12px; }
@@ -1096,6 +1109,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     white-space: nowrap;
 }
 
+.choice[data-wrap] .segments { display: grid; grid-template-columns: 1fr 1fr; }
 .choice[data-wrap] .segments button { white-space: normal; padding: 9px 4px; line-height: 1.2; }
 .segments button.on { background: var(--card); color: var(--accent); font-weight: 600; }
 
@@ -1256,11 +1270,23 @@ a.setting { color: inherit; text-decoration: none; }
     .controls { display: flex; gap: 8px; align-items: center; padding: 4px 14px 8px; }
     .controls .bottom { display: contents; }
     .controls .marks { flex: 1; min-width: 0; margin: 0; order: 1; }
-    .controls:has(.letter-tiles) { flex-wrap: wrap; justify-content: space-between; }
+    .controls:has(.letter-tiles, .letter-snake) { flex-wrap: wrap; justify-content: space-between; }
     .controls .letter-tiles { flex: 1 0 100%; margin: 0; }
+    .controls .letter-snake { --w: min(100% - 20px, var(--cols) * min(70px, (100vh - 345px) / var(--rows))); margin-block: 0; }
     .controls .circle { width: 46px; height: 46px; }
     .controls .next { flex: none; width: 46px; height: 46px; border-radius: 50%; order: 2; }
     .controls .next-label { display: none; }
+}
+
+/* Lying down, the field stands beside the card. */
+@media (max-height: 480px) {
+    .screen:has(.controls .letter-snake) { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; }
+    .screen:has(.controls .letter-snake) .topbar { grid-column: 1 / -1; }
+    .screen:has(.controls .letter-snake) .card-wrap { margin-right: 0; min-height: 0; }
+    .screen:has(.controls .letter-snake) .controls { grid-area: 2 / 2 / span 2; width: min-content; align-content: center; }
+    .controls .letter-snake { --w: calc(var(--cols) * min(58px, (100vh - 126px) / var(--rows))); margin: 0; }
+    .screen:has(.controls .letter-snake) .typing { gap: 6px 14px; padding-right: 0; }
+    .screen:has(.controls .letter-snake) .built { flex: 1 1 100%; min-height: 0; font-size: calc(22px * var(--k, 1)); }
 }
 
 /* --- First start: the language pair --- */

@@ -286,14 +286,6 @@ function snake({lang}, row, next) {
     return {type:"snake", key:row.key, prompt:row.meanings.join("; "), size, cells, start:path[0], path, letters:units};
 }
 
-// Whether a tap on cell continues the word after the cells already chosen: the next letter, a
-// neighbour of the last cell (the marked cell first), not taken before. Any such path is right.
-export function snakeStep(q, chosen, cell) {
-    const k = chosen.length;
-    if (k >= q.letters.length || chosen.includes(cell) || q.cells[cell] !== q.letters[k]) return false;
-    return k ? neighbours(chosen[k - 1], cell, q.size) : cell === q.start;
-}
-
 // The marked word of an example that has exactly one, else null.
 function gap(example) {
     const parts = markedParts(example), at = parts.findIndex(p => p[1]);

@@ -8,6 +8,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
 const E = await import("../v219/school-exercises.js");
+const Snake = await import("../v219/letter-snake.js");
 const { fold } = await import("../v219/search.js");
 const fx = JSON.parse(readFileSync(new URL("../../tests/school-exercises.json", import.meta.url)));
 
@@ -81,12 +82,9 @@ test("every question has one right option, all options told apart, and a walkabl
                     assert.equal(q.path[0], q.start);
                     assert.equal(new Set(q.path).size, q.path.length);
                     assert.deepEqual(q.path.map(c => q.cells[c]), q.letters);
-                    const chosen = [];
-                    for (const cell of q.path) {
-                        assert.ok(E.snakeStep(q, chosen, cell), `${q.key} ${seed}`);
-                        chosen.push(cell);
-                    }
-                    assert.equal(E.snakeStep(q, chosen, q.path[0]), false, "a cell is taken once");
+                    let s = Snake.fromField(q, set.lang);
+                    for (const cell of q.path) [s] = Snake.lift(s, Snake.pressCell(s, cell));
+                    assert.ok(Snake.done(s) && !s.slips.length, `${q.key} ${seed}`);
                     continue;
                 }
                 assert.ok(q.options.length >= 2 && q.options.length <= 4);
@@ -122,16 +120,6 @@ test("a later sense of a word is asked too", () => {
         asked.add(q.options[q.answer]);
     }
     assert.deepEqual([...asked].sort(), [...molim.meanings].sort());
-});
-
-test("a snake takes any path through the right letters, not only the one it was made with", () => {
-    const q = {size:3, cells:["о", "к", "о", "к", "о", "x", "x", "x", "x"], start:0, letters:["о", "к", "о"]};
-    assert.ok(E.snakeStep(q, [], 0));
-    assert.equal(E.snakeStep(q, [], 2), false, "the marked cell first");
-    assert.ok(E.snakeStep(q, [0], 3));
-    assert.ok(E.snakeStep(q, [0, 3], 4));
-    assert.equal(E.snakeStep(q, [0, 1], 3), false, "a diagonal is no neighbour");
-    assert.equal(E.snakeStep(q, [0, 1], 5), false, "a wrong letter");
 });
 
 // A deck of made-up words, each with an example; meanings gives the senses of the word i of n.

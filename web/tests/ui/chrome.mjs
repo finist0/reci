@@ -212,6 +212,15 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             if (!hold) await page.waitFor("window.reciClicked !== false", 2000).catch(() => {});
             await sleep(200);
         },
+        // One finger through the middles of the elements, lifted at the last unless told to stay.
+        async draw(selectors, { lift = true } = {}) {
+            const points = [];
+            for (const sel of selectors) points.push(await page.point(sel));
+            await send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [points[0]] });
+            for (const p of points.slice(1)) await send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [p] });
+            if (lift) await page.lift();
+        },
+        lift: () => send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
         longPress: (sel, text = "") => page.tap(sel, text, 800),
         async type(text) {
             await send("Input.insertText", { text });
