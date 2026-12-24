@@ -86,17 +86,41 @@ class ImportRoutesTest {
     private fun still(node: SemanticsNodeInteraction) {
         var before = node.fetchSemanticsNode().boundsInWindow
         compose.waitUntil(60000) {
-            repeat(2) {
-                val drawn = java.util.concurrent.CountDownLatch(1)
-                inst.runOnMainSync { android.view.Choreographer.getInstance().postFrameCallback { drawn.countDown() } }
-                drawn.await(5,java.util.concurrent.TimeUnit.SECONDS)
-            }
+            twoFrames()
             val after = node.fetchSemanticsNode().boundsInWindow
             (after == before).also { before = after }
         }
     }
+    private fun twoFrames() = repeat(2) {
+        val drawn = java.util.concurrent.CountDownLatch(1)
+        inst.runOnMainSync { android.view.Choreographer.getInstance().postFrameCallback { drawn.countDown() } }
+        drawn.await(5,java.util.concurrent.TimeUnit.SECONDS)
+    }
+    // How far the keyboard reaches up the screen; null while a field is edited and it is not up.
+    private fun keyboard(): Int? {
+        var height: Int? = 0
+        scenario!!.onActivity { activity ->
+            val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
+            val insets = androidx.core.view.ViewCompat.getRootWindowInsets(activity.window.decorView)
+            val editing = activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).isAcceptingText
+            height = if (insets?.isVisible(ime) == true) insets.getInsets(ime).bottom else if (editing) null else 0
+        }
+        return height
+    }
+    // The list shrinks as the keyboard comes up and goes back to the field edited: a row scrolled
+    // to before that is gone again. After a dialog the keyboard may stay away from a field edited.
+    private fun settleKeyboard() {
+        val end = android.os.SystemClock.elapsedRealtime() + 5000
+        var before = keyboard()
+        compose.waitUntil(60000) {
+            twoFrames()
+            val after = keyboard()
+            (after == before && (after != null || android.os.SystemClock.elapsedRealtime() > end)).also { before = after }
+        }
+    }
     // The draft of a word list is a lazy list: a node below the screen exists once scrolled to.
     private fun reach(what: SemanticsMatcher): SemanticsNodeInteraction {
+        settleKeyboard()
         compose.waitUntil(60000) { runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(what) }.isSuccess }
         return compose.onNode(what)
     }
