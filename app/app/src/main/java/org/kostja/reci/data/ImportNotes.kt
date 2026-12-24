@@ -49,6 +49,11 @@ internal class ImportNotes(context: Context) : SQLiteOpenHelper(context, FILE, n
     fun origin(family: String): String? =
         readableDatabase.rawQuery("SELECT origin FROM origins WHERE family=?", arrayOf(family)).use { if (it.moveToFirst()) it.getString(0) else null }
 
+    // The file or link each family came from.
+    fun origins(): Map<String, String> = readableDatabase.rawQuery("SELECT family,origin FROM origins", null).use { c ->
+        buildMap { while (c.moveToNext()) put(c.getString(0), c.getString(1)) }
+    }
+
     fun note(family: String, source: String): AnkiNoteInfo? =
         readableDatabase.rawQuery("SELECT type,fields,raw FROM notes WHERE family=? AND source=?", arrayOf(family, source)).use { c ->
             if (!c.moveToFirst()) return@use null

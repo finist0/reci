@@ -293,7 +293,7 @@ private fun ImportedFields(form: ImportedForm?, picture: PictureState) {
 }
 
 @Composable
-private fun sentToast(): (Boolean) -> Unit {
+internal fun sentToast(): (Boolean) -> Unit {
     val ctx = LocalContext.current
     return { sent ->
         Toast.makeText(ctx, if (sent) t("Спасибо! Сообщение отправлено") else t("Сообщение уйдёт, когда появится интернет"), Toast.LENGTH_LONG).show()
@@ -301,7 +301,7 @@ private fun sentToast(): (Boolean) -> Unit {
 }
 
 @Composable
-private fun EmailField(value: String, onChange: (String) -> Unit) {
+internal fun EmailField(value: String, onChange: (String) -> Unit) {
     OutlinedTextField(
         value, onChange,
         placeholder = { Text(t("Почта для ответа, если нужен ответ")) },
@@ -324,7 +324,7 @@ internal fun fitToLimit(old: String, new: String, limit: Int): Pair<String, Int>
     return new.take(head) + keep + new.takeLast(tail) to head + keep.length
 }
 
-private class MessageLimit(private val limit: Int) : InputTransformation {
+internal class MessageLimit(private val limit: Int) : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
         if (length <= limit) return
         val (text, cursor) = fitToLimit(originalText.toString(), toString(), limit)
@@ -584,6 +584,7 @@ fun WhatSentDialog(onDismiss: () -> Unit) {
                     t("Раз в день уходит: случайный номер этой установки, платформа, версии приложения и системы, ") +
                         t("язык, сколько карточек показано и ответов дано, сколько слов выучено, выбранные разделы ") +
                         t("и настройки, включена ли карточка на экране блокировки и есть ли у неё разрешение, сколько ответов дано на ней, какие экраны открывали.\n\n") +
+                        t("Если колоды из каталога по ссылке больше нет, уходит и то, какая это колода, и код ошибки.") + "\n\n" +
                         t("Не уходит: слова и ответы по отдельным словам, имя, почта, точное местоположение. Адрес IP сервер не сохраняет."),
                     color = p.secondary,
                 )

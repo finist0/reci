@@ -25,7 +25,8 @@ import org.kostja.reci.data.*
 import java.util.Locale
 
 @Composable
-internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit, study: () -> Unit, columns: (String) -> Unit) {
+internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, close: () -> Unit, study: () -> Unit, columns: (String) -> Unit) {
+    val ctx = LocalContext.current
     var deleting by remember { mutableStateOf(false) }
     // What to do once the unsaved list may be lost, while that is asked.
     var losing by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -37,18 +38,26 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
             go()
         } else go()
     }
-    androidx.activity.compose.BackHandler(enabled = s.saving || unsaved) { if (!s.saving) leave(close) }
+    fun back() { if (!s.saving && !s.back()) leave(close) }
+    val inside = s.loading != null || !s.busy && s.source == null && (s.browsing != null || s.form != null)
+    androidx.activity.compose.BackHandler(enabled = s.saving || unsaved || inside) { back() }
     Surface(color=LocalPalette.current.bg,contentColor=LocalPalette.current.text) {
         Box(Modifier.fillMaxSize()) {
             WinterTheme.from(Prefs.themeMode)?.let { WinterArtwork(it,Modifier.matchParentSize()) }
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
-                Header(t("Мои колоды"), onBack = { if (!s.saving) leave(close) })
+                Header(t("Мои колоды"), onBack = ::back)
+                val scroll = rememberScrollState()
+                // The message is at the top of each view.
+                LaunchedEffect(s.browsing,s.browsing?.pair,s.form) { scroll.scrollTo(0) }
                 val list = s.draft.takeIf { s.listing && !s.busy && s.review == null && s.source == null }
                 if (list != null) ListDraftView(s,list)
-                else Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(18.dp),
+                else Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (s.message.isNotEmpty()) Text(s.message)
                     s.mail?.let { MailOffer(it) }
+                    if (s.counted) Text(t("Мы узнаем об этом: номер колоды в каталоге и код ошибки уйдут с анонимной статистикой."))
+                    s.changedPage?.let { page -> TextButton(onClick={ openLink(ctx,page) },modifier=Modifier.testTag("changedPage")) { Text(t("Страница колоды")) } }
+                    s.flag?.let { flag -> Button(onClick={ s.openForm(flag) }) { Text(t("Сообщить о проблеме")) } }
                     val source = s.source
                     val review = s.review
                     if (!s.busy && s.textFile != null && review == null) {
@@ -62,8 +71,15 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                             Text(t("Первая строка содержит названия полей"))
                         }
                     }
+                    val form = s.form
+                    val browsing = s.browsing
                     if (s.busy) {
+                        s.loading?.let {
+                            Text(it.title,style=MaterialTheme.typography.titleMedium)
+                            Text(t("Загрузка колоды…"))
+                        }
                         CircularProgressIndicator()
+                        if (s.loading != null) TextButton(onClick=s::cancelLoading) { Text(t("Отмена")) }
                         if (s.previewCount.isNotEmpty()) Text(t("Подготовка предпросмотра…") + " " + s.previewCount)
                         if (s.wikiJob != null) TextButton(onClick=s::stopWiktionary) { Text(t("Отмена")) }
                     } else if (s.abandoned != null) {
@@ -149,7 +165,9 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                         }
                         Button(onClick=s::preview,enabled=s.selected.isNotEmpty() && s.mappings.values.any { it != null }) { Text(t("Предпросмотр")) }
                         TextButton(onClick=s::discardFile) { Text(t("Отмена")) }
-                    } else {
+                    } else if (form != null) CatalogueFormView(s,form)
+                    else if (browsing != null) CatalogueView(s,browsing,pick)
+                    else {
                         val family = s.editing
                         val saved = s.savedList
                         if (family == null && saved != null) StudyColumns { leave { columns(saved) } }
@@ -164,13 +182,14 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                             Language(t("Перевод на"),s.translation) { s.translationChosen = true; s.translation = it }
                             Button(onClick=s::correct,enabled=s.affected != null) { Text(t("Изменить языки")) }
                             TextButton(onClick={ s.confirmDeletion { deleting = true } },enabled=s.affected != null) { Text(t("Удалить колоду")) }
-                            Text(t("Обновить эту колоду"))
                         }
+                        s.offer?.let { offer -> TextButton(onClick={ s.openForm(offer) }) { Text(t("Предложить эту колоду в каталог")) } }
+                        if (family != null) Text(t("Обновить эту колоду"))
                         if (family == null && s.families.isEmpty()) ElevatedCard {
                             Text(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),Modifier.padding(16.dp),style=MaterialTheme.typography.bodyLarge)
                         }
                         Panel {
-                            Button(onClick=pick,modifier=Modifier.fillMaxWidth()) { Text(t("Выбрать файл")) }
+                            Button(onClick={ pick(null) },modifier=Modifier.fillMaxWidth()) { Text(t("Выбрать файл")) }
                             OutlinedTextField(s.url,{ s.url = it },modifier=Modifier.fillMaxWidth(),singleLine=true,label={ Text(t("Ссылка HTTPS")) })
                             val host = remember(s.url) { runCatching { s.coordinator.address(s.url).host }.getOrNull() }
                             if (host != null) Text(host)
@@ -181,6 +200,11 @@ internal fun ImportScreen(s: ImportSession, pick: () -> Unit, close: () -> Unit,
                                 TextButton(onClick={ s.openFamily(it) }) { Text(it.name + " · " + it.learned + " → " + it.translation) }
                             }
                             if (s.job == null) TextButton(onClick=s::openList) { Text(t("Создать список")) }
+                            if (s.job == null) Panel {
+                                Text(t("Каталог колод"),style=MaterialTheme.typography.titleMedium)
+                                Text(t("Готовые колоды Anki, которые сделали другие люди."))
+                                Button(onClick=s::openCatalogue) { Text(t("Открыть каталог")) }
+                            }
                         } else TextButton(onClick={ s.choose(null) }) { Text(t("Мои колоды")) }
                     }
                 }
@@ -290,7 +314,7 @@ private fun Name(s: ImportSession) {
 }
 
 @Composable
-private fun Field(label: String, fields: List<String>, index: Int?, optional: Boolean = false, excluded: Int? = null, select: (Int?) -> Unit) {
+internal fun Field(label: String, fields: List<String>, index: Int?, optional: Boolean = false, excluded: Int? = null, select: (Int?) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick={ open=true }) { Text(label + " · " + (index?.let { fields.getOrNull(it) } ?: "—")) }
@@ -301,10 +325,10 @@ private fun Field(label: String, fields: List<String>, index: Int?, optional: Bo
     }
 }
 
-private fun languageName(tag: String) = Locale.forLanguageTag(tag).getDisplayName(I18n.locale)
+internal fun languageName(tag: String) = Locale.forLanguageTag(tag).getDisplayName(I18n.locale)
 
 @Composable
-private fun Language(label: String, value: String, change: (String) -> Unit) {
+internal fun Language(label: String, value: String, change: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val locale = I18n.locale
     TextButton(onClick={ open=true },modifier=Modifier.testTag("language-" + label)) { Text(label + " · " + if (value.isEmpty()) "—" else languageName(value)) }

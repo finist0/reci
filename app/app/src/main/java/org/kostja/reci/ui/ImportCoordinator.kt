@@ -15,8 +15,10 @@ import java.util.UUID
 import javax.net.ssl.HttpsURLConnection
 
 internal sealed interface DeckInput {
-    data class Document(val uri: Uri, val mime: String? = null) : DeckInput
-    data class Link(val address: String) : DeckInput
+    // The deck of the catalogue this is, if it was chosen there.
+    val deck: CatalogueDeck?
+    data class Document(val uri: Uri, val mime: String? = null, override val deck: CatalogueDeck? = null) : DeckInput
+    data class Link(val address: String, override val deck: CatalogueDeck? = null) : DeckInput
 }
 
 internal fun sharedDeck(intent: Intent): DeckInput? {
@@ -52,6 +54,9 @@ private fun sharedLink(intent: Intent): DeckInput.Link {
     return DeckInput.Link(urls.singleOrNull() ?: throw AnkiError("invalidURL"))
 }
 
+// The status a server refused a download with.
+internal class RefusedDownload(val status: Int) : Exception("network")
+
 internal data class ImportReview(val preview: AnkiPreview, val learned: AnkiLanguages.Guess,
                                  val translation: AnkiLanguages.Guess, val change: MappingChange,
                                  val changes: Triple<Int,Int,Int>, val unchanged: Int,
@@ -81,6 +86,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         private val owners = mutableMapOf<File,ImportCoordinator>()
         // The file in a job of the picked file's name or the link, without query or fragment.
         private const val ORIGIN = "origin"
+        private const val DECK = "deck"
     }
 
     fun abandoned(): File? = synchronized(owners) {
@@ -283,7 +289,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
                             throw e
                         }
                     }
-                    else -> throw AnkiError("network")
+                    else -> throw RefusedDownload(connection.responseCode)
                 }
             } finally { cancelTransfer = null; deadline.cancel(false); connection.disconnect() }
         }
@@ -338,8 +344,26 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         return File(dir,"source." + ext).also { check(part.renameTo(it)) }
     }
 
-    // The name of the picked file or the link, without query or fragment.
+    // The name of the picked file or the link, without query or fragment, or the address of a deck
+    // of the catalogue.
     fun origin(dir: File) = dir.resolve(ORIGIN).takeIf(File::isFile)?.readText()
+
+    fun setOrigin(dir: File, origin: String) = File(dir,ORIGIN).writeText(origin)
+
+    // The id of the deck of the catalogue a job is of.
+    fun deck(dir: File) = File(dir,DECK).takeIf(File::isFile)?.readText()
+
+    fun setDeck(dir: File, id: String?) {
+        if (id == null) File(dir,DECK).delete() else File(dir,DECK).writeText(id)
+    }
+
+    // The file or link each deck of the library came from.
+    fun origins(): Map<String,String> =
+        if (ctx.getDatabasePath(ImportNotes.FILE).exists()) ImportNotes(ctx).use { it.origins() } else emptyMap()
+
+    private val listCopy get() = File(ctx.filesDir,"dict/catalogue.json")
+    open fun loadCatalogue() = Catalogue.load(listCopy,DictUpdate.get)
+    fun keptCatalogue() = Catalogue.kept(listCopy).orEmpty()
 
     fun read(file: File, separator: Char? = null, header: Boolean = false, facts: AnkiFacts = AnkiFacts()) =
         AnkiReader.read(file, requireNotNull(file.parentFile), separator, header, limits = limits, facts = facts)

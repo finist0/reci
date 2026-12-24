@@ -14,6 +14,18 @@ import java.io.File
 import java.util.UUID
 import kotlin.coroutines.resume
 
+// The catalogue on screen: its decks, the origins of the decks in the library and the pair shown.
+internal class Browsing(val decks: List<CatalogueDeck>, val origins: Set<String>, pair: Pair<String,String>?) {
+    var pair by mutableStateOf(pair)
+}
+
+// The forms of the two messages about the catalogue.
+internal sealed interface CatalogueForm {
+    data class Flag(val deck: CatalogueDeck, val problem: String?) : CatalogueForm
+    // With what a deck of the library brings: the link it came by, "" for a file, and its languages.
+    data class Offer(val link: String, val learned: String, val translation: String) : CatalogueForm
+}
+
 internal class ImportSession(val context: Context, val coordinator: ImportCoordinator) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     var busy by mutableStateOf(false)
@@ -27,6 +39,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     private var triedName: String? = null
     private var triedSize: Long? = null
     private var triedLink: String? = null
+    // The deck of the catalogue this import is of, and why its file is gone for everyone.
+    private var triedDeck: CatalogueDeck? = null
+    private var triedReason: String? = null
     private var facts = AnkiFacts()
     private var step: String? = null
     var learnedChosen = false
@@ -38,6 +53,24 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var unchanged by mutableIntStateOf(0)
     private var impact by mutableStateOf<Pair<Pair<String,Long>,Triple<Int,Int,Int>>?>(null)
     val affected get() = impact?.takeIf { it.first == (editing?.id to revision) }?.second
+    var browsing by mutableStateOf<Browsing?>(null)
+    var form by mutableStateOf<CatalogueForm?>(null)
+    // The report offered after a deck of the catalogue failed, and whether we learn of it anyway.
+    var flag by mutableStateOf<CatalogueForm.Flag?>(null)
+        private set
+    var counted by mutableStateOf(false)
+        private set
+    // The page of a deck whose file is no longer the one checked.
+    var changedPage by mutableStateOf<String?>(null)
+        private set
+    // The deck just imported or open, if it may be offered for the catalogue.
+    var offer by mutableStateOf<CatalogueForm.Offer?>(null)
+        private set
+    var loading by mutableStateOf<CatalogueDeck?>(null)
+        private set
+    private var loadingJob: Job? = null
+    // The deck of the catalogue whose file the system picker was opened for.
+    var picking: CatalogueDeck? = null
     private var delivered: DeckInput? = null
     var pendingDocument: String? = null
     var pendingMime: String? = null
@@ -77,6 +110,10 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         message = ""
         savedList = null
         mail = null
+        flag = null
+        counted = false
+        changedPage = null
+        if (editing == null) offer = null
         step = null
         scope.launch {
             try { action() }
@@ -96,6 +133,13 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     }
     private fun offerMail(error: String) {
         val at = step?.takeIf { ImportMail.offered(it,error) } ?: return
+        triedDeck?.let { deck ->
+            val reason = triedReason
+            flag = CatalogueForm.Flag(deck,Catalogue.problemOf(at,reason))
+            changedPage = deck.page.takeIf { reason == "sum" }
+            counted = reason != null && Telemetry.deadDeck(deck.id,reason,deck.source)
+            return
+        }
         mail = ImportMail.draft(ImportMail.Report(triedName,triedSize,triedLink,at,error,
             Telemetry.appVersion,"android, " + Telemetry.osName,facts))
     }
@@ -108,6 +152,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         pendingMime = state?.getString("mime") ?: (input as? DeckInput.Document)?.mime
         pendingDocument = state?.getString("document") ?: (input as? DeckInput.Document)?.uri?.toString()
         url = state?.getString("url") ?: (input as? DeckInput.Link)?.address.orEmpty()
+        // The system may end the process while the document picker is open, and its answer comes
+        // before anything else here.
+        picking = state?.getString("picking")?.let { Catalogue.known(coordinator.keptCatalogue(),null,it) }
         work {
             catalogue()
             if (error != null) {
@@ -139,7 +186,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
                 val file = withContext(Dispatchers.IO) { job?.listFiles()?.singleOrNull { it.name.startsWith("source.") } }
                 if (file != null && withContext(Dispatchers.IO) { System.currentTimeMillis() - file.lastModified() <= 86_400_000 }) {
                     pendingDocument = null
-                    show(file)
+                    resume(file)
                     return@work
                 }
                 if (withContext(Dispatchers.IO) { System.currentTimeMillis() - dir.lastModified() > 86_400_000 }) {
@@ -154,7 +201,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             when (input) {
                 is DeckInput.Link -> url = coordinator.address(input.address).toASCIIString()
                 is DeckInput.Document -> acquire(input)
-                null -> if (delivered == null) pendingDocument?.let { acquire(DeckInput.Document(android.net.Uri.parse(it),pendingMime)) } else Unit
+                null -> if (delivered == null) pendingDocument?.let { acquire(DeckInput.Document(android.net.Uri.parse(it),pendingMime,picking)) } else Unit
             }
         }
     }
@@ -176,7 +223,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             message = t("Исходная колода удалена. Подтвердите новый импорт.")
         }
         val staged = withContext(Dispatchers.IO) { dir.listFiles()?.singleOrNull { it.name.startsWith("source.") } }
-        if (staged != null) show(staged)
+        if (staged != null) resume(staged)
         else {
             url = withContext(Dispatchers.IO) { dir.resolve("download").takeIf { it.exists() }?.readText().orEmpty() }
             message = if (url.isEmpty()) t("Выберите файл APKG, CSV, TSV или TXT") else t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")
@@ -194,6 +241,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
 
     fun choose(f: ImportFamily?, retryImpact: Boolean = true) {
         editing = f
+        offer = null
         mappingChange = MappingChange.SAME
         loadImpact(f,retryImpact)
         learnedChosen = f != null
@@ -206,6 +254,41 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     fun openFamily(f: ImportFamily) = work {
         catalogue()
         choose(families.firstOrNull { it.id == f.id })
+        offer = editing?.let { offerOf(it) }
+    }
+    private suspend fun offerOf(f: ImportFamily) = withContext(Dispatchers.IO) {
+        runCatching { Catalogue.own(coordinator.keptCatalogue(),coordinator.origins()[f.id]) }.getOrNull()
+    }?.let { CatalogueForm.Offer(it,f.learned,f.translation) }
+
+    fun openCatalogue() = work {
+        message = t("Загрузка каталога…")
+        val (list,origins) = withContext(Dispatchers.IO) { coordinator.loadCatalogue() to coordinator.origins() }
+        message = ""
+        if (list == null) throw AnkiError("catalogueList")
+        val course = Decks.current
+        browsing = Browsing(list.decks,origins.values.toSet(),
+            Catalogue.pairs(list.decks.map { it.learn to it.from },course.target,course.native).firstOrNull()?.first)
+        if (list.kept) message = t("Каталог не обновился. Показан тот, что загрузился раньше.")
+    }
+    fun openForm(f: CatalogueForm?) {
+        form = f
+        message = ""
+        flag = null
+        counted = false
+        changedPage = null
+    }
+    fun cancelLoading() {
+        loadingJob?.cancel()
+        coordinator.cancelRead()
+    }
+    // One step back inside the catalogue; false when the screen itself is to be left.
+    fun back(): Boolean {
+        if (loading != null) { cancelLoading(); return true }
+        if (busy || source != null) return false
+        if (form != null) openForm(null)
+        else if (browsing != null) { openForm(null); browsing = null }
+        else return false
+        return true
     }
 
     private fun loadImpact(f: ImportFamily?, retry: Boolean = true) {
@@ -240,18 +323,62 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         triedLink = link
         triedName = java.net.URI(link).path?.substringAfterLast('/')
     }
-    private suspend fun acquire(input: DeckInput) {
+    // The deck of the catalogue an import is of. An update of a deck here keeps that deck's own name,
+    // languages and fields.
+    private suspend fun knownDeck(address: String?, id: String? = null): CatalogueDeck? =
+        if (editing != null) null
+        else withContext(Dispatchers.IO) { Catalogue.known(coordinator.keptCatalogue(),address,id) }
+    // An import taken up after the process ended, perhaps before its file was checked.
+    private suspend fun resume(file: File) {
+        val dir = requireNotNull(file.parentFile)
+        val (origin,id) = withContext(Dispatchers.IO) { coordinator.origin(dir) to coordinator.deck(dir) }
+        val deck = knownDeck(origin,id)
+        triedDeck = deck
+        triedReason = null
+        if (deck != null && !settleDeck(file,dir,deck) && origin == deck.source) {
+            triedDeck = deck
+            step = "download"
+            discardFile()
+            triedReason = Catalogue.gone("changedDeck",null)
+            throw AnkiError("changedDeck")
+        }
+        show(file)
+        nameDeck()
+    }
+    // Whether the file is the one of the deck. Another file of the same page is an import of its own:
+    // its name, languages and fields are its own.
+    private suspend fun settleDeck(file: File, dir: File, deck: CatalogueDeck) = withContext(Dispatchers.IO) {
+        val same = deck.sha256 == null || Catalogue.sha256(file) == deck.sha256
+        if (same) coordinator.setOrigin(dir,deck.source) else coordinator.setDeck(dir,null)
+        same
+    }.also { if (!it) triedDeck = null }
+    private fun nameDeck() {
+        val deck = triedDeck ?: return
+        name = deck.title
+        learned = deck.learn
+        translation = deck.from
+        learnedChosen = true
+        translationChosen = true
+    }
+    private suspend fun acquire(chosen: DeckInput) {
         triedSize = null
         facts = AnkiFacts()
-        when (input) {
-            is DeckInput.Document -> { triedName = null; triedLink = null; step = "open" }
-            is DeckInput.Link -> { nameLink(coordinator.address(input.address).toASCIIString()); step = "download" }
+        val input = when (chosen) {
+            is DeckInput.Document -> { triedName = null; triedLink = null; step = "open"; chosen }
+            is DeckInput.Link -> {
+                val address = coordinator.address(chosen.address).toASCIIString()
+                nameLink(address)
+                step = "download"
+                if (chosen.deck != null) chosen else chosen.copy(deck=knownDeck(address)?.takeIf { it.file != null })
+            }
         }
         val previous = job
         val retry = input is DeckInput.Link && previous != null && withContext(Dispatchers.IO) {
             previous.resolve("download").takeIf { it.isFile }?.readText() == coordinator.address(input.address).toASCIIString()
         }
         if (!retry) discardFile()
+        triedDeck = input.deck
+        triedReason = null
         if (editing == null) {
             name = ""
             learned = ""
@@ -261,8 +388,29 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         }
         val dir = if (retry) requireNotNull(previous) else withContext(Dispatchers.IO) { coordinator.newJob() }
         job = dir
+        val file = try { receive(input,dir) } catch (e: Exception) {
+            if (input !is DeckInput.Link || input.deck == null) throw e
+            // A download of the catalogue is begun there again, so nothing of it waits here.
+            discardFile()
+            currentCoroutineContext().ensureActive()
+            val code = ImportMail.errorCode(e)
+            triedReason = Catalogue.gone(code,(e as? RefusedDownload)?.status)
+            throw if (code != "network") e else AnkiError(if (triedReason != null) "deadLink" else "catalogueNetwork")
+        } finally { loading = null; loadingJob = null }
+        pendingDocument = null
+        abandoned = null
+        show(file)
+        nameDeck()
+        url = ""
+    }
+    private suspend fun receive(input: DeckInput, dir: File): File {
+        if (input is DeckInput.Link) {
+            loading = input.deck
+            loadingJob = currentCoroutineContext()[Job]
+        }
         val file = runInterruptible(Dispatchers.IO) {
             dir.resolve("request").writeText(org.json.JSONObject().put("family",family).put("editing",editing != null).toString())
+            coordinator.setDeck(dir,input.deck?.id)
             when (input) {
                 is DeckInput.Document -> coordinator.document(input.uri,dir,input.mime) { name,size -> triedName = name; triedSize = size }
                 is DeckInput.Link -> try {
@@ -273,10 +421,12 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
                     catch (e: java.io.IOException) { throw AnkiError(if (diskFull(e)) "quota" else "network") }
             }
         }
-        pendingDocument = null
-        abandoned = null
-        show(file)
-        url = ""
+        val deck = input.deck ?: return file
+        if (!settleDeck(file,dir,deck) && input is DeckInput.Link) {
+            triedDeck = deck
+            throw AnkiError("changedDeck")
+        }
+        return file
     }
     private suspend fun show(file: File) {
         source = null
@@ -296,7 +446,10 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             count to parsed.summary.rows[type]?.firstOrNull().orEmpty().map { AnkiReader.clean(it,parsed.html).take(100) }
         }
         selected = sectionNames.keys
-        mappings = withContext(Dispatchers.IO) { coordinator.mappings(parsed,editing) }
+        val deck = triedDeck
+        mappings = withContext(Dispatchers.IO) { coordinator.mappings(parsed,editing) }.mapValues { (id,m) ->
+            deck?.let { Catalogue.mapping(it,parsed.types.getValue(id).fields) } ?: m
+        }
         source = parsed
         suggestName()
     }
@@ -388,7 +541,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         }
         families = updated.second
         revision = updated.first
+        browsing = null
         message = t("Изменения сохранены")
+        offer = offerOf(pair)
     }
     fun confirmDeletion(show: () -> Unit) = work {
         val family = requireNotNull(editing)
@@ -572,6 +727,10 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         "limit" -> "Колода слишком велика. Экспортируйте меньший раздел."
         "invalidURL" -> "Введите прямую ссылку HTTPS без имени пользователя и пароля"
         "network" -> "Не удалось скачать колоду. Повторите загрузку или выберите файл."
+        "catalogueNetwork" -> "Не удалось скачать колоду. Проверьте интернет и попробуйте ещё раз."
+        "catalogueList" -> "Каталог не загрузился. Проверьте интернет или обновите приложение."
+        "deadLink" -> "Файла этой колоды по ссылке больше нет"
+        "changedDeck" -> "Файл колоды изменился после нашей проверки, поэтому он не загружен. Новый файл можно взять на странице колоды."
         "collectionBackup" -> "Резервная копия Anki не поддерживается. Экспортируйте колоду."
         "unsupportedFormat","unsupportedVersion" -> "Выберите файл APKG, CSV, TSV или TXT"
         "invalidLanguage","invalidMapping","needsTwoColumns" -> "Проверьте языки и поля слова и перевода"
@@ -588,7 +747,7 @@ class ImportActivity : ComponentActivity() {
     }
     private lateinit var session: ImportSession
     private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) session.take(DeckInput.Document(uri))
+        if (uri != null) session.take(DeckInput.Document(uri,deck=session.picking))
     }
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
@@ -607,7 +766,7 @@ class ImportActivity : ComponentActivity() {
         }
         setContent {
             ReciTheme {
-                ImportScreen(session, { picker.launch(arrayOf("*/*")) }, { finish() },
+                ImportScreen(session, { session.picking = it; picker.launch(arrayOf("*/*")) }, { finish() },
                     study = { leaveFor(Intent(this,AppActivity::class.java).putExtra("importStudy",true)) },
                     columns = { leaveFor(Intent(this,AppActivity::class.java).putExtra(AppActivity.EXTRA_COLUMNS,it)) })
             }
@@ -623,6 +782,7 @@ class ImportActivity : ComponentActivity() {
             out.putString("mime",session.pendingMime)
             out.putString("document",session.pendingDocument)
             out.putString("url",session.url)
+            out.putString("picking",session.picking?.id)
             out.putString("job",session.job?.name)
             out.putBoolean("editing",session.editing != null)
             out.putString("family",session.family)

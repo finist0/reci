@@ -1,0 +1,347 @@
+package org.kostja.reci
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.core.content.FileProvider
+import androidx.test.core.app.ActivityScenario
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.*
+import org.junit.Assert.*
+import org.junit.runner.RunWith
+import org.kostja.reci.data.*
+import org.kostja.reci.ui.*
+import java.io.File
+import java.net.HttpURLConnection
+import java.security.MessageDigest
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+// The catalogue of Anki decks in My decks, as web/tests/ui/catalogue.test.mjs: a deck added from it,
+// one taken from its page by hand, a dead link and the two messages, against a fake server:
+// ./gradlew connectedDebugAndroidTest.
+@RunWith(AndroidJUnit4::class)
+class CatalogueUiTest {
+    @get:Rule val compose = createEmptyComposeRule()
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val ctx = inst.targetContext
+    private val factory = ImportActivity.createCoordinator
+    private val bytes = inst.context.assets.open("anki/modern.apkg").use { it.readBytes() }
+    private val asked = CopyOnWriteArrayList<String>()
+    private var scenario: ActivityScenario<ImportActivity>? = null
+    private var file: File? = null
+    // The answer for the file of a deck.
+    @Volatile private var status = 200
+    @Volatile private var body = bytes
+    @Volatile private var offline = false
+    @Volatile private var hold: CountDownLatch? = null
+
+    private val copy get() = File(ctx.filesDir, "dict/catalogue.json")
+    private val raw = "https://raw.githubusercontent.com/ana/deck/0123456789abcdef0123456789abcdef01234567/words.apkg"
+    private fun entry(id: String, from: String, title: String) = JSONObject().put("id", id).put("learn", "sr").put("from", from)
+        .put("title", title).put("author", "Ana").put("licence", JSONObject.NULL).put("kind", "vocabulary")
+        .put("about", JSONObject().put("ru", "Слова по темам").put("sr", "Речи по темама").put("en", "Words by topic"))
+    // The fields are the other way round than the app would guess: the catalogue decides.
+    private val added = entry("sr-ru-words", "ru", "Deck of Ana").put("licence", "CC BY 4.0").put("level", "A1").put("cards", 12)
+        .put("page", "https://github.com/ana/deck").put("file", raw).put("size", bytes.size)
+        .put("sha256", MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) })
+        .put("fields", JSONObject().put("word", "Back").put("meaning", "Front"))
+    private val byHand = entry("sr-ru-hand", "ru", "Deck of Boris").put("page", "https://ankiweb.net/shared/info/1")
+    // Listed first with the same page: only the id tells the two apart.
+    private val other = entry("sr-en-hand", "en", "Deck of Vera").put("page", "https://ankiweb.net/shared/info/1")
+    private val list = JSONObject().put("format", 1).put("decks", JSONArray(listOf(other, added, byHand))).toString()
+
+    @Before fun open() {
+        FakeServer.install(closeNotice = true)
+        freshPrefs()
+        copy.delete()
+        DictUpdate.get = { url -> list.toByteArray().takeIf { url.endsWith("/catalogue.json") } }
+        ImportActivity.createCoordinator = { context ->
+            ImportCoordinator(context) { uri ->
+                asked.add(uri.toString())
+                object : HttpURLConnection(uri.toURL()) {
+                    override fun getResponseCode(): Int {
+                        hold?.await(60, TimeUnit.SECONDS)
+                        if (offline) throw java.io.IOException("no network")
+                        return status
+                    }
+                    override fun getInputStream() = body.inputStream()
+                    override fun getContentLengthLong() = -1L
+                    override fun connect() {}
+                    override fun disconnect() { hold?.countDown() }
+                    override fun usingProxy() = false
+                }
+            }
+        }
+        scenario = ActivityScenario.launch(ImportActivity::class.java)
+    }
+
+    @After fun close() {
+        hold?.countDown()
+        scenario?.close()
+        ImportActivity.createCoordinator = factory
+        DictUpdate.get = { null }
+        copy.delete()
+        file?.delete()
+        ImportLibrary(ctx).use { db -> db.families().filter { it.name in listOf("Deck of Ana", "Deck of Boris", "Mine") }.forEach { db.delete(it.id, db.revision) } }
+        Repo.refreshLibrary()
+        waitIo()
+    }
+
+    private fun shown(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+    private fun await(text: String) = compose.waitUntil(60_000) { shown(text) }
+    private fun row(id: String) = hasAnyAncestor(hasTestTag("deck:$id"))
+    private fun tap(text: String, inside: SemanticsMatcher? = null) {
+        val button = (hasText(text) and hasClickAction() and isEnabled()).let { if (inside == null) it else it and inside }
+        compose.waitUntil(60_000) { compose.onAllNodes(button).fetchSemanticsNodes().size == 1 }
+        compose.onNode(button).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+    private fun catalogue() {
+        tap("Открыть каталог")
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("deck:sr-ru-words").fetchSemanticsNodes().isNotEmpty() }
+    }
+    private fun session(use: (ImportSession) -> Unit) = scenario!!.onActivity { use(it.onRetainCustomNonConfigurationInstance() as ImportSession) }
+    // The file the system picker would give.
+    private fun choose(deck: String?) {
+        val f = File(ctx.cacheDir, "route-fixtures/modern.apkg").also { file = it }
+        f.parentFile!!.mkdirs()
+        f.writeBytes(bytes)
+        val uri: Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".route-fixtures", f)
+        session { s -> s.take(DeckInput.Document(uri, deck = deck?.let { id -> s.browsing!!.decks.first { it.id == id } })) }
+    }
+    private fun counted() = Telemetry.counts().optJSONObject("deaddecks")?.toString()
+    private fun message(): JSONObject {
+        compose.waitUntil(60_000) { FakeServer.of("feedback").isNotEmpty() }
+        return FakeServer.of("feedback").single()
+    }
+
+    @Test fun theCatalogueOpensOnThePairOfTheCourse() {
+        catalogue()
+        assertTrue(shown("Слова · A1 · Карточек: 12 · "))
+        assertTrue(shown("Автор: Ana · Лицензия: CC BY 4.0"))
+        assertTrue(shown("Лицензия: не указана"))
+        assertFalse(shown("Deck of Vera"))
+        compose.onNode(hasText("Скачать и добавить") and row("sr-ru-hand")).assertDoesNotExist()
+        compose.onNode(hasText("Выбрать скачанный файл") and row("sr-ru-hand")).assertExists()
+        session { it.browsing!!.pair = "sr" to "en" }
+        await("Deck of Vera")
+        assertFalse(shown("Deck of Ana"))
+        // Back leaves the catalogue for My decks.
+        compose.onNodeWithContentDescription("Назад").performClick()
+        await("Открыть каталог")
+        assertTrue(asked.isEmpty())
+    }
+
+    @Test fun aDeckIsAddedWithTheFieldsTheLanguagesAndTheNameOfTheCatalogue() {
+        catalogue()
+        tap("Скачать и добавить", row("sr-ru-words"))
+        await("livre — كتاب")
+        assertEquals(listOf(raw), asked.toList())
+        tap("Предпросмотр")
+        await("Сохранить колоду")
+        session { assertEquals(listOf("Deck of Ana", "sr", "ru"), listOf(it.name, it.learned, it.translation)) }
+        tap("Сохранить колоду")
+        await("Изменения сохранены")
+        assertFalse(shown("Предложить эту колоду в каталог"))
+        catalogue()
+        compose.onNode(hasText("Эта колода уже есть в «Моих колодах»") and row("sr-ru-words")).assertExists()
+        compose.onNode(hasText("Эта колода уже есть в «Моих колодах»") and row("sr-ru-hand")).assertDoesNotExist()
+    }
+
+    @Test fun aDeckOfAPageIsAddedFromTheFileChosenByHand() {
+        catalogue()
+        choose("sr-ru-hand")
+        tap("Предпросмотр")
+        await("Сохранить колоду")
+        session { assertEquals(listOf("Deck of Boris", "sr-ru-hand"), listOf(it.name, it.coordinator.deck(it.job!!))) }
+        tap("Сохранить колоду")
+        tap("Deck of Boris · sr → ru")
+        await("Удалить колоду")
+        assertFalse(shown("Предложить эту колоду в каталог"))
+        assertTrue(asked.isEmpty())
+    }
+
+    // The process ended with a job in hand: its files stay, and a new session starts from the saved state.
+    private fun startedAgain(prepare: (File) -> Unit, check: (ImportSession) -> Unit) {
+        catalogue()
+        val coordinator = ImportActivity.createCoordinator(ctx)
+        val dir = coordinator.newJob().also(prepare)
+        val state = Bundle().apply { putString("job", dir.name); putString("family", "family") }
+        lateinit var s: ImportSession
+        inst.runOnMainSync { s = ImportSession(ctx, coordinator); s.start(null, state) }
+        try {
+            compose.waitUntil(60_000) { !s.busy }
+            check(s)
+        } finally { inst.runOnMainSync { s.close() } }
+    }
+
+    @Test fun anImportTakenUpAgainIsStillOfTheDeckOfTheCatalogue() {
+        val page = "https://ankiweb.net/shared/info/1"
+        // The last one ended before the check, with the name of the file as its origin.
+        for ((origin, id, title) in listOf(Triple(raw, null, "Deck of Ana"), Triple(page, "sr-ru-hand", "Deck of Boris"), Triple("words.apkg", "sr-ru-hand", "Deck of Boris")))
+            startedAgain({ dir ->
+                dir.resolve("source.apkg").writeBytes(bytes)
+                dir.resolve("origin").writeText(origin)
+                id?.let { dir.resolve("deck").writeText(it) }
+            }) { s ->
+                assertEquals("", s.message)
+                assertEquals(listOf(title, "sr", "ru"), listOf(s.name, s.learned, s.translation))
+                assertEquals(if (origin == raw) raw else page, s.coordinator.origin(s.job!!))
+                val fields = s.mappings.entries.associate { (type, m) ->
+                    s.source!!.types.getValue(type).let { it.name to m?.let { m -> it.fields[m.word] to it.fields[m.meaning] } }
+                }
+                // The types without the fields of the catalogue keep their own.
+                if (origin == raw) assertEquals(mapOf("Basic" to ("Back" to "Front"), "Basic (and reversed card)" to ("Back" to "Front"),
+                    "Vocabulary" to ("Back" to "Front"), "Cloze" to ("Text" to "Back Extra"), "Image Occlusion" to ("Occlusion" to "Image")), fields)
+                scenario!!.onActivity { a -> (a.onRetainCustomNonConfigurationInstance() as ImportSession).back() }
+                await("Открыть каталог")
+            }
+    }
+
+    @Test fun aFileLeftBeforeItsCheckIsNotAdded() = startedAgain({ dir ->
+        dir.resolve("source.apkg").writeText("another file")
+        dir.resolve("origin").writeText(raw)
+    }) { s ->
+        assertEquals(t("Файл колоды изменился после нашей проверки, поэтому он не загружен. Новый файл можно взять на странице колоды."), s.message)
+        assertNull(s.job)
+        assertEquals("{\"sr-ru-words:sum\":1}", counted())
+    }
+
+    @Test fun aLinkLeftByADownloadIsCheckedLikeANewOne() = startedAgain({ it.resolve("download").writeText(raw) }) { s ->
+        assertEquals(raw, s.url)
+        body = "another file".toByteArray()
+        inst.runOnMainSync { s.take(DeckInput.Link(s.url)) }
+        compose.waitUntil(60_000) { !s.busy }
+        assertNull(s.job)
+        assertEquals("{\"sr-ru-words:sum\":1}", counted())
+        body = bytes
+        inst.runOnMainSync { s.take(DeckInput.Link(raw)) }
+        compose.waitUntil(60_000) { !s.busy }
+        assertEquals(listOf("Deck of Ana", "sr", "ru"), listOf(s.name, s.learned, s.translation))
+        // The page of a deck is not its file.
+        status = 404
+        inst.runOnMainSync { s.take(DeckInput.Link("https://ankiweb.net/shared/info/1")) }
+        compose.waitUntil(60_000) { !s.busy }
+        assertNull(s.flag)
+    }
+
+    @Test fun theFormsKeepWhatIsWrittenWhenTheScreenTurns() {
+        catalogue()
+        tap("Сообщить о проблеме", row("sr-ru-hand"))
+        compose.onNodeWithTag("problem:other").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("comment").performTextReplacement("Половина карточек пустая")
+        compose.onNodeWithTag("email").performTextReplacement("ana@example.org")
+        scenario!!.recreate()
+        await("Половина карточек пустая")
+        assertTrue(shown("ana@example.org"))
+        tap("Отправить")
+        assertEquals("Каталог колод: проблема с колодой\nКолода: sr-ru-hand, Deck of Boris\nЧто не так: Другое\n" +
+            "Ссылка: https://ankiweb.net/shared/info/1\n\nПоловина карточек пустая", message().getString("text"))
+        tap("Предложить колоду")
+        compose.onNodeWithTag("offerLink").performTextReplacement("https://github.com/me/deck")
+        scenario!!.recreate()
+        await("https://github.com/me/deck")
+        assertFalse("another form starts empty", shown("Половина карточек пустая"))
+    }
+
+    @Test fun aDeadLinkIsToldOfByItselfAndAMessageHasTheAnswerChosen() {
+        status = 404
+        catalogue()
+        for (i in 1..2) {
+            tap("Скачать и добавить", row("sr-ru-words"))
+            compose.waitUntil(60_000) { asked.size == i && shown("по ссылке больше нет") }
+            assertEquals("{\"sr-ru-words:404\":1}", counted())
+            assertEquals("said once", i == 1, shown("уйдут с анонимной статистикой"))
+        }
+        assertTrue(FakeServer.of("feedback").isEmpty())
+        tap("Сообщить о проблеме", !hasAnyAncestor(hasTestTag("deck:sr-ru-words")) and !hasAnyAncestor(hasTestTag("deck:sr-ru-hand")))
+        await("Проблема с колодой")
+        compose.onNodeWithTag("comment").performTextReplacement("Страница тоже пропала")
+        tap("Отправить")
+        val m = message()
+        assertEquals("app", m.getString("kind"))
+        assertEquals("Каталог колод: проблема с колодой\nКолода: sr-ru-words, Deck of Ana\nЧто не так: Ссылка не работает\nСсылка: $raw\n\nСтраница тоже пропала",
+            m.getString("text"))
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("deck:sr-ru-words").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun aFileOtherThanTheOneCheckedIsNotAdded() {
+        body = "another file".toByteArray()
+        catalogue()
+        tap("Скачать и добавить", row("sr-ru-words"))
+        await("изменился после нашей проверки")
+        compose.onNodeWithTag("changedPage").assertExists()
+        assertEquals("{\"sr-ru-words:sum\":1}", counted())
+        session { assertNull(it.job) }
+    }
+
+    @Test fun withoutAnAnswerNothingIsToldAndACancelComesBack() {
+        offline = true
+        catalogue()
+        tap("Скачать и добавить", row("sr-ru-words"))
+        await("Не удалось скачать колоду")
+        assertNull(counted())
+        offline = false
+        hold = CountDownLatch(1)
+        tap("Скачать и добавить", row("sr-ru-words"))
+        await("Загрузка колоды…")
+        tap("Отмена")
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("deck:sr-ru-words").fetchSemanticsNodes().isNotEmpty() }
+        session { assertNull(it.job) }
+        assertFalse(shown("Не удалось"))
+    }
+
+    @Test fun aProblemIsChosenBeforeItIsSentAndAWrongEmailIsCaught() {
+        catalogue()
+        tap("Сообщить о проблеме", row("sr-ru-hand"))
+        tap("Отправить")
+        await("Выберите, что не так")
+        compose.onNodeWithTag("problem:other").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("email").performTextReplacement("ana@")
+        tap("Отправить")
+        await("Проверьте адрес почты")
+        assertTrue(FakeServer.of("feedback").isEmpty())
+        tap("Назад к каталогу")
+        await("Deck of Boris")
+    }
+
+    @Test fun aDeckOfOnesOwnIsOfferedAfterItsImportByTheButtonAlone() {
+        await("Открыть каталог")
+        choose(null)
+        tap("Предпросмотр")
+        await("Сохранить колоду")
+        session { it.name = "Mine"; it.learned = "fr"; it.translation = "ar" }
+        compose.waitForIdle()
+        tap("Сохранить колоду")
+        tap("Предложить эту колоду в каталог")
+        tap("Назад")
+        tap("Mine · fr → ar")
+        tap("Предложить эту колоду в каталог")
+        tap("Отправить")
+        await("Введите прямую ссылку HTTPS")
+        compose.onNodeWithTag("offerLink").performTextReplacement("https://github.com/me/deck")
+        assertTrue(FakeServer.of("feedback").isEmpty())
+        tap("Отправить")
+        assertEquals("Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: fr → ar", message().getString("text"))
+        await("Удалить колоду")
+    }
+
+    @Test fun theListKeptFromBeforeStandsInForOneThatDoesNotCome() {
+        catalogue()
+        tap("Мои колоды")
+        DictUpdate.get = { null }
+        catalogue()
+        assertTrue(shown("Показан тот, что загрузился раньше"))
+        tap("Мои колоды")
+        copy.delete()
+        tap("Открыть каталог")
+        await("Каталог не загрузился")
+    }
+}

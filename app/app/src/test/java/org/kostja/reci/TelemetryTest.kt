@@ -122,6 +122,33 @@ class TelemetryTest {
     }
 
     @Test
+    fun aDeadDeckOfTheCatalogueGoesWithTheNextPingOnceForEachFile() {
+        val file = "https://raw.githubusercontent.com/ana/deck/1/a.apkg"
+        assertTrue(Telemetry.deadDeck("sr-en-words", "404", file))
+        assertFalse(Telemetry.deadDeck("sr-en-words", "404", file))
+        assertTrue(ping())
+        val p = posts.last().second
+        assertEquals("{\"sr-en-words:404\":1}", p.getJSONObject("deaddecks").toString())
+        assertTrue(p.keys().asSequence().all { it in names("ping", "required") + names("ping", "optional") })
+        clock += 24 * 60 * 60 * 1000L
+        assertTrue(ping())
+        assertFalse(posts.last().second.has("deaddecks"))
+        assertTrue("a mended link that died too", Telemetry.deadDeck("sr-en-words", "404", file.replace("/1/", "/2/")))
+    }
+
+    @Test
+    fun aDeadDeckIsNotToldOfWithStatisticsOffNorBeyondWhatTheServerCounts() {
+        Telemetry.enabled = false
+        assertFalse(Telemetry.deadDeck("sr-en-words", "404", "a"))
+        Telemetry.enabled = true
+        for (i in 0 until 20) assertTrue(Telemetry.deadDeck("deck-$i", "sum", "file-$i"))
+        assertFalse(Telemetry.deadDeck("deck-20", "sum", "file-20"))
+        assertEquals(20, Telemetry.counts().getJSONObject("deaddecks").length())
+        assertTrue(ping())
+        assertTrue("left out then, told of another time", Telemetry.deadDeck("deck-20", "sum", "file-20"))
+    }
+
+    @Test
     fun forgetSendsBothIdsThenStartsAfreshWithNewOnes() {
         reply = { -1 }
         feedback("app", "ещё не ушло", mail = "me@example.org")

@@ -155,6 +155,23 @@ object Telemetry {
         sp.edit { putString("counts", c.toString()) }
     }
 
+    // The most counters of one kind the server takes in a ping.
+    private const val COUNTERS = 20
+
+    // A deck of the catalogue whose file is gone for everyone (Catalogue.gone): its id and the
+    // reason go with the next ping, once for each file from one install. Whether they will.
+    @Synchronized
+    fun deadDeck(deck: String, reason: String, file: String): Boolean {
+        val told = JSONArray(sp.getString("told_decks", "[]")!!).let { a -> List(a.length()) { a.getString(it) } }
+        if (!enabled || file in told) return false
+        val key = "$deck:$reason"
+        val counted = counts().optJSONObject("deaddecks")
+        if (counted != null && !counted.has(key) && counted.length() >= COUNTERS) return false
+        sp.edit { putString("told_decks", JSONArray((told + file).takeLast(100)).toString()) }
+        count("deaddecks", key)
+        return true
+    }
+
     fun counts() = JSONObject(sp.getString("counts", "{}")!!)
 
     // What was counted while a ping was on its way stays for the next one.
@@ -198,7 +215,7 @@ object Telemetry {
             .put("mode", Prefs.cardMode).put("theme", WinterTheme.stat(Prefs.themeMode, Prefs.theme)).put("latin", Prefs.latinFirst)
             .put("lock", if (Prefs.lockEnabled) "overlay" else "off").put("learned", learned)
             .put("deck", Repo.publicDeckId).put("ui", Prefs.uiLang.takeIf { it in setOf("ru","sr","en") }.orEmpty()).put("overlay", canShowLockCard())
-        for (k in listOf("cards", "answers", "opened", "lockans")) if (c.has(k)) p.put(k, c.get(k))
+        for (k in listOf("cards", "answers", "opened", "lockans", "deaddecks")) if (c.has(k)) p.put(k, c.get(k))
         return p
     }
 

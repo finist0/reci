@@ -287,6 +287,10 @@ object I18n {
         return if (l == "sr" && Prefs.latinFirst) Translit.toLatin(s) else s
     }
 
+    // A text given in every language of the interface, by its code.
+    fun of(texts: Map<String, String>): String =
+        texts.getValue(lang).let { if (lang == "sr" && Prefs.latinFirst) Translit.toLatin(it) else it }
+
     fun has(ru: String, l: String) = table[ru]?.containsKey(l) == true
 }
 
