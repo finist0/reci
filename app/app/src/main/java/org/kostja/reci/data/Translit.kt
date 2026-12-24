@@ -35,6 +35,14 @@ object Translit {
         return Normalizer.normalize(sb, Normalizer.Form.NFC)
     }
 
+    private val word = Regex("[\\p{L}\\p{M}]+")
+
+    // A Serbian text of the interface. It has no marks around foreign words as cards do: a word
+    // with a letter Serbian lacks is Russian, as the name of the app, and stays as written.
+    fun textToLatin(text: String) = word.replace(text) { m ->
+        if (m.value.any { it.lowercaseChar() in "ёйщъыьэюя" }) m.value else toLatin(m.value)
+    }
+
     // {...} in a card's text holds words of the deck's other language: Russian quoted in a
     // Serbian note, a Russian gloss in the forms of a Serbian word. Each part keeps the script of
     // its own language.

@@ -69,6 +69,9 @@ final class ShareAppTests: XCTestCase {
         }
         I18n.lang = "ru"
         XCTAssertTrue(ShareApp.text(deck).hasPrefix("НЕРодная речь"))
+        I18n.lang = "sr"
+        I18n.latin = true
+        XCTAssertTrue(ShareApp.text(deck).hasPrefix("НЕРодная речь — srpske reči"), ShareApp.text(deck))
     }
 
     #if canImport(CoreImage)

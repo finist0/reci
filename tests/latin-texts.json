@@ -1,0 +1,18 @@
+{
+  "about": "Serbian texts of the interface in Latin script: a word with a letter that Serbian lacks is Russian and stays as written. Checked on the three platforms.",
+  "texts": [
+    {"in": "НЕРодная речь", "out": "НЕРодная речь"},
+    {"in": "НЕРОДНАЯ РЕЧЬ", "out": "НЕРОДНАЯ РЕЧЬ"},
+    {"in": "Укључите прекидач поред НЕРодная речь.", "out": "Uključite prekidač pored НЕРодная речь."},
+    {"in": "на пример „дьявольский” или „ангельский”, отварају", "out": "na primer „дьявольский” ili „ангельский”, otvaraju"},
+    {"in": "Јој, ЉУБАВ и Његош: ку̏ћа, 5 џемова", "out": "Joj, LJUBAV i Njegoš: kȕća, 5 džemova"},
+    {"in": "ёлка, объект, эхо, щука, юг, йод, сыр", "out": "ёлка, объект, эхо, щука, юг, йод, сыр"},
+    {"in": "Card Wallpaper → %s", "out": "Card Wallpaper → %s"},
+    {"in": "", "out": ""}
+  ],
+  "keys": [
+    {"ru": "Settings → Apps → НЕРодная речь.", "latin": "Settings → Apps → НЕРодная речь."},
+    {"ru": "Нажмите «Поверх других окон» и включите переключатель у НЕРодной речи.", "latin": "Dodirnite „Iznad drugih prozora” i uključite prekidač pored НЕРодная речь."},
+    {"ru": "Нажмите Add Action, найдите действие Card Wallpaper (НЕРодная речь) и добавьте его.", "latin": "Dodirnite Add Action, pronađite radnju Card Wallpaper (НЕРодная речь) i dodajte je."}
+  ]
+}

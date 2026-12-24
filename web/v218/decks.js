@@ -4,7 +4,7 @@
 
 import * as Store from "./store.js";
 import { prefs, setPref, deck, useDeck, setStores, hasProgress, FIRST } from "./store.js";
-import { toLatin } from "./data.js";
+import { textToLatin, toLatin } from "./data.js";
 import { searchPair } from "./search.js";
 
 
@@ -159,7 +159,7 @@ export const locale = () => (lang() === "sr" && prefs.latinFirst ? "sr-Latn" : l
 export function tIn(l, ru) {
     if (l === "ru") return ru;
     const s = table[ru]?.[l] ?? ru;
-    return l === "sr" && prefs.latinFirst ? toLatin(s) : s;
+    return l === "sr" && prefs.latinFirst ? textToLatin(s) : s;
 }
 
 // %s and %d take the arguments in turn.
@@ -172,7 +172,7 @@ const format = (s, args) => {
 export const t = (ru, ...args) => format(tIn(lang(), ru), args);
 
 // A text given in every language of the interface, {ru, sr, en}.
-export const tOf = texts => (lang() === "sr" && prefs.latinFirst ? toLatin(texts.sr) : texts[lang()]);
+export const tOf = texts => (lang() === "sr" && prefs.latinFirst ? textToLatin(texts.sr) : texts[lang()]);
 
 // Russian and Serbian have three plural forms, English two: the forms are given in Russian.
 export function plural(n, one, few, many) {

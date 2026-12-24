@@ -314,7 +314,7 @@ public enum I18n {
     public static func tIn(_ l: String, _ ru: String) -> String {
         if l == "ru" { return ru }
         let s = table[ru]?[l] ?? ru
-        return l == "sr" && latin ? Translit.toLatin(s) : s
+        return l == "sr" && latin ? Translit.textToLatin(s) : s
     }
 
     public static func has(_ ru: String, _ l: String) -> Bool { table[ru]?[l] != nil }

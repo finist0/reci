@@ -241,6 +241,7 @@ python3 -m venv /path/to/venv
 | `app/app/src/androidTest/…/ExampleNoteUiTest.kt` | «?» у примера: пояснение открывается под ним и остаётся открытым после поворота, «Повторить» после неудачи, опоздавший ответ не попадает на другую карточку, на экране блокировки «?» нет |
 | `app/app/src/androidTest/…/FeedbackTest.kt` | уведомление о статистике, флажок, сообщения, «Помочь автору»; форма с карточки на экране блокировки после поворота экрана |
 | `app/app/src/test/…/QrTest.kt`, `ShareAppTest.kt` | ссылки `tests/share-app.json` в порядке плиток, текст со всеми ссылками; QR-код каждой ссылки читается обратно декодером ZXing, коды `tests/qr.json` совпадают с кодами ZXing |
+| `app/app/src/test/…/LatinTextsTest.kt` | сербские тексты интерфейса латиницей: русские слова и название приложения остаются как написаны, `tests/latin-texts.json` |
 | `app/app/src/androidTest/…/ShareAppUiTest.kt`, `ShareAppLayoutTest.kt` | «Поделиться приложением»: четыре плитки на своих местах, QR-код каждой ссылки со снимка экрана читается обратно, «Поделиться» отправляет одну ссылку или все, «Назад», тёмная тема (код чёрный на белом), английский; плитки и код на экранах 320, 360 и 411 dp со шрифтом x1, x1.5 и x2 |
 | `app/app/src/test/…/WhatsNewTest.kt` | окно «Что нового»: какие версии и пункты показать, формат `whatsnew.json` |
 | `app/app/src/androidTest/…/WhatsNewUiTest.kt` | окно «Что нового» показывается один раз и не пропадает при повороте экрана |
@@ -285,6 +286,7 @@ python3 -m venv /path/to/venv
 | `web/tests/note-view.test.mjs`, `web/tests/ui/example-notes.test.mjs` | то же, что `ExampleNoteUiTest.kt`: состояния «?» и пояснения без браузера и на карточке в Chrome |
 | `web/tests/ui/feedback.test.mjs` | уведомление о статистике, флажок, сообщения, «Помочь автору» |
 | `web/tests/share.test.mjs` | ссылки `tests/share-app.json`, текст со всеми ссылками; QR-код каждой ссылки читается обратно, с маской ZXing он совпадает с кодом `tests/qr.json` модуль в модуль |
+| `web/tests/latin-texts.test.mjs` | то же, что LatinTextsTest.kt: сербские тексты латиницей по `tests/latin-texts.json` |
 | `web/tests/ui/share-app.test.mjs` | «Поделиться приложением» в браузере: плитки на своих местах, QR-код читается со страницы, `navigator.share` или копирование ссылки, «Назад», тёмная тема, узкий экран с крупным шрифтом, английский |
 | `web/tests/whatsnew.test.mjs` | окно «Что нового»: какие версии и пункты показать |
 | `web/tests/ui/whatsnew.test.mjs` | окно «Что нового» один раз после обновления, не при первом заходе |

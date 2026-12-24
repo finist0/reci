@@ -284,12 +284,12 @@ object I18n {
     fun tIn(l: String, ru: String): String {
         if (l == "ru") return ru
         val s = table[ru]?.get(l) ?: ru
-        return if (l == "sr" && Prefs.latinFirst) Translit.toLatin(s) else s
+        return if (l == "sr" && Prefs.latinFirst) Translit.textToLatin(s) else s
     }
 
     // A text given in every language of the interface, by its code.
     fun of(texts: Map<String, String>): String =
-        texts.getValue(lang).let { if (lang == "sr" && Prefs.latinFirst) Translit.toLatin(it) else it }
+        texts.getValue(lang).let { if (lang == "sr" && Prefs.latinFirst) Translit.textToLatin(it) else it }
 
     fun has(ru: String, l: String) = table[ru]?.containsKey(l) == true
 }

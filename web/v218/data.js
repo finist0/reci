@@ -124,6 +124,10 @@ export function toLatin(text) {
     return out.normalize("NFC");
 }
 
+// A Serbian text of the interface. It has no marks around foreign words as cards do: a word
+// with a letter Serbian lacks is Russian, as the name of the app, and stays as written.
+export const textToLatin = text => text.replace(/[\p{L}\p{M}]+/gu, w => (/[ёйщъыьэюя]/i.test(w) ? w : toLatin(w)));
+
 const STRESS = new Set(["̏", "̑", "̀", "́"]);
 
 // Keeps where the stress falls and drops its type and the length marks.

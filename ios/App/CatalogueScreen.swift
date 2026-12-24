@@ -42,7 +42,7 @@ struct CatalogueView: View {
         return Section {
             VStack(alignment:.leading,spacing:4) {
                 Text(deck.title).font(.headline).accessibilityIdentifier("deck:" + deck.id)
-                Text(I18n.lang == "sr" && I18n.latin ? Translit.toLatin(about) : about)
+                Text(I18n.lang == "sr" && I18n.latin ? Translit.textToLatin(about) : about)
                 if !facts.isEmpty { Text(facts.joined(separator:" · ")).font(.footnote) }
                 Text(t("Автор: %s",deck.author) + " · " + t("Лицензия: %s",deck.licence ?? t("не указана"))).font(.footnote)
                 if browsing.origins.contains(deck.source) {

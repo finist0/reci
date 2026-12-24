@@ -34,6 +34,28 @@ public enum Translit {
         return out.precomposedStringWithCanonicalMapping
     }
 
+    private static let russian = Set("ёйщъыьэюяЁЙЩЪЫЬЭЮЯ")
+
+    // A Serbian text of the interface. It has no marks around foreign words as cards do: a word
+    // with a letter Serbian lacks is Russian, as the name of the app, and stays as written.
+    public static func textToLatin(_ text: String) -> String {
+        var out = "", word = ""
+        func endWord() {
+            out += word.contains { russian.contains($0) } ? word : toLatin(word)
+            word = ""
+        }
+        for c in text {
+            if c.isLetter {
+                word.append(c)
+            } else {
+                endWord()
+                out.append(c)
+            }
+        }
+        endWord()
+        return out
+    }
+
     private static let stress: Set<String> = ["\u{30F}", "\u{311}", "\u{300}", "\u{301}"]
 
     // The marks of full accentuation on a sample vowel, with their names for t().

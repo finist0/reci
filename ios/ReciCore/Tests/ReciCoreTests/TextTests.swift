@@ -9,6 +9,23 @@ final class TextTests: XCTestCase {
         XCTAssertEqual(Translit.toLatin("ку̏ћа"), "kȕća")
     }
 
+    // tests/latin-texts.json, as LatinTextsTest.kt and web/tests/latin-texts.test.mjs.
+    func testARussianWordOfASerbianTextStaysAsWritten() {
+        Fixtures.loadTables()
+        I18n.latin = true
+        defer { I18n.latin = false }
+        let fixture = Fixtures.json("tests/latin-texts.json") as! [String: Any]
+        for c in fixture["texts"] as! [[String: String]] { XCTAssertEqual(Translit.textToLatin(c["in"]!), c["out"]!) }
+        for c in fixture["keys"] as! [[String: String]] { XCTAssertEqual(I18n.tIn("sr", c["ru"]!), c["latin"]!) }
+        // Every text of the app: a letter only Russian has is never left inside a word in Latin.
+        for ru in I18n.table.keys where I18n.has(ru, "sr") {
+            let shown = I18n.tIn("sr", ru)
+            for word in shown.split(whereSeparator: { !$0.isLetter }) where word.contains(where: { "ёйщъыьэюя".contains($0) }) {
+                XCTAssertFalse(word.contains { $0.isASCII }, shown)
+            }
+        }
+    }
+
     func testStressPlaceOnly() {
         XCTAssertEqual(Translit.placeOnly("ку̏ћа"), "ку́ћа")
     }

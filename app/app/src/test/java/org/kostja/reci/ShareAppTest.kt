@@ -77,5 +77,8 @@ class ShareAppTest {
         }
         I18n.langOverride = "ru"
         assertTrue(ShareApp.text.startsWith("НЕРодная речь"))
+        I18n.langOverride = "sr"
+        Prefs.latinFirst = true
+        assertTrue(ShareApp.text, ShareApp.text.startsWith("НЕРодная речь — srpske reči"))
     }
 }
