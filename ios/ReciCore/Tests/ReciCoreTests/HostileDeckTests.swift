@@ -77,4 +77,16 @@ final class HostileDeckTests: XCTestCase {
         try Data(text.utf8).write(to: url)
         return url
     }
+
+    func testAnUnusuallyLongOrDeepDeckNameStandsAlone() throws {
+        func branches(_ name: String) throws -> Set<String> {
+            Set(try ImportDocument(file: file("deck.txt", "#separator:tab\n#deck column:3\na\tb\t\(name)\n")).branches.keys)
+        }
+        XCTAssertEqual(try branches("a::b"), ["a", "a::b"])
+        let deepest = Array(repeating: "a", count: 32).joined(separator: "::")
+        XCTAssertEqual(try branches(deepest).count, 32)
+        for name in [deepest + "::a", "a::" + String(repeating: "b", count: 1022), Array(repeating: "a", count: 20000).joined(separator: "::")] {
+            XCTAssertEqual(try branches(name), [name])
+        }
+    }
 }

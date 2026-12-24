@@ -404,6 +404,22 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     fun delete(f: ImportFamily, revision: Long, impact: Triple<Int,Int,Int>? = null) = ImportLibrary(ctx).use { it.delete(f.id,revision,impact) }
 }
 
+// The decks by id under each deck name and under the names of the decks above it. An unusually long
+// or deep name stands alone: all its beginnings together could fill the memory.
+internal fun deckBranches(names: Map<String,String>): Map<String,Set<String>> {
+    val paths = sortedMapOf<String,MutableSet<String>>()
+    for ((id,name) in names) {
+        val alone = name.length > 1024 || name.split("::").size > 32
+        var path = name
+        while (true) {
+            paths.getOrPut(path) { mutableSetOf() }.add(id)
+            if (alone || "::" !in path) break
+            path = path.substringBeforeLast("::")
+        }
+    }
+    return paths
+}
+
 internal fun commonDeckName(names: Collection<String>): String {
     val paths = names.map { it.split("::") }
     val first = paths.firstOrNull().orEmpty()

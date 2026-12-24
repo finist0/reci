@@ -189,17 +189,14 @@ public struct ImportDocument {
         }
         counts = parsed.summary.notes
         var tree = [String:Set<String>]()
-        var pathBytes = 0
         for (id,name) in labels {
             guard name.utf8.count <= 65536 else { throw AnkiError("limit") }
             var path = ""
-            for part in name.components(separatedBy:"::") {
+            // An unusually long or deep name stands alone: all its beginnings together could fill the memory.
+            let parts = name.utf16.count > 1024 ? [name] : name.components(separatedBy:"::")
+            for part in parts.count > 32 ? [name] : parts {
                 try Task.checkCancellation()
                 path += (path.isEmpty ? "" : "::") + part
-                if tree[path] == nil {
-                    pathBytes += path.utf8.count
-                    guard pathBytes <= AnkiLimits().cleanBytes else { throw AnkiError("limit") }
-                }
                 tree[path,default:[]].insert(id)
             }
         }

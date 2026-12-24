@@ -222,6 +222,7 @@ def review_cases(expected):
                       ("wide-version", "UPDATE col SET ver = 4294967307"),
                       ("empty-col", "DELETE FROM col"),
                       ("double-col", "ALTER TABLE col RENAME TO old_col; CREATE TABLE col AS SELECT * FROM old_col; INSERT INTO col SELECT * FROM old_col"),
+                      ("deep-json", """UPDATE col SET models='{"1":'||replace(hex(zeroblob(150000)),'0','[')||replace(hex(zeroblob(150000)),'0',']')||'}'"""),
                       ("ord-outside", None), ("many-decks", None),
                       ("ord-gap", None), ("ord-duplicate", None), ("stable-ids", None)]:
         db.deserialize(raw)

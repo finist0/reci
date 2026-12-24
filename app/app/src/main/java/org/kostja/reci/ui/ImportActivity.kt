@@ -81,7 +81,11 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         scope.launch {
             try { action() }
             catch (cancel: CancellationException) { throw cancel }
-            catch (_: OutOfMemoryError) { message = errorText("limit"); offerMail("limit") }
+            catch (e: VirtualMachineError) {
+                // The memory, or the stack in a pattern run on a hostile text.
+                if (e !is OutOfMemoryError && e !is StackOverflowError) throw e
+                message = errorText("limit"); offerMail("limit")
+            }
             catch (e: Exception) {
                 val code = ImportMail.errorCode(e)
                 message = if (message == t("Изменения сохранены")) message + ". " + errorText(code) else errorText(code)
@@ -287,18 +291,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         triedSize = withContext(Dispatchers.IO) { file.length() }
         val parsed = runInterruptible(Dispatchers.IO) { coordinator.read(file,separator,header,known) }
         sectionNames = parsed.summary.sections.toMap()
-        branches = withContext(Dispatchers.Default) {
-            val paths = sortedMapOf<String,MutableSet<String>>()
-            for ((id,name) in sectionNames) {
-                var path = name
-                while (true) {
-                    paths.getOrPut(path) { mutableSetOf() }.add(id)
-                    if ("::" !in path) break
-                    path = path.substringBeforeLast("::")
-                }
-            }
-            paths
-        }
+        branches = withContext(Dispatchers.Default) { deckBranches(sectionNames) }
         examples = parsed.summary.notes.mapValues { (type,count) ->
             count to parsed.summary.rows[type]?.firstOrNull().orEmpty().map { AnkiReader.clean(it,parsed.html).take(100) }
         }

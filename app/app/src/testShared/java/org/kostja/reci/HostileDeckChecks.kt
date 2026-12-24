@@ -10,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.kostja.reci.data.*
 import org.kostja.reci.ui.ImportCoordinator
+import org.kostja.reci.ui.deckBranches
 
 // What a stranger's deck may hold, long runs of one thing above all: web/tests/hostile.test.mjs and
 // HostileDeckTests.swift read the same texts. The JVM and the device run these checks both, as the
@@ -73,5 +74,18 @@ abstract class HostileDeckChecks {
     private fun <T> inFolder(work: (File) -> T): T {
         val dir = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "hostile").apply { mkdirs() }
         try { return work(dir) } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun deeplyNestedJsonIsABadCollection() = inFolder { dir ->
+        val file = File(dir, "deep-json.apkg").apply { writeBytes(fixture(name)) }
+        assertEquals("invalidCollection", codeOf { AnkiReader.read(file, dir) })
+    }
+
+    @Test fun anUnusuallyLongOrDeepDeckNameStandsAlone() {
+        assertEquals(mapOf("a" to setOf("1", "2"), "a::b" to setOf("1"), "a::c" to setOf("2")), deckBranches(mapOf("1" to "a::b", "2" to "a::c")))
+        val deepest = List(32) { "a" }.joinToString("::")
+        assertEquals(32, deckBranches(mapOf("1" to deepest)).size)
+        for (name in listOf("$deepest::a", "a::" + "b".repeat(1022), List(20000) { "a" }.joinToString("::")))
+            assertEquals(setOf(name), deckBranches(mapOf("1" to name)).keys)
     }
 }

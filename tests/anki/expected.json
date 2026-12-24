@@ -130,6 +130,7 @@
     "view.apkg": "invalidCollection",
     "empty-col.apkg": "unsupportedVersion",
     "double-col.apkg": "unsupportedVersion",
+    "deep-json.apkg": "invalidCollection",
     "ord-outside.apkg": "invalidCollection",
     "many-decks.apkg": "limit",
     "ord-gap.apkg": "invalidCollection",

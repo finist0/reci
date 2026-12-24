@@ -717,6 +717,9 @@ internal object AnkiReader {
             throw e
         } catch (_: OutOfMemoryError) {
             throw AnkiError("limit")
+        } catch (_: StackOverflowError) {
+            // org.json reads an array inside an array by calling itself.
+            throw AnkiError("invalidCollection")
         } catch (e: AnkiError) {
             throw e
         } catch (e: Exception) {
