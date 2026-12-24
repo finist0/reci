@@ -5,7 +5,8 @@ import XCTest
 final class ChoiceUITests: XCTestCase {
     private let app = XCUIApplication()
     private var head: XCUIElement { app.buttons["choice:head"] }
-    private var box: XCUIElement { app.otherElements["choiceBox"] }
+    // Modal, so XCUITest takes it for an alert and not for an Other.
+    private var box: XCUIElement { app.descendants(matching: .any)["choiceBox"].firstMatch }
     private var entries: XCUIElementQuery { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:' AND identifier != 'choice:head'")) }
 
     override func setUp() {
@@ -14,20 +15,22 @@ final class ChoiceUITests: XCTestCase {
         app.launchArguments = fresh
     }
 
-    override func tearDown() {
-        XCUIDevice.shared.orientation = .portrait
-        super.tearDown()
-    }
-
     private func assertSame(_ a: CGRect, _ b: CGRect, _ what: String) {
         for (x, y) in [(a.minX, b.minX), (a.minY, b.minY), (a.width, b.width), (a.height, b.height)] {
             XCTAssertEqual(x, y, accuracy: 0.5, "\(what): \(a) and \(b)")
         }
     }
 
+    // In a form the field is told with the frame of its whole row, and it stands in the middle of it.
+    private func assertInRow(_ line: CGRect, _ row: CGRect) {
+        XCTAssertTrue(row.contains(line), "\(line) in \(row)")
+        XCTAssertEqual(line.midY, row.midY, accuracy: 1.5, "\(line) in \(row)")
+        XCTAssertLessThan(row.height, 2 * line.height, "a row is no taller for the entries of its field")
+    }
+
     // Opens the choice and folds it by a tap on its first line. The page may go up as it opens, so
     // the place of the field is read again once the box is gone.
-    private func assertUnfolds(_ field: XCUIElement, _ chosen: String, _ others: [String]) {
+    private func assertUnfolds(_ field: XCUIElement, _ chosen: String, _ others: [String], inForm: Bool = false) {
         let before = app.shown(field).frame, label = field.label
         field.tap(.shows(head))
         XCTAssertTrue(eventually { self.entries.count == others.count })
@@ -35,7 +38,7 @@ final class ChoiceUITests: XCTestCase {
         XCTAssertEqual(head.label, chosen)
         XCTAssertTrue(head.isSelected)
         XCTAssertEqual(entries.allElementsBoundByIndex.map(\.label), others, "the others in their order, the present value not among them")
-        XCTAssertLessThanOrEqual(open.minY, before.minY + 0.5, "the page only goes up")
+        XCTAssertLessThanOrEqual(open.midY, before.midY + (inForm ? 1.5 : 0.5), "the page only goes up")
         var above = open
         for row in rows {
             XCTAssertEqual(row.minY, above.maxY, accuracy: 1, "one line under the other")
@@ -45,7 +48,7 @@ final class ChoiceUITests: XCTestCase {
         }
         XCTAssertTrue(app.windows.firstMatch.frame.contains(above), "the last entry is on the screen: \(above)")
         head.tap(.hides(head))
-        assertSame(field.frame, open, "the first line stands where the field does")
+        if inForm { assertInRow(open, field.frame) } else { assertSame(field.frame, open, "the first line stands where the field does") }
         XCTAssertEqual(field.label, label, "nothing changed")
     }
 
@@ -63,15 +66,6 @@ final class ChoiceUITests: XCTestCase {
         }
         app.enterSettings("data")
         assertUnfolds(app.buttons["Язык совместимого файла"].firstMatch, "Сербский", ["Русский"])
-    }
-
-    func testNearTheBottomOfALowScreenTheBoxStillGoesDown() {
-        app.launch()
-        app.openSettingsRoot()
-        XCUIDevice.shared.orientation = .landscapeLeft
-        let window = app.windows.firstMatch
-        XCTAssertTrue(eventually { window.frame.width > window.frame.height })
-        assertUnfolds(app.buttons["Язык интерфейса"].firstMatch, "Русский", ["Српски", "English"])
     }
 
     // A tap beside folds the box and does nothing else: the way back lies under it.
@@ -128,6 +122,13 @@ final class ChoiceUITests: XCTestCase {
         app.shown(app.buttons["myDecks"].firstMatch).tap(.shows(app.buttons["Поменять поля местами"]))
     }
 
+    // The entries do not fit under the field, and the page is not at its end yet.
+    func testNearTheBottomOfTheScreenTheBoxStillGoesDown() {
+        let columns = (1...8).map { "Column \($0)" }
+        importing([columns, columns.map { "of " + $0 }])
+        assertUnfolds(app.buttons["Слово"].firstMatch, "Column 1", Array(columns.dropFirst(2)), inForm: true)
+    }
+
     // The list is longer than any screen, so the last field goes up past the end of its page.
     func testAtTheEndOfAPageRoomIsMadeWhileTheBoxIsOpen() {
         let columns = (1...40).map { "Column \($0)" }
@@ -145,9 +146,8 @@ final class ChoiceUITests: XCTestCase {
         let before = toTheEnd()
         field.tap(.shows(head))
         let open = head.frame
-        XCTAssertLessThan(open.minY, before.minY - 50, "the page went up")
-        assertSame(CGRect(x: open.minX, y: 0, width: open.width, height: open.height),
-                   CGRect(x: before.minX, y: 0, width: before.width, height: before.height), "only up")
+        XCTAssertLessThan(open.midY, before.midY - 50, "the page went up")
+        assertInRow(open.offsetBy(dx: 0, dy: before.midY - open.midY), before)
         XCTAssertTrue(app.windows.firstMatch.frame.contains(box.frame), "\(box.frame)")
         head.tap(.hides(head))
         XCTAssertTrue(eventually { abs(field.frame.minY - before.minY) <= 0.5 }, "\(field.frame), it was at \(before)")
@@ -158,7 +158,7 @@ final class ChoiceUITests: XCTestCase {
     func testAFieldOfTheImportUnfoldsInItsSheet() {
         importing([["Front", "Back", "Note"], ["bread", "pain", "a"], ["milk", "lait", "b"]])
         // The field the word has is no choice for the translation, and the other way round.
-        assertUnfolds(app.buttons["Перевод"].firstMatch, "Back", ["Note"])
+        assertUnfolds(app.buttons["Перевод"].firstMatch, "Back", ["Note"], inForm: true)
         let word = app.shown(app.buttons["Слово"].firstMatch)
         XCTAssertEqual(word.label, "Слово, Front")
         word.tap(.shows(head))
