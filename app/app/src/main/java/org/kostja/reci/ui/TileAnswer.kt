@@ -69,18 +69,19 @@ import org.kostja.reci.data.TypedAnswer
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.t
 
-// «Буквами на экране» on the card: the word is put together from the tiles of LetterTiles.
+// «Буквами на экране» on the card: the word is put together from the tiles of LetterTiles. With what
+// it shares with the snake of SnakeAnswer.kt.
 
 // How long a tile that has come lets no tap through, and how long a taken one flies.
 private const val FRESH_MS = 300
 const val FLY_MS = 220
 
-fun asksTiles(w: Word) = Prefs.letterTiles && !Prefs.typeAnswer && TypedAnswer.typeable(w.cyr, w.pos, w.learnedTag)
+fun asksLetters(w: Word) = (Prefs.letterTiles || Prefs.letterSnake) && !Prefs.typeAnswer && TypedAnswer.typeable(w.cyr, w.pos, w.learnedTag)
 
 // Some words of the deck, for the letters of a language without a table of its own.
 private var pool: Pair<List<Word>, List<String>> = emptyList<Word>() to emptyList()
 
-private fun poolOfTiles(): List<String> {
+internal fun poolOfTiles(): List<String> {
     val all = Repo.words
     if (pool.first !== all) {
         val words = all.filter { TypedAnswer.typeable(it.cyr, it.pos, it.learnedTag) }
@@ -92,30 +93,32 @@ private fun poolOfTiles(): List<String> {
 
 // How much larger than usual the letters are: "Размер шрифта" times the font of the system.
 @Composable
-private fun letterScale() = FontSize.scale(Prefs.wordSize) * LocalDensity.current.fontScale
+internal fun letterScale() = FontSize.scale(Prefs.wordSize) * LocalDensity.current.fontScale
 
 @Composable
 fun lying() = LocalConfiguration.current.screenHeightDp <= 480
 
-// How many tiles the screen has room for and the most letters on one: large letters and a small
-// screen take fewer tiles and shorter pieces, not smaller buttons.
-class TileRoom(val count: Int, val longest: Int)
+// The word of one showing of a card as it is put together from letters.
+interface LetterGame {
+    val text: String
+    val done: Boolean
+    val slips: Int
 
-@Composable
-fun tileRoom(): TileRoom {
-    val scale = letterScale()
-    val screen = LocalConfiguration.current
-    return TileRoom(
-        if (scale > 1.25f || screen.screenHeightDp < 700) 6 else if (screen.screenWidthDp < 480) 9 else 8,
-        if (scale > 1.25f) 2 else if (scale > 1.1f) 3 else 4,
-    )
+    // How long the last letter is seen before the card opens.
+    val landing: Int
+    fun verdict(): TypedAnswer.Verdict
 }
 
-// The word begun on a card, with what tells it from any other, over another screen and a turn of the
-// phone. Not the taps alone: the other words of the deck tell which tiles are laid, and those may
-// change in between.
+// What the screen has room for: how many tiles, or rows of the snake, and the most letters on one.
+// Large letters and a small screen take fewer and shorter ones, not smaller buttons.
+class LetterRoom(val count: Int, val longest: Int)
+
+// The words begun on a card and in an exercise, each with what tells it from any other, over another
+// screen and a turn of the phone. Not the moves alone: the other words of the deck tell which letters
+// are laid, and those may change in between.
 class LetterKeep : ViewModel() {
-    var card: Pair<Any, TileGame>? = null
+    var card: Pair<Any, LetterGame>? = null
+    var drill: Pair<Any, SnakeBoard>? = null
 }
 
 @Composable
@@ -126,10 +129,26 @@ fun letterKeep(): LetterKeep {
 
 internal fun asksLatin(w: Word) = !w.imported && Decks.current.target == "sr" && Prefs.latinFirst
 
-// The word of one showing of a card as it is built. keep: told of each move.
-class TileGame private constructor(state: LetterTiles.State, private val keep: (TileGame) -> Unit) {
+@Composable
+fun tileRoom(): LetterRoom {
+    val scale = letterScale()
+    val screen = LocalConfiguration.current
+    return LetterRoom(
+        if (scale > 1.25f || screen.screenHeightDp < 700) 6 else if (screen.screenWidthDp < 480) 9 else 8,
+        if (scale > 1.25f) 2 else if (scale > 1.1f) 3 else 4,
+    )
+}
+
+// keep: told of each move.
+class TileGame private constructor(state: LetterTiles.State, private val keep: (TileGame) -> Unit) : LetterGame {
     var state by mutableStateOf(state)
         private set
+
+    override val text get() = LetterTiles.built(state)
+    override val done get() = state.done
+    override val slips get() = state.slips
+    override val landing get() = FLY_MS
+    override fun verdict() = LetterTiles.verdict(state)
 
     // The tiles that came with the last tap.
     var arrived = emptySet<Int>()
@@ -160,7 +179,7 @@ class TileGame private constructor(state: LetterTiles.State, private val keep: (
 
     companion object {
         // The word from its start; null where there is nothing to choose from.
-        fun of(w: Word, showing: String, room: TileRoom, keep: (TileGame) -> Unit): TileGame? {
+        fun of(w: Word, showing: String, room: LetterRoom, keep: (TileGame) -> Unit): TileGame? {
             val state = LetterTiles.start(
                 w.cyr, w.learnedTag, LetterTiles.seedOf(showing), w.meanings, w.importedTranslation ?: Decks.current.native, asksLatin(w),
                 TypedAnswer.synonyms(w, Repo.words), poolOfTiles(), room.count, room.longest,
@@ -172,25 +191,27 @@ class TileGame private constructor(state: LetterTiles.State, private val keep: (
 
 // The word so far, where the hidden word stands. [game] is null while the words are still read.
 @Composable
-fun BuiltWord(game: TileGame?, onGiveUp: () -> Unit) {
+fun BuiltWord(game: LetterGame?, onGiveUp: () -> Unit) {
     val p = LocalPalette.current
     val k = minOf(letterScale(), 1.35f)
     val size = fixed(28f * k)
-    val state = game?.state
     val word = @Composable {
         Row(Modifier.heightIn(min = 38.dp * k), verticalAlignment = Alignment.Bottom) {
             Text(
-                state?.let(LetterTiles::built).orEmpty(), fontFamily = Serif, fontSize = size, lineHeight = size * 1.35f, fontWeight = FontWeight.SemiBold, color = p.word,
+                game?.text.orEmpty(), fontFamily = Serif, fontSize = size, lineHeight = size * 1.35f, fontWeight = FontWeight.SemiBold, color = p.word,
                 modifier = Modifier.weight(1f, fill = false).semantics { liveRegion = LiveRegionMode.Polite }.testTag("built"),
             )
-            if (state?.done != true) key(game) {
-                Box(Modifier.padding(start = 2.dp, bottom = 8.dp * k).width(31.dp * k).height(25.dp * k).onGloballyPositioned { game?.slot = it }) {
+            if (game is SnakeBoard && game.trail.isEmpty()) {
+                Text(t("Проведите по буквам"), Modifier.padding(bottom = 8.dp * k), fontSize = fixed(15f * k), color = p.secondary)
+            } else if (game?.done != true) key(game) {
+                Box(Modifier.padding(start = 2.dp, bottom = 8.dp * k).width(31.dp * k).height(25.dp * k).onGloballyPositioned { (game as? TileGame)?.slot = it }) {
                     Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(2.dp).background(p.accent))
                 }
             }
         }
     }
-    if (lying()) Row(Modifier.fillMaxWidth().padding(end = 40.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // Beside the snake the card is narrow.
+    if (lying() && game !is SnakeBoard) Row(Modifier.fillMaxWidth().padding(end = 40.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { word() }
         DontRemember(onGiveUp)
     } else Column(Modifier.fillMaxWidth().padding(end = 40.dp, bottom = 6.dp)) {
@@ -202,7 +223,7 @@ fun BuiltWord(game: TileGame?, onGiveUp: () -> Unit) {
 
 // A size that already has the font of the system in it.
 @Composable
-private fun fixed(dp: Float): TextUnit = with(LocalDensity.current) { dp.dp.toSp() }
+internal fun fixed(dp: Float): TextUnit = with(LocalDensity.current) { dp.dp.toSp() }
 
 // The tiles, at the bottom of the screen in place of the answer buttons.
 @Composable
@@ -220,10 +241,10 @@ fun TileRows(game: TileGame, w: Word, modifier: Modifier) {
     }
 }
 
-private val TILE = RoundedCornerShape(14.dp)
+internal val TILE = RoundedCornerShape(14.dp)
 
 @Composable
-private fun Modifier.tileFace(): Modifier {
+internal fun Modifier.tileFace(): Modifier {
     val p = LocalPalette.current
     return (if (p.winter) this else shadow(2.dp, TILE)).clip(TILE).winterSurface(p, TILE)
 }
@@ -336,7 +357,7 @@ private fun Flying(game: TileGame, flight: TileGame.Flight) {
 private val SOFT = Regex("[ћђљњ]|ć|đ|lj|nj")
 private val HARD = Regex("[чџ]|č|dž")
 
-private fun tileName(text: String, tag: String): String {
+internal fun tileName(text: String, tag: String): String {
     val notes = when (TypedAnswer.primary(tag)) {
         "sr" -> SOFT.findAll(text).map { t("мягкое %s", it.value) } + HARD.findAll(text).map { t("твёрдое %s", it.value) }
         "ru" -> sequenceOf(if ('ь' in text) t("мягкий знак") else "", if ('ъ' in text) t("твёрдый знак") else "").filter { it.isNotEmpty() }

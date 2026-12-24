@@ -166,7 +166,6 @@ object LetterSnake {
         val at = s.trail.indexOf(cell)
         val last = s.trail.lastOrNull()
         val trail = if (at >= 0) s.trail.take(at + 1) else if (last != null && SchoolExercises.neighbours(last, cell, s.cols)) s.trail + cell else listOf(cell)
-        // Lifted at once from the last cell, the finger takes it off.
         return Line(trail, x, y, emptyMap(), cell == last)
     }
 
@@ -228,13 +227,17 @@ object LetterSnake {
         return State(word, s.cols, s.rows, s.cells, s.laid, s.first, trail)
     }
 
+    // What the finger leaves of its line: lifted at once from the last cell, it takes that one off.
+    fun lifted(line: Line) = if (line.again) line.trail.dropLast(1) else line.trail
+
     // The finger lifted: the state after it and how. A right beginning of the word stays, and the
     // word goes on from there: RIGHT. The first letter that is not is a mistake, WRONG, and goes off
     // with all after it; AGAIN is one made before at the same place, or no mistake: another
     // right answer of the card, and any letter after a right beginning that leads nowhere, where
     // none could be right. A line that starts beside the marked cell takes nothing: ELSEWHERE.
-    fun lift(s: State, line: Line): Pair<State, Lift> {
-        val trail = if (line.again) line.trail.dropLast(1) else line.trail
+    fun lift(s: State, line: Line) = lift(s, lifted(line))
+
+    fun lift(s: State, trail: List<Int>): Pair<State, Lift> {
         if (trail.isNotEmpty() && trail[0] != s.first) return s to Lift.ELSEWHERE
         val (cells, at) = begins(s, trail)
         if (cells == trail.size) return moved(s, trail, at) to Lift.RIGHT

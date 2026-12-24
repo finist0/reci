@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
-import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -203,22 +202,46 @@ class SchoolScreensTest {
             waitCount("${i + 1} / 3")
             val letters = words.getValue(text("drillPrompt")).map(Char::toString)
             val size = if (letters.size == 5) 4 else 3
-            val cells = List(size * size) { text("snake:$it") }
+            val names = List(size * size) { compose.onNodeWithTag("cell:$it").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single() }
+            val cells = names.map { it.substringBefore(",") }
             fun walk(trail: List<Int>): List<Int>? = if (trail.size == letters.size) trail else cells.indices.firstNotNullOfOrNull { cell ->
                 val last = trail.last()
                 val near = abs(last / size - cell / size) + abs(last % size - cell % size) == 1
                 if (near && cell !in trail && cells[cell] == letters[trail.size]) walk(trail + cell) else null
             }
-            // The start is told in words, before it is taken and after.
-            val tag = compose.onNode(hasStateDescription("Начало слова")).fetchSemanticsNode().config[SemanticsProperties.TestTag]
-            val start = tag.substringAfter("snake:").toInt()
+            // The start is told in words. A tap beside it takes nothing and is no mistake.
+            val start = names.indices.single { "Начало слова" in names[it] }
             assertEquals(letters[0], cells[start])
-            press(tag)
-            compose.onNodeWithTag(tag).assert(isSelected() and hasStateDescription("Начало слова, Выбрано"))
-            val slipped = i == 0
-            if (slipped) press("snake:${cells.indices.first { cells[it] != letters[1] }}")
+            press("cell:${if (start == 0) 1 else 0}")
+            press("cell:$start")
+            if (i == 0) {
+                activity.recreate()
+                waitCount("1 / 3")
+            }
+            compose.onNodeWithTag("cell:$start").assert(isSelected())
             val path = checkNotNull(walk(listOf(start))) { "$cells holds no $letters from $start" }
-            for (cell in path.drop(1)) press("snake:$cell")
+            val slipped = i == 0
+            if (slipped) {
+                // A wrong letter after a right beginning is a mistake.
+                val (k, bad) = path.dropLast(1).indices.firstNotNullOf { k ->
+                    cells.indices.firstOrNull {
+                        it !in path && abs(it / size - path[k] / size) + abs(it % size - path[k] % size) == 1 && cells[it] != letters[k + 1]
+                    }?.let { k to it }
+                }
+                for (cell in path.subList(1, k + 1) + bad) press("cell:$cell")
+            }
+            // By taps, and in one line as on the card.
+            if (i == 1) for (cell in path.drop(1)) press("cell:$cell") else {
+                val field = compose.onNodeWithTag("letterSnake").performScrollTo()
+                val corner = field.fetchSemanticsNode().boundsInRoot.topLeft
+                val points = path.map { compose.onNodeWithTag("cell:$it").fetchSemanticsNode().boundsInRoot.center - corner }
+                field.performTouchInput {
+                    down(points[0])
+                    for (p in points.drop(1)) moveTo(p)
+                    up()
+                }
+            }
+            waitText("Дальше")
             val verdict = if (slipped) "Ошибка" else "Верно"
             assertEquals("$verdict: ${letters.joinToString("")}", text("drillVerdict"))
             next()

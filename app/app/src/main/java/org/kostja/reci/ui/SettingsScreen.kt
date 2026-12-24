@@ -473,15 +473,17 @@ private fun SettingsLearning() {
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
         )
         Line()
-        val answering = if (Prefs.typeAnswer) 2 else if (Prefs.letterTiles) 1 else 0
-        Choice(t("Как отвечать"), listOf(t("Кнопками"), t("Буквами на экране"), t("С клавиатуры")), answering, wrap = true) {
+        val answering = if (Prefs.typeAnswer) 3 else if (Prefs.letterSnake) 2 else if (Prefs.letterTiles) 1 else 0
+        Choice(t("Как отвечать"), listOf(t("Кнопками"), t("Буквами на экране"), t("Змейкой из букв"), t("С клавиатуры")), answering, columns = 2) {
             Prefs.letterTiles = it == 1
-            Prefs.typeAnswer = it == 2
+            Prefs.letterSnake = it == 2
+            Prefs.typeAnswer = it == 3
         }
         Note(
             if (Prefs.cardMode == 2) t("В режиме «Слово» вводить нечего") else when (answering) {
                 0 -> t("Вспомните слово и откройте его кнопкой.")
                 1 -> t("Соберите слово из букв и слогов: среди них есть лишние.")
+                2 -> t("Проведите по буквам слова: следующая всегда рядом, сбоку, сверху или снизу.")
                 else -> t("Напишите слово в поле.")
             }
         )
@@ -955,40 +957,42 @@ internal fun MenuChoice(
 }
 
 @Composable
-private fun Choice(title: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, wrap: Boolean = false, onSelect: (Int) -> Unit) {
+private fun Choice(title: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, columns: Int = options.size, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     Column(modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:$title"))
         Spacer(Modifier.height(8.dp))
-        Row(
+        val rows = options.indices.chunked(columns)
+        Column(
             Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
                 .background(p.panel)
                 .padding(3.dp)
-                // A long option takes a second line, and the others its height.
-                .then(if (wrap) Modifier.height(IntrinsicSize.Min) else Modifier)
         ) {
-            options.forEachIndexed { i, o ->
-                val on = i == selected
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .then(if (wrap) Modifier.fillMaxHeight() else Modifier)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(if (on) p.card else Color.Transparent)
-                        .clickable { onSelect(i) }
-                        .padding(vertical = 9.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        o,
-                        fontSize = 15.sp,
-                        fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (on) p.accent else p.secondary,
-                        textAlign = TextAlign.Center,
-                        maxLines = if (wrap) 2 else 1,
-                    )
+            // In two rows a long option may take a second line, and its neighbour that height.
+            for (row in rows) Row(if (rows.size > 1) Modifier.height(IntrinsicSize.Min) else Modifier) {
+                for (i in row) {
+                    val on = i == selected
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .then(if (rows.size > 1) Modifier.fillMaxHeight() else Modifier)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(if (on) p.card else Color.Transparent)
+                            .clickable { onSelect(i) }
+                            .padding(vertical = 9.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            options[i],
+                            fontSize = 15.sp,
+                            fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (on) p.accent else p.secondary,
+                            textAlign = TextAlign.Center,
+                            maxLines = rows.size,
+                        )
+                    }
                 }
             }
         }

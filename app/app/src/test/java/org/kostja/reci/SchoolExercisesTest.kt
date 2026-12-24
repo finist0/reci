@@ -4,7 +4,6 @@ import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -105,8 +104,9 @@ class SchoolExercisesTest {
                 when (q) {
                     is SchoolExercises.Snake -> {
                         assertEquals(at, q.letters, q.path.map { q.cells[it] })
-                        q.path.forEachIndexed { i, cell -> assertTrue(at, SchoolExercises.snakeStep(q, q.path.take(i), cell)) }
-                        assertFalse("a cell is taken once", SchoolExercises.snakeStep(q, q.path, q.start))
+                        assertEquals(at, q.start, q.path[0])
+                        assertTrue(at, q.path.zipWithNext().all { (a, b) -> SchoolExercises.neighbours(a, b, q.size) })
+                        assertEquals("a cell is taken once", q.path.size, q.path.distinct().size)
                     }
                     is SchoolExercises.Choice -> {
                         assertTrue(at, q.options.size in (if (type == "spelling" || type == "blank") 4..4 else 2..4))
@@ -171,16 +171,5 @@ class SchoolExercisesTest {
             }
             assertEquals(rows.size, rows.reads)
         }
-    }
-
-    @Test
-    fun aSnakeTakesAnyPathThroughTheRightLetters() {
-        val q = SchoolExercises.Snake("", "", 3, listOf("о", "к", "о", "к", "о", "x", "x", "x", "x"), 0, listOf(0, 1, 2), listOf("о", "к", "о"))
-        assertTrue(SchoolExercises.snakeStep(q, emptyList(), 0))
-        assertFalse("the marked cell first", SchoolExercises.snakeStep(q, emptyList(), 2))
-        assertTrue(SchoolExercises.snakeStep(q, listOf(0), 3))
-        assertTrue(SchoolExercises.snakeStep(q, listOf(0, 3), 4))
-        assertFalse("a diagonal is no neighbour", SchoolExercises.snakeStep(q, listOf(0, 1), 3))
-        assertFalse("a wrong letter", SchoolExercises.snakeStep(q, listOf(0, 1), 5))
     }
 }

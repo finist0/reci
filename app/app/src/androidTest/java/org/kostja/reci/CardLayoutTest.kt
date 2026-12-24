@@ -341,6 +341,48 @@ class CardLayoutTest {
         }
     }
 
+    // The same of «Змейкой из букв», with the field beside the card on a phone lying down.
+    @Test
+    fun theSnakeIsLargeAndInSight() {
+        val w = Repo.word("пробудити")!!
+        Repo.setCategories(setOf("L3"))
+        waitIo()
+        Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
+        Prefs.cardMode = 1
+        Prefs.letterSnake = true
+        var case by mutableStateOf(Triple(320, 568, 1f))
+        compose.setContent {
+            key(case) {
+                Phone(case.first, case.second, case.third) {
+                    ReciTheme {
+                        Box(Modifier.requiredSize(case.first.dp, case.second.dp).testTag("phone").bars()) {
+                            CardScreen(onNext = {}, onSearch = {}, onSettings = {}, onCategories = {}, onFavorites = {}, onGrammar = {}, onSchools = {})
+                        }
+                    }
+                }
+            }
+        }
+        val cell = SemanticsMatcher("a cell") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("cell:") == true }
+        for (c in listOf(case, Triple(360, 640, 1f), Triple(390, 844, 1f), Triple(390, 844, 1.6f), Triple(1024, 768, 1f), Triple(740, 360, 1f), Triple(568, 320, 1f))) {
+            case = c
+            compose.waitForIdle()
+            val what = "${c.first}x${c.second} at ${c.third}"
+            val cells = compose.onAllNodes(cell)
+            val boxes = cells.fetchSemanticsNodes().indices.map { cells[it].getUnclippedBoundsInRoot() }
+            val phone = compose.onNodeWithTag("phone").getUnclippedBoundsInRoot()
+            val field = compose.onNodeWithTag("letterSnake").getUnclippedBoundsInRoot()
+            assertTrue("$what: ${boxes.size} cells", boxes.size >= 9)
+            for (b in boxes) assertTrue("$what: a cell of ${b.width}x${b.height}", b.width >= 33.5.dp && b.height >= 33.5.dp)
+            // Clear of the edges, where a phone takes a drag for the way back.
+            assertTrue("$what: the field at $field in $phone", field.left >= phone.left + 24.dp && field.right <= phone.right - 14.dp && field.bottom <= phone.bottom)
+            val end = if (c.second <= 480) phone.bottom else field.top
+            for (text in listOf(compose.onNodeWithTag("built"), compose.onNode(hasText(w.meanings[0], substring = true), useUnmergedTree = true))) {
+                val b = text.getUnclippedBoundsInRoot()
+                assertTrue("$what: a text at $b beside $field", b.top >= phone.top && b.bottom <= end && (c.second > 480 || b.right <= field.left))
+            }
+        }
+    }
+
     // A long phrase in a list of words, and its translation, at the normal and the largest font:
     // the speaker after the phrase keeps its size, and the translation its width.
     @Test

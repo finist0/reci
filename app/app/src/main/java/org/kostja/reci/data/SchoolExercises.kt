@@ -396,15 +396,6 @@ internal object SchoolExercises {
         return Snake(row.key, row.meanings.joinToString("; "), size, cells, path[0], path, units)
     }
 
-    // Whether a tap on cell continues the word after the cells already chosen: the next letter, a
-    // neighbour of the last cell (the marked cell first), not taken before. Any such path is right.
-    fun snakeStep(q: Snake, chosen: List<Int>, cell: Int): Boolean {
-        val k = chosen.size
-        if (k >= q.letters.size || cell in chosen || q.cells[cell] != q.letters[k]) return false
-        val last = chosen.lastOrNull() ?: return cell == q.start
-        return neighbours(last, cell, q.size)
-    }
-
     // The marked word of an example that has exactly one, else null.
     private fun gap(example: String): String? {
         val parts = markedParts(example)

@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -26,12 +24,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,11 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -52,9 +52,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.LetterSnake
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.SchoolExercises
@@ -213,10 +215,6 @@ private data class DrillRun(
     val wrong: List<String> = emptyList(),
     val ok: Boolean? = null,
     val picked: Int? = null,
-    // The cells of the snake taken, the wrong cell tapped last, and whether there was one.
-    val chosen: List<Int> = emptyList(),
-    val miss: Int? = null,
-    val missed: Boolean = false,
 ) {
     fun settled(key: String, ok: Boolean) = copy(ok = ok, right = if (ok) right + 1 else right, wrong = if (ok) wrong else wrong + key)
     fun next() = DrillRun(seed, only, at + 1, right, wrong)
@@ -224,10 +222,10 @@ private data class DrillRun(
     companion object {
         @Suppress("UNCHECKED_CAST")
         val Saver = listSaver<DrillRun, Any?>(
-            save = { listOf(it.seed, it.only?.let { keys -> ArrayList(keys) }, it.at, it.right, ArrayList(it.wrong), it.ok, it.picked, ArrayList(it.chosen), it.miss, it.missed) },
+            save = { listOf(it.seed, it.only?.let { keys -> ArrayList(keys) }, it.at, it.right, ArrayList(it.wrong), it.ok, it.picked) },
             restore = {
                 DrillRun(it[0] as Int, it[1] as List<String>?, it[2] as Int, it[3] as Int, it[4] as List<String>, it[5] as Boolean?,
-                    it[6] as Int?, it[7] as List<Int>, it[8] as Int?, it[9] as Boolean)
+                    it[6] as Int?)
             },
         )
     }
@@ -318,50 +316,34 @@ private fun Question(type: String, q: SchoolExercises.Question, run: DrillRun, u
     }
 }
 
-// The square of letters. A wrong cell marks the answer wrong, but the walk goes on.
+// The square of letters, as that of a card. A wrong cell marks the answer wrong, but the walk goes on.
 @Composable
 private fun SnakeGrid(q: SchoolExercises.Snake, run: DrillRun, update: (DrillRun) -> Unit) {
-    val p = LocalPalette.current
-    Text(t("Найдите слово: начните с выделенной буквы и идите по соседним клеткам"), fontSize = 14.sp, color = p.secondary, textAlign = TextAlign.Center)
-    val tap = { cell: Int ->
-        if (SchoolExercises.snakeStep(q, run.chosen, cell)) {
-            val step = run.copy(chosen = run.chosen + cell, miss = null)
-            update(if (step.chosen.size == q.letters.size) step.settled(q.key, !run.missed) else step)
-        } else update(run.copy(miss = cell, missed = true))
+    Text(
+        t("Найдите слово: начните с выделенной буквы и идите по соседним клеткам"),
+        fontSize = 14.sp, color = LocalPalette.current.secondary, textAlign = TextAlign.Center,
+    )
+    val now by rememberUpdatedState(run)
+    val keep = letterKeep()
+    val board = remember(q, run.seed, run.at) {
+        val lang = Decks.current.target
+        val id = listOf(q, run.seed, run.at)
+        keep.drill?.takeIf { it.first == id }?.second ?: SnakeBoard(LetterSnake.fromField(q, lang), lang, Prefs::primary) { keep.drill = id to it }
     }
-    Column(Modifier.widthIn(max = 64.dp * q.size), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (line in q.cells.indices.chunked(q.size)) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (cell in line) {
-                val state = if (cell in run.chosen) true else if (cell == run.miss) false else null
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .aspectRatio(1f)
-                        .drillCell(p, state, RoundedCornerShape(10.dp), start = cell == q.start)
-                        .clickable(enabled = run.ok == null, role = Role.Button) { tap(cell) }
-                        .semantics {
-                            selected = state == true
-                            // A state in words is said in place of "selected".
-                            if (cell == q.start) stateDescription = t("Начало слова") + if (state == true) ", " + t("Выбрано") else ""
-                        }
-                        .testTag("snake:$cell"),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(Prefs.primary(q.cells[cell]), fontFamily = Serif, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-                        color = if (state == null) p.word else Color.White)
-                }
-            }
-        }
+    val screen = LocalConfiguration.current
+    SnakeField(board, snakeSide(board, screen.screenWidthDp.dp - 52.dp, screen.screenHeightDp.dp - 200.dp))
+    if (board.done && run.ok == null) LaunchedEffect(board) {
+        delay(LANDED_MS.toLong())
+        update(now.settled(q.key, board.slips == 0))
     }
-    if (run.chosen.isNotEmpty() && run.ok == null) SelectChip(t("Убрать букву"), false, role = Role.Button) { update(run.copy(chosen = run.chosen.dropLast(1))) }
 }
 
-// A cell of an answer: right or taken, wrong, or neither.
-private fun Modifier.drillCell(p: Palette, right: Boolean?, shape: Shape, start: Boolean = false): Modifier {
+// An option: right, wrong, or neither.
+private fun Modifier.drillCell(p: Palette, right: Boolean?, shape: Shape): Modifier {
     val fill = when (right) {
         true -> p.buttonFill
         false -> MarkDontKnow
         null -> p.card
     }
-    return clip(shape).background(fill).border(if (start) 3.dp else 1.dp, if (start) p.buttonFill else if (right == null) p.divider else fill, shape)
+    return clip(shape).background(fill).border(1.dp, if (right == null) p.divider else fill, shape)
 }

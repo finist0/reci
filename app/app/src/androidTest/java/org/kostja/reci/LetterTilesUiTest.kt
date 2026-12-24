@@ -107,7 +107,7 @@ class LetterTilesUiTest {
     private fun shown() = compose.waitUntil(5_000) { compose.onAllNodesWithTag("letterTiles").fetchSemanticsNodes().isEmpty() }
 
     @Test
-    fun theSettingHasThreeValuesAndTheOldOneIsTyping() {
+    fun theSettingTurnsTheTilesOnAndTheOldOneIsTyping() {
         Prefs.typeAnswer = true
         open(tiles = false)
         compose.onNodeWithTag("typedWord").assertExists()

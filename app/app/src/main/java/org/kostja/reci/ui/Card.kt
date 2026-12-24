@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -86,7 +87,6 @@ import org.kostja.reci.R
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.I18n
-import org.kostja.reci.data.LetterTiles
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
@@ -134,22 +134,27 @@ fun CardScreen(
     var typed by rememberSaveable(w?.key, showId) { mutableStateOf<String?>(null) }
     val turned = turnedTo(w?.let { "${it.key}#$showId" })
     val typing = w != null && onDone == null && recall && !revealed && asksTyping(w)
-    // «Буквами на экране»: the word as it is built.
+    // «Буквами на экране» and «Змейкой из букв»: the word as it is built. A word the snake has no
+    // field for gets the tiles.
     val keep = letterKeep()
-    val gameId = w?.let { listOf(it.key, showId, it.cyr, it.learnedTag, asksLatin(it)) }
-    val tiled = w != null && onDone == null && recall && asksTiles(w) && (!revealed || keep.card?.first == gameId)
-    val room = tileRoom()
-    // The other cards of the deck tell which tiles are wrong, so there are none before they are read.
-    val game = remember(gameId, tiled, Repo.isLoaded) {
-        if (w == null || gameId == null || !tiled) return@remember null
+    val gameId = w?.let { listOf(it.key, showId, it.cyr, it.learnedTag, Prefs.letterSnake, asksLatin(it)) }
+    val lettered = w != null && onDone == null && recall && asksLetters(w) && (!revealed || keep.card?.first == gameId)
+    val tileRoom = tileRoom()
+    val snakeRoom = snakeRoom()
+    // The other cards of the deck tell which letters are wrong, so there are none before they are read.
+    val game = remember(gameId, lettered, Repo.isLoaded) {
+        if (w == null || gameId == null || !lettered) return@remember null
         keep.card?.takeIf { it.first == gameId }?.let { return@remember it.second }
         if (!Repo.isLoaded) return@remember null
-        TileGame.of(w, "${w.key}#$showId", room) { keep.card = gameId to it }
+        val showing = "${w.key}#$showId"
+        val begun = { game: LetterGame -> keep.card = gameId to game }
+        val snake = if (Prefs.letterSnake) snakeOf(w, showing, snakeRoom, begun) else null
+        snake ?: TileGame.of(w, showing, tileRoom, begun)
     }
-    val building = tiled && !revealed && (game != null || !Repo.isLoaded)
-    val built = game?.state?.takeIf { it.done }
+    val building = lettered && !revealed && (game != null || !Repo.isLoaded)
+    val built = game?.takeIf { it.done }
     val verdict = remember(w?.key, showId, typed, revealed, built) {
-        if (w == null || !revealed) null else typed?.let { checkTyped(it, w) } ?: built?.let(LetterTiles::verdict)
+        if (w == null || !revealed) null else typed?.let { checkTyped(it, w) } ?: built?.verdict()
     }
     // Once checked, the buttons are there whatever the setting: a near miss is graded by them.
     val marks = (Prefs.useMarks || verdict != null) && !typing && !building
@@ -182,10 +187,10 @@ fun CardScreen(
     }
 
     if (building && built != null) LaunchedEffect(w?.key, showId) {
-        // The last tile lands before the card opens.
-        delay(FLY_MS.toLong())
+        // The last letter lands before the card opens.
+        delay(built.landing.toLong())
         revealed = true
-        TypedAnswer.knows(LetterTiles.verdict(built).kind)?.let { onAnswer(if (it) State.KNOWN else State.DONT_KNOW, false) }
+        TypedAnswer.knows(built.verdict().kind)?.let { onAnswer(if (it) State.KNOWN else State.DONT_KNOW, false) }
     }
 
     val backdrop = remember { WinterBackdrop() }
@@ -202,81 +207,95 @@ fun CardScreen(
             ) {
                 TopBar(w.takeIf { onDone == null && demo == null },onSearch, { onGrammar(null) }, onSettings, onCategories)
                 val pad = if (short()) 5.dp else 8.dp
-                Box(Modifier.weight(1f).fillMaxWidth()) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 14.dp, vertical = pad)
-                            .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
-                            .clip(RoundedCornerShape(28.dp))
-                            .winterSurface(p, RoundedCornerShape(28.dp), large = true)
-                    ) {
-                        if (w == null) {
-                            if (Repo.isLoaded) {
-                                if (Repo.exhausted.value) Empty(onCategories) else LaunchedEffect(Unit) { Repo.step(1) }
+                val snake = (game as? SnakeBoard)?.takeIf { building }
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    Box(Modifier.weight(1f).fillMaxHeight()) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 14.dp, vertical = pad)
+                                .shadow(3.dp, RoundedCornerShape(28.dp), clip = false)
+                                .clip(RoundedCornerShape(28.dp))
+                                .winterSurface(p, RoundedCornerShape(28.dp), large = true)
+                        ) {
+                            if (w == null) {
+                                if (Repo.isLoaded) {
+                                    if (Repo.exhausted.value) Empty(onCategories) else LaunchedEffect(Unit) { Repo.step(1) }
+                                }
+                                return@Box
                             }
-                            return@Box
-                        }
-                        // The lock card is created and resumed while the screen is off; count the word
-                        // once the screen is actually on, and once only across activity recreation.
-                        val ctx = LocalContext.current
-                        var counted by rememberSaveable(w.key, showId) { mutableStateOf(false) }
-                        LifecycleResumeEffect(w.key, showId) {
-                            if (demo == null && !counted && ctx.getSystemService(PowerManager::class.java).isInteractive) {
-                                if (w.imported) {
-                                    Repo.markShown(w) {
+                            // The lock card is created and resumed while the screen is off; count the word
+                            // once the screen is actually on, and once only across activity recreation.
+                            val ctx = LocalContext.current
+                            var counted by rememberSaveable(w.key, showId) { mutableStateOf(false) }
+                            LifecycleResumeEffect(w.key, showId) {
+                                if (demo == null && !counted && ctx.getSystemService(PowerManager::class.java).isInteractive) {
+                                    if (w.imported) {
+                                        Repo.markShown(w) {
+                                            counted = true
+                                            Telemetry.count("cards")
+                                        }
+                                    } else {
                                         counted = true
-                                        Telemetry.count("cards")
+                                        if (Repo.markShown(w)) Telemetry.count("cards")
                                     }
-                                } else {
-                                    counted = true
-                                    if (Repo.markShown(w)) Telemetry.count("cards")
+                                }
+                                onPauseOrDispose {}
+                            }
+                            key(w.key, showId) {
+                                CardText(
+                                    top = if (short()) 16.dp else 22.dp,
+                                    onReport = { if (onReport != null) onReport(w.key) else reporting = w },
+                                    onSchools = onSchools,
+                                    star = {
+                                        Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)
+                                    },
+                                    selectable = onDone == null,
+                                ) {
+                                    if (stage != null) {
+                                        Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent, modifier = Modifier.tourAnchor("card.stage"))
+                                        Spacer(Modifier.height(6.dp))
+                                    }
+                                    if (verdict != null) VerdictBox(verdict, if (typed == null) built?.slips ?: 0 else 0)
+                                    WordBody(
+                                        w,
+                                        slide = demo == null && Prefs.cardMode == 2 && !Repo.isArticle(w),
+                                        onGrammar = onGrammar,
+                                        hideWord = recall && !revealed,
+                                        onReveal = { revealed = true },
+                                        typing = if (building) ({
+                                            BuiltWord(game) {
+                                                revealed = true
+                                                onAnswer(State.DONT_KNOW, false)
+                                            }
+                                        }) else if (!typing) null else ({
+                                            TypingField(w, turned) { text ->
+                                                typed = text
+                                                revealed = true
+                                                TypedAnswer.knows(checkTyped(text, w).kind)?.let { onAnswer(if (it) State.KNOWN else State.DONT_KNOW, false) }
+                                            }
+                                        }),
+                                        explainMarks = onDone == null,
+                                    )
                                 }
                             }
-                            onPauseOrDispose {}
+                            if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
                         }
-                        key(w.key, showId) {
-                            CardText(
-                                top = if (short()) 16.dp else 22.dp,
-                                onReport = { if (onReport != null) onReport(w.key) else reporting = w },
-                                onSchools = onSchools,
-                                star = {
-                                    Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)
-                                },
-                                selectable = onDone == null,
-                            ) {
-                                if (stage != null) {
-                                    Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent, modifier = Modifier.tourAnchor("card.stage"))
-                                    Spacer(Modifier.height(6.dp))
-                                }
-                                if (verdict != null) VerdictBox(verdict, if (typed == null) built?.slips ?: 0 else 0)
-                                WordBody(
-                                    w,
-                                    slide = demo == null && Prefs.cardMode == 2 && !Repo.isArticle(w),
-                                    onGrammar = onGrammar,
-                                    hideWord = recall && !revealed,
-                                    onReveal = { revealed = true },
-                                    typing = if (building) ({
-                                        BuiltWord(game) {
-                                            revealed = true
-                                            onAnswer(State.DONT_KNOW, false)
-                                        }
-                                    }) else if (!typing) null else ({
-                                        TypingField(w, turned) { text ->
-                                            typed = text
-                                            revealed = true
-                                            TypedAnswer.knows(checkTyped(text, w).kind)?.let { onAnswer(if (it) State.KNOWN else State.DONT_KNOW, false) }
-                                        }
-                                    }),
-                                    explainMarks = onDone == null,
-                                )
-                            }
-                        }
-                        if (learnedToast > 0) LearnedToast(checkToast, Modifier.align(Alignment.BottomCenter))
+                    }
+                    // Lying down, the field stands beside the card.
+                    if (snake != null && lying()) BoxWithConstraints(
+                        Modifier.fillMaxHeight().padding(end = 14.dp, top = pad, bottom = pad), contentAlignment = Alignment.Center,
+                    ) {
+                        SnakeField(snake, snakeSide(snake, maxWidth, maxHeight))
                     }
                 }
                 if (onDone == null && w != null && !quiet && Telemetry.enabled && !Telemetry.noticeClosed) StatsNotice()
-                val tiles = game?.takeIf { building }
+                val tiles = (game as? TileGame)?.takeIf { building }
+                // The card keeps room for the word so far and the translation, and the field stays clear
+                // of the back gesture.
+                if (snake != null && !lying()) BoxWithConstraints(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 2.dp)) {
+                    SnakeField(snake, snakeSide(snake, maxWidth - 52.dp, maxHeight - 290.dp))
+                }
                 if (w != null && tiles != null && lying()) {
                     OneRow(onPrev = { Repo.step(-1) }, onNext = onNext) { TileRows(tiles, w, Modifier.weight(1f)) }
                 } else if (short() && marks && w != null) {
@@ -292,7 +311,7 @@ fun CardScreen(
                     BottomNav(onPrev = { Repo.step(-1) }, onNext = onNext, onDone = onDone)
                 }
             }
-            if (building && game != null) FlyingTile(game)
+            if (building && game is TileGame) FlyingTile(game)
         }
     }
     reporting?.let { ReportDialog(it) { reporting = null } }
