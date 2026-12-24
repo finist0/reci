@@ -56,6 +56,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -765,6 +767,7 @@ internal fun LinkedText(
     val d = sh.deck
     val found = LocalFound.current
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // The cards a word of several offers, and on a card only looked at before its deck is in,
     // those cards read alone: the few cards read for the card itself have none of them.
     var choice by remember(text) { mutableStateOf<Triple<Rect, List<String>, OtherDecks.Held?>?>(null) }
@@ -833,7 +836,8 @@ internal fun LinkedText(
     }
     val cards = words.flatMap { it.second }.distinct()
     val opens = if (onGrammar == null || cards.isEmpty() && foreign.isEmpty()) Modifier else Modifier
-        .pointerInput(Unit) { awaitTaps { tapped(it) } }
+        .onPlaced { placed[0] = it }
+        .pointerInput(Unit) { awaitTaps({ placed[0]!!.localToRoot(it) }) { tapped(it) } }
         .semantics {
             customActions = cards.mapNotNull { k -> sh.word(k)?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } } }
         }
@@ -965,14 +969,17 @@ internal fun wordAt(l: TextLayoutResult, words: List<Pair<IntRange, List<String>
 internal val WordCards = SemanticsPropertyKey<List<AnnotatedString.Range<String>>>("WordCards")
 
 // Each tap: a press let go before it is long and before it moves. Nothing of it is consumed, so
-// the selection and the scroll see the press as on any other text.
-private suspend fun PointerInputScope.awaitTaps(onTap: (Offset) -> Unit) = awaitEachGesture {
+// the selection and the scroll see the press as on any other text. The text may move under a still
+// finger, as a row comes in above it: the finger is followed on the screen, and the tap is where
+// it went down.
+private suspend fun PointerInputScope.awaitTaps(onScreen: (Offset) -> Offset, onTap: (Offset) -> Unit) = awaitEachGesture {
     val down = awaitFirstDown(requireUnconsumed = false)
+    val start = onScreen(down.position)
     while (true) {
         val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
-        if ((c.position - down.position).getDistance() > viewConfiguration.touchSlop) break
+        if ((onScreen(c.position) - start).getDistance() > viewConfiguration.touchSlop) break
         if (!c.pressed) {
-            if (c.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) onTap(c.position)
+            if (c.uptimeMillis - down.uptimeMillis < viewConfiguration.longPressTimeoutMillis) onTap(down.position)
             break
         }
     }
