@@ -393,6 +393,17 @@ private struct PlainPiece: View {
     }
 }
 
+extension AppModel {
+    // Some cards of deck d, read alone from its file, for the names of the actions of VoiceOver.
+    // Its patch, which may be large, is read off the main actor too.
+    func cardsAlone(_ d: Deck, _ keys: [String]) async -> OtherDecks.Held? {
+        guard !keys.isEmpty else { return nil }
+        let kept = dict.kept(d)
+        let words = await Task.detached(priority: .userInitiated) { Dict.cards(deck: d, keys: keys, patch: kept?.read()) }.value
+        return words.isEmpty ? nil : OtherDecks.Held(deck: d, words: words)
+    }
+}
+
 // With VoiceOver: the text is one element, the cards its words open and the copy in its actions.
 private struct ReaderActions: ViewModifier {
     @EnvironmentObject var model: AppModel
@@ -401,19 +412,32 @@ private struct ReaderActions: ViewModifier {
     let on: Bool
     let text: String
     let cards: [String]
+    // On a card only looked at before its deck is in, the cards the words open: the few cards read
+    // for the card itself have none of them.
+    @State private var read: OtherDecks.Held?
+
+    private func card(_ k: String) -> Word? {
+        sh.word(model, k) ?? (read?.deck.id == sh.other?.deck.id ? read?.byKey[k] : nil)
+    }
 
     func body(content: Content) -> some View {
         if on {
+            let missing: [String] = sh.other == nil ? [] : cards.filter { sh.word(model, $0) == nil }
             content
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(text)
                 .accessibilityActions {
                     ForEach(cards, id: \.self) { k in
-                        if let w = sh.word(model, k) {
+                        if let w = card(k) {
                             Button(t("Открыть карточку: %s", sh.prefs(model).headword(w))) { router.go(.detail(k, deck: sh.other?.deck.id)) }
                         }
                     }
                     Button(t("Скопировать")) { UIPasteboard.general.string = text }
+                }
+                .task(id: [sh.other?.deck.id ?? ""] + missing) {
+                    guard let d = sh.other?.deck, !missing.isEmpty else { return }
+                    let alone = await model.cardsAlone(d, missing)
+                    if !Task.isCancelled { read = alone }
                 }
         } else {
             content

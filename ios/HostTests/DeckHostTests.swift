@@ -34,6 +34,19 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(cards("resica",example:false),[],"a note opens only its links")
     }
 
+    // The actions of VoiceOver open these cards, named by their headwords, with their deck not loaded.
+    func testVoiceOverHasTheNamesOfCardsBeforeTheirDeckIsIn() async throws {
+        LockDeck.loadTables()
+        let store = Store(dir:try directory())
+        store.switchDeck("sr-ru")
+        let model = AppModel(studyStore:store)
+        let ru = try XCTUnwrap(Decks.all.first { $0.id == "ru-sr" })
+        let alone = await model.cardsAlone(ru,["стоять"])
+        XCTAssertEqual(alone?.words.map(\.key),["стоять"])
+        XCTAssertNil(OtherDecks.shared.held("ru-sr"))
+        XCTAssertFalse(OtherDecks.shared.loading("ru-sr"))
+    }
+
     private func waitUntil(_ ready: () -> Bool) async throws {
         let end = ProcessInfo.processInfo.systemUptime + 10
         while !ready() {
