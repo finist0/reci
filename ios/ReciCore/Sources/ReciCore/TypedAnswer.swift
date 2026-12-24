@@ -162,9 +162,11 @@ public enum TypedAnswer {
         return (([whole] + parts + heads).flatMap { ways($0, p) }, rest.flatMap { ways($0, p) })
     }
 
-    // Whether a card of this word asks to type it: not a phrase, nor an article of the reference.
+    // Whether a card of this word asks to type it: not a phrase, nor an article of the reference,
+    // nor a text of a deck far longer than a word, whose variants take long to make.
+    private static let longest = 1024
     public static func typeable(_ answer: String, pos: String, lang: String) -> Bool {
-        if pos == "phrase" || pos == "compare" || pos == "note" { return false }
+        if pos == "phrase" || pos == "compare" || pos == "note" || answer.utf16.count > longest { return false }
         let k = key(withoutBrackets(withoutSquare(answer)), primary(lang))
         return !k.isEmpty && k.split(separator: " ").count <= maxWords
     }

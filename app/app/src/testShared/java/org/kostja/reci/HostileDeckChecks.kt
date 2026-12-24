@@ -52,6 +52,11 @@ abstract class HostileDeckChecks {
         }
     }
 
+    @Test fun theSearchTakesTheHeadwordsOfALongTranslation() = within(20) {
+        for (o in objects("items"))
+            assertEquals(o.getJSONArray("items").let { a -> list(a) { long(a.getJSONArray(it)) } }, SearchCore.items(long(o.getJSONArray("text"))))
+    }
+
     private fun deck(notes: List<List<String>>) = AnkiSource(notes.mapIndexed { i, fields -> AnkiNote("g$i", "t", fields, emptyList(), noteId = "$i") },
         mapOf("t" to AnkiType("t", "t", listOf("Word", "Meaning", "Example", "Note"))), true)
     private val mapping = mapOf("t" to AnkiMapping(0, 1, 2, null, 3))

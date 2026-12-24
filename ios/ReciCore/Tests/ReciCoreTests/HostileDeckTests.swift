@@ -48,6 +48,11 @@ final class HostileDeckTests: XCTestCase {
         }
     }
 
+    func testTheSearchTakesTheHeadwordsOfALongTranslation() throws {
+        let cases = try texts("items")
+        within(20) { for o in cases { XCTAssertEqual(SearchCore.items(long(o["text"])), (o["items"] as! [Any]).map(long)) } }
+    }
+
     private func deck(_ notes: [[String]]) -> AnkiSource {
         AnkiSource(notes: notes.enumerated().map { i, f in AnkiNote(guid: "g\(i)", notetypeId: "t", fields: f, sections: [], noteId: String(i)) },
                    types: ["t": AnkiType(id: "t", name: "t", fields: ["Word", "Meaning", "Example", "Note"])], html: true)

@@ -33,6 +33,10 @@ test("the brackets of a saved example are read once", () => within(10, () => {
     }
 }));
 
+test("the search takes the headwords of a long translation", () => within(10, () => {
+    for (const {text, items: want} of fixture.items) assert.deepEqual(items(long(text)), want.map(long));
+}));
+
 const noteOf = (...fields) => ({html: true, types: {t: {id: "t", name: "t", fields: ["Word", "Meaning", "Example", "Note"]}}, summary: {size: 1},
     scan: each => each({guid: "g", noteId: "1", notetypeId: "t", fields, sections: []})});
 const mapping = {t: {word: 0, meaning: 1, example: 2, note: 3}};

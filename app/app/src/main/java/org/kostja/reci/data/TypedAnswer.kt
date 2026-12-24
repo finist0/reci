@@ -156,9 +156,11 @@ object TypedAnswer {
         )
     }
 
-    // Whether a card of this word asks to type it: not a phrase, nor an article of the reference.
+    // Whether a card of this word asks to type it: not a phrase, nor an article of the reference,
+    // nor a text of a deck far longer than a word, whose variants take long to make.
+    private const val LONGEST = 1024
     fun typeable(answer: String, pos: String, lang: String): Boolean {
-        if (pos == "phrase" || pos == "compare" || pos == "note") return false
+        if (pos == "phrase" || pos == "compare" || pos == "note" || answer.length > LONGEST) return false
         val k = key(withoutBrackets(answer.replace(SQUARE, "")), primary(lang))
         return k.isNotEmpty() && k.split(' ').size <= MAX_WORDS
     }

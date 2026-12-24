@@ -352,7 +352,7 @@ object SearchCore {
     }
 
     private val leadingNote = Regex("""^\([^)]*\)\s*""")
-    private val trailingNote = Regex("""\s*\([^()]*\)$""")
+    private val trailingNote = Regex("""\([^()]*\)$""")
 
     // A headword without a note in brackets at its start or its end: "(о человеке) добрый" is
     // "добрый", "что (союз)" is "что".
@@ -721,8 +721,9 @@ object SearchCore {
         val shown = StringBuilder(text.length)
         val quoted = BooleanArray(text.length)
         var inside = false
+        val last = text.lastIndexOf('}')
         for ((i, c) in text.withIndex()) {
-            if (c == '{' && !inside && text.indexOf('}', i + 1) >= 0) {
+            if (c == '{' && !inside && last > i) {
                 inside = true
                 continue
             }

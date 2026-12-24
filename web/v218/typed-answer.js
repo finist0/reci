@@ -126,9 +126,11 @@ function variants(answer, p) {
     };
 }
 
-// Whether a card of this word asks to type it: not a phrase, nor an article of the reference.
+// Whether a card of this word asks to type it: not a phrase, nor an article of the reference, nor a
+// text of a deck far longer than a word, whose variants take long to make.
+const LONGEST = 1024;
 export function typeable(answer, pos, lang) {
-    if (pos === "phrase" || pos === "compare" || pos === "note") return false;
+    if (pos === "phrase" || pos === "compare" || pos === "note" || answer.length > LONGEST) return false;
     const k = key(withoutBrackets(withoutSquare(answer)), primary(lang));
     return k !== "" && k.split(" ").length <= MAX_WORDS;
 }

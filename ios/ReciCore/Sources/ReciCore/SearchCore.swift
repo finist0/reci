@@ -811,8 +811,9 @@ public enum SearchCore {
         let u = Array(text.utf16)
         var shown: [UInt16] = [], quoted: [Bool] = []
         var inside = false
+        let last = u.lastIndex(of: 0x7D) ?? -1
         for (i, c) in u.enumerated() {
-            if c == 0x7B && !inside && u[(i + 1)...].contains(0x7D) {
+            if c == 0x7B && !inside && last > i {
                 inside = true
                 continue
             }

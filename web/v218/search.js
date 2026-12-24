@@ -260,7 +260,7 @@ function split(text, n, t, out) {
 
 // A headword without a note in brackets at its start or its end: "(о человеке) добрый" is
 // "добрый", "что (союз)" is "что".
-export const bare = item => item.trim().replace(/^\([^)]*\)\s*/, "").replace(/\s*\([^()]*\)$/, "").trim();
+export const bare = item => item.trim().replace(/^\([^)]*\)\s*/, "").replace(/\([^()]*\)$/, "").trim();
 
 // The items of a translation as headwords: parted by commas and semicolons outside brackets,
 // without their notes in brackets.
@@ -643,9 +643,10 @@ function unbraced(text) {
     let shown = "";
     const quoted = [];
     let inside = false;
+    const last = text.lastIndexOf("}");
     for (let i = 0; i < text.length; i++) {
         const c = text[i];
-        if (c === "{" && !inside && text.indexOf("}", i + 1) >= 0) {
+        if (c === "{" && !inside && last > i) {
             inside = true;
             continue;
         }
