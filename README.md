@@ -2,7 +2,7 @@
 
 # Nerodnaya Rech
 
-**Serbian or Russian, one word every time you pick up your phone.**
+**Flashcards on your lock screen: Serbian, Russian, or any language from your own Anki deck.**
 
 You turn your screen on dozens of times a day. Now each of those moments brings a word to
 the lock screen: Serbian or Russian, with its stress, examples and an English translation.
@@ -10,6 +10,9 @@ Ten seconds, and you go on with your day, but the word stays with you.
 
 You can also learn Serbian with Russian translations, or Russian with Serbian ones. The
 interface is in English, Serbian or Russian.
+
+**Learning another language?** Import an Anki deck for it: its cards come to the lock screen
+and return for a check just like the built-in ones. The search works as a dictionary.
 
 <p align="center">
   <img src="screenshots/en-1-card.png" width="250" alt="A new word card">
@@ -51,6 +54,14 @@ interface is in English, Serbian or Russian.
     reference in Russian, 26 topics with tables;
   - Russian with Serbian translations: the same 8,800 words, 400 comparisons and notes
     on language and customs.
+- **Your own decks, for any language:**
+  - import an Anki deck (`.apkg`), a text table (`.csv`, `.tsv`, `.txt`) or a link to one:
+    [how to do it](#own-decks);
+  - the phone's or browser's voice reads the words if it has one for the language.
+- **Your own word lists.** Type or paste words; the app looks up missing translations in
+  Wiktionary. Study the list as a column or with five kinds of exercises.
+- **A dictionary.** Search by word or by translation, in the built-in decks and in your own.
+- **Typed answers,** if you want them: turn them on in the settings.
 - **Choose in the settings** what you learn ("Learning") and the translations ("Translated
   into"). A learned word stays learned with any translation.
 - **Almost 30,000 Serbian and over 18,000 Russian examples** with translations, synonyms,
@@ -79,6 +90,18 @@ interface is in English, Serbian or Russian.
   and sections, search, favourites.
 
 How the next card is chosen, in detail (in Russian): [docs/learning.md](docs/learning.md).
+
+<a id="own-decks"></a>
+## Your own decks
+
+1. Settings → "My decks", or "What to learn" → "My decks".
+2. Choose a file, or paste a direct link to it. A file can also come from the "Share" menu of
+   another app.
+3. Check the languages and which field is the word and which the translation.
+4. Save. The sections of the deck appear in "What to learn", next to the built-in ones.
+
+Files can be up to 64 MiB. Audio and pictures of a deck are left out. A backup of a whole Anki
+collection does not open: export a deck.
 
 <a id="install"></a>
 ## Installing
