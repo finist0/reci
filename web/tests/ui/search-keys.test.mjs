@@ -345,7 +345,7 @@ test("the keyboard put away in the search stays away the next time, until it is 
     await page.eval("viewport(420)");
     // Android leaves the focus in the field as the keyboard goes.
     await page.eval("viewport(740)");
-    assert.equal(await ime(page), false);
+    await page.waitFor("JSON.parse(localStorage.getItem('reci.prefs')).searchIme === false");
     await page.tap('[data-act="back"]');
     await page.waitFor("document.querySelector('.screen.card')");
     await page.tap('[data-act="search"]');
