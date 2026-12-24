@@ -297,7 +297,7 @@ test("the rows found mark what is typed, as the cards do, in the language and th
     await page.waitFor(`[...document.querySelectorAll('.row-word')].some(w => w.textContent === 'кућа')`);
     // The marks stay as the rows are drawn again: one letter more.
     await page.type("а");
-    await page.waitFor(`[...document.querySelectorAll('.hits .row-word mark.found, .hits .row-sub mark.found')].every(m => /^дома/i.test(m.textContent))`);
+    await page.waitFor(`[...document.querySelectorAll('.hits .row-word mark.found, .hits .row-sub mark.found')].every(m => /^дома/i.test(m.textContent.normalize("NFD").replace(/\\p{M}/gu, "")))`);
     assert.deepEqual(page.errors, []);
 });
 
