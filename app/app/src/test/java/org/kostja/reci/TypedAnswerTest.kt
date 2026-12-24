@@ -68,4 +68,12 @@ class TypedAnswerTest {
     fun onlyWordsOfThreeWordsAtMostAreTyped() {
         for (r in rows("typeable")) assertEquals(r.getString(1), r.getBoolean(3), TypedAnswer.typeable(r.getString(1), r.getString(2), r.getString(0)))
     }
+
+    @Test
+    fun theTilesBuildOneWayToWriteTheAnswerAfterItsArticle() {
+        for (r in rows("whole")) {
+            val w = TypedAnswer.whole(r.getString(1), r.getString(0))
+            assertEquals(r.getString(1), r.getString(2) to r.getString(3), w.given to w.text)
+        }
+    }
 }

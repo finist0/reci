@@ -210,5 +210,27 @@
     ["de", "?", "imported", false],
     ["de", "", "imported", false],
     ["sr", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "imported", false]
+  ],
+  "whole": [
+    ["en", "go, went, gone", "", "go"],
+    ["en", "to run", "to ", "run"],
+    ["en", "colour / color", "", "colour"],
+    ["en", "dog [dɒɡ]", "", "dog"],
+    ["en", "(the) end", "", "end"],
+    ["en", "the", "", "the"],
+    ["en", "rock 'n' roll", "", "rock 'n' roll"],
+    ["de", "der Hund, -e", "der ", "Hund"],
+    ["de", "der Hund/die Hunde", "der ", "Hund"],
+    ["de", "Haus, das", "", "Haus"],
+    ["de", "der, die, das", "", "der, die, das"],
+    ["de", "jdn./etw. beobachten", "", "beobachten"],
+    ["de", "auf|fallen", "", "auffallen"],
+    ["fr", "l’eau", "l’", "eau"],
+    ["fr", "le/la petit/petite ami", "le ", "petit ami"],
+    ["el", "ο σκύλος", "ο ", "σκύλος"],
+    ["sr", "велик(и)", "", "велик"],
+    ["sr", "(неки) пут", "", "пут"],
+    ["sr-Latn", "konjugacija; menjanje", "", "konjugacija"],
+    ["ja", "食べる (たべる)", "", "食べる"]
   ]
 }

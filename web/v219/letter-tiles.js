@@ -1,6 +1,6 @@
 // The word of a card put together from tiles with its letters, without the screen: how the word is
-// cut, which wrong tiles stand among the right ones, and what a tap does. The apps for Android and
-// iPhone are to do the same; tests/letter-tiles.json holds the cases they will run too.
+// cut, which wrong tiles stand among the right ones, and what a tap does. The same as LetterTiles.kt
+// and LetterTiles.swift; tests/letter-tiles.json holds the cases all three run.
 //
 // Everything follows from the seed: the same seed and the same taps give the same tiles. So no
 // Math.random and no clock here, and only whole numbers of 32 bits.

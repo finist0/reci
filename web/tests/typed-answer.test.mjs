@@ -34,3 +34,7 @@ test("a near miss leaves the answer to the user", () => {
 test("only words of three words at most are typed", () => {
     for (const [lang, answer, pos, yes] of fx.typeable) assert.equal(A.typeable(answer, pos, lang), yes, answer);
 });
+
+test("the tiles build one way to write the answer, after its article", () => {
+    for (const [lang, answer, given, text] of fx.whole) assert.deepEqual(A.whole(answer, lang), { given, text }, answer);
+});

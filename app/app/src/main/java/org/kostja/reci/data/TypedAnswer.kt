@@ -85,7 +85,7 @@ object TypedAnswer {
     private val POINTS = Regex("[\\u0591-\\u05bd\\u05bf\\u05c1\\u05c2\\u05c4\\u05c5\\u05c7\\u064b-\\u0652\\u0670]")
 
     // An imported deck may name a script or a region: sr-Latn.
-    private fun primary(lang: String) = lang.lowercase().substringBefore('-')
+    internal fun primary(lang: String) = lang.lowercase().substringBefore('-')
 
     // Characters, not UTF-16 units: the three languages of the ports count units differently.
     private fun letters(s: String) = s.codePoints().toArray().map { String(Character.toChars(it)) }
@@ -167,6 +167,38 @@ object TypedAnswer {
         val k = key(withoutBrackets(answer.replace(SQUARE, "")), primary(lang))
         return k.isNotEmpty() && k.split(' ').size <= MAX_WORDS
     }
+
+    // The word that letter tiles build (LetterTiles), and what stands before it and is given: an
+    // article, the "to" of an English verb.
+    class Whole(val given: String, val text: String)
+
+    private val SIDES = Regex("[/／]")
+    private val BRACKET = Regex("[()]")
+    private val LEAD = Regex("""^\p{L}+(?:['’]|\s+)(?=\S)""")
+    private val TO = Regex("""^to\s""", RegexOption.IGNORE_CASE)
+
+    fun whole(answer: String, lang: String): Whole {
+        val p = primary(lang)
+        val plain = answer.replace(SQUARE, "")
+        val part = plain.split(BREAK)[0]
+        val some = listOf(part.split(COMMA)[0], part).map(::withoutBrackets).find { key(it, p).isNotEmpty() && !minor(it, p) }
+        val all = (some ?: plain.replace(BRACKET, " ")).replace(JOINTS, "$1")
+        // The first side of a slash: "le" of le/la, but all of "der Hund" of der Hund/die Hunde.
+        val words = mutableListOf<String>()
+        for (word in all.trim().split(SPACES)) {
+            val sides = word.split(SIDES)
+            words += sides[0]
+            if (sides.size > 1 && minor(sides[1], p) && !minor(sides[0], p)) break
+        }
+        val text = withoutObjects(words.joinToString(" "), p)
+        val lead = LEAD.find(text)?.value ?: return Whole("", text)
+        val rest = text.substring(lead.length)
+        val article = ARTICLES[p]?.contains(key(lead, p)) == true || p == "en" && TO.containsMatchIn(lead)
+        return if (article && !rest.split(" ").all { minor(it, p) }) Whole(lead, rest) else Whole("", text)
+    }
+
+    // Every way to write the answer that passes for it.
+    fun accepted(answer: String, lang: String): List<String> = variants(answer, primary(lang)).full
 
     // How many letters to change, put in, leave out or swap with the next one.
     private fun distance(x: List<String>, y: List<String>): Int {
