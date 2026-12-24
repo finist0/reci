@@ -1,3 +1,4 @@
+import Combine
 import ReciCore
 import SwiftUI
 import UIKit
@@ -321,6 +322,122 @@ private let moreRows = 100
 
 private let typeNames = ["words": "Слова и выражения", "compare": "Похожие слова", "articles": "Статьи"]
 
+// A row of the results.
+private struct FoundRow: Identifiable {
+    let section: String
+    let hit: String
+    var id: String { "\(section)|\(hit)" }
+}
+
+// Tells ListPlace which row a cell of the list shows.
+private struct RowMark: UIViewRepresentable {
+    let id: String
+    let place: ListPlace
+
+    func makeUIView(context: Context) -> ListPlace.Mark {
+        let mark = ListPlace.Mark()
+        mark.isUserInteractionEnabled = false
+        place.marks.add(mark)
+        return mark
+    }
+
+    func updateUIView(_ mark: ListPlace.Mark, context: Context) { mark.id = id }
+}
+
+// The place in the results. Hits of another deck come in between the others, and the list does not
+// promise to keep the row in view: the first whole one is put back where it was. SwiftUI tells neither
+// the row nor its place, so both are read from the UIKit list under it, before the change and not
+// while SwiftUI draws it: that could lay the list out in the middle.
+@MainActor
+private final class ListPlace {
+    final class Mark: UIView { var id = "" }
+
+    let marks = NSHashTable<Mark>.weakObjects()
+    private var seen: (tops: [String: CGFloat], edge: CGFloat, scrolled: Bool)?
+    private var kept: (id: String, top: CGFloat, asked: String)?
+    private var decks: AnyCancellable?
+    private var opened: (asked: String, section: String, rows: Int)?
+
+    // The list and its rows on the screen, each with its distance from the top of the list.
+    private func rows() -> (list: UICollectionView, tops: [String: CGFloat])? {
+        var list: UICollectionView?
+        var tops: [String: CGFloat] = [:]
+        for mark in marks.allObjects {
+            var view: UIView? = mark
+            var cell: UICollectionViewCell?
+            while let v = view, !(v is UICollectionView) {
+                if let c = v as? UICollectionViewCell { cell = c }
+                view = v.superview
+            }
+            // A cell put away for a later row keeps the mark of the last one.
+            guard let found = view as? UICollectionView, let cell, found.visibleCells.contains(cell) else { continue }
+            list = found
+            tops[mark.id] = cell.frame.minY - found.contentOffset.y
+        }
+        return list.map { ($0, tops) }
+    }
+
+    // Looks before anything of the decks changes: their cards or an index coming in.
+    func watch(_ others: OtherDecks) {
+        decks = others.objectWillChange.sink { [weak self] _ in MainActor.assumeIsolated { self?.look() } }
+    }
+
+    func look() {
+        seen = nil
+        guard let (list, tops) = rows() else { return }
+        let edge = list.adjustedContentInset.top
+        seen = (tops, edge, list.contentOffset.y + edge > 1)
+    }
+
+    // The row to stay as other hits replace those shown for the same search: the first whole one in
+    // view, or the nearest after it that is among the new ones; none when the list is at its top.
+    func hold(_ shown: [SearchCore.Section], _ found: [SearchCore.Section], asked: String) {
+        kept = nil
+        let ids = { (s: SearchCore.Section) in s.hits.map { FoundRow(section: s.id, hit: $0).id } }
+        let shown = shown.flatMap(ids), now = Set(found.flatMap(ids))
+        guard let seen else { return }
+        self.seen = nil
+        guard seen.scrolled, let first = seen.tops.filter({ $0.value >= seen.edge - 1 }).min(by: { $0.value < $1.value }),
+              let at = shown.firstIndex(of: first.key), let id = shown[at...].first(where: { now.contains($0) }) else { return }
+        kept = (id, seen.tops[id] ?? first.value, asked)
+        for s in found {
+            if let at = ids(s).firstIndex(of: id) { opened = (asked, s.id, at + 1) }
+        }
+    }
+
+    // The rows a section shows at least: that row is not under "More", if so many came in above it.
+    func least(_ section: String, asked: String) -> Int {
+        guard let opened, opened.asked == asked, opened.section == section else { return 0 }
+        return opened.rows
+    }
+
+    // The best hits of another search.
+    func toTop() {
+        kept = nil
+        guard let (list, _) = rows() else { return }
+        list.contentOffset.y = -list.adjustedContentInset.top
+    }
+
+    // Again after the list has measured the rows that came near the screen. A row held for another
+    // search is dropped: after a card the same hits are found again, and nothing asks for it.
+    func restore(_ proxy: ScrollViewProxy, asked: String, times: Int = 3) {
+        guard let kept, kept.asked == asked, let (list, tops) = rows() else {
+            self.kept = nil
+            return
+        }
+        if let top = tops[kept.id] {
+            let inset = list.adjustedContentInset
+            let end = max(-inset.top, list.contentSize.height + inset.bottom - list.bounds.height)
+            let y = min(end, max(-inset.top, list.contentOffset.y + top - kept.top))
+            if abs(y - list.contentOffset.y) > 0.5 { list.contentOffset.y = y }
+        } else {
+            proxy.scrollTo(kept.id, anchor: .top)
+        }
+        list.layoutIfNeeded()
+        if times > 1 { DispatchQueue.main.async { self.restore(proxy, asked: asked, times: times - 1) } } else { self.kept = nil }
+    }
+}
+
 struct SearchScreen: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
@@ -334,8 +451,9 @@ struct SearchScreen: View {
     @State private var index: SearchCore.Index?
     // The Ijekavian spellings, read by the first search and kept.
     @State private var ijekavian = SearchCache.ijekavian
-    // The hits with the text, for the query and settings they were found for.
-    @State private var texts: (key: String, sections: [SearchCore.Section])?
+    // The hits with the text, for the query and settings they were found for, and what of these
+    // the user asked for.
+    @State private var texts: (key: String, asked: String, sections: [SearchCore.Section])?
     @State private var more: [String: Int] = [:]
     // The headword hits of the last query and settings: SwiftUI recomputes the body often, and a
     // search goes through every card.
@@ -347,8 +465,12 @@ struct SearchScreen: View {
 
     final class HeadsMemo {
         var key = ""
+        var asked = ""
         var sections: [SearchCore.Section] = []
     }
+
+    // Holds the row in view as later hits come in.
+    @State private var place = ListPlace()
 
     private var dir: String {
         SearchCore.effectiveDir(model.prefs.searchDir, model.prefs.searchByMeaning, model.searched.target, model.searched.native)
@@ -378,24 +500,32 @@ struct SearchScreen: View {
         return decks.first.map(onItsWay) == false ? decks.compactMap(indexOf) : []
     }
 
+    // What the user asked for, without what only comes in: an index, the Ijekavian spellings.
+    private var asked: String {
+        "\(model.searched.id)|\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)"
+    }
+
     private var textKey: String {
         let ids = indexes.map { String(ObjectIdentifier($0).hashValue) }.joined(separator: ",")
-        return "\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)|\(ids)|\(ijekavian != nil)"
+        return "\(asked)|\(ids)|\(ijekavian != nil)"
     }
 
     // The headwords and, with «Перевод», the translations are searched at once; the text, after
-    // a pause and off the main thread, its hits replacing these when they come.
+    // a pause and off the main thread, its hits replacing these when they come. Those found before
+    // another deck came in stay until those with it are found: the headwords alone would shorten
+    // the list for a while, and it would lose its place.
     private var sections: [SearchCore.Section] {
-        if model.prefs.searchInText, let texts, texts.key == textKey { return texts.sections }
         let indexes = self.indexes
+        if !indexes.isEmpty, let texts, texts.asked == asked { return texts.sections }
         guard !indexes.isEmpty, !typed.isEmpty else { return [] }
         let key = textKey
         if heads.key != key {
             var first = settings
             first.inText = model.prefs.searchInText
             first.skipText = true
-            heads.sections = SearchCore.run(indexes, first, typed)
-            heads.key = key
+            let found = SearchCore.run(indexes, first, typed)
+            if heads.asked == asked { place.hold(heads.sections, found, asked: asked) }
+            (heads.key, heads.asked, heads.sections) = (key, asked, found)
         }
         return heads.sections
     }
@@ -407,7 +537,10 @@ struct SearchScreen: View {
         return decks.contains(where: onItsWay) || model.prefs.searchInText && !indexes.isEmpty && texts?.key != textKey
     }
 
-    var body: some View {
+    var body: some View { ScrollViewReader { proxy in screen(proxy) } }
+
+    @ViewBuilder
+    private func screen(_ proxy: ScrollViewProxy) -> some View {
         let p = model.palette
         let d = model.searched
         let dir = self.dir
@@ -469,13 +602,14 @@ struct SearchScreen: View {
             List {
                 ForEach(sections, id: \.id) { s in
                     let type = t(typeNames[s.type] ?? s.type)
-                    let shown = sectionRows + (more[s.id] ?? 0)
+                    let shown = max(sectionRows + (more[s.id] ?? 0), place.least(s.id, asked: asked))
                     Section {
-                        ForEach(Array(s.hits.prefix(shown)), id: \.self) { hit in
-                            hitRow(hit)
+                        // A card can be in two sections, one per language: the row names its section too.
+                        ForEach(s.hits.prefix(shown).map { FoundRow(section: s.id, hit: $0) }) { row in
+                            hitRow(row.hit).background(RowMark(id: row.id, place: place)).listRowBackground(p.card)
                         }
                         if s.total > shown {
-                            Button(t("Ещё %d", s.total - shown)) { more[s.id, default: 0] += moreRows }
+                            Button(t("Ещё %d", s.total - shown)) { more[s.id] = shown - sectionRows + moreRows }
                                 .foregroundStyle(p.accent)
                                 .listRowBackground(p.card)
                                 .accessibilityIdentifier("more:\(s.id)")
@@ -507,15 +641,15 @@ struct SearchScreen: View {
             .accessibilityElement(children: .contain)
         }
         // UI tests: the sections of the hits, whether the list has made their rows or not, in the
-        // value of an element "searchSections" ("sr:words|ru:words"). Over the whole screen, as
-        // the marks: one over the list made the tests take the list for the scroll view of the
-        // screen.
+        // value of an element "searchSections" ("sr:words|ru:words"), and how many hits in its
+        // label. Over the whole screen, as the marks: one over the list made the tests take the
+        // list for the scroll view of the screen.
         .overlay(alignment: .topLeading) {
             #if DEBUG
             if FoundMarks.traced {
                 Color.clear.frame(width: 1, height: 1)
                     .accessibilityElement()
-                    .accessibilityLabel("searchSections")
+                    .accessibilityLabel("\(sections.reduce(0) { $0 + $1.total })")
                     .accessibilityValue(sections.map(\.id).joined(separator: "|"))
                     .accessibilityIdentifier("searchSections")
             }
@@ -524,7 +658,10 @@ struct SearchScreen: View {
         .background(p.bg.ignoresSafeArea())
         .choiceHost()
         // The keyboard would cover the tips of the tour: it comes when the tour is over.
-        .onAppear { if engine.running == nil && model.prefs.searchIme { focused = true } }
+        .onAppear {
+            place.watch(others)
+            if engine.running == nil && model.prefs.searchIme { focused = true }
+        }
         .onChange(of: engine.running == nil) { _, over in
             if over && router.path.last == .search && model.prefs.searchIme { focused = true }
         }
@@ -546,32 +683,47 @@ struct SearchScreen: View {
             // A newer dictionary came meanwhile: its own index is on the way.
             if Task.isCancelled { return }
             SearchCache.last = (repo, built)
+            place.look()
             index = built
         }
         .task {
             guard ijekavian == nil else { return }
-            ijekavian = await Task.detached(priority: .userInitiated) {
+            let read = await Task.detached(priority: .userInitiated) {
                 Bundle.main.url(forResource: "ijekavian", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map { Ijekavian($0) }
             }.value
-            SearchCache.ijekavian = ijekavian
+            place.look()
+            ijekavian = read
+            SearchCache.ijekavian = read
         }
         // The indexes of the decks not learned, once their cards are in; made once for them.
         .task(id: held.map { ObjectIdentifier($0) }) { for h in held { _ = await others.index(h, dict: model.dict) } }
+        .onChange(of: asked) {
+            more = [:]
+            DispatchQueue.main.async { place.toTop() }
+        }
         // The text: after a pause, off the main thread; a newer query or setting cancels it.
         .task(id: textKey) {
-            more = [:]
             let indexes = self.indexes
             guard model.prefs.searchInText, !typed.isEmpty, !indexes.isEmpty else { return }
             try? await Task.sleep(nanoseconds: 150_000_000)
             if Task.isCancelled { return }
-            let (key, query, settings) = (textKey, typed, self.settings)
+            let (key, asked, query, settings) = (textKey, self.asked, typed, self.settings)
             var full = settings
             full.inText = true
             // A detached task does not inherit the cancellation of this one: it is passed on.
             let search = Task.detached(priority: .userInitiated) { SearchCore.run(indexes, full, query) { Task.isCancelled } }
             let found = await withTaskCancellationHandler { await search.value } onCancel: { search.cancel() }
-            if !Task.isCancelled { texts = (key, found) }
+            if Task.isCancelled { return }
+            // After a card the same hits are found again: no row moves, and none is to be put back.
+            if texts?.key != key {
+                let shown = sections
+                place.look()
+                place.hold(shown, found, asked: asked)
+            }
+            texts = (key, asked, found)
         }
+        // Once the list has the new rows.
+        .onChange(of: [textKey, texts?.key]) { DispatchQueue.main.async { place.restore(proxy, asked: asked) } }
         // How many were found, told to VoiceOver once typing has paused, not at each letter: each
         // query or setting puts it off, the same count too.
         .task(id: "\(textKey)|\(liveText(sections))") {
@@ -663,7 +815,6 @@ struct SearchScreen: View {
                 .multilineTextAlignment(.leading)
             }
             .traceRowMarks([("hit", title)])
-            .listRowBackground(p.card)
         } else if let w {
             if w.pos == "compare" || w.pos == "note" {
                 let title: AttributedString = hitTitle(w, sh, prefs)
@@ -676,7 +827,6 @@ struct SearchScreen: View {
                     }
                 }
                 .traceRowMarks([("hit", title)])
-                .listRowBackground(p.card)
             } else {
                 let head = sh.primary(model, w.cyr, head: true)
                 let meanings = sh.native(model, w.meanings.joined(separator: " · "))
@@ -694,7 +844,6 @@ struct SearchScreen: View {
                     .multilineTextAlignment(.leading)
                 }
                 .traceRowMarks([("hit", head), ("hitmeaning", meanings)])
-                .listRowBackground(p.card)
             }
         }
     }
