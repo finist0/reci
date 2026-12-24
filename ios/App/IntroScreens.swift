@@ -23,6 +23,9 @@ struct PairScreen: View {
                     VStack(spacing: 10) {
                         ForEach(Decks.targets, id: \.self) { code in option(code) }
                     }
+                    Text(t("Хотите учить другой язык? Можно импортировать колоду Anki для любого языка."))
+                        .font(.ui(14)).foregroundStyle(p.secondary).padding(.top, 14).padding(.bottom, 10)
+                    chip(t("Импортировать колоду"), "pairImport", false) { DeckImportEntrance.show() }
                     Text(t("Перевод на")).font(.serif(22, .semibold)).foregroundStyle(p.word).padding(.top, 28).padding(.bottom, 12)
                     HStack(spacing: 8) {
                         ForEach(Decks.natives(target), id: \.self) { code in

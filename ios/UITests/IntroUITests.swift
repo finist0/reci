@@ -82,6 +82,52 @@ final class IntroUITests: XCTestCase {
         XCTAssertTrue(app.buttons["lockLater"].appears(within: uiWait))
     }
 
+    private func launchForAnImport() {
+        app = XCUIApplication()
+        app.launchEnvironment["RECI_IMPORT_FIXTURE"] = Data("kala\tрыба\ntalo\tдом\n".utf8).base64EncodedString()
+        app.launchEnvironment["RECI_IMPORT_PICKER"] = "1"
+        app.launchArguments = fresh + ["-uitest-intro"]
+        continueAfterFailure = false
+        app.launch()
+        XCTAssertTrue(app.buttons["target:ru"].appears(within: uiWait))
+    }
+
+    func testTheWayToTheImportAndBackLeavesTheChoiceOpen() {
+        launchForAnImport()
+        let ru = app.buttons["target:ru"]
+        ru.tap(.selected(ru))
+        app.shown(app.buttons["pairImport"]).tap(.shows(app.buttons["importFile"]))
+        XCTAssertTrue(app.shown(app.buttons["openCatalogue"]).exists)
+        XCTAssertFalse(app.buttons["makeList"].exists, "a list would be of a pair nobody chose")
+        app.buttons["importBack"].tap(.hides(app.buttons["importFile"]))
+        XCTAssertTrue(ru.isSelected, "the choice begun stays")
+        XCTAssertFalse(app.staticTexts["headword"].exists)
+        app.buttons["pairStart"].tap(.hides(app.buttons["pairStart"]))
+        XCTAssertTrue(app.firstScreen())
+    }
+
+    func testADeckOfALanguageTheAppDoesNotHaveIsStudiedAtOnce() {
+        launchForAnImport()
+        app.shown(app.buttons["pairImport"]).tap(.shows(app.buttons["importFile"]))
+        app.buttons["importFile"].tap(.shows(app.buttons["previewImport"]))
+        app.shown(app.buttons["previewImport"]).tap(.shows(app.buttons["studyImport"]))
+        XCTAssertFalse(app.buttons["saveImport"].exists)
+        for (id, tag) in [("learnedLanguage", "fi"), ("translationLanguage", "ru")] {
+            let field = app.searchFields.firstMatch
+            app.shown(app.buttons[id]).tap(.shows(field))
+            field.takeFocus()
+            field.typeText(tag)
+            app.buttons["languageCode"].tap(.hides(field))
+        }
+        let word = app.staticTexts["headword"]
+        app.shown(app.buttons["studyImport"]).tap(.hides(app.buttons["studyImport"]))
+        XCTAssertTrue(eventually(uiLoad) { word.exists && ["kala", "talo"].contains(word.label) })
+        app.terminate()
+        launch(["-uitest", "-uitest-intro"])
+        XCTAssertTrue(app.staticTexts["headword"].appears(within: uiLoad))
+        XCTAssertFalse(app.buttons["pairStart"].exists, "the languages are asked once")
+    }
+
     func testTheWayChosenOpensItsStepsInTheSettings() {
         launch(fresh + ["-uitest-intro"])
         choosePair()

@@ -134,7 +134,7 @@ struct DeckImportScreen: View {
         }
         .onChange(of:phase) { if phase != .active { session.keepDraft() } }
         .task {
-            session.course = [model.deck.target, model.deck.native]
+            session.course = first ? [] : [model.deck.target, model.deck.native]
             session.site = model.dict.get
             session.telemetry = model.telemetry
             session.start(pending)
@@ -178,6 +178,9 @@ struct DeckImportScreen: View {
     }
 
     private static let types: [UTType] = ["apkg","colpkg","csv","tsv","txt"].compactMap { UTType(filenameExtension:$0) } + [.plainText]
+    // The first start still asks for the languages: no deck is learned yet, so nothing here goes by
+    // its languages, and an import is studied at once.
+    private var first: Bool { model.intro == .pair }
     private var impact: String {
         guard let n = session.impact else { return "" }
         return t("Карточек: %d, звёзд: %d, с прогрессом: %d",n.cards,n.stars,n.studied)
@@ -229,7 +232,7 @@ struct DeckImportScreen: View {
             Section(family.name) {
                 Text(impact)
                 // The columns read the cards of the pair being learned.
-                if family.learned == model.deck.target && family.translation == model.deck.native { columnsButton(family.id) }
+                if !first && family.learned == model.deck.target && family.translation == model.deck.native { columnsButton(family.id) }
                 titleField
                 Button(t("Переименовать")) { session.edit(.rename,done:model.importedDecksChanged) }
                     .disabled(session.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
@@ -258,7 +261,7 @@ struct DeckImportScreen: View {
                 }.accessibilityLabel(family.name + " · " + family.learned + " → " + family.translation)
                 .accessibilityIdentifier("importFamily")
             }
-            if session.job == nil { Button(t("Создать список")) { session.openList(model.deck.pair) }.accessibilityIdentifier("makeList") }
+            if session.job == nil && !first { Button(t("Создать список")) { session.openList(model.deck.pair) }.accessibilityIdentifier("makeList") }
             if session.job == nil {
                 Section(t("Каталог колод")) {
                     Text(t("Готовые колоды Anki, которые сделали другие люди."))
@@ -369,7 +372,7 @@ struct DeckImportScreen: View {
             if let f = session.editing, !session.needsSeparateFamily,
                session.learned != f.learned || session.translation != f.translation { Text(impact) }
             Group {
-                Button(t("Сохранить колоду")) { save(study:false) }.accessibilityIdentifier("saveImport")
+                if !first { Button(t("Сохранить колоду")) { save(study:false) }.accessibilityIdentifier("saveImport") }
                 Button(t("Сохранить и учить")) { save(study:true) }.accessibilityIdentifier("studyImport")
             }.disabled(r.count == 0 || session.learned.isEmpty || session.translation.isEmpty || session.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
             Button(t("Выбор полей")) { session.review = nil }
