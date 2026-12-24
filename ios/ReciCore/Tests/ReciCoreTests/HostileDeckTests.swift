@@ -54,6 +54,16 @@ final class HostileDeckTests: XCTestCase {
     }
     private let mapping: [String: AnkiMapping?] = ["t": AnkiMapping(word: 0, meaning: 1, example: 2, exampleTranslation: nil, note: 3)]
 
+    func testAFieldOfOneRepeatedThingIsConvertedAtOnce() throws {
+        let cases = try texts("fields")
+        try within(60) {
+            for o in cases {
+                let s = long(o["text"]), card = try XCTUnwrap(AnkiText.map(deck([["w", s, s, s]]), mappings: mapping).cards.first)
+                for (role, got) in [("meaning", card.meaning), ("example", card.example), ("note", card.note)] { same(got, long(o[role]), "\(role) of \(o["text"]!)") }
+            }
+        }
+    }
+
     private func file(_ name: String, _ text: String) throws -> URL {
         let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

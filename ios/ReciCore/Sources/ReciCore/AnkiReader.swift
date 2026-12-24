@@ -154,7 +154,7 @@ enum AnkiReader {
         guard versionCount == 1 else { throw AnkiError("unsupportedVersion") }
         var models = [Int64: Model](), decks = [Int64: String]()
         var hints = [String: [String: String]]()
-        let tts = try NSRegularExpression(pattern: #"(?i)\{\{tts\s+([a-z]{2,8})(?:[-_][\w-]+)?[^:{}]*:([^{}]+)\}\}"#)
+        let tts = try NSRegularExpression(pattern: #"(?i)\{\{tts\s+([a-z]{2,8})[^:{}]*:([^{}]+)\}\}"#)
         var readingFields = [String: Set<String>]()
         let filter = try NSRegularExpression(pattern: #"(?i)\{\{(?:furigana|kana|kanji):([^:{}]+)\}\}"#)
         func template(_ model: String, _ format: String) {

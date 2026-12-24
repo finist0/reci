@@ -79,7 +79,12 @@ internal object AnkiHtml {
                     held.setLength(0)
                 } else if (!close && (name == "td" || name == "th")) {
                     // The indentation of a pretty-printed row and the blank cells go.
-                    for (space in spaces.asReversed()) deleteCharAt(space)
+                    if (spaces.isNotEmpty()) {
+                        var to = spaces[0]
+                        var next = 0
+                        for (k in to until length) if (k == spaces.getOrNull(next)) next++ else setCharAt(to++, this[k])
+                        setLength(to)
+                    }
                     spaces.clear()
                     cell = written
                 }

@@ -36,3 +36,10 @@ test("the brackets of a saved example are read once", () => within(10, () => {
 const noteOf = (...fields) => ({html: true, types: {t: {id: "t", name: "t", fields: ["Word", "Meaning", "Example", "Note"]}}, summary: {size: 1},
     scan: each => each({guid: "g", noteId: "1", notetypeId: "t", fields, sections: []})});
 const mapping = {t: {word: 0, meaning: 1, example: 2, note: 3}};
+
+test("a field of one repeated thing is converted at once", () => within(20, () => {
+    for (const {text, ...want} of fixture.fields) {
+        const s = long(text), [card] = mapNotes(noteOf("w", s, s, s), mapping).cards;
+        for (const role of ["meaning", "example", "note"]) same(card[role], long(want[role]), role + " of " + JSON.stringify(text));
+    }
+}));

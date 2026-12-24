@@ -19,24 +19,20 @@ internal object AnkiReader {
         val m = matcher(s).region(from, to)
         while (m.find()) action(m)
     }
-    private fun Pattern.count(s: String): Int {
-        var n = 0
-        each(s) { n++ }
-        return n
-    }
     private val entity = pattern("""&(#x[\da-f]+|#\d+|[a-z][a-z0-9]*);""")
 
     private val mediaTag = pattern("""<(?:img|video|audio)\b""")
-    private val sound = pattern("""\[sound:[^\]\n]*]""")
-    private val reading = Regex(""" ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+]""")
+    // A field may be 64 KB of one character. A pattern run on it must not look through the same run
+    // again from each of its places: it takes the run whole, with the part that decides optional,
+    // and what lacks that part stays as it is.
+    private val sound = pattern("""\[sound:[^\]\n]*(])?""")
+    private val reading = Pattern.compile(""" ?([\u3400-\u9fff\u3005]+)(\[[\u3041-\u30ff]+])?""")
     // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
     // without the ¨ key put a straight quote there.
     private val quotedPlural = Regex("""(,[ \t]*)"-""")
     fun umlautPlural(text: String) = text.replace(quotedPlural, "$1\u00a8-")
     private val deletion = Regex("""\{\{c\d+::""", RegexOption.IGNORE_CASE)
 
-
-    private val blankLines = Regex("""(?:\r?\n[ \t]*){2,}""")
 
     // The reader's own control characters, which no deck may bring in, not even by a character
     // reference: SENSE_MARK marks the structure of a dictionary entry (importedSenses), the others
@@ -46,7 +42,7 @@ internal object AnkiReader {
     // A field without its sounds and the reader's own characters.
     private fun shown(value: String): String {
         if (value.toByteArray().size > 65536) throw AnkiError("limit")
-        return sound.matcher(value).replaceAll("").filterNot { own(it.code) }
+        return sound.replaceEach(value) { if (it.start(1) < 0) it.group() else "" }.filterNot { own(it.code) }
     }
 
     private fun decoded(plain: String): String {
@@ -63,7 +59,30 @@ internal object AnkiReader {
         }
         return decoded.append(plain, last, plain.length).toString()
     }
-    private fun tidy(s: String) = s.replace(blankLines,"\n").trimField()
+    // Each (?:\r?\n[ \t]*){2,} becomes one line break. By hand: that pattern keeps a place for each of
+    // its breaks, and a field of them only is more than the stack of a regular expression holds.
+    private fun oneBreak(s: String): String {
+        val out = StringBuilder(s.length)
+        var i = 0
+        while (i < s.length) {
+            var end = i
+            var breaks = 0
+            while (true) {
+                var k = end
+                if (s.getOrNull(k) == '\r' && s.getOrNull(k + 1) == '\n') k++
+                if (s.getOrNull(k) != '\n') break
+                k++
+                while (k < s.length && (s[k] == ' ' || s[k] == '\t')) k++
+                end = k
+                breaks++
+            }
+            if (end == i) end++
+            if (breaks > 1) out.append('\n') else out.append(s, i, end)
+            i = end
+        }
+        return out.toString()
+    }
+    private fun tidy(s: String) = oneBreak(s).trimField()
 
     // With marks, the bold and underlined words stay between AnkiHtml.MARK_OPEN and MARK_CLOSE.
     fun clean(value: String, html: Boolean, marks: Boolean = false): String {
@@ -122,10 +141,35 @@ internal object AnkiReader {
         return if (part.any { it != ' ' && (it == '.' || it == ':' || spaceOrControl(it)) }) "" else part.trimField()
     }
 
-    private val noteLink = Pattern.compile("\\[((?:[^\\[\\n]|\\\\\\[)*)\\|nid([0-9]{13})\\]")
+    private val noteId = Pattern.compile("\\|nid([0-9]{13})\\]")
     private val noteToken = Pattern.compile("(?<![A-Za-z0-9])nidd([0-9]{13})(?![0-9])")
     private val wikiLink = Pattern.compile("\\[\\[([^\\[\\]|\\n]+)(?:\\|([^\\[\\]\\n]+))?\\]\\]")
     private val linkedId = Pattern.compile("\\|nid([0-9]{13})\\]|nidd([0-9]{13})")
+
+    // Replaces each [title|nid…], whose title keeps to one line and may hold brackets after
+    // backslashes. Of several ids after one bracket the last one counts.
+    private fun noteLinks(s: String, link: (String, String) -> String): String {
+        if ("|nid" !in s) return s
+        val out = StringBuilder(s.length)
+        val id = noteId.matcher(s)
+        var from = 0
+        var i = s.indexOf('[')
+        while (i >= 0) {
+            var end = i + 1
+            while (end < s.length && s[end] != '\n' && (s[end] != '[' || s[end - 1] == '\\')) end++
+            id.region(i + 1, end)
+            var at = -1
+            var to = 0
+            var note = ""
+            while (id.find()) { at = id.start(); to = id.end(); note = id.group(1) }
+            if (at >= 0) {
+                out.append(s, from, i).append(link(s.substring(i + 1, at), note))
+                from = to
+            }
+            i = s.indexOf('[', end)
+        }
+        return out.append(s, from, s.length).toString()
+    }
 
     private fun linked(target: String, text: String): String {
         val spaced = StringBuilder(target.length)
@@ -142,10 +186,12 @@ internal object AnkiReader {
             val c = s[i]
             if (c == AnkiMarkup.LINK) {
                 val mid = s.indexOf(AnkiMarkup.LINK_TEXT, i + 1)
-                val end = s.indexOf(AnkiMarkup.LINK_END, mid + 1)
-                val body = if (end < 0) "" else s.substring(mid + 1, end)
+                var end = mid + 1
+                while (end < s.length && s[end] != AnkiMarkup.LINK_END && s[end] != '\n' && s[end] != '\u0001' &&
+                    s[end] != AnkiMarkup.LINK && s[end] != AnkiMarkup.LINK_TEXT) end++
+                val body = if (s.getOrNull(end) == AnkiMarkup.LINK_END) s.substring(mid + 1, end) else ""
                 val text = AnkiMarkup.plain(body).trimField()
-                if (end >= 0 && text.isNotEmpty() && body.none { it == '\n' || it == '\u0001' || it == AnkiMarkup.LINK || it == AnkiMarkup.LINK_TEXT }) {
+                if (text.isNotEmpty()) {
                     links.append(linked(s.substring(i + 1, mid).trimField().ifEmpty { text }, body))
                     i = end + 1
                 } else i = maxOf(mid, i) + 1
@@ -183,7 +229,20 @@ internal object AnkiReader {
         return out.toString()
     }
 
-    private val emptyStyles = Regex("\\u0002\\u0003|\\u0004\\u0005|\\u0003\\u0002|\\u0005\\u0004")
+    private fun opposite(c: Char) = when (c) {
+        AnkiMarkup.BOLD -> AnkiMarkup.UNBOLD
+        AnkiMarkup.UNBOLD -> AnkiMarkup.BOLD
+        AnkiMarkup.ITALIC -> AnkiMarkup.UNITALIC
+        AnkiMarkup.UNITALIC -> AnkiMarkup.ITALIC
+        else -> null
+    }
+
+    // A style that opens and closes with nothing between goes, and so does the pair around it then.
+    private fun withoutEmptyStyles(s: String): String {
+        val out = StringBuilder(s.length)
+        for (c in s) if (out.isNotEmpty() && opposite(c) == out.last()) out.setLength(out.length - 1) else out.append(c)
+        return out.toString()
+    }
 
     // The meaning or the note of a card with its bold, italic, links and, in a note (list), the
     // items of its lists: the text of clean() with these marks among it. noteWord gives the
@@ -206,9 +265,9 @@ internal object AnkiReader {
             }
         })
         s = decoded(s)
-        s = noteLink.replaceEach(s) { m ->
-            val head = noteWord(m.group(2))
-            val title = m.group(1).replace("\\[", "[")
+        s = noteLinks(s) { raw, id ->
+            val head = noteWord(id)
+            val title = raw.replace("\\[", "[")
             if (head != null) linked(head, if (AnkiMarkup.plain(title).trimField().isNotEmpty()) title else head) else title
         }
         s = noteToken.replaceEach(s) { m -> noteWord(m.group(1))?.let { linked(it, it) } ?: "" }
@@ -218,18 +277,15 @@ internal object AnkiReader {
         }
         s = AnkiMarkup.withoutBlankMarks(balancedLinks(s))
         s = AnkiMarkup.keepShown(s, tidy(AnkiMarkup.plain(s)))
-        while (true) {
-            val next = emptyStyles.replace(s, "")
-            if (next == s) break
-            s = next
-        }
+        s = withoutEmptyStyles(s)
         return if (s.toByteArray().size > 65536) clean(source, true) else s
     }
 
     // Unicode spaces, as in the other readers: a no-break space next to a line
     // break or a bracket must not stay in the text.
-    private val lineBreak = Regex("""[\s\p{Z}]*\n[\s\p{Z}]*""")
-    private fun flat(html: String, marks: Boolean = false) = clean(html, true, marks).replace(lineBreak, " ")
+    private val spaceRun = Pattern.compile("""[\s\p{Z}]+""")
+    private fun flat(html: String, marks: Boolean = false) =
+        spaceRun.replaceEach(clean(html, true, marks)) { m -> m.group().let { if ('\n' in it) " " else it } }
     private val unmark = Regex("[${AnkiHtml.MARK_OPEN}${AnkiHtml.MARK_CLOSE}]")
     private val star = Pattern.compile("""\*([^*\s\p{Z}](?:[^*]*[^*\s\p{Z}])?)\*""")
     private fun starred(s: String) = star.matcher(s).replaceAll("${AnkiHtml.MARK_OPEN}\$1${AnkiHtml.MARK_CLOSE}")
@@ -250,6 +306,9 @@ internal object AnkiReader {
         Character.MODIFIER_LETTER, Character.OTHER_LETTER, Character.NON_SPACING_MARK, Character.ENCLOSING_MARK,
         Character.COMBINING_SPACING_MARK, Character.DECIMAL_DIGIT_NUMBER, Character.LETTER_NUMBER, Character.OTHER_NUMBER)
     private fun isWord(codePoint: Int) = Character.getType(codePoint).toByte() in wordTypes
+
+    // A longer headword is a text of its own: it is not looked for in the example.
+    private const val LONGEST_MARKED = 1024
 
     // An example marks the headword as built-in cards do, "[x]": where the deck made it bold,
     // underlined or *starred*, and in a line without such marks where the headword stands as it
@@ -283,7 +342,7 @@ internal object AnkiReader {
             val whole = markedParts(s)
             if (whole.size == 1 && whole[0].second) s = buildString { whole[0].first.forEach { escaped(it) } }
             else if (marked) return@joinToString s
-            if (word.isEmpty()) return@joinToString s
+            if (word.isEmpty() || word.length > LONGEST_MARKED) return@joinToString s
             for (i in 0..s.length - word.length) {
                 val end = i + word.length
                 if ((i == 0 || !isWord(s.codePointBefore(i))) && (end == s.length || !isWord(s.codePointAt(end))) &&
@@ -301,7 +360,12 @@ internal object AnkiReader {
     private val definitionExamples = pattern("<dl\\b[\\s\\S]*?</dl>")
     private val usage = Pattern.compile("""^(.*?[^\s\p{Z}])[\s\p{Z}]*\(([^()]+)\)[\s\p{Z}]*([.!?\u2026\u0002\u0003]*)$""")
     private val openQuote = Regex("""^(\u0002?)["\u201c\u201e]\s*""")
-    private val closeQuote = Regex("""\s*["\u201d](\u0003?)$""")
+    private val closeQuote = Regex("""["\u201d](\u0003?)$""")
+    private fun unquoted(s: String): String {
+        val text = openQuote.replace(s, "\$1")
+        val close = closeQuote.find(text) ?: return text
+        return text.substring(0, close.range.first).trimEnd() + close.groupValues[1]
+    }
 
     // The gloss block of a dictionary export: a main gloss, then part-of-speech
     // lines, each followed by bold glosses and a line of Cyrillic synonyms, then
@@ -373,7 +437,7 @@ internal object AnkiReader {
         while (rules.find()) cut = rules.start()
         if (source.indexOf("mw-parser-output", cut) < 0) elements.getValue("li").each(source, cut) { li ->
             val m = usage.matcher(starred(flat(li.group(1), true)).replace("*", ""))
-            if (m.find()) examples += balanced(closeQuote.replace(openQuote.replace(m.group(1), "\$1"), "\$1")) to
+            if (m.find()) examples += balanced(unquoted(m.group(1))) to
                 m.group(2).replace(unmark, "").trimField() + m.group(3).replace(unmark, "")
         }
         return DictionaryEntry(senses, examples)
@@ -523,7 +587,8 @@ internal object AnkiReader {
     private fun isRich(source: AnkiSource, n: AnkiNote) = source.html && (n.guid != null || n.noteId != null)
     private fun withoutReadings(source: AnkiSource, n: AnkiNote, column: Int, text: String): String {
         val name = source.types[n.notetypeId]?.fields?.getOrNull(column)
-        return if (name != null && source.readingFields[n.notetypeId]?.contains(name) == true) reading.replace(text, "$1") else text
+        return if (name != null && source.readingFields[n.notetypeId]?.contains(name) == true)
+            reading.replaceEach(text) { if (it.start(2) < 0) it.group() else it.group(1) } else text
     }
 
     private fun headword(source: AnkiSource, n: AnkiNote, m: AnkiMapping) =
@@ -599,7 +664,10 @@ internal object AnkiReader {
             val examples = entry?.examples?.takeIf { m.example == null && m.exampleTranslation == null && it.isNotEmpty() }
             fun media(i: Int): Int {
                 val raw = n.fields.getOrNull(i).orEmpty()
-                return sound.count(raw) + if (source.html) mediaTag.count(raw) else 0
+                var n = 0
+                sound.each(raw) { if (it.start(1) >= 0) n++ }
+                if (source.html) mediaTag.each(raw) { n++ }
+                return n
             }
             mediaReferences += listOfNotNull(m.word, m.meaning, m.example, m.exampleTranslation, m.note).distinct().sumOf(::media)
             if (word.isEmpty() || meaning.isEmpty()) {
@@ -832,12 +900,12 @@ internal object AnkiReader {
         val decks = HashMap<Long, String>()
         val models = HashMap<Long, Model>()
         val hints = HashMap<String, MutableMap<String, String>>()
-        val tts = Regex("""\{\{tts\s+([a-z]{2,8})(?:[-_][\w-]+)?[^:{}]*:([^{}]+)\}\}""", RegexOption.IGNORE_CASE)
+        val tts = pattern("""\{\{tts\s+([a-z]{2,8})[^:{}]*:([^{}]+)\}\}""")
         val readingFields = HashMap<String, MutableSet<String>>()
-        val filter = Regex("""\{\{(?:furigana|kana|kanji):([^:{}]+)\}\}""", RegexOption.IGNORE_CASE)
+        val filter = pattern("""\{\{(?:furigana|kana|kanji):([^:{}]+)\}\}""")
         fun template(id: String, format: String) {
-            for (m in filter.findAll(format)) readingFields.getOrPut(id) { mutableSetOf() }.add(m.groupValues[1].trim())
-            for (m in tts.findAll(format)) hints.getOrPut(id) { mutableMapOf() }[m.groupValues[2].trim()] = m.groupValues[1].lowercase()
+            filter.each(format) { readingFields.getOrPut(id) { mutableSetOf() }.add(it.group(1).trim()) }
+            tts.each(format) { hints.getOrPut(id) { mutableMapOf() }[it.group(2).trim()] = it.group(1).lowercase() }
         }
         if (modern) {
             rows("SELECT id,CAST(name AS BLOB) FROM decks NOT INDEXED", 512) { decks[it.getLong(0)] = it.utf8(1).replace("\u001f", "::") }

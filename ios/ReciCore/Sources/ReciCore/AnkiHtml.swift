@@ -85,7 +85,13 @@ enum AnkiHtml {
                     held = []
                 } else if !close && (name == "td" || name == "th") {
                     // The indentation of a pretty-printed row and the blank cells go.
-                    for space in spaces.reversed() { out.remove(at: space) }
+                    if var to = spaces.first {
+                        var next = 0
+                        for k in to..<out.count {
+                            if next < spaces.count && k == spaces[next] { next += 1 } else { out[to] = out[k]; to += 1 }
+                        }
+                        out.removeSubrange(to...)
+                    }
                     spaces = []
                     cell = written
                 }

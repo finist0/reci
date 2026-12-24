@@ -91,7 +91,7 @@ function discover(db, modern, facts, limits = {}) {
         if (!model || !text) return;
         for (const m of text.matchAll(/\{\{(?:furigana|kana|kanji):([^:{}]+)\}\}/gi))
             (readingFields[model] ??= new Set()).add(m[1].trim());
-        for (const m of text.matchAll(/\{\{tts\s+([a-z]{2,8})(?:[-_][\w-]+)?[^:{}]*:([^{}]+)\}\}/gi)) {
+        for (const m of text.matchAll(/\{\{tts\s+([a-z]{2,8})[^:{}]*:([^{}]+)\}\}/gi)) {
             const fields = hints[model] ??= Object.create(null);
             fields[m[2].trim()] = m[1].toLowerCase();
         }

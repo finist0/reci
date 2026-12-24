@@ -70,7 +70,11 @@ export function visibleText(s, tags = false, mark = null) {
                 held = [];
             } else if (!close && (name === "td" || name === "th")) {
                 // The indentation of a pretty-printed row and the blank cells go.
-                for (const space of spaces.reverse()) out.splice(space, 1);
+                if (spaces.length) {
+                    let to = spaces[0], next = 0;
+                    for (let k = to; k < out.length; k++) if (k === spaces[next]) next++; else out[to++] = out[k];
+                    out.length = to;
+                }
                 spaces = [];
                 cell = written;
             }

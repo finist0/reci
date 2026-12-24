@@ -56,6 +56,15 @@ abstract class HostileDeckChecks {
         mapOf("t" to AnkiType("t", "t", listOf("Word", "Meaning", "Example", "Note"))), true)
     private val mapping = mapOf("t" to AnkiMapping(0, 1, 2, null, 3))
 
+    @Test fun aFieldOfOneRepeatedThingIsConvertedAtOnce() = within(60) {
+        for (o in objects("fields")) {
+            val s = long(o.getJSONArray("text"))
+            val card = AnkiReader.map(deck(listOf(listOf("w", s, s, s))), mapping).first.single()
+            for ((role, got) in listOf("meaning" to card.meaning, "example" to card.example, "note" to card.note))
+                same(role + " of " + o.getString("text"), long(o.getJSONArray(role)), got)
+        }
+    }
+
     private fun <T> inFolder(work: (File) -> T): T {
         val dir = File(ApplicationProvider.getApplicationContext<android.content.Context>().cacheDir, "hostile").apply { mkdirs() }
         try { return work(dir) } finally { dir.deleteRecursively() }

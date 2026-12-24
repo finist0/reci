@@ -4,7 +4,16 @@ import { fail } from "./anki-error.js";
 import { BOLD, UNBOLD, ITALIC, UNITALIC, LINK, LINK_TEXT, LINK_END, BULLET, NUMBERED, numbered, withoutBlankMarks, plainText, keepShown, splitRich } from "./anki-markup.js";
 const encoder = new TextEncoder();
 
-const trimSpace = s => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "");
+// A field comes from a stranger's deck and may be 64 KB of one character. A pattern run on it must not
+// look through the same run again from each of its places: it takes the run whole, with the part that
+// decides optional, and a callback leaves alone what lacks that part.
+const white = /\p{White_Space}/u;
+function trimSpace(s) {
+    let from = 0, to = s.length;
+    while (from < to && white.test(s[from])) from++;
+    while (to > from && white.test(s[to - 1])) to--;
+    return s.slice(from, to);
+}
 
 // The reader's own control characters, which no deck may bring in, not even by a character
 // reference: U+0001 marks the structure of a dictionary entry (importedSenses), the others the
@@ -18,11 +27,11 @@ const decoded = s => s.replace(/&(#x[\da-f]+|#\d+|[a-z][a-z0-9]*);/gi, (all, nam
     return n > 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff) ? String.fromCodePoint(n) : "\uFFFD";
 });
 const tidy = s => trimSpace(s.replace(/(?:\r?\n[ \t]*){2,}/g,"\n"));
-const sound = /\[sound:[^\]\n]*\]/gi;
+const sound = /\[sound:[^\]\n]*(\])?/gi;
 // A field without its sounds and the reader's own characters.
 const shown = source => {
     if (source.length > 65536 || encoder.encode(source).length > 65536) fail("limit");
-    return source.replace(sound, "").replace(own, "");
+    return source.replace(sound, (all, closed) => closed ? "" : all).replace(own, "");
 };
 
 // With marks, the bold and underlined words stay between markOpen and markClose.
@@ -36,14 +45,34 @@ export function cleanField(source, html, marks = false) {
 // the link is its target.
 function linkTarget(markup) {
     const href = /[ \t\n\f\r]href[ \t\n\f\r]*=[ \t\n\f\r]*(?:"([^"]*)"|'([^']*)'|([^ \t\n\f\r>]+))/i.exec(markup);
-    const path = (href?.[1] ?? href?.[2] ?? href?.[3] ?? "").split(/[?#]/)[0].replace(/\/+$/, "");
+    let path = (href?.[1] ?? href?.[2] ?? href?.[3] ?? "").split(/[?#]/)[0], end = path.length;
+    while (path[end - 1] === "/") end--;
+    path = path.slice(0, end);
     let part = path.slice(path.lastIndexOf("/") + 1);
     try { part = decodeURIComponent(part); } catch { return ""; }
     part = part.replaceAll("_", " ");
     return /[.:\s\p{Cc}]/u.test(part.replaceAll(" ", "")) ? "" : part.trim();
 }
 
-const noteLink = /\[((?:[^\[\n]|\\\[)*)\|nid(\d{13})\]/g, noteToken = /(?<![A-Za-z0-9])nidd(\d{13})(?![0-9])/g;
+const noteId = /\|nid(\d{13})\]/g;
+// Replaces each [title|nid…], whose title keeps to one line and may hold brackets after backslashes.
+// Of several ids after one bracket the last one counts.
+function noteLinks(s, link) {
+    if (!s.includes("|nid")) return s;
+    let out = "", from = 0;
+    for (let i = s.indexOf("["); i >= 0;) {
+        let end = i + 1;
+        while (end < s.length && s[end] !== "\n" && (s[end] !== "[" || s[end - 1] === "\\")) end++;
+        const title = s.slice(i + 1, end), id = [...title.matchAll(noteId)].at(-1);
+        if (id) {
+            out += s.slice(from, i) + link(title.slice(0, id.index), id[1]);
+            from = i + 1 + id.index + id[0].length;
+        }
+        i = s.indexOf("[", end);
+    }
+    return out + s.slice(from);
+}
+const noteToken = /(?<![A-Za-z0-9])nidd(\d{13})(?![0-9])/g;
 const wikiLink = /\[\[([^\[\]|\n]+)(?:\|([^\[\]\n]+))?\]\]/g;
 
 const linked = (target, text) => LINK + trimSpace(target.replace(/[\s\p{Cc}]+/gu, " ")) + LINK_TEXT + text + LINK_END;
@@ -51,16 +80,18 @@ const linked = (target, text) => LINK + trimSpace(target.replace(/[\s\p{Cc}]+/gu
 // Keeps a link only when it stays on one line and inside no other one, with
 // its text for its target when it has none, and every style closed at the end
 // of its line.
+const linkBreak = /[\n\u0001\u0006\u0007\u001f]/g;
 function balancedLinks(s) {
     let links = "";
     for (let i = 0; i < s.length;) {
         const c = s[i];
         if (c === LINK) {
-            const mid = s.indexOf(LINK_TEXT, i + 1), end = s.indexOf(LINK_END, mid + 1);
-            const body = end < 0 ? "" : s.slice(mid + 1, end), text = trimSpace(plainText(body));
-            if (end >= 0 && text && !/[\n\u0001\u0006\u001f]/.test(body)) {
+            const mid = s.indexOf(LINK_TEXT, i + 1);
+            linkBreak.lastIndex = mid + 1;
+            const end = linkBreak.exec(s), body = end?.[0] === LINK_END ? s.slice(mid + 1, end.index) : "", text = trimSpace(plainText(body));
+            if (text) {
                 links += linked(trimSpace(s.slice(i + 1, mid)) || text, body);
-                i = end + 1;
+                i = end.index + 1;
             } else i = Math.max(mid, i) + 1;
             continue;
         }
@@ -85,6 +116,18 @@ function balancedLinks(s) {
     return out + (italic ? UNITALIC : "") + (bold ? UNBOLD : "");
 }
 
+// A style that opens and closes with nothing between goes, and so does the pair around it then.
+const opposite = new Map([[BOLD, UNBOLD], [UNBOLD, BOLD], [ITALIC, UNITALIC], [UNITALIC, ITALIC]]);
+function withoutEmptyStyles(s) {
+    if (!/\u0002\u0003|\u0004\u0005|\u0003\u0002|\u0005\u0004/.test(s)) return s;
+    const out = [];
+    for (const c of s) {
+        if (out.length && opposite.get(c) === out.at(-1)) out.pop();
+        else out.push(c);
+    }
+    return out.join("");
+}
+
 // The meaning or the note of a card with its bold, italic, links and, in a
 // note (list), the items of its lists: the text of cleanField() with these
 // marks among it. noteWord gives the headword of a note by its id.
@@ -105,7 +148,7 @@ export function richField(source, {list = false, noteWord = () => undefined} = {
         }
         return "";
     });
-    s = decoded(s).replace(noteLink, (all, title, id) => {
+    s = noteLinks(decoded(s), (title, id) => {
         const head = noteWord(id);
         title = title.replaceAll("\\[", "[");
         return head ? linked(head, trimSpace(plainText(title)) ? title : head) : title;
@@ -118,15 +161,11 @@ export function richField(source, {list = false, noteWord = () => undefined} = {
     });
     s = withoutBlankMarks(balancedLinks(s));
     s = keepShown(s, tidy(plainText(s)));
-    let before;
-    do {
-        before = s;
-        s = s.replace(/\u0002\u0003|\u0004\u0005|\u0003\u0002|\u0005\u0004/g, "");
-    } while (s !== before);
+    s = withoutEmptyStyles(s);
     return encoder.encode(s).length > 65536 ? cleanField(source, true) : s;
 }
 
-const flat = (html, marks = false) => cleanField(html, true, marks).replace(/\s*\n\s*/g, " ");
+const flat = (html, marks = false) => cleanField(html, true, marks).replace(/\s+/g, run => run.includes("\n") ? " " : run);
 const unmark = /[\u0002\u0003]/g;
 const starred = s => s.replace(/\*([^*\s](?:[^*]*[^*\s])?)\*/g, markOpen + "$1" + markClose);
 // Each example of a dictionary entry stands alone: a mark it leaves open closes at its end.
@@ -140,6 +179,8 @@ function balanced(s) {
     }
     return out + markClose.repeat(depth);
 }
+// A longer headword is a text of its own: it is not looked for in the example.
+const longestMarked = 1024;
 const escapeMarks = s => s.replace(/[\\[\]]/g, "\\$&");
 const wordChar = /[\p{L}\p{M}\p{N}]/u;
 const wordAt = (s, i) => i >= 0 && i < s.length && wordChar.test(String.fromCodePoint(s.codePointAt(i)));
@@ -170,7 +211,7 @@ export function markExamples(text, head) {
         const whole = markedParts(out);
         if (whole.length === 1 && whole[0][1]) out = escapeMarks(whole[0][0]);
         else if (marked) return out;
-        if (!word) return out;
+        if (!word || word.length > longestMarked) return out;
         for (let i = 0; i + word.length <= out.length; i++) {
             const before = i > 0 && wordAt(out, i - (i > 1 && /[\udc00-\udfff]/.test(out[i - 1]) ? 2 : 1));
             if (!before && !wordAt(out, i + word.length) && out.slice(i, i + word.length).toLowerCase() === word)
@@ -180,7 +221,32 @@ export function markExamples(text, head) {
     }).join("\n");
 }
 
-const inside = (html, tag) => [...html.matchAll(new RegExp("<" + tag + "\\b[^>]*>([\\s\\S]*?)</" + tag + ">", "gi"))].map(m => m[1]);
+// The places of the elements of html, each [start, start of its content, end of it, end]: from
+// what open finds to the first match of close after it, both global.
+function elements(html, open, close) {
+    const out = [];
+    for (let m; (m = open.exec(html));) {
+        close.lastIndex = open.lastIndex;
+        const end = close.exec(html);
+        if (!end) break;
+        out.push([m.index, open.lastIndex, end.index, close.lastIndex]);
+        open.lastIndex = close.lastIndex;
+    }
+    return out;
+}
+function inside(html, tag) {
+    // Every tag that opens before the last ">" ends.
+    const whole = html.slice(0, html.lastIndexOf(">") + 1);
+    return elements(whole, new RegExp("<" + tag + "\\b[^>]*>", "gi"), new RegExp("</" + tag + ">", "gi")).map(([, from, to]) => whole.slice(from, to));
+}
+function withoutExamples(html) {
+    let out = "", at = 0;
+    for (const [start, , , end] of elements(html, /<dl\b/gi, /<\/dl>/gi)) {
+        out += html.slice(at, start);
+        at = end;
+    }
+    return out + html.slice(at);
+}
 
 // A meaning keeps the structure of a dictionary entry in its lines, marked by
 // a control character no deck editor types: a line that starts with it names
@@ -259,13 +325,14 @@ export const senseLine = text => importedSenses(text).map(s => plainText(s.text)
 // the headword underlined and its glosses again.
 function glosses(block) {
     const main = [], groups = [];
+    const known = new Set();
     let group = null, gloss = false;
     for (const line of block.split("\n")) {
         const plain = flat(line), bold = inside(line, "b").map(flat).filter(Boolean);
         if (!plain || /<u\b/i.test(line) && !bold.length) { if (plain) group = null; gloss = false; continue; }
         if (bold.length) {
             if (group) group.push(plain);
-            else for (const b of bold) if (!main.some(m => m.toLowerCase() === b.toLowerCase())) main.push(b);
+            else for (const b of bold) if (!known.has(b.toLowerCase())) { known.add(b.toLowerCase()); main.push(b); }
             gloss = true;
             continue;
         }
@@ -274,6 +341,11 @@ function glosses(block) {
         gloss = false;
     }
     return [...(main.length ? [main.join(", ")] : []), ...groups.filter(g => g.length > 1).flat()];
+}
+
+function unquoted(s) {
+    const text = s.replace(/^(\u0002?)["\u201c\u201e]\s*/u, "$1"), close = /["\u201d](\u0003?)$/.exec(text);
+    return close ? text.slice(0, close.index).trimEnd() + close[1] : text;
 }
 
 // A dictionary export (a gloss block in <pre>, a Wiktionary page, a list of
@@ -296,7 +368,7 @@ function dictionaryEntry(field) {
         wiki = source.slice(start, end < 0 ? source.length : start + end);
     }
     const senses = block === undefined ? [] : glosses(block);
-    if (!senses.length) senses.push(...inside(wiki, "ol").flatMap(ol => inside(ol, "li")).map(li => flat(li.replace(/<dl\b[\s\S]*?<\/dl>/gi, ""))).filter(Boolean));
+    if (!senses.length) senses.push(...inside(wiki, "ol").flatMap(ol => inside(ol, "li")).map(li => flat(withoutExamples(li))).filter(Boolean));
     if (!senses.length) return null;
     const examples = [];
     for (const dd of inside(wiki, "dd")) {
@@ -307,7 +379,7 @@ function dictionaryEntry(field) {
     if (cut >= 0 && !tail.includes("mw-parser-output")) {
         for (const li of inside(tail, "li")) {
             const m = /^(.*?\S)\s*\(([^()]+)\)\s*([.!?\u2026\u0002\u0003]*)$/u.exec(starred(flat(li, true)).replaceAll("*", ""));
-            if (m) examples.push([balanced(m[1].replace(/^(\u0002?)["\u201c\u201e]\s*|\s*["\u201d](\u0003?)$/gu, "$1$2")), trimSpace(m[2].replace(unmark, "")) + m[3].replace(unmark, "")]);
+            if (m) examples.push([balanced(unquoted(m[1])), trimSpace(m[2].replace(unmark, "")) + m[3].replace(unmark, "")]);
         }
     }
     return {senses, examples};
@@ -350,7 +422,7 @@ function fieldLanguage(name) {
     }
     tokens.push(token);
     let lang = "", role = "";
-    for (const t of tokens.map(t => t.toLowerCase().replace(/[0-9]+$/, "")).filter(Boolean)) {
+    for (const t of tokens.map(t => t.toLowerCase().replace(/(?<![0-9])[0-9]+$/, "")).filter(Boolean)) {
         const l = languageNames.get(t) ?? (Object.hasOwn(aliases, t) ? t : "");
         if (l && !lang) lang = l;
         else if (roleWords.has(t) && (!role || role === roleWords.get(t))) role = roleWords.get(t);
@@ -465,7 +537,7 @@ const isCloze = (n, m) => n.cloze || [m.word, m.meaning].some(i => /\{\{c\d+::/i
 const isRich = (source, n) => source.html && (n.guid != null || n.noteId != null);
 const withoutReadings = (source, n, column, text) =>
     source.readingFields?.[n.notetypeId]?.has(source.types[n.notetypeId].fields[column])
-        ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
+        ? text.replace(/ ?([\u3400-\u9fff\u3005]+)(\[[\u3041-\u30ff]+\])?/gu, (all, word, reading) => reading ? word : all) : text;
 // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
 // without the ¨ key put a straight quote there.
 export const umlautPlural = text => text.replace(/(,[ \t]*)"-/g, "$1\u00a8-");
@@ -516,7 +588,7 @@ export function mapNotes(source, mappings = {}, limits = {}, progress, { select 
         }
         const media = i => {
             const field = n.fields[i] ?? "";
-            return (field.match(/\[sound:[^\]\n]*\]/gi) ?? []).length +
+            return [...field.matchAll(sound)].filter(m => m[1]).length +
                 (source.html ? (field.match(/<(?:img|video|audio)\b/gi) ?? []).length : 0);
         };
         for (const i of new Set(Object.values(m))) skipped.mediaReferences += media(i);
