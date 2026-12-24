@@ -47,10 +47,12 @@ export class Comparison {
             const [a,b] = old.fields.map(plainText), meaning = plainText(c.meaning);
             if (a !== b && a === meaning && b === c.word) this.#direction = "reversed";
             else {
-                if (!this.#sides.has(type)) this.#sides.set(type,{kept:0,lost:0});
+                if (!this.#sides.has(type)) this.#sides.set(type,{kept:0,lost:0,words:0});
                 const sides = this.#sides.get(type);
                 if (a !== c.word && b !== meaning) { if (ambiguous) sides.lost++; }
                 else if (a !== b) sides.kept++;
+                // Under another name the word may be that of another language: the cards tell.
+                if (a !== b && names?.[0] !== next[0]) sides.words += a === c.word ? 1 : -1;
             }
         }
         // A text card's identity is its whole text.
@@ -72,7 +74,7 @@ export class Comparison {
             else changed++;
         }
         if (family && direction === "same" && ([...this.#weak].some(type => !this.#sides.get(type)?.kept) ||
-            [...this.#sides.values()].some(s => s.lost > s.kept))) direction = "uncertain";
+            [...this.#sides.values()].some(s => s.lost > s.kept || s.words < 0))) direction = "uncertain";
         const retained = this.#prior.size - changed - unchanged;
         return {added,changed,unchanged,retained,total:this.#seen.size,partial:partial || retained > 0,direction};
     }

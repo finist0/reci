@@ -510,6 +510,16 @@
      0,
      1,
      0
+    ],
+    "names": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "1",
+      "2"
+     ]
     ]
    },
    {
@@ -712,6 +722,176 @@
      "square"
     ],
     "direction": "uncertain"
+   },
+   {
+    "stored": [
+     [
+      "fmt-kuca",
+      "kuća",
+      "house"
+     ],
+     [
+      "fmt-stan",
+      "stan",
+      "flat"
+     ],
+     [
+      "fmt-program",
+      "program",
+      "programme"
+     ]
+    ],
+    "names": [
+     [
+      "Serbian",
+      "English"
+     ],
+     [
+      "German",
+      "English"
+     ]
+    ],
+    "front": [
+     "Haus",
+     "Wohnung",
+     "program"
+    ],
+    "back": [
+     "house",
+     "flat",
+     "programme"
+    ],
+    "direction": "uncertain"
+   },
+   {
+    "stored": [
+     [
+      "fmt-kuca",
+      "kuća",
+      "house"
+     ],
+     [
+      "fmt-stan",
+      "stan",
+      "flat"
+     ],
+     [
+      "fmt-program",
+      "program",
+      "programme"
+     ]
+    ],
+    "names": [
+     [
+      "2",
+      "1"
+     ],
+     [
+      "3",
+      "1"
+     ]
+    ],
+    "front": [
+     "Haus",
+     "Wohnung",
+     "program"
+    ],
+    "back": [
+     "house",
+     "flat",
+     "programme"
+    ],
+    "direction": "uncertain"
+   },
+   {
+    "stored": [
+     [
+      "fmt-kuca",
+      "kuća",
+      "house"
+     ],
+     [
+      "fmt-stan",
+      "stan",
+      "flat"
+     ],
+     [
+      "fmt-program",
+      "program",
+      "programme"
+     ]
+    ],
+    "names": [
+     [
+      "Serbian",
+      "English"
+     ],
+     [
+      "Serbian",
+      "German"
+     ]
+    ],
+    "front": [
+     "kuća",
+     "stan",
+     "program"
+    ],
+    "back": [
+     "Haus",
+     "Wohnung",
+     "Programm"
+    ],
+    "direction": "same",
+    "counts": [
+     0,
+     3,
+     0
+    ]
+   },
+   {
+    "stored": [
+     [
+      "fmt-kuca",
+      "kuća",
+      "house"
+     ],
+     [
+      "fmt-stan",
+      "stan",
+      "flat"
+     ],
+     [
+      "fmt-program",
+      "program",
+      "programme"
+     ]
+    ],
+    "names": [
+     [
+      "Serbian",
+      "English"
+     ],
+     [
+      "Srpski",
+      "English"
+     ]
+    ],
+    "front": [
+     "kuća",
+     "stančić",
+     "program"
+    ],
+    "back": [
+     "house",
+     "flat",
+     "programme"
+    ],
+    "direction": "same",
+    "counts": [
+     0,
+     1,
+     2
+    ]
    }
   ]
  },

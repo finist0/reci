@@ -77,8 +77,10 @@ extension ImportLibrary {
         let db: ImportLibrary
         private let family: String, size: Int, history: [String:[String?]], legacy: Bool
         private var result = ImportComparison(), ambiguous = [String:Bool]()
-        // Per note type: the cards that keep a side in its place, and those with both sides changed.
-        private var kept = [String:Int](), lost = [String:Int]()
+        // Per note type: the cards that keep a side in its place, those with both sides changed and,
+        // for a word field of another name, how many more cards keep their word than change it.
+        private var kept = [String:Int](), lost = [String:Int](), words = [String:Int]()
+        private var otherWord = Set<String>()
         // Per identity: whether the card is unchanged so far, false for a new one.
         private var seen = [String:Bool](), matched = Set<String>()
         // Per matched identity: the stored sections no incoming card has named yet.
@@ -103,6 +105,7 @@ extension ImportLibrary {
             else {
                 let a = history[c.notetypeId]?.prefix(2).map { $0 }, b = mapping?.prefix(2).map { $0 }
                 if let a, a.count == 2, a[0] != a[1], b == Array(a.reversed()) { result.direction = .reversed }
+                if a == nil || a?.first != b?.first { otherWord.insert(c.notetypeId) }
                 let weakLabels = b?.contains { label in
                     guard let label else { return true }
                     return label.isEmpty || Int(label) != nil
@@ -128,6 +131,8 @@ extension ImportLibrary {
             else if weak {
                 if old[0] != new[0] && old[1] != new[1] { lost[c.notetypeId,default:0] += 1 }
                 else if old[0] != old[1] { kept[c.notetypeId,default:0] += 1 }
+                // Under another name the word may be that of another language: the cards tell.
+                if old[0] != old[1] && otherWord.contains(c.notetypeId) { words[c.notetypeId,default:0] += old[0] == new[0] ? 1 : -1 }
             }
             seen[key] = (seen[key] ?? true) && before == fields && c.sections.allSatisfy { edges.contains([$0.id,$0.name]) }
         }
@@ -135,7 +140,7 @@ extension ImportLibrary {
         func finish() -> ImportComparison {
             var result = self.result
             let unproved = ambiguous.contains { type, doubted in doubted && kept[type] == nil && (legacy || history[type] != nil) }
-            let outvoted = lost.contains { type, count in count > kept[type,default:0] }
+            let outvoted = lost.contains { type, count in count > kept[type,default:0] } || words.values.contains { $0 < 0 }
             if size > 0 && result.direction == .same && (unproved || outvoted) { result.direction = .uncertain }
             result.added = seen.count - matched.count
             result.unchanged = seen.values.filter { $0 }.count

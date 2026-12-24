@@ -312,9 +312,11 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
     private val legacy = library?.legacy(family) == true
     private val size = library?.size(family) ?: 0
     private val ambiguous = HashMap<String, Boolean>()
+    private val otherWord = HashSet<String>()
     private val needsEvidence = HashSet<String>()
-    // Per note type: the cards that keep a side in its place, and those with both sides changed.
-    private class Sides(var kept: Int = 0, var lost: Int = 0)
+    // Per note type: the cards that keep a side in its place, those with both sides changed and, for
+    // a word field of another name, how many more cards keep their word than change it.
+    private class Sides(var kept: Int = 0, var lost: Int = 0, var words: Int = 0)
     private val sides = HashMap<String, Sides>()
     private var swapped = false
     private var reversedCard = false
@@ -328,6 +330,7 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
             val incoming = selections.optJSONArray(type)
             if (old != null && incoming != null && old.optString(0) != old.optString(1) &&
                 old.optString(0) == incoming.optString(1) && old.optString(1) == incoming.optString(0)) swapped = true
+            if (old == null || incoming == null || old.optString(0) != incoming.optString(0)) otherWord += type
             // A field without a name of its own shows nothing: a text file numbers its columns.
             fun numbered(i: Int) = incoming!!.isNull(i) || incoming.getString(i).all { it in '0'..'9' }
             (old == null || incoming == null || old.optString(0) == old.optString(1) ||
@@ -352,6 +355,8 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
             else if (weak) {
                 val s = sides.getOrPut(type) { Sides() }
                 if (word != card.word && meaning != incoming) s.lost++ else if (word != meaning) s.kept++
+                // Under another name the word may be that of another language: the cards tell.
+                if (word != meaning && type in otherWord) s.words += if (word == card.word) 1 else -1
             }
         }
         val key = ImportLibrary.digest(source)
@@ -364,7 +369,7 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
 
     val change get() = when {
         swapped || reversedCard -> MappingChange.REVERSED
-        needsEvidence.any { (sides[it]?.kept ?: 0) == 0 } || sides.values.any { it.lost > it.kept } -> MappingChange.UNCERTAIN
+        needsEvidence.any { (sides[it]?.kept ?: 0) == 0 } || sides.values.any { it.lost > it.kept || it.words < 0 } -> MappingChange.UNCERTAIN
         else -> MappingChange.SAME
     }
     // New, changed and kept cards; a different direction starts a new family.
