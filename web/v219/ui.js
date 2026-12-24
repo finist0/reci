@@ -1633,7 +1633,14 @@ function runSearch(e) {
     const decks = SC.searchedDecks(Decks.searched(), settings.dir, Decks.all).map(d => d.id);
     const onItsWay = id => (id === own ? !searchIx() : R.loadingDeck(id));
     const all = onItsWay(decks[0]) ? [] : decks.map(id => (id === own ? searchIx() : heldIx(id))).filter(Boolean);
-    e.sections = q && all.length ? SC.run(all, { ...settings, skipText: true }, q) : [];
+    // The hits found with the text stay when another deck or the Ijekavian spellings come in, until
+    // those with them are found: the headwords alone would shorten the list for a while, and it
+    // would lose its place.
+    const asked = [Decks.searched().id, q, settings.dir, settings.off, settings.inText].join("|");
+    if (!all.length || !e.sections || e.foundFor !== asked) {
+        e.sections = q && all.length ? SC.run(all, { ...settings, skipText: true }, q) : [];
+        e.foundFor = null;
+    }
     // Nothing is told while an index, the cards of a deck or the text are still on their way: a
     // word of that deck would come after "nothing found".
     const waiting = () => decks.some(onItsWay) || ijekavian instanceof Promise;
@@ -1648,6 +1655,7 @@ function runSearch(e) {
         }
         if (!search.step(12)) return void setTimeout(step, 0);
         e.sections = search.sections();
+        e.foundFor = asked;
         e.pending = waiting();
         showResults(e);
     };
@@ -1675,10 +1683,11 @@ function hitRow(id) {
 
 function ownHitRow(key, other = "", tag = "") {
     const d = Decks.current();
-    const open = other ? act("other", other) : act("detail", key);
+    const hit = `data-hit="${esc(other || `${d.id}:${key}`)}"`;
+    const open = `${hit} ${other ? act("other", other) : act("detail", key)}`;
     if (key.startsWith("topic:")) {
         const tp = R.topic(key.slice(6));
-        return tp ? `<button class="row" ${act("ref", tp.id)}><span class="row-top"><span class="row-word" data-head>${topicHeading(tp.title)}</span></span>
+        return tp ? `<button class="row" ${hit} ${act("ref", tp.id)}><span class="row-top"><span class="row-word" data-head>${topicHeading(tp.title)}</span></span>
             <span class="row-sub">${esc(topicTitle(tp.group))}</span></button>` : "";
     }
     const w = R.word(key);
@@ -1706,7 +1715,7 @@ function searchResults(e) {
         const id = `${s.lang}:${s.type}`;
         const shown = SECTION_ROWS + (e.more[id] ?? 0);
         const rest = s.total - shown;
-        return `<section class="hits" aria-labelledby="sec-${i}"><h2 class="group" id="sec-${i}">${esc(sectionTitle(s, many))} · ${s.total}</h2>
+        return `<section class="hits" data-section="${id}" aria-labelledby="sec-${i}"><h2 class="group" id="sec-${i}">${esc(sectionTitle(s, many))} · ${s.total}</h2>
             ${s.hits.slice(0, shown).map(h => hitRow(h)).join("")}
             ${rest > 0 ? `<button class="more" ${act("more", id)}>${t("Ещё %d", rest)}</button>` : ""}</section>`;
     }).join("");
@@ -1732,12 +1741,31 @@ function tellResults(e) {
     }, LIVE_PAUSE);
 }
 
-// Draws the results again, and nothing else, so the field keeps the focus and the keyboard.
+// The rows from the first whole one in view, below the letters, and where they stand; none when the
+// list is at its top.
+function rowsInView(results, list) {
+    if (list.scrollTop <= 0) return [];
+    const letters = list.querySelector("[data-keys-wrap]");
+    const edge = letters ? letters.getBoundingClientRect().bottom : list.getBoundingClientRect().top;
+    return [...results.querySelectorAll("[data-hit]")]
+        .map(row => ({ section: row.closest(".hits").dataset.section, hit: row.dataset.hit, y: row.getBoundingClientRect().top }))
+        .filter(row => row.y >= edge - 1);
+}
+
+// Draws the results again, and nothing else, so the field keeps the focus and the keyboard. Hits of
+// another deck come in between the others: the first row in view stays where it is, or the nearest
+// one after it that is still there.
 function showResults(e) {
     if (top() !== e) return;
-    const results = root.querySelector("[data-results]");
-    if (results) results.innerHTML = searchResults(e);
+    const results = root.querySelector("[data-results]"), list = results.closest("[data-scroll]");
+    const place = row => (e.sections ?? []).find(s => `${s.lang}:${s.type}` === row.section)?.hits.indexOf(row.hit) ?? -1;
+    const kept = rowsInView(results, list).find(row => place(row) >= 0);
+    // Not under "More", if so many came in above it.
+    if (kept) e.more[kept.section] = Math.max(e.more[kept.section] ?? 0, place(kept) + 1 - SECTION_ROWS);
+    results.innerHTML = searchResults(e);
     markFound(e);
+    const now = kept && results.querySelector(`[data-section="${kept.section}"] [data-hit="${CSS.escape(kept.hit)}"]`);
+    if (now) list.scrollTop += now.getBoundingClientRect().top - kept.y;
     tellResults(e);
 }
 
