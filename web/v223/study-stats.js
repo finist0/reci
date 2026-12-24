@@ -51,3 +51,35 @@ export function studyStats(words, now, reviewKnown) {
     hard.sort((a, b) => b[1] - a[1]);
     return { ...out, hard: hard.map(([word, lapses]) => ({ word, lapses })), weekday: (today + 3) % 7, reviews: reviewKnown ? reviews : null };
 }
+
+// How far back the screen looks, in the order it offers: days, or months for the longest.
+export const PERIODS = [7, 30, 12];
+const WEEKS = 5;
+
+// The day of a number of a day, for the formats of the time zone UTC.
+export const dateOf = day => new Date(day * DAY);
+
+// The words learned by day and the days with cards. words: the records of all cards of the deck,
+// articles too, as { p, article }. A record keeps the day it was learned first and the last time it
+// was shown, no more: a day whose every card came again later has left no trace, so days and row
+// are the least there was.
+export function studyDays(words, now) {
+    const today = dayOf(now), month = day => dateOf(day).getUTCFullYear() * 12 + dateOf(day).getUTCMonth();
+    const learned = PERIODS.map(n => Array(n).fill(0)), days = new Set();
+    for (const { p, article } of words) {
+        const first = article ? 0 : firstLearned(p);
+        for (const at of [p.last, first]) if (at > 0 && dayOf(at) <= today) days.add(dayOf(at));
+        if (!first || p.state !== KNOWN || dayOf(first) > today) continue;
+        const ago = today - dayOf(first);
+        [ago, ago, month(today) - month(dayOf(first))].forEach((back, i) => {
+            if (back < PERIODS[i]) learned[i][PERIODS[i] - 1 - back]++;
+        });
+    }
+    // The row goes on until a whole day is missed: today may still come.
+    let row = 0;
+    const end = days.has(today) ? today : today - 1;
+    while (days.has(end - row)) row++;
+    const monday = today - (today + 3) % 7 - (WEEKS - 1) * 7;
+    return { today, learned, row, last: days.size ? Math.max(...days) : null,
+        weeks: Array.from({ length: WEEKS * 7 }, (_, i) => ({ day: monday + i, on: days.has(monday + i) })) };
+}

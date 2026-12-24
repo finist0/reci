@@ -369,10 +369,17 @@ test("My progress tells the numbers in words and opens a hard word", async t => 
         .map(row => [row.dataset.row, row.querySelector(".setting-value")?.textContent ?? row.innerText]))`);
     assert.equal(rows["Выучено"], "2");
     assert.equal(rows["Из них знаю прочно"], "1");
-    assert.equal(rows["За последние 5 дней"], "1");
+    assert.equal(rows["Раньше"], "0");
     assert.equal(rows["Дата неизвестна"], "1");
     assert.match(rows["Всего за 30 дней"], /^не меньше \d+$/);
     assert.match(rows.hard, /да[\s\S]*не вспомнили: 4/);
+    const total = "document.querySelector('.day-total .pc-known').textContent", bars = "document.querySelectorAll('.day-bar').length";
+    assert.deepEqual(await page.eval(`[${total}, ${bars}]`), ["1", 30]);
+    await page.tap('[data-act="period"][data-arg="0"]');
+    await page.waitFor(`${bars} === 7`);
+    assert.equal(await page.eval(total), "1");
+    assert.equal(rows["Дней подряд"], "не меньше 1");
+    assert.equal(await page.eval("document.querySelectorAll('.day-cell.on.today').length"), 1);
     await page.tap('[data-row="hard"]');
     await page.waitFor("document.querySelector('.headword')");
     assert.match(await textOf(page, ".headword"), /да/);

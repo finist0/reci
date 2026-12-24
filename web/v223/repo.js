@@ -9,7 +9,7 @@ import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
-import { studyStats } from "./study-stats.js";
+import { studyStats, studyDays } from "./study-stats.js";
 import { importedSenses } from "./anki/anki-text.js";
 import { plainText, ImportedIndex } from "./anki/anki-markup.js";
 import { fold, stemmer } from "./search.js";
@@ -1044,6 +1044,8 @@ export function progressStats() {
     const cats = categories();
     return studyStats(words.filter(w => !isArticle(w)).map(w => ({ word: w, p: progress(w), chosen: learnable(w, cats) })), clock.now(), prefs.reviewKnown);
 }
+
+export const progressDays = () => studyDays(words.map(w => ({ p: progress(w), article: isArticle(w) })), clock.now());
 
 export function resetAll() {
     if (snapshot?.families.some(f => f.learned === Decks.current().target)) {

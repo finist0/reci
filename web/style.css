@@ -1127,6 +1127,22 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .choice[data-wrap] .segments button { white-space: normal; padding: 9px 4px; line-height: 1.2; }
 .segments button.on { background: var(--card); color: var(--accent); font-weight: 600; }
 
+/* The words learned by day, and the days with cards, in «Мой прогресс». */
+.day-total { margin-top: 14px; }
+.day-bars { display: flex; gap: 6px; margin-top: 8px; }
+.day-bars.dense { gap: 2px; }
+.day-bar { flex: 1; min-width: 0; }
+.day-room { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 120px; padding-top: 18px; }
+.day-n { font-size: 12px; line-height: 16px; color: var(--text); margin-top: -16px; white-space: nowrap; }
+.day-fill { width: 100%; max-width: 28px; min-height: 3px; flex: none; border-radius: 4px 4px 0 0; background: var(--known); }
+.day-fill.none { min-height: 1px; border-radius: 0; background: var(--faint); }
+.day-label { display: flex; justify-content: center; height: 18px; font-size: 11px; line-height: 18px; color: var(--secondary); white-space: nowrap; }
+.day-weeks { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px 0; justify-items: center; max-width: 340px; margin: 0 auto; }
+.day-cell { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 13px; color: var(--secondary); }
+.day-cell.on { background: var(--known); color: var(--mark-label); font-weight: 600; }
+.day-cell.today { box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--text); }
+.day-cell.ahead { opacity: .45; }
+
 .themes { display: flex; gap: 12px; overflow-x: auto; margin: 10px -18px 0; padding: 0 14px; }
 .theme { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; font-size: 0.75rem; color: var(--secondary); flex: none; }
 .theme.on { color: var(--accent); }

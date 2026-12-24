@@ -32,6 +32,7 @@ import { createNoteView } from "./note-view.js";
 import { plainText, textRuns, listed, textWords } from "./anki/anki-markup.js";
 import { showLanguage } from "./page-lang.js";
 import * as Menu from "./menu.js";
+import { dayName, dayWeeks, learnedBars, periodNames } from "./progress-view.js";
 
 const esc = D.esc;
 
@@ -2478,8 +2479,8 @@ const WEEKDAYS = ["Понедельник", "Вторник", "Среда", "Ч�
 const HARD_SHOWN = 20;
 
 // Rows of numbers in words, the counterpart of SettingsProgress in SettingsScreen.kt.
-function progressSettings() {
-    const s = R.progressStats();
+function progressSettings(e) {
+    const s = R.progressStats(), h = R.progressDays(), period = e.period ?? 1;
     const value = (title, n, summary, row = title) => `<div class="setting" data-row="${esc(row)}">
         <span class="setting-main"><span class="setting-title">${esc(title)}</span>${summary ? `<span class="setting-sub">${esc(summary)}</span>` : ""}</span>
         <span class="setting-value">${esc(n)}</span></div>`;
@@ -2489,17 +2490,25 @@ function progressSettings() {
     const r = s.reviews;
     const day = (n, i) => value(i === 0 ? t("Ещё сегодня") : i === 1 ? t("Завтра") : t(WEEKDAYS[(s.weekday + i) % 7]), n, null, i > 1 ? `day ${i}` : undefined);
     const reviews = r && [value(t("Ждут сейчас"), r.now), ...r.days.map(day), value(t("Всего за 30 дней"), t("не меньше %d", r.month))];
-    const learned = [value(t("За последние 5 дней"), s.recent), value(t("Раньше"), s.earlier)];
+    const inPeriod = h.learned[period].reduce((a, b) => a + b, 0);
+    const learned = [`<div class="choice" data-row="Выучено по дням"><div class="segments" role="group" aria-label="${esc(t("За какое время"))}">${periodNames().map((name, i) =>
+        `<button class="${i === period ? "on" : ""}" aria-pressed="${i === period}" ${act("period", i)}>${esc(name)}</button>`).join("")}</div>
+        <div class="pc-top day-total"><span class="pc-known">${inPeriod}</span><span class="pc-of">${esc(t("выучено за это время"))}</span></div>
+        ${learnedBars(h.learned[period], period, h.today)}</div>`, value(t("Раньше"), s.known - s.undated - inPeriod)];
     if (s.undated) learned.push(value(t("Дата неизвестна"), s.undated, t("Выучены до того, как приложение стало запоминать день")));
+    const row = h.row ? [value(t("Дней подряд"), t("не меньше %d", h.row), h.weeks.some(d => d.on && d.day === h.today) ? "" : t("По вчерашний день"))]
+        : h.last === null ? [] : [value(t("Последний день с карточками"), dayName(h.last))];
+    const days = [...row, `<div class="choice" data-row="Дни с карточками">${dayWeeks(h.weeks, h.today)}</div>`];
     const d = Decks.current();
     const hard = s.hard.slice(0, HARD_SHOWN).map(({ word: w, lapses }) => `<button class="setting" data-row="hard" ${act("detail", w.key)}>
         <span class="setting-main"><span class="setting-title" ${langAttr(d.target)}>${esc(primary(w.cyr))}</span>
         <span class="setting-sub"><span ${langAttr(d.native)}>${nativeHtml(w.meanings[0] ?? "")}</span> · ${esc(t("не вспомнили: %d", lapses))}</span></span>
         ${icon("arrow_forward", "faint")}</button>`);
     return `${groupTitle(Decks.name(d.target))}${panel(words.join(line))}
+        ${groupTitle(t("Выучено по дням"))}${panel(learned.join(line))}
+        ${groupTitle(t("Дни с карточками"))}${panel(days.join(line) + note(t("Карточка помнит только последний показ, поэтому дней с карточками могло быть больше.")))}
         ${groupTitle(t("Проверки"))}${panel(r ? reviews.join(line) + note(t("Считаются выученные слова выбранных разделов. Новые и забытые слова добавят проверок."))
             : note(t("Проверка выученных слов выключена в «Карточки и обучение».")))}
-        ${groupTitle(t("Когда выучено"))}${panel(learned.join(line))}
         ${groupTitle(t("Трудные слова"))}${panel(hard.length ? hard.join(line) + (s.hard.length > hard.length ? note(t("Показано %d из %d", hard.length, s.hard.length)) : "")
             : note(t("Здесь появятся слова, которые вы не вспомнили на проверке три раза или больше.")))}`;
 }
@@ -2629,7 +2638,7 @@ function themeSettings(e) {
 function settingsScreen(e) {
     let content;
     switch (e.arg) {
-        case "progress": content = progressSettings(); break;
+        case "progress": content = progressSettings(e); break;
         case "learning": content = learningSettings(); break;
         case "themes": content = themeSettings(e); break;
         case "data": content = dataSettings(e); break;
@@ -3250,6 +3259,10 @@ const actions = {
     settings: () => go("settings"),
     menu: (name, el) => Menu.open(el, menus[name]()),
     settingspage: key => go("settings", key),
+    period: i => {
+        top().period = Number(i);
+        schedule();
+    },
     edittheme: () => {
         top().editing = top().editing ? null : Th.winterTheme(prefs);
         schedule();

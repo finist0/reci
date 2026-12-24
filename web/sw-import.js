@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-fdc996b94d53f73a";
+const CACHE = "reci-shell-216-b75b220e6f7da021";
 const integrity = {
     "v223/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v223/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -35,8 +35,9 @@ const integrity = {
     "v223/note-view.js": "sha256-QidlD9v55YpVywPdcvEQXhlUn6L30fO5i4QbuM4lC0A=",
     "v223/page-lang.js": "sha256-9CpmXDpXeo8jRGx/LEreAEStUBUKMoAKcgGgBJ4VWe4=",
     "v223/picture.js": "sha256-MWoIjKw8dhxQXDHDOB5J2KZDeU6TQL0aK0kxomT2iEk=",
+    "v223/progress-view.js": "sha256-61fjq1ND60bpSNkokA/BdFUCbIKpF/kLO0JG/9TIxuE=",
     "v223/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
-    "v223/repo.js": "sha256-+mraWZyCP1E9zFbM5Qe0JXSPB9+fx/5ta0xJTMqcnBI=",
+    "v223/repo.js": "sha256-2pDtbBD9bPuKS+wVRk5XHsEo0uwD0Gv0cfmoXcyCqWQ=",
     "v223/schedule.js": "sha256-WIZ5N5hGB7c4A50foo4vQ8MM4RgN2jEN8OT8Le3iOM4=",
     "v223/school-exercises.js": "sha256-Ee69WKc8IQlaRo2ZlnvkMYJOSLyaSnQhLqlV0TYGFKY=",
     "v223/school-list.js": "sha256-av23SD2mAzW2hO4Ki4OI40n8qdA6Dn3hYl6iZBRseHc=",
@@ -45,7 +46,7 @@ const integrity = {
     "v223/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
     "v223/speech.js": "sha256-wG7JOQNLcbDz+qds8rGTmWORCT889279AWohXQELBiw=",
     "v223/store.js": "sha256-igLJGDv7yrwgXwZolSAL1h/6Anjd9Cj+rdwrln+dkWQ=",
-    "v223/study-stats.js": "sha256-CW7XQmzCgoL1ORNIe1MoLC3T030CDsAAVh9k822jv3E=",
+    "v223/study-stats.js": "sha256-6cssuwfj8fRega5GeJjQR2y350hiBS8v3QRU5z1FG9I=",
     "v223/telemetry.js": "sha256-tceEXBH6uuBTHOEWUDYowcNLuGHAsCA6qZrkd5i0xX0=",
     "v223/theme.js": "sha256-xAwv4+yDxOouY2eLGHLuuZK8mYslI62lSrEPT/XjBds=",
     "v223/tour-layout.js": "sha256-oPD5mXDni9Mata/B9AzE+RqJJ+ZmZKKL10tjCAVDWD8=",
@@ -53,7 +54,7 @@ const integrity = {
     "v223/tours.js": "sha256-Q8Xr0zJ7ZsXQNyTJ2BetvwqiqJKZtrKuWTEm7VBHn1o=",
     "v223/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
     "v223/typed-answer.js": "sha256-lQeeX9arnHTzLie+v6UavVatJIkHDc+KbwbOkqZaLvQ=",
-    "v223/ui.js": "sha256-KfwfwXHNslPTnEQZq6p6MeCtyJHTSIvnBrA2JY08hwE=",
+    "v223/ui.js": "sha256-eKW/rYQvjr9IdecQ8FskDhvhrmcC5BDpHdejsbVDqhA=",
     "v223/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v223/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v223/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
@@ -77,7 +78,7 @@ const integrity = {
     "v223/wiktionary.js": "sha256-q/i3dKUKWEE9QIhl5rVkQ4E/KUn19oEvMAq1UmJV5k8=",
     "v223/word-index.js": "sha256-UhMjqT08fg5CfcMocPusrTbN6bOENmp1rlZ5NPEDQMg=",
     "index.html": "sha256-Zlh6hs/wH94Q+Ie74fiow9eZyyERNkHTBS5bZWcueXQ=",
-    "style.css": "sha256-NAVP/tP0RBHw8MlbP4bgywFAYHbGF1QUjPgs70O+9Aw=",
+    "style.css": "sha256-aPGELDJ55DS6T+PSbJ481hh5ERs4tdELET3yLS5agII=",
     "./": "sha256-Zlh6hs/wH94Q+Ie74fiow9eZyyERNkHTBS5bZWcueXQ="
 };
 const ASSETS = "../app/app/src/main/";
