@@ -25,13 +25,12 @@ const textOf = (page, sel) => page.eval(`document.querySelector(${JSON.stringify
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const known = async page => Number((await textOf(page, ".deck-count")).split("/")[0]);
 
-// A language menu of the settings: its options, the value its row shows, and a pick as the
-// native menu makes it.
+// A language menu of the settings: its options, the value its row shows, and a pick as a
+// person makes it.
 const menu = name => `document.querySelector('[data-menu="${name}"]')`;
-const options = (page, name) => page.eval(`[...${menu(name)}.options].map(o => o.textContent)`);
-const chosen = (page, name) => page.eval(`${menu(name)}.closest(".menu").querySelector(".setting-value").textContent`);
-const choose = (page, name, value) =>
-    page.eval(`(() => { const s = ${menu(name)}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+const options = async (page, name) => (await page.menuOptions(name)).map(([, text]) => text);
+const chosen = (page, name) => page.eval(`${menu(name)}.querySelector(".menu-value").textContent`);
+const choose = (page, name, value) => page.choose(name, value);
 
 // Picks the language learned of the deck in the settings.
 async function switchTo(page, id) {
@@ -52,18 +51,6 @@ test("the language learned chosen in the settings brings its cards; the progress
     await openSettings(page);
     assert.deepEqual(await options(page, "target"), ["Сербский", "Русский"]);
     assert.equal(await chosen(page, "target"), "Сербский");
-    // A tap anywhere on the row opens the menu: on the select where it covers
-    // the row, else through showPicker (ui.js, menuAtValue).
-    assert.equal(await page.eval(`(() => {
-        const select = ${menu("target")}, row = select.closest(".menu"), r = row.getBoundingClientRect();
-        const hit = document.elementFromPoint(r.left + 20, r.top + r.height / 2);
-        if (hit === select) return true;
-        const original = HTMLSelectElement.prototype.showPicker;
-        let picked = null;
-        HTMLSelectElement.prototype.showPicker = function () { picked = this; };
-        try { hit.click(); } finally { HTMLSelectElement.prototype.showPicker = original; }
-        return row.contains(hit) && picked === select;
-    })()`), true);
     assert.equal((await options(page, "native"))[0], "Русский");
     assert.equal(await chosen(page, "native"), "Русский");
     await choose(page, "target", "ru");

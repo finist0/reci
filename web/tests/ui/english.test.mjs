@@ -19,8 +19,7 @@ async function app(t, opts) {
 }
 
 const deck = page => page.eval("import('./v219/decks.js').then(D => D.current().id)");
-const menu = name => `document.querySelector('[data-menu="${name}"]')`;
-const options = (page, name) => page.eval(`[...${menu(name)}.options].map(o => o.textContent)`);
+const options = async (page, name) => (await page.menuOptions(name)).map(([, text]) => text);
 const results = page => page.eval("[...document.querySelectorAll('[data-results] [data-act=detail]')].map(e => e.dataset.arg)");
 
 async function search(page, dir, text) {
@@ -33,7 +32,7 @@ test("a browser in another language starts on Serbian with English and finds wor
     const page = await app(t, { lang: "de-DE" });
     assert.equal(await deck(page), "sr-en");
     await openSettings(page);
-    assert.deepEqual(await options(page, "native"), ["Russian", "English"]);
+    assert.deepEqual(await options(page, "native"), ["English", "Russian"]);
     assert.deepEqual(await options(page, "target"), ["Serbian", "Russian"]);
     await page.tap('[data-act="back"]');
 
@@ -51,7 +50,7 @@ test("a browser in another language starts on Serbian with English and finds wor
 test("Russian with English translations, chosen in the settings", async t => {
     const page = await app(t, { lang: "en-US" });
     await openSettings(page);
-    await page.eval(`(() => { const s = ${menu("target")}; s.value = "ru"; s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+    await page.choose("target", "ru");
     await page.waitFor(`import('./v219/decks.js').then(D => D.current().id === "ru-en")`);
     assert.equal(await page.eval("import('./v219/repo.js').then(R => R.word('я').meanings.join())"), "I");
     assert.deepEqual(page.errors, []);

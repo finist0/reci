@@ -122,10 +122,10 @@ test("the help of ru-sr names the rules, and the phrases only when it has some",
 test("the help of a deck without a grammar reference leaves the rules out", async t => {
     const page = await app(t);
     await openSettings(page);
-    await page.eval("document.querySelector('[data-menu=target]').value = 'ru'; document.querySelector('[data-menu=target]').dispatchEvent(new Event('change', { bubbles: true }))");
+    await page.choose("target", "ru");
     await page.waitFor("import('./v219/decks.js').then(D => D.current().target === 'ru')");
     // ru-sr has a reference; ru-en, sharing its progress, still has none.
-    await page.eval("document.querySelector('[data-menu=native]').value = 'en'; document.querySelector('[data-menu=native]').dispatchEvent(new Event('change', { bubbles: true }))");
+    await page.choose("native", "en");
     await page.waitFor("import('./v219/decks.js').then(D => D.current().id === 'ru-en')");
     await page.tap('[data-act="howto"]');
     await page.waitFor("document.querySelector('.screen.howto .help-card')");

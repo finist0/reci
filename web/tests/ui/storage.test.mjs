@@ -46,8 +46,7 @@ test("a refused write shows a warning that saves the progress to a file; it goes
 });
 
 const deck = page => page.eval("import('./v219/decks.js').then(D => D.current().id)");
-const chooseTarget = (page, value) => page.eval(`(() => { const s = document.querySelector('[data-menu="target"]');
-    s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+const chooseTarget = (page, value) => page.choose("target", value);
 
 test("leaving the language learned while the progress is unsaved offers to save it first", async t => {
     const page = await launch();
@@ -65,8 +64,7 @@ test("leaving the language learned while the progress is unsaved offers to save 
     const first = await deck(page);
 
     // The other deck of Serbian shares the progress: no question.
-    await page.eval(`(() => { const s = document.querySelector('[data-menu="native"]');
-        s.value = [...s.options].map(o => o.value).find(v => v !== s.value); s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+    await page.choose("native", (await page.menuOptions("native")).map(([v]) => v).find(v => v !== first.split("-")[1]));
     await page.waitFor(`import('./v219/decks.js').then(D => D.current().id !== "${first}")`);
     assert.equal(await page.eval("!!document.querySelector('[data-act=\"switchsave\"]')"), false);
 

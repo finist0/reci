@@ -117,13 +117,12 @@ test("the direction of the deck learned looks in it alone, the other one in both
 test("another pair of languages is searched without changing the deck learned, and remembered", async t => {
     const page = await app(t);
     await openSearch(page);
-    const pick = id => page.eval(`(s => { s.value = ${JSON.stringify(id)}; s.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector('[data-menu=searchpair]'))`);
-    const state = () => page.eval(`({ pairs: [...document.querySelectorAll('[data-menu=searchpair] option')].map(o => o.value).sort(),
-        chosen: document.querySelector('[data-menu=searchpair]').value, dirs: [...document.querySelectorAll('[data-act=dir]')].map(c => c.textContent.trim()),
+    const pick = id => page.choose("searchpair", id);
+    const state = () => page.eval(`({ chosen: document.querySelector('[data-menu=searchpair]').getAttribute("aria-label"), dirs: [...document.querySelectorAll('[data-act=dir]')].map(c => c.textContent.trim()),
         letters: [...document.querySelectorAll('.alphabet')].map(a => a.textContent) })`);
     let s = await state();
-    assert.deepEqual(s.pairs, ["ru-en", "ru-sr", "sr-en", "sr-ru"]);
-    assert.equal(s.chosen, "sr-ru", "the deck learned");
+    assert.deepEqual((await page.menuOptions("searchpair")).map(([id]) => id).sort(), ["ru-en", "ru-sr", "sr-en", "sr-ru"]);
+    assert.equal(s.chosen, "Словарь поиска: Сербский → Русский", "the deck learned");
     await pick("ru-en");
     await page.waitFor("document.querySelector('.pair-chip.on')");
     s = await state();
@@ -142,7 +141,7 @@ test("another pair of languages is searched without changing the deck learned, a
     assert.equal(await page.eval("JSON.parse(localStorage.getItem('reci.prefs')).deck"), "sr-ru", "the deck learned stays");
     await page.reload();
     await openSearch(page);
-    assert.equal((await state()).chosen, "ru-en", "remembered");
+    assert.equal((await state()).chosen, "Словарь поиска: Русский → Английский", "remembered");
     // The deck learned is no choice of a pair: the search follows it again.
     await pick("sr-ru");
     await page.waitFor("document.querySelector('.pair-chip:not(.on)')");
@@ -163,7 +162,7 @@ test("a card imported for the pair picked is found and opened for a look only", 
     })()`);
     await page.reload();
     await openSearch(page);
-    await page.eval(`(s => { s.value = "sr-en"; s.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector('[data-menu=searchpair]'))`);
+    await page.choose("searchpair", "sr-en");
     await page.waitFor("document.querySelector('.pair-chip.on')");
     await page.tap('[data-input="search"]');
     await type(page, "шљокица");

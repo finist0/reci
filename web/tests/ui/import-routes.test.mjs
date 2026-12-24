@@ -115,10 +115,9 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     await page.tap('[data-act="importdeck"]');
     await button(page,"Продолжить");
     await useTsvHeader(page,"bread — pain");
-    const options = await page.eval(`["Слово","Перевод"].map(name => {
-        const el = [...document.querySelectorAll("dialog label")].find(l => l.firstChild?.textContent === name).control;
-        return [el.value,...Array.from(el.options,o => o.value)];
-    })`);
+    const options = [];
+    for (const name of ["Слово","Перевод"]) options.push([await page.eval(`document.querySelector('[data-menu="${name}"]').value`),
+        ...(await page.menuOptions(name)).map(([v]) => v)]);
     assert.ok(!options[0].slice(1).includes(options[1][0]));
     assert.ok(!options[1].slice(1).includes(options[0][0]));
     await button(page,"Поменять поля местами");

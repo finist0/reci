@@ -31,6 +31,7 @@ import { importedSenses } from "./anki/anki-text.js";
 import { createNoteView } from "./note-view.js";
 import { plainText, textRuns, listed, textWords } from "./anki/anki-markup.js";
 import { showLanguage } from "./page-lang.js";
+import * as Menu from "./menu.js";
 
 const esc = D.esc;
 
@@ -65,7 +66,7 @@ const ICONS = {
     chevron_left: "M15.41,7.41L14,6l-6,6 6,6 1.41,-1.41L10.83,12z",
     chevron_right: "M10,6L8.59,7.41 13.17,12l-4.58,4.59L10,18l6,-6z",
     clear: "M12,2C6.47,2 2,6.47 2,12s4.47,10 10,10 10,-4.47 10,-10S17.53,2 12,2zM17,15.59L15.59,17 12,13.41 8.41,17 7,15.59 10.59,12 7,8.41 8.41,7 12,10.59 15.59,7 17,8.41 13.41,12 17,15.59z",
-    expand_more: "M16.59,8.59L12,13.17 7.41,8.59 6,10l6,6 6,-6z",
+    expand_more: Menu.ARROW,
     keyboard: "M20,5H4c-1.1,0 -1.99,0.9 -1.99,2L2,17c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2zM11,8h2v2h-2zM11,11h2v2h-2zM8,8h2v2H8zM8,11h2v2H8zM7,13H5v-2h2v2zM7,10H5V8h2v2zM16,17H8v-2h8v2zM16,13h-2v-2h2v2zM16,10h-2V8h2v2zM19,13h-2v-2h2v2zM19,10h-2V8h2v2z",
     flag: "M14,6l-1,-2H5v17h2v-7h5l1,2h7V6h-6zM18,14h-4l-1,-2H7V6h5l1,2h5v6z",
     school: "M2,7h20v3H2zM4,10h2v10H4zM18,10h2v10h-2zM8,10h8v4H8zM9,3h6v3H9z",
@@ -206,6 +207,8 @@ window.addEventListener("popstate", e => {
     if (Tour.popped(e.state)) return;
     const depth = Math.max(1, e.state?.depth ?? 1);
     if (depth >= stack.length) return;
+    // Back with a menu open closes it alone: the screen stays, and so does its place in the history.
+    if (Menu.close()) return void history.go(stack.length - depth);
     stack.length = depth;
     Tour.disarm();
     render();
@@ -1822,13 +1825,13 @@ const ARROW_PATHS = {
 const arrows = html => html.replace(/[→⇄]/g, a => `<span class="arrow"><svg viewBox="0 0 16 10" aria-hidden="true"><path d="${ARROW_PATHS[a]}"/></svg><span class="sr-only">${a}</span></span>`);
 
 
-// The pair of languages searched, a native menu under a chip: the deck learned when none is
-// picked. In the accent colour while another pair is searched than the one learned.
-function pairChip(d) {
-    const name = x => `${Decks.name(x.target)} → ${Decks.name(x.native)}`;
-    return `<label class="pair-chip ${d.id === Decks.learned().id ? "" : "on"}">${icon("language")}${icon("expand_more")}<select data-menu="searchpair"
-        aria-label="${t("Словарь поиска")}">${Decks.searchPairs().map(x => `<option value="${esc(x.id)}"${x.id === d.id ? " selected" : ""}>${esc(name(x))}</option>`).join("")}</select></label>`;
-}
+// The pair of languages searched, a menu under a chip: the deck learned when none is picked. In
+// the accent colour while another pair is searched than the one learned.
+const pairName = d => `${Decks.name(d.target)} → ${Decks.name(d.native)}`;
+const pairChip = d => choiceField("searchpair", { lead: ICONS.language }, el => {
+    el.classList.add("pair-chip");
+    el.classList.toggle("on", d.id !== Decks.learned().id);
+});
 
 function searchScreen(e) {
     const d = Decks.searched();
@@ -2368,19 +2371,25 @@ const navRow = (title, summary, a, arg = "") => `
         ${icon("arrow_forward", "faint")}
     </button>`;
 
-// A choice that grows with the languages: the row shows the value, and a native menu over the
-// whole row offers the options; picking one goes to menus[name].
-// A browser that opens a menu on request gets its select over the value, where the menu then
-// opens; elsewhere the select covers the row, as a tap anywhere on it must open the menu.
-const menuAtValue = "showPicker" in (globalThis.HTMLSelectElement?.prototype ?? {});
+// A choice that grows with the languages: the row has the value in a field, which unfolds into the
+// list of the options (menus[name], menu.js).
+function choiceField(name, how, dress) {
+    const el = Menu.field(name, menus[name](), how);
+    Object.assign(el.dataset, { act: "menu", arg: name });
+    dress?.(el);
+    return el.outerHTML;
+}
 
-const menu = (title, values, value, label, name) => `
-    <label class="setting menu${menuAtValue ? " at-value" : ""}" data-row="${esc(title)}">
-        <span class="setting-main"><span class="setting-title">${esc(title)}</span></span>
-        <span class="menu-value"><span class="setting-value">${esc(label(value))}</span>${icon("expand_more", "faint")}
-        <select data-menu="${name}" aria-label="${esc(title)}">${values.map(v =>
-            `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(label(v))}</option>`).join("")}</select></span>
-    </label>`;
+// The rows of the choices of one group, their fields all of one width.
+function choices(...names) {
+    const widths = names.flatMap(name => menus[name]().options.map(o => o[1]));
+    return names.map(name => choiceRow(name, widths)).join(line);
+}
+
+const choiceRow = (name, widths) => {
+    const { title } = menus[name]();
+    return `<label class="setting menu" data-row="${esc(title)}"><span class="setting-title">${esc(title)}</span>${choiceField(name, { widths })}</label>`;
+};
 
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
@@ -2398,10 +2407,7 @@ function settingsRoot() {
         <b>Android:</b> ${t("в Chrome меню ⋮ → «Добавить на главный экран» или «Установить приложение».")}<br>
         <b>${t("Компьютер:")}</b> ${t("в Chrome или Edge значок установки в адресной строке.")}<br>
         ${t("Прогресс хранится в этом браузере на этом устройстве.")}</div>`);
-    const deck = Decks.current();
-    const languages = groupTitle(t("Язык")) + panel(menu(t("Учу"), Decks.targets(), deck.target, Decks.name, "target") + line +
-        menu(t("Перевод на"), Decks.natives(deck.target), deck.native, Decks.name, "native") + line +
-        menu(t("Язык интерфейса"), Decks.UI_LANGS, prefs.uiLang, Decks.uiName, "uilang"));
+    const languages = groupTitle(t("Язык")) + panel(choices("target", "native", "uilang"));
     // The tour names the choice with all the marks as it is shown.
     const accents = serbian ? choice(t("Ударения"), Decks.accentSamples(), prefs.accentMode, "accents", `data-tour="settings.accents" data-tour-label="${esc(Decks.accentSamples()[0])}"`) +
             (prefs.accentMode === 0 ? line + toggle(t("Пояснять ударения по тапу на слово"), null, prefs.accentKey, "accentkey", 'data-tour="settings.accentKey"') : "")
@@ -2496,11 +2502,9 @@ function backupScope(e) {
     return e.backupLanguage ?? Decks.all.find(d => d.target === Decks.current().target)?.target ?? Decks.all[0].target;
 }
 function dataSettings(e) {
-    const targets = [...new Set(Decks.all.map(d => d.target))];
     const full = navRow(t("Сохранить всю библиотеку"),t("Файл содержит текст ваших колод. Для восстановления нужна версия с импортом колод."),"fullExport") + line +
         navRow(t("Восстановить всю библиотеку"),".recibackup","fullRestore") + line +
-        '<label data-row="Язык совместимого файла">'+t("Язык совместимого файла")+' <select data-input="backupLanguage">'+targets.map(tag =>
-            '<option value="'+esc(tag)+'" '+(tag === backupScope(e) ? "selected" : "")+'>'+esc(Decks.name(tag))+'</option>').join("")+'</select></label>';
+        choices("backup");
     return `${panel(full + navRow(t("Сохранить прогресс в файл"), t("Только встроенные слова выбранного языка"), "export") + line +
         navRow(t("Загрузить прогресс из файла"), t("Заменит прогресс на этом устройстве"), "import") + line +
         [["compare", t("Снова показывать разборы")], ["note", t("Снова показывать заметки")]].map(([pos, title]) => {
@@ -2852,7 +2856,7 @@ function render() {
     if (rendered === e) saveScroll(e);
     const focused = document.activeElement?.dataset?.input;
     // Restore focus after a toggle or the theme editor redraws the settings.
-    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme], [data-act=examplenote], .letter-tile") ? document.activeElement.dataset : null;
+    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme], [data-act=examplenote], [data-act=menu], .letter-tile") ? document.activeElement.dataset : null;
     drawnWithoutLinks = false;
     applyTheme();
     Season.showIcon(Season.current());
@@ -3210,6 +3214,7 @@ const actions = {
     categories: () => go("categories"),
     search: () => go("search"),
     settings: () => go("settings"),
+    menu: (name, el) => Menu.open(el, menus[name]()),
     settingspage: key => go("settings", key),
     edittheme: () => {
         top().editing = top().editing ? null : Th.winterTheme(prefs);
@@ -4096,27 +4101,31 @@ function askSwitch(d) {
     }
 }
 
+// The menus of the screens, by the name of the button that opens them, as menu.js takes them.
+const named = (values, name) => values.map(v => [v, name(v)]);
 const menus = {
-    target: v => askSwitch(Decks.pickLearned(v)),
-    native: v => askSwitch(Decks.pick(Decks.current().target, v)),
-    uilang: v => setPref("uiLang", v),
+    target: () => ({ title: t("Учу"), options: named(Decks.targets(), Decks.name), value: Decks.current().target,
+        pick: v => askSwitch(Decks.pickLearned(v)) }),
+    native: () => ({ title: t("Перевод на"), options: named(Decks.natives(Decks.current().target), Decks.name), value: Decks.current().native,
+        pick: v => askSwitch(Decks.pick(Decks.current().target, v)) }),
+    uilang: () => ({ title: t("Язык интерфейса"), options: named(Decks.UI_LANGS, Decks.uiName), value: prefs.uiLang,
+        pick: v => setPref("uiLang", v) }),
     // The deck learned is no choice of a pair: the search follows it again.
-    searchpair: v => {
-        Object.assign(top(), { sections: undefined, more: {} });
-        setPref("searchPair", v === Decks.learned().id ? null : v);
-    },
+    searchpair: () => ({ title: t("Словарь поиска"), options: Decks.searchPairs().map(d => [d.id, pairName(d)]), value: Decks.searched().id,
+        pick: v => {
+            Object.assign(top(), { sections: undefined, more: {} });
+            setPref("searchPair", v === Decks.learned().id ? null : v);
+        } }),
+    backup: () => ({ title: t("Язык совместимого файла"), options: named([...new Set(Decks.all.map(d => d.target))], Decks.name), value: backupScope(top()),
+        pick: v => {
+            top().backupLanguage = v;
+            schedule();
+        } }),
 };
 
-root.addEventListener("click", ev => {
-    const row = ev.target.closest?.(".setting.menu.at-value");
-    if (!row || ev.target.tagName === "SELECT") return;
-    // Without a user activation or with a picker already open it throws; the
-    // tap then does nothing, as a tap beside a select would.
-    try { row.querySelector("select").showPicker(); } catch { /* no picker */ }
-});
+document.addEventListener("keydown", Menu.openByArrow);
 
 root.addEventListener("change", async ev => {
-    menus[ev.target.dataset.menu]?.(ev.target.value);
     const name = ev.target.dataset.input;
     if (name === "wordsize") setPref("wordSize", Number(ev.target.value));
     if (name === "glassblur") setPref("glassBlur", Number(ev.target.value));
@@ -4139,7 +4148,6 @@ root.addEventListener("change", async ev => {
             schedule();
         }
     }
-    if (name === "backupLanguage") top().backupLanguage = ev.target.value;
     if (name === "libraryfile") {
         const file = ev.target.files?.[0];
         if (!file) return;

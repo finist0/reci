@@ -221,6 +221,19 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             if (lift) await page.lift();
         },
         lift: () => send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
+        // A choice (v219/menu.js) by the name of its field: its entries as [value, text], the one
+        // chosen first,
+        // and a pick by the finger, as a person makes it.
+        async menuOptions(name) {
+            await page.tap(`[data-menu="${name}"]`);
+            const options = await page.eval(`[...document.querySelectorAll(".drop-menu [role=option]")].map(o => [o.dataset.value, (o.querySelector('.menu-value') ?? o).textContent])`);
+            await page.escape();
+            return options;
+        },
+        async choose(name, value) {
+            await page.tap(`[data-menu="${name}"]`);
+            await page.tap(`.drop-menu [data-value="${value}"]`);
+        },
         longPress: (sel, text = "") => page.tap(sel, text, 800),
         async type(text) {
             await send("Input.insertText", { text });
@@ -232,11 +245,13 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             }
             await sleep(150);
         },
-        async escape() {
+        // A key without a text, by its name and its Windows code.
+        async key(key, code) {
             for (const type of ["rawKeyDown", "keyUp"])
-                await send("Input.dispatchKeyEvent", { type, key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
+                await send("Input.dispatchKeyEvent", { type, key, code: key, windowsVirtualKeyCode: code });
             await sleep(150);
         },
+        escape: () => page.key("Escape", 27),
         // Shift+reload: the new document skips the installed worker.
         async forceReload() {
             await page.eval("window.reciOld = true");

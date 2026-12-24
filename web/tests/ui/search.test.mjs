@@ -310,8 +310,7 @@ test("after a change of the deck the search looks in the cards of the new one", 
     assert.ok((await keys()).includes("хтети"));
     await page.tap('[data-act="back"]');
     await openSettings(page);
-    await page.eval(`(() => { const s = document.querySelector('[data-menu="target"]'); s.value = "ru";
-        s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+    await page.choose("target", "ru");
     await page.waitFor(`import('./v219/decks.js').then(D => D.current().id === "ru-sr")`);
     await page.tap('[data-act="back"]');
     await openSearch(page);

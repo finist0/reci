@@ -244,7 +244,7 @@ test("the upgraded root worker saves and restores compatible files offline",asyn
     assert.equal(saved.progress["бити"].seen,4);
     assert.equal(saved.progress[answered].phase,phase,"the last legacy answer survives the handover");
     assert.equal(saved.progress["друг"],undefined);
-    assert.equal(await page.eval("!!document.querySelector('[data-input=backupLanguage], [data-act=fullRestore]')"),true);
+    assert.equal(await page.eval("!!document.querySelector('[data-menu=backup], [data-act=fullRestore]')"),true);
 
     await page.eval(`(async () => {
         const store = await import("./v219/store.js");

@@ -75,8 +75,7 @@ const deck = `return new Response(Uint8Array.from(atob(${JSON.stringify(bytes.to
 test("the catalogue opens on the pair of the course and shows what each deck is", async t => {
     const [page] = await app(t);
     await open(page);
-    assert.deepEqual(await page.eval('[...document.querySelectorAll("dialog select option")].map(o => o.value + o.textContent.slice(-4))'),
-        ["sr-ru (2)", "sr-en (1)"]);
+    assert.deepEqual((await page.menuOptions("Языки")).map(([v, text]) => v + text.slice(-4)), ["sr-ru (2)", "sr-en (1)"]);
     assert.deepEqual(await page.eval('[...document.querySelectorAll("dialog [data-deck]")].map(e => e.dataset.deck)'), ["sr-ru-words", "sr-ru-hand"]);
     const text = await page.eval(`document.querySelector(${JSON.stringify(row("sr-ru-words"))}).innerText`);
     assert.match(text, /Слова по темам/);
@@ -88,7 +87,7 @@ test("the catalogue opens on the pair of the course and shows what each deck is"
     assert.deepEqual(await taken("sr-ru-hand"), [["Сообщить о проблеме"], "https://ankiweb.net/shared/info/1", true]);
     assert.match(await page.eval(`document.querySelector(${JSON.stringify(row("sr-ru-hand"))}).innerText`), /Лицензия: не указана/);
     assert.deepEqual(await taken("sr-ru-words"), [["Скачать и добавить", "Сообщить о проблеме"], "https://github.com/ana/deck", false]);
-    await fill(page, "Языки", "sr-en");
+    await page.choose("Языки", "sr-en");
     await page.waitFor(`document.querySelector(${JSON.stringify(row("sr-en-release"))})`);
     assert.deepEqual(await taken("sr-en-release"), [["Сообщить о проблеме"], release.file, true]);
     assert.deepEqual(await page.eval("window.asked"), []);
@@ -178,7 +177,7 @@ test("a file chosen for a deck of a release takes its name and fields only when 
     const other = fileURLToPath(new URL("../../../tests/anki/mixed-vocabulary.apkg", import.meta.url));
     for (const [path, sample, named] of [[deckPath, "livre — كتاب", true], [other, " — ", false]]) {
         await open(page);
-        await fill(page, "Языки", "sr-en");
+        await page.choose("Языки", "sr-en");
         await page.waitFor(`document.querySelector(${JSON.stringify(row("sr-en-release"))})`);
         await choose(page, "sr-en-release", path);
         await page.waitFor(`${said}.includes("Поменять поля местами") && ${said}.includes(${JSON.stringify(sample)})`);
@@ -258,7 +257,7 @@ test("a problem is chosen before it is sent, and a wrong email is caught", async
     await press(page, row("sr-ru-hand"), "Сообщить о проблеме");
     await press(page, "dialog", "Отправить");
     await page.waitFor(`${said}.includes("Выберите, что не так")`);
-    await fill(page, "Что не так?", "other");
+    await page.choose("Что не так?", "other");
     await fill(page, "Почта для ответа, если нужен ответ", "ana@");
     await press(page, "dialog", "Отправить");
     await page.waitFor(`${said}.includes("Проверьте адрес почты")`);

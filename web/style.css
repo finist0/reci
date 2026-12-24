@@ -946,21 +946,11 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .search-tabs .flow.tabs { flex: 1; min-width: 0; padding: 0; }
 /* The types of the search and the switch of the text, in a row of their own below the direction. */
 .search-kinds { padding: 0 14px 8px; flex: none; }
-.pair-chip {
-    position: relative;
-    flex: none;
-    display: flex;
-    align-items: center;
-    padding: 7px 8px 7px 12px;
-    border: 1px solid var(--divider);
-    border-radius: 999px;
-    background: var(--card);
-}
-.pair-chip.on { background: var(--button); border-color: var(--button); color: #fff; }
-.pair-chip:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.pair-chip svg { width: 19px; height: 19px; }
-/* 16px, or an iPhone zooms the page in as the menu opens. */
-.pair-chip select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+/* The pair searched: a field of a choice (.menu-field) with a globe, its text only while open. */
+.pair-chip.menu-field { flex: none; min-height: 40px; }
+.pair-chip:not(.menu-head) .menu-text { display: none; }
+.pair-chip.on { background: var(--button); border-color: var(--button); }
+.pair-chip.on .ic { color: #fff; }
 /* The arrow of a direction chip, at the middle of the small letters around it. */
 .arrow svg { width: 1.15em; height: .72em; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 /* The deck of a card found in the deck searched along. */
@@ -1064,12 +1054,33 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .setting-sub { font-size: 13px; line-height: 17px; color: var(--secondary); }
 .setting.danger { color: var(--red); padding: 15px 18px; }
 .setting-value { font-size: 16px; color: var(--secondary); }
-.setting.menu { position: relative; gap: 4px; padding-right: 12px; cursor: pointer; }
-.setting.menu .setting-main { margin-right: 8px; }
-.setting.menu .menu-value { display: flex; align-items: center; gap: 4px; }
-.setting.menu.at-value .menu-value { position: relative; }
-/* The native menu lies unseen over the value, or over the whole row (ui.js, menuAtValue). */
-.setting.menu select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
+/* The field goes below the title where the two do not fit beside each other. */
+.setting.menu { flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 6px 12px 6px 18px; cursor: pointer; }
+/* The field of a choice, and the box it unfolds into (menu.js). The first line of the box is the
+   field as it stood: both take their measures from here. */
+.menu-field, .menu-box { border: 1px solid var(--faint); border-radius: 10px; background: var(--card); color: var(--text); }
+.menu-field, .menu-head { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px 6px 14px; font-size: 1rem; line-height: 1.4; text-align: start; }
+.menu-field { max-width: 100%; }
+.setting .menu-field { margin-left: auto; }
+.menu-field:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-field .ic, .menu-head .ic { flex: none; width: 19px; height: 19px; color: var(--secondary); }
+.menu-text { flex: 1; display: grid; min-width: 0; }
+.menu-value { color: var(--link); font-weight: 600; overflow-wrap: anywhere; }
+.menu-widths { height: 0; overflow: hidden; visibility: hidden; font-weight: 600; }
+.menu-widths i { display: block; font-style: normal; }
+.menu-widths i::after { content: attr(data-text); }
+.menu-box { position: fixed; z-index: 40; overflow: hidden; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); -webkit-user-select: none; user-select: none; }
+.menu-box [role="option"] { cursor: pointer; outline: none; }
+.drop-menu .menu-head .ic:last-child { transform: rotate(180deg); }
+.menu-rest { overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--divider); }
+/* The text ends where that of the first line does, before the arrow. */
+.menu-rest [role="option"] { display: flex; align-items: center; min-height: min(44px, var(--line)); padding: 6px 37px 6px 14px; font-size: 1rem; line-height: 1.4; }
+/* Under the text of a first line that has a drawing before it. */
+.led .menu-rest [role="option"] { padding-left: 41px; }
+.menu-rest span { min-width: 0; overflow-wrap: anywhere; }
+.menu-rest [role="option"]:focus { background: var(--hl); }
+.menu-box [role="option"]:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); border-radius: 9px; }
+@media (hover: hover) { .menu-rest [role="option"]:hover { background: var(--hl); } }
 
 .switch {
     width: 52px;
@@ -1390,12 +1401,13 @@ a.setting { color: inherit; text-decoration: none; }
 .deck-section { display: block; margin-inline-start: 1.5rem; padding: .4rem; }
 .import-dialog .import-header { position: sticky; top: 0; z-index: 1; background: var(--card); display: flex; align-items: center; gap: 1rem; }
 .import-dialog label { display: block; }
-.import-dialog input:not([type=checkbox]), .import-dialog select {
+.import-dialog input:not([type=checkbox]) {
     display: block; width: 100%; min-height: 44px; font: inherit; margin-top: .2rem;
     background: var(--panel); color: var(--text); border: 1px solid var(--divider); border-radius: .6rem; padding-inline: .6rem;
 }
 .import-dialog button, .import-mail { background: var(--hl); border-radius: .6rem; min-height: 44px; padding: .5rem .85rem; }
 .import-mail { display: inline-flex; align-items: center; }
+.import-dialog button.menu-field { width: 100%; margin-top: .2rem; padding: 6px 10px 6px 14px; border-radius: 10px; background: var(--card); }
 .import-dialog button:disabled { opacity: .6; }
 .import-dialog textarea {
     display: block; width: 100%; font: inherit; margin-top: .2rem; resize: vertical;

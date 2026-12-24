@@ -8,6 +8,7 @@ import * as Wiki from "./wiktionary.js";
 import * as Mail from "./import-mail.js";
 import * as T from "./telemetry.js";
 import * as Catalogue from "./catalogue.js";
+import * as Menu from "./menu.js";
 
 const {separate,impact} = review;
 const {residentIdentity} = review;
@@ -48,11 +49,13 @@ function field(title,value) {
     return [label,input];
 }
 function select(title,options,current,change) {
-    const el = node("select"), label = node("label",title);
-    for (const [value,text] of options) el.add(new Option(text,value));
-    el.value = current;
-    el.onchange = () => change(el.value);
-    label.append(el);
+    const label = node("label",title);
+    const show = value => {
+        const el = Menu.field(title,{title,options,value});
+        el.onclick = () => Menu.open(el,{title,options,value,pick(value) { show(value); change(value); }});
+        label.replaceChildren(title,el);
+    };
+    show(current);
     return label;
 }
 function toggle(title,on,change) {

@@ -35,11 +35,12 @@ after(() => server.close());
 const deck = page => page.eval("import('./v219/decks.js').then(D => D.current().id)");
 const textOf = (page, sel) => page.eval(`document.querySelector(${JSON.stringify(sel)})?.textContent.trim() ?? null`);
 const menu = name => `document.querySelector('[data-menu="${name}"]')`;
-const options = (page, name) => page.eval(`[...${menu(name)}.options].map(o => o.textContent)`);
-const chosen = (page, name) => page.eval(`${menu(name)}.closest(".menu").querySelector(".setting-value").textContent`);
+// The value chosen is the first line of a choice.
+const first = (chosen, all) => [chosen, ...all.filter(x => x !== chosen)];
+const options = async (page, name) => (await page.menuOptions(name)).map(([, text]) => text);
+const chosen = (page, name) => page.eval(`${menu(name)}.querySelector(".menu-value").textContent`);
 const titles = page => page.eval("[...document.querySelectorAll('.menu .setting-title')].map(e => e.textContent)");
-const choose = (page, name, value) =>
-    page.eval(`(() => { const s = ${menu(name)}; s.value = ${JSON.stringify(value)}; s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
+const choose = (page, name, value) => page.choose(name, value);
 
 // Picks a deck as a person would: the language learned, then the translations if still needed.
 async function pick(page, d) {
@@ -68,8 +69,8 @@ for (const [lang, ui] of Object.entries(UI)) {
             assert.deepEqual(await titles(page), ui.menus, what);
             assert.equal(await chosen(page, "target"), ui.names[d.target], what);
             assert.equal(await chosen(page, "native"), ui.names[d.native], what);
-            assert.deepEqual(await options(page, "target"), [ui.names.sr, ui.names.ru], what);
-            assert.deepEqual(await options(page, "native"), decks.filter(x => x.target === d.target).map(x => ui.names[x.native]), what);
+            assert.deepEqual(await options(page, "target"), first(ui.names[d.target], [ui.names.sr, ui.names.ru]), what);
+            assert.deepEqual(await options(page, "native"), first(ui.names[d.native], decks.filter(x => x.target === d.target).map(x => ui.names[x.native])), what);
             assert.equal(await chosen(page, "uilang"), { ru: "Русский", sr: "Српски", en: "English" }[lang], what);
             await page.tap('[data-act="back"]');
 
