@@ -50,8 +50,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
@@ -591,15 +589,18 @@ private fun SettingsRoot(
     GroupTitle(t("Язык"))
     Panel {
         val deck = Decks.current
-        MenuChoice(t("Учу"), "target", Decks.targets, deck.target, Decks::name) {
+        val natives = Decks.natives(deck.target)
+        // The three fields are of one width.
+        val widths = (Decks.targets + natives).map(Decks::name) + Decks.uiLangs.map(Decks::uiName)
+        MenuChoice(t("Учу"), "target", Decks.targets, deck.target, Decks::name, widths) {
             Repo.switchDeck(Prefs.pickLearned(it).id)
         }
         Line()
-        MenuChoice(t("Перевод на"), "native", Decks.natives(deck.target), deck.native, Decks::name) {
+        MenuChoice(t("Перевод на"), "native", natives, deck.native, Decks::name, widths) {
             Repo.switchDeck(Decks.pick(deck.target, it).id)
         }
         Line()
-        MenuChoice(t("Язык интерфейса"), "uilang", Decks.uiLangs, Prefs.uiLang, Decks::uiName) {
+        MenuChoice(t("Язык интерфейса"), "uilang", Decks.uiLangs, Prefs.uiLang, Decks::uiName, widths) {
             Prefs.uiLang = it
         }
     }
@@ -898,61 +899,7 @@ private fun NavRow(title: String, summary: String?, onClick: () -> Unit) {
             Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:$title"))
             if (summary != null) Text(summary, fontSize = 13.sp, color = p.secondary)
         }
-        Icon(painterResource(R.drawable.ic_arrow_forward), null, tint = p.faint, modifier = Modifier.size(18.dp))
-    }
-}
-
-// A choice that grows with the languages: the row shows the value, a tap opens the options.
-// Each option is tagged "<tag>:<value>" for the tests.
-@Composable
-internal fun MenuChoice(
-    title: String,
-    tag: String,
-    values: List<String>,
-    value: String,
-    label: (String) -> String,
-    onSelect: (String) -> Unit,
-) {
-    val p = LocalPalette.current
-    var open by remember { mutableStateOf(false) }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .testTag(tag)
-            .clickable { open = true }
-            .padding(start = 18.dp, end = 12.dp, top = 14.dp, bottom = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.weight(1f).testTag("row:$title"))
-        Spacer(Modifier.width(12.dp))
-        Text(label(value), fontSize = 16.sp, color = p.secondary)
-        Box {
-            Icon(painterResource(R.drawable.ic_expand_more), null, tint = p.faint, modifier = Modifier.size(22.dp).testTag("$tag:chevron"))
-            // An empty anchor at the chevron's corner: a menu cannot fit to the right
-            // of it, so the menu opens under the value with its end at the chevron.
-            Box(Modifier.align(Alignment.BottomEnd)) {
-                DropdownMenu(open, onDismissRequest = { open = false }) {
-                    values.forEach { v ->
-                        val on = v == value
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    label(v),
-                                    fontSize = 16.sp,
-                                    color = if (on) p.accent else p.text,
-                                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
-                                )
-                            },
-                            onClick = {
-                                open = false
-                                onSelect(v)
-                            },
-                            modifier = Modifier.testTag("$tag:$v"),
-                        )
-                    }
-                }
-            }
-        }
+        OpensArrow()
     }
 }
 

@@ -18,8 +18,10 @@ internal fun CatalogueView(s: ImportSession, b: Browsing, pick: (CatalogueDeck?)
     val course = Decks.current
     val pairs = remember(b) { Catalogue.pairs(b.decks.map { it.learn to it.from },course.target,course.native) }
     Text(t("Каталог колод"),style=MaterialTheme.typography.titleMedium)
-    Field(t("Языки"),pairs.map { (pair,n) -> languageName(pair.first) + " → " + languageName(pair.second) + " ($n)" },
-        pairs.indexOfFirst { it.first == b.pair }) { i -> b.pair = pairs[requireNotNull(i)].first }
+    Panel {
+        Field(t("Языки"),pairs.map { (pair,n) -> languageName(pair.first) + " → " + languageName(pair.second) + " ($n)" },
+            pairs.indexOfFirst { it.first == b.pair }) { i -> b.pair = pairs[requireNotNull(i)].first }
+    }
     for (deck in b.decks.filter { it.learn to it.from == b.pair }) key(deck.id) { DeckRow(s,deck,deck.source in b.origins,pick) }
     Text(t("Знаете хорошую колоду или сделали свою? Расскажите нам."))
     TextButton(onClick={ s.openForm(CatalogueForm.Offer("",course.target,course.native)) }) { Text(t("Предложить колоду")) }

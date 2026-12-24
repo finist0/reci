@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -67,9 +68,11 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                     val review = s.review
                     if (!s.busy && s.textFile != null && review == null) {
                         val separators = listOf(null,'\t',',',';','|',' ',':')
-                        Field(t("Разделитель"),listOf(t("Автоматически"),"⇥",",",";","|","␣",":"),separators.indexOf(s.separator)) {
-                            s.separator = separators[requireNotNull(it)]
-                            s.reparse()
+                        Panel {
+                            Field(t("Разделитель"),listOf(t("Автоматически"),"⇥",",",";","|","␣",":"),separators.indexOf(s.separator)) {
+                                s.separator = separators[requireNotNull(it)]
+                                s.reparse()
+                            }
                         }
                         Row {
                             Checkbox(s.header,{ s.header=it; s.reparse() })
@@ -343,14 +346,8 @@ private fun Name(s: ImportSession) {
 
 @Composable
 internal fun Field(label: String, fields: List<String>, index: Int?, optional: Boolean = false, excluded: Int? = null, select: (Int?) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick={ open=true }) { Text(label + " · " + (index?.let { fields.getOrNull(it) } ?: "—")) }
-        DropdownMenu(open,{ open=false }) {
-            if (optional) DropdownMenuItem(text={ Text("—") },onClick={ select(null); open=false })
-            fields.forEachIndexed { i,name -> DropdownMenuItem(enabled=i != excluded,text={ Text(name) },onClick={ select(i); open=false }) }
-        }
-    }
+    MenuChoice(label,"field:" + label,(if (optional) listOf<Int?>(null) else emptyList<Int?>()) + fields.indices.filter { it != excluded },index,
+        { i -> i?.let(fields::getOrNull) ?: "—" },fields,select)
 }
 
 internal fun languageName(tag: String) = Locale.forLanguageTag(tag).getDisplayName(I18n.locale)
@@ -359,7 +356,10 @@ internal fun languageName(tag: String) = Locale.forLanguageTag(tag).getDisplayNa
 internal fun Language(label: String, value: String, change: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val locale = I18n.locale
-    TextButton(onClick={ open=true },modifier=Modifier.testTag("language-" + label)) { Text(label + " · " + if (value.isEmpty()) "—" else languageName(value)) }
+    // A list to search in, too long for a menu: the arrow of the rows that open a page.
+    Panel {
+        ValueRow(label,if (value.isEmpty()) "—" else languageName(value),Modifier.testTag("language-" + label).clickable { open=true },end={ OpensArrow() })
+    }
     if (!open) return
     val field = remember { TextFieldState() }
     val query by field

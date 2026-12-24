@@ -50,8 +50,6 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -798,9 +796,9 @@ internal fun arrowed(text: String, fontWeight: FontWeight) = buildAnnotatedStrin
 }
 
 @Composable
-internal fun ArrowText(text: String, fontSize: TextUnit, color: Color, fontWeight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier) {
+internal fun ArrowText(text: String, fontSize: TextUnit, color: Color, fontWeight: FontWeight = FontWeight.Normal, modifier: Modifier = Modifier, textAlign: TextAlign? = null) {
     val shown = remember(text, fontWeight) { arrowed(text, fontWeight) }
-    Text(shown, fontSize = fontSize, fontWeight = fontWeight, color = color, modifier = modifier)
+    Text(shown, fontSize = fontSize, fontWeight = fontWeight, color = color, modifier = modifier, textAlign = textAlign)
 }
 
 // A choice of direction: one of three, for TalkBack too.
@@ -820,49 +818,22 @@ internal fun DirChip(text: String, label: String, selected: Boolean, onClick: ()
     }
 }
 
-// The pair of languages searched: a menu of all, the deck learned when none is picked. In the
+// The pair of languages searched: a choice of all, the deck learned when none is picked. In the
 // accent colour while another pair is searched than the one learned.
 @Composable
 private fun PairChip(d: Deck) {
-    val p = LocalPalette.current
     val name = { x: Deck -> "${Decks.name(x.target)} → ${Decks.name(x.native)}" }
-    val away = d.id != Decks.current.id
-    val tint = if (away) Color.White else p.text
-    var open by remember { mutableStateOf(false) }
-    Box {
-        Row(
-            Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (away) p.buttonFill else p.card)
-                .border(1.dp, if (away) p.buttonFill else p.divider, RoundedCornerShape(50))
-                .clickable(role = Role.DropdownList) { open = true }
-                .semantics {
-                    contentDescription = t("Словарь поиска")
-                    stateDescription = name(d)
-                }
-                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp)
-                .testTag("searchPair"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(painterResource(R.drawable.ic_language), null, tint = tint, modifier = Modifier.size(19.dp))
-            Icon(painterResource(R.drawable.ic_expand_more), null, tint = tint, modifier = Modifier.size(19.dp))
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }) {
-            for (x in Decks.searchPairs) {
-                val on = x.id == d.id
-                DropdownMenuItem(
-                    text = {
-                        ArrowText(name(x), fontSize = 16.sp, color = if (on) p.accent else p.text, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
-                    },
-                    onClick = {
-                        open = false
-                        // The deck learned is no choice of a pair: the search follows it again.
-                        Prefs.searchPair = x.id.takeIf { it != Decks.current.id }
-                    },
-                    modifier = Modifier.testTag("searchPair:${x.id}"),
-                )
-            }
-        }
+    val title = t("Словарь поиска")
+    val pairs = Decks.searchPairs
+    ChoiceChip(
+        title, "searchPair", pairs.map { it.id }, d.id, { id -> name(pairs.first { it.id == id }) }, R.drawable.ic_language, on = d.id != Decks.current.id,
+        modifier = Modifier.semantics {
+            contentDescription = title
+            stateDescription = name(d)
+        }.testTag("searchPair"),
+    ) { id ->
+        // The deck learned is no choice of a pair: the search follows it again.
+        Prefs.searchPair = id.takeIf { it != Decks.current.id }
     }
 }
 
