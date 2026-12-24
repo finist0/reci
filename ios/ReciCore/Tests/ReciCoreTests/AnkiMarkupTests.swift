@@ -21,7 +21,7 @@ final class AnkiMarkupTests: XCTestCase {
 
     func testAnImportedCardKeepsBoldItalicLineBreaksListsAndLinksToItsDeck() throws {
         let converted = try AnkiText.map(source, mappings: ["t": mapping]).cards
-        XCTAssertEqual(converted.map(\.word), notes.map { ($0["fields"] as! [String])[0] })
+        XCTAssertEqual(converted.map(\.word), notes.map { AnkiText.umlautPlural(($0["fields"] as! [String])[0]) })
         XCTAssertEqual(Set(converted.map(\.word)), Set(cards.keys))
         for c in converted {
             let want = try XCTUnwrap(cards[c.word])
