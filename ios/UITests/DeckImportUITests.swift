@@ -96,13 +96,16 @@ final class DeckImportUITests: XCTestCase {
         app.openSettingsRoot()
         app.enterSettings("data")
         app.shown(app.buttons["Сохранить всю библиотеку"].firstMatch).tap(.shows(documentPicker))
+        // The button that saves is «Переместить» on iOS 18 and «Сохранить» on iOS 26.
+        let save = documentPicker.buttons.matching(NSPredicate(format:"label IN %@",["Переместить","Сохранить"] as NSArray)).firstMatch
+        // It comes once the picker has its folder. Until then the picker, a process of the system, may
+        // crash on a slow simulator, and UIKit starts it again with a new field.
+        XCTAssertTrue(save.appears(within:uiWait))
         let field = app.otherElements["Browse View (Picker)"].textFields.firstMatch
         XCTAssertTrue(field.appears(within:uiWait))
         let name = "exchange-" + String(UUID().uuidString.prefix(8))
         field.takeFocus()
         field.typeText(String(repeating:XCUIKeyboardKey.delete.rawValue,count:(field.value as? String)?.count ?? 0) + name)
-        // The button that saves is «Переместить» on iOS 18 and «Сохранить» on iOS 26.
-        let save = documentPicker.buttons.matching(NSPredicate(format:"label IN %@",["Переместить","Сохранить"] as NSArray)).firstMatch
         save.tap(.hides(documentPicker))
         app.shown(app.buttons["Восстановить всю библиотеку"].firstMatch).tap(.shows(documentPicker))
         // The open picker starts in «Недавние», empty right after the save: the saved file is under
