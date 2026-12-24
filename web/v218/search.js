@@ -220,6 +220,16 @@ function queryKeys(query, lang, plain, learn) {
 
 const fieldKey = (f, mode) => (mode === "strict" ? f.strict : mode === "loose" ? f.loose : ruRough(f.loose));
 
+// What the soft key of a Russian field has when a query finds it by either of its two keys, so
+// that few fields are matched twice. In plain Latin letters: a word that starts as typed or as the
+// rough key, and only such fields are made rough. In Cyrillic, without a letter the soft key
+// changes: a word that starts as typed. null: no such test.
+const ROUGH_FROM = { "с": "[сш]", "з": "[зж]", "ц": "[цч]" };
+function finderOf([typed], second) {
+    if (second?.[1] === "rough") return new RegExp(`(?:^| )(?:${typed}|${second[0].replace(/[сзц]/g, ch => ROUGH_FROM[ch])})`);
+    return second?.[2] && /^[\u0400-\u04ff ]*$/.test(typed) ? new RegExp("(?:^| )" + typed) : null;
+}
+
 // How well a field matches: 0 all of it, 1 its start, 2 the start of a word in it; text only by
 // the start of a word, 3. -1 when it does not. sq is the query after a space, passed in by a
 // search so that it is made once.
@@ -459,10 +469,10 @@ export function start(indexes, settings, query) {
     const qs = new Map();
     for (const l of langs) {
         const keys = queryKeys(query, l, plain, learn);
-        if (keys.length) qs.set(l, keys.map(([q, mode, soft = 0]) => [q, " " + q, mode, soft]));
+        if (keys.length) qs.set(l, { finder: finderOf(...keys), keys: keys.map(([q, mode, soft = 0]) => [q, " " + q, mode, soft]) });
     }
     const literal = literalKey(query);
-    const privateQueries = new Map(literal ? langs.map(l => [l,[[literal," " + literal,"strict",0]]]) : []);
+    const privateQueries = new Map(literal ? langs.map(l => [l,{ finder: null, keys: [[literal," " + literal,"strict",0]] }]) : []);
     const hits = [];
     let di = 0, i = 0;
     const step = ms => {
@@ -473,7 +483,7 @@ export function start(indexes, settings, query) {
             // An imported card a whole form of its headword or the stem of a word finds, by two
             // letters at least as a translation: one letter is a form of many words.
             const own = { lang: ix.deck.target };
-            const whole = typed >= TEXT_MIN ? qs.get(own.lang)?.[0][0] : undefined;
+            const whole = typed >= TEXT_MIN ? qs.get(own.lang)?.keys[0][0] : undefined;
             const formed = new Set(whole && (plain ? ix.looseForms : ix.forms).get(whole));
             // A stemmer takes the query with its marks: isPlain() reads é as a stress mark.
             const word = whole && ix.stemmer ? fold(query, own.lang) : "";
@@ -492,22 +502,19 @@ export function start(indexes, settings, query) {
                     const score = (tier * 2 + then) * 2 + soft;
                     if (tier >= 0 && (!best.has(f.lang) || score < best.get(f.lang))) best.set(f.lang, score);
                 };
-                for (const f of doc.titles) {
-                    for (const q of queries.get(f.lang) ?? []) take(f, titleTier(fieldKey(f, q[2]), q[0], q[1]), 0, q[3]);
-                }
+                const look = (fields, tierOf, then) => {
+                    for (const f of fields) {
+                        const query = queries.get(f.lang);
+                        if (!query || (query.finder && !query.finder.test(f.loose))) continue;
+                        for (const q of query.keys) take(f, tierOf(fieldKey(f, q[2]), q[0], q[1]), then, q[3]);
+                    }
+                };
+                look(doc.titles, titleTier, 0);
                 if (formed.has(i)) take(own, 0, 1);
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if (stemmed.has(i)) take(own, 2, 1);
-                if (inText && typed >= TEXT_MIN) {
-                    for (const f of doc.trans) {
-                        for (const q of queries.get(f.lang) ?? []) take(f, titleTier(fieldKey(f, q[2]), q[0], q[1]), 1, q[3]);
-                    }
-                }
-                if (all && typed >= TEXT_MIN) {
-                    for (const f of all[i]) {
-                        for (const q of queries.get(f.lang) ?? []) take(f, textTier(fieldKey(f, q[2]), q[0], q[1]), 0, q[3]);
-                    }
-                }
+                if (inText && typed >= TEXT_MIN) look(doc.trans, titleTier, 1);
+                if (all && typed >= TEXT_MIN) look(all[i], textTier, 0);
                 for (const [lang, score] of best) hits.push({ lang, type: doc.type, score, di, order: doc.order, rank: doc.rank, key: doc.key, id: ix.deck.id + ":" + doc.key });
             }
         }

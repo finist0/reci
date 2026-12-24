@@ -309,6 +309,33 @@ object SearchCore {
         Mode.ROUGH -> ruRough(loose)
     }
 
+    // The keys of a query in one language.
+    private class Queries(val keys: List<Query>) {
+        private val rough = keys.last().takeIf { it.mode == Mode.ROUGH }?.q
+        private val soft = keys.last().soft > 0 && keys[0].q.all { it in '\u0400'..'\u04ff' || it == ' ' }
+
+        // Whether a field may match, so that few Russian fields are matched by both keys of a
+        // query. In plain Latin letters: only if a word of the soft key starts as typed or as the
+        // rough key, and only such fields are made rough. In Cyrillic, without a letter the soft
+        // key changes: only if a word of it starts as typed.
+        fun mayFind(f: Field): Boolean {
+            val typed = keys[0].q
+            if (rough == null) return !soft || f.loose.startsWith(typed) || f.loose.contains(keys[0].sq)
+            var at = 0
+            do {
+                if (f.loose.startsWith(typed, at) || startsRough(f.loose, at, rough)) return true
+                at = f.loose.indexOf(' ', at) + 1
+            } while (at > 0)
+            return false
+        }
+    }
+
+    private fun startsRough(key: String, at: Int, rough: String): Boolean {
+        if (at + rough.length > key.length) return false
+        for (i in rough.indices) if (roughOf(key[at + i]) != rough[i]) return false
+        return true
+    }
+
     // A query in plain Latin letters says nothing of the marks it lacks: it is looked up loosely,
     // and frequency alone tells кућа from куца. One with marks or in Cyrillic is looked up as
     // written.
@@ -549,20 +576,20 @@ object SearchCore {
         val plain = isPlain(query)
         // The text needs two letters typed: љ is one letter, though lj in a Serbian key.
         val typed = fold(query, "").let { it.codePointCount(0, it.length) }
-        val qs = HashMap<String, List<Query>>()
+        val qs = HashMap<String, Queries>()
         for (l in langs) {
             val keys = queryKeys(query, l, plain, settings.learn)
-            if (keys.isNotEmpty()) qs[l] = keys
+            if (keys.isNotEmpty()) qs[l] = Queries(keys)
         }
         val literal = literalKey(query)
-        val privateQueries = if (literal.isEmpty()) emptyMap() else langs.associateWith { listOf(Query(literal, Mode.STRICT)) }
+        val privateQueries = if (literal.isEmpty()) emptyMap() else langs.associateWith { Queries(listOf(Query(literal, Mode.STRICT))) }
         val hits = ArrayList<Hit>()
         indexes.forEachIndexed { di, ix ->
             val all = if (settings.inText && !settings.skipText) ix.texts else null
             // An imported card a whole form of its headword or the stem of a word finds, by two
             // letters at least as a translation: one letter is a form of many words.
             val own = ix.deck.target
-            val whole = qs[own]?.first()?.q?.takeIf { typed >= TEXT_MIN }
+            val whole = qs[own]?.keys?.first()?.q?.takeIf { typed >= TEXT_MIN }
             val formed = whole?.let { (if (plain) ix.looseForms else ix.forms)[it] }.orEmpty().toHashSet()
             // A stemmer takes the query with its marks: isPlain() reads é as a stress mark.
             val word = if (whole != null && ix.stemmer != null) fold(query, own) else ""
@@ -580,22 +607,18 @@ object SearchCore {
                     val score = (tier * 2 + then) * 2 + soft
                     if (tier >= 0 && (best[lang]?.let { score < it } != false)) best[lang] = score
                 }
-                for (f in doc.titles) {
-                    for (q in queries[f.lang].orEmpty()) take(f.lang, titleTier(f.key(q.mode), q.q, q.sq), 0, q.soft)
+                fun look(fields: List<Field>, then: Int, tierOf: (String, String, String) -> Int) {
+                    for (f in fields) {
+                        val query = queries[f.lang] ?: continue
+                        if (query.mayFind(f)) for (q in query.keys) take(f.lang, tierOf(f.key(q.mode), q.q, q.sq), then, q.soft)
+                    }
                 }
+                look(doc.titles, 0, SearchCore::titleTier)
                 if (i in formed) take(own, 0, 1)
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if (i in stemmed) take(own, 2, 1)
-                if (settings.inText && typed >= TEXT_MIN) {
-                    for (f in doc.trans) {
-                        for (q in queries[f.lang].orEmpty()) take(f.lang, titleTier(f.key(q.mode), q.q, q.sq), 1, q.soft)
-                    }
-                }
-                if (all != null && typed >= TEXT_MIN) {
-                    for (f in all[i]) {
-                        for (q in queries[f.lang].orEmpty()) take(f.lang, textTier(f.key(q.mode), q.q, q.sq), 0, q.soft)
-                    }
-                }
+                if (settings.inText && typed >= TEXT_MIN) look(doc.trans, 1, SearchCore::titleTier)
+                if (all != null && typed >= TEXT_MIN) look(all[i], 0, SearchCore::textTier)
                 for ((lang, score) in best) hits += Hit(lang, doc.type, score, di, doc.order, doc.rank, doc.key, "${ix.deck.id}:${doc.key}")
             }
         }

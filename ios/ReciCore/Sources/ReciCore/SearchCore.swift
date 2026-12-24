@@ -384,6 +384,34 @@ public enum SearchCore {
         }
     }
 
+    // The keys of a query in one language.
+    private struct Queries {
+        let keys: [Query]
+        private let rough: String?
+        private let soft: Bool
+
+        init(_ keys: [Query]) {
+            self.keys = keys
+            if let last = keys.last, last.mode == .rough { rough = last.q } else { rough = nil }
+            soft = (keys.last?.soft ?? 0) > 0 && keys[0].q.unicodeScalars.allSatisfy { (0x400...0x4ff).contains($0.value) || $0 == " " }
+        }
+
+        // Whether a field may match, so that few Russian fields are matched by both keys of a
+        // query. In plain Latin letters: only if a word of the soft key starts as typed or as the
+        // rough key, and only such fields are made rough. In Cyrillic, without a letter the soft
+        // key changes: only if a word of it starts as typed.
+        func mayFind(_ f: Field) -> Bool {
+            guard let rough else { return !soft || starts(f.loose, keys[0].q) || has(f.loose, keys[0].sq) }
+            let typed = keys[0].q.unicodeScalars
+            var rest = f.loose.unicodeScalars[...]
+            while true {
+                if rest.starts(with: typed) || rest.starts(with: rough.unicodeScalars, by: { roughOf($0) == $1 }) { return true }
+                guard let gap = f.loose.utf8[rest.startIndex...].firstIndex(of: 0x20) else { return false }
+                rest = rest[f.loose.utf8.index(after: gap)...]
+            }
+        }
+    }
+
     private static func starts(_ s: String, _ prefix: String) -> Bool { s.utf16.starts(with: prefix.utf16) }
 
     private static func has(_ s: String, _ part: String) -> Bool { s.range(of: part, options: .literal) != nil }
@@ -635,10 +663,10 @@ public enum SearchCore {
         let plain = isPlain(query)
         // The text needs two letters typed: љ is one letter, though lj in a Serbian key.
         let typed = fold(query, "").unicodeScalars.count
-        var qs: [String: [Query]] = [:]
-        for l in langs { qs[l] = queryKeys(query, l, plain, settings.learn) }
+        var qs: [String: Queries] = [:]
+        for l in langs { qs[l] = Queries(queryKeys(query, l, plain, settings.learn)) }
         let literal = literalKey(query)
-        let privateQueries = Dictionary(uniqueKeysWithValues: langs.filter { _ in !literal.isEmpty }.map { ($0,[Query(literal,.strict)]) })
+        let privateQueries = Dictionary(uniqueKeysWithValues: langs.filter { _ in !literal.isEmpty }.map { ($0,Queries([Query(literal,.strict)])) })
         var hits: [Hit] = []
         for (di, ix) in indexes.enumerated() {
             let all = settings.inText && !settings.skipText ? ix.texts : nil
@@ -646,7 +674,7 @@ public enum SearchCore {
             // letters at least as a translation: one letter is a form of many words.
             let own = ix.deck.target
             var formed = Set<Int>(), stemmed = Set<Int>()
-            if typed >= textMin, let whole = qs[own]?.first?.q {
+            if typed >= textMin, let whole = qs[own]?.keys.first?.q {
                 formed = Set((plain ? ix.looseForms : ix.forms)[whole] ?? [])
                 // A stemmer takes the query with its marks: isPlain() reads é as a stress mark.
                 if let stemmer = ix.stemmer, case let word = fold(query, own), !word.contains(" ") {
@@ -665,22 +693,18 @@ public enum SearchCore {
                     let score = (tier * 2 + then) * 2 + soft
                     if tier >= 0 && score < (best[lang] ?? Int.max) { best[lang] = score }
                 }
-                for f in doc.titles {
-                    for q in queries[f.lang] ?? [] { take(f.lang, titleTier(key(f, q.mode), q.q, q.sq), 0, q.soft) }
+                func look(_ fields: [Field], _ then: Int, _ tierOf: (String, String, String?) -> Int) {
+                    for f in fields {
+                        guard let query = queries[f.lang], query.mayFind(f) else { continue }
+                        for q in query.keys { take(f.lang, tierOf(key(f, q.mode), q.q, q.sq), then, q.soft) }
+                    }
                 }
+                look(doc.titles, 0, titleTier)
                 if formed.contains(i) { take(own, 0, 1) }
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if stemmed.contains(i) { take(own, 2, 1) }
-                if settings.inText && typed >= textMin {
-                    for f in doc.trans {
-                        for q in queries[f.lang] ?? [] { take(f.lang, titleTier(key(f, q.mode), q.q, q.sq), 1, q.soft) }
-                    }
-                }
-                if let all, typed >= textMin {
-                    for f in all[i] {
-                        for q in queries[f.lang] ?? [] { take(f.lang, textTier(key(f, q.mode), q.q, q.sq), 0, q.soft) }
-                    }
-                }
+                if settings.inText && typed >= textMin { look(doc.trans, 1, titleTier) }
+                if let all, typed >= textMin { look(all[i], 0, textTier) }
                 for (lang, score) in best {
                     hits.append(Hit(lang: lang, type: doc.type, score: score, di: di, order: doc.order, rank: doc.rank,
                                     key: doc.key, id: ix.deck.id + ":" + doc.key))
