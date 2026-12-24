@@ -151,6 +151,74 @@ final class SearchBothUITests: XCTestCase {
         XCTAssertEqual(pair.value as? String, "Сербский → Русский", "and that is remembered too")
     }
 
+    // The deck of ru-sr comes in while the hits of the text are scrolled ("-uitest-decks-on-touch"):
+    // the first row in view stays where it is, whatever comes in above it. SearchPlaceTest.kt
+    // theDeckSearchedAlongComesInWithoutMovingTheRows on Android.
+    func testTheResultsKeepTheirPlaceAsTheOtherDeckComesIn() throws {
+        // Found by its text; ru-sr has headwords that go above it.
+        try keepsItsPlace("производ", inTexts: true)
+    }
+
+    func testTheHeadwordsKeepTheirPlaceAsTheOtherDeckComesIn() throws {
+        try keepsItsPlace("домородац", inTexts: false)
+    }
+
+    private func keepsItsPlace(_ word: String, inTexts: Bool) throws {
+        app.terminate()
+        launch(["-uitest-decks-on-touch"])
+        openSearch()
+        if inTexts { app.shown(inText).tap(.value(inText, in: ["Включено", "1"])) }
+        type("дом")
+        XCTAssertTrue(app.inList(row(word)), "no row \(word)")
+        XCTAssertTrue(eventually { (touchLog() ?? "").contains("deck ru-sr is read") }, "the deck of ru-sr was not read")
+        let sections = app.descendants(matching: .any)["searchSections"].firstMatch
+        let found = sections.label
+        let shown = try app.collectionViews.firstMatch.snapshot()
+        let top = listTop(shown)
+        let before = try XCTUnwrap(rows(shown).filter { $0.frame.minY >= top }.min { $0.frame.minY < $1.frame.minY })
+        XCTAssertFalse(before.label.contains("ru → sr"), "the hits of the deck learned alone")
+        Reuse.post("rs.finist.reci.uitest-touch")
+        XCTAssertTrue(eventually { (touchLog() ?? "").contains("app: armed") }, "the app did not hear that the next touch lets the deck in")
+        // The title of the screen: a touch that changes nothing.
+        app.staticTexts["Поиск"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(eventually(uiLoad) { sections.label != found }, "the hits of ru-sr did not come in")
+        app.searchSettled()
+        let now = try app.collectionViews.firstMatch.snapshot()
+        let after = try XCTUnwrap(rows(now).first { $0.label == before.label }, "the list left «\(before.label)»")
+        XCTAssertEqual(after.frame.minY, before.frame.minY, accuracy: 2, "where «\(before.label)» stands")
+    }
+
+    // One letter more is another search: it starts at its best hits, whatever was in view before.
+    func testAnotherSearchAfterACardStartsAtTheTop() throws {
+        openSearch()
+        app.shown(inText).tap(.value(inText, in: ["Включено", "1"]))
+        type("дом")
+        // Far down, and found by "дома", too.
+        open("производ")
+        app.buttons["Назад"].firstMatch.tap(.shows(field))
+        // The search runs again on the way back.
+        app.searchSettled()
+        XCTAssertTrue(row("производ").exists, "the place is kept over a card")
+        type("а")
+        XCTAssertEqual(field.value as? String, "дома")
+        app.searchSettled()
+        let title = app.descendants(matching: .any)["section:sr:words"].firstMatch
+        XCTAssertTrue(title.exists, "the list is not at its top")
+        let list = try app.collectionViews.firstMatch.snapshot()
+        XCTAssertGreaterThanOrEqual(title.frame.minY, listTop(list) - 2)
+    }
+
+    // Below the letters, which lie over the list.
+    private func listTop(_ list: XCUIElementSnapshot) -> CGFloat {
+        let letters = app.descendants(matching: .any)["searchKeys"].firstMatch
+        return letters.exists ? letters.frame.maxY : list.frame.minY
+    }
+
+    // The rows of the results.
+    private func rows(_ s: XCUIElementSnapshot) -> [XCUIElementSnapshot] {
+        (s.elementType == .button ? [s] : []) + s.children.flatMap(rows)
+    }
+
     func testOneLetterMarksOnlyTheHeadword() {
         openSearch()
         type("к")
