@@ -1164,10 +1164,14 @@ object Forms {
         } else if ("sg" in e || "pl" in e) {
             val nums = listOf("sg", "pl").filter { it in e }
             val head = if (nums.size > 1) nums.map { NUMBER_HEADS.getValue(it) } else emptyList()
-            sections += StoredSection("cases", null, head, caseRows(nums.map { Column(e.getValue(it), if (it == "pl") living("plLiving", it) else null) }, lang.cases))
+            sections += StoredSection("cases", null, head, caseRows(nums.map { Column(e.getValue(it), living(if (it == "pl") "plLiving" else "living", it)) }, lang.cases))
         }
+        // A verb with no second person has only the persons of its present in the future too; one
+        // whose present lacks the first alone (дерзи́ть) says it there.
+        val said = e["pres"]?.split(" ")
+        val future = said?.let { lang.verb.getValue("future").mapIndexed { i, b -> if (it[i] == "-" && it[1] == "-") "-" else "$b $inf" } }
         for (o in OTHER_ROWS) {
-            val cells = e[o.id]?.split(" ") ?: if (o.id == "fut" && "pres" in e) lang.verb.getValue("future").map { "$it $inf" } else continue
+            val cells = e[o.id]?.split(" ") ?: future.takeIf { o.id == "fut" } ?: continue
             val names = o.names(lang)
             val rows = cells.mapIndexedNotNull { i, c -> if (c == "-") null else StoredRow(names[i], listOf(StoredCell(listOf(StoredLine(c.replace("/", " / ")))))) }
             sections += StoredSection(o.id, o.title, emptyList(), rows, o.labels)

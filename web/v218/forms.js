@@ -841,10 +841,14 @@ export function storedTable(e, lang, inf) {
     else if (!e.m && (e.sg || e.pl)) {
         const cols = ["sg", "pl"].filter(n => e[n]);
         add("cases", null, cols.length > 1 ? cols.map(n => NUMBERS[n]) : [],
-            caseRows(cols.map(n => ({ row: e[n], living: n === "pl" ? living(e.plLiving, n) : null })), lang.cases));
+            caseRows(cols.map(n => ({ row: e[n], living: living(n === "pl" ? e.plLiving : e.living, n) })), lang.cases));
     }
+    // A verb with no second person has only the persons of its present in the future too; one whose
+    // present lacks the first alone (дерзи́ть) says it there.
+    const said = e.pres?.split(" ");
+    const future = said && lang.future.map((b, i) => (said[i] === "-" && said[1] === "-" ? "-" : `${b} ${inf}`));
     for (const [id, title, labels, names] of OTHER_ROWS) {
-        const cells = e[id]?.split(" ") ?? (id === "fut" && e.pres ? lang.future.map(b => `${b} ${inf}`) : null);
+        const cells = e[id]?.split(" ") ?? (id === "fut" ? future : null);
         if (cells) add(id, title, [], cells.flatMap((c, i) => (c === "-" ? [] : [{ label: names(lang)[i], cells: [{ lines: [line(c.split("/"))], span: 1 }] }])), labels);
     }
     return { sections, note: e.note ? { id: e.note, example: lang.notes[e.note] } : null };

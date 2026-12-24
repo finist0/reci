@@ -1274,14 +1274,20 @@ extension Forms {
         } else {
             let nums = ["sg", "pl"].filter { e[$0] != nil }
             if e["m"] == nil && !nums.isEmpty {
-                let columns = nums.map { Column(row: e[$0]!, living: $0 == "pl" ? living("plLiving", $0) : nil) }
+                let columns = nums.map { Column(row: e[$0]!, living: living($0 == "pl" ? "plLiving" : "living", $0)) }
                 sections.append(StoredSection(id: "cases", title: nil, head: nums.count > 1 ? nums.map { numberHeads[$0]! } : [],
                                               rows: caseRows(columns, lang.cases)))
             }
         }
+        // A verb with no second person has only the persons of its present in the future too; one
+        // whose present lacks the first alone (дерзи́ть) says it there.
+        let said = e["pres"]?.split(separator: " ").map(String.init)
+        let future = said.map { p in
+            lang.verb["future"]!.enumerated().map { i, b in p[i] == "-" && p[1] == "-" ? "-" : b + " " + inf }
+        }
         for o in otherRows {
             var cells = e[o.id]?.split(separator: " ").map(String.init) ?? []
-            if cells.isEmpty && o.id == "fut" && e["pres"] != nil { cells = lang.verb["future"]!.map { $0 + " " + inf } }
+            if cells.isEmpty && o.id == "fut", let future { cells = future }
             if cells.isEmpty { continue }
             let names = o.names(lang)
             let rows = cells.enumerated().compactMap { i, c -> StoredRow? in
