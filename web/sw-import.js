@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-628db100885391a0";
+const CACHE = "reci-shell-216-1ac8ec96c9b27d76";
 const integrity = {
     "v218/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v218/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -13,14 +13,15 @@ const integrity = {
     "v218/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v218/anki/library-backup.js": "sha256-3V3zdOyRhegAKGi6MMpPKEq1CFvdt4HArJVyAPdk/5Q=",
     "v218/app.js": "sha256-29wQComw1UtShB0do+bz06P745DujFwxzHvv9gTAESo=",
+    "v218/catalogue.js": "sha256-ZgF7GrdNI/DgXF3oVTu36Kp6NhAlDaq/x9cpW2XrdGo=",
     "v218/data.js": "sha256-RU6dnxW5l1TSe2zGNAVkv4sD8qXlxq/7MalxFzOiMa4=",
-    "v218/decks.js": "sha256-dQ7BYWc9rF1ZD5l6U14j1/sQqJxnVFTKUZW+7VaRlTY=",
+    "v218/decks.js": "sha256-+U0n7b0vQebSTvmgmNhb8xL0BhNMVVYSlB9aZ08yrK8=",
     "v218/example-notes.js": "sha256-ytqUz2FhNSf4H+NRoF3ez8q99YXp+hpyZCHSb4p/vdQ=",
     "v218/forms.js": "sha256-YShnX3j/b256E2xqhYY1a/cJAX6zewSdzVXiUY4rD18=",
     "v218/grammar.js": "sha256-t9NU1HSLB4mU3XQgJcQ0mCWfhr7u76FfagiTihIfPWc=",
     "v218/ijekavian.js": "sha256-Ix69LsvNhfMdNbSl0R7ZQ+7OhZW/yywCZ6PnvvBoQRA=",
-    "v218/import-inbox.js": "sha256-KQyyq+c/NQhuvn6Z9iLKFXzYZShTgEBfhgjUdFc6iPQ=",
-    "v218/import-library.js": "sha256-9Q/O29on1EHC0RQEohv7QKWwKjDWYSBZWaphX2hAHAk=",
+    "v218/import-inbox.js": "sha256-5gexLOPx7a+VK2yv7oEb1O4V8OmRJln/hc7ZgkzzNjw=",
+    "v218/import-library.js": "sha256-iJp49nkDGBMDEHf45i+lnIzPKyhPSOoAQSJyDvC/R0c=",
     "v218/import-mail.js": "sha256-tR++7L0m+ZWPIsiw6MUMi2h+QrMS9K5dpvwNllpWzNM=",
     "v218/import-review.js": "sha256-5wdDiQbL+9OQtqtCE2Rgev7Yk2GVxwoyC0vY6NkHcZg=",
     "v218/import-screen.js": "sha256-HMYDzhb8493SMnjeOe0gY5C9edRcCteWfXBIEsRQ9RU=",
@@ -42,7 +43,7 @@ const integrity = {
     "v218/speech.js": "sha256-wG7JOQNLcbDz+qds8rGTmWORCT889279AWohXQELBiw=",
     "v218/store.js": "sha256-rp9A8cYHEfY87EqcgzMyN8tTyRfWBtZM5K/ZQ1IIJz0=",
     "v218/study-stats.js": "sha256-CW7XQmzCgoL1ORNIe1MoLC3T030CDsAAVh9k822jv3E=",
-    "v218/telemetry.js": "sha256-EGbKVekJDohSqhjriWpNF9D7J1SQl/Jn3UHd1qOZ8AY=",
+    "v218/telemetry.js": "sha256-tceEXBH6uuBTHOEWUDYowcNLuGHAsCA6qZrkd5i0xX0=",
     "v218/theme.js": "sha256-mcibit+wUkTEnf0L0ZckdvBIYvhvQixSpgKwp/qlNiI=",
     "v218/tour-layout.js": "sha256-oPD5mXDni9Mata/B9AzE+RqJJ+ZmZKKL10tjCAVDWD8=",
     "v218/tour.js": "sha256-mrveHrTE2MMwZ4H/RtKhMp//EfKuKYnljMDS7TpgZEo=",

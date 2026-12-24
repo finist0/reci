@@ -29,6 +29,7 @@ function uuid() {
 const fresh = () => ({
     id: uuid(), feedbackId: uuid(), enabled: true, noticeShown: false,
     noticeClosed: false, sentDay: "", triedAt: 0, counts: {}, last: null, email: "", queue: [],
+    toldDecks: [],
 });
 
 function read() {
@@ -99,6 +100,20 @@ export function count(name, sub) {
         c[name] = (c[name] ?? 0) + 1;
     }
     save();
+}
+
+// The most counters of one kind the server takes in a ping.
+const COUNTERS = 20;
+
+// A deck of the catalogue whose file is gone for everyone (catalogue.js gone): its id and the
+// reason go with the next ping, once for each file from one install. Whether they will.
+export function deadDeck(id, reason, file) {
+    if (!state.enabled || state.toldDecks.includes(file)) return false;
+    const key = id + ":" + reason, counts = state.counts.deaddecks ?? {};
+    if (!(key in counts) && Object.keys(counts).length >= COUNTERS) return false;
+    state.toldDecks = [...state.toldDecks, file].slice(-100);
+    count("deaddecks", key);
+    return true;
 }
 
 // What was counted while a ping was on its way stays for the next one.
@@ -229,6 +244,7 @@ export async function ping(app, learned, day = localDay(), c = state.counts) {
     if (c.cards) p.cards = c.cards;
     if (c.answers) p.answers = c.answers;
     if (c.opened) p.opened = c.opened;
+    if (c.deaddecks) p.deaddecks = c.deaddecks;
     return p;
 }
 

@@ -416,6 +416,14 @@ export class ImportLibrary {
             s.metadata.put(await request(s.metadata.get("count")) - cards.length, "count");
         });
     }
+    // The files and links the families came from.
+    origins() {
+        return this.transaction("readonly", async s => {
+            const ids = await request(s.families.getAllKeys());
+            const notes = await Promise.all(ids.map(id => request(s.notes.get(id + "\n"))));
+            return notes.map(n => n?.origin).filter(Boolean);
+        });
+    }
     // What a report of an imported card offers to send: the source identity of its note, the deck,
     // the file or link it came from, the note type with its fields and the note as the deck holds
     // it. Null for a card no longer in the library.

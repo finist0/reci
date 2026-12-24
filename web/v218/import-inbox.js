@@ -162,7 +162,7 @@ export async function download(job,signal,transport = fetch,persist = replace) {
             await restart();
             continue;
         }
-        if (response.status !== 200 && !resumed || !response.body) throw Error("network");
+        if (response.status !== 200 && !resumed || !response.body) throw Object.assign(Error("network"),{status:response.status});
         if (!resumed && start) {
             await restart();
         }

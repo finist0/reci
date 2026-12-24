@@ -50,7 +50,7 @@ beforeEach(() => {
     reply = () => 204;
     Object.assign(T.state, {
         enabled: true, noticeShown: true, noticeClosed: true, sentDay: "", triedAt: 0, counts: {}, last: null,
-        email: "", queue: [],
+        email: "", queue: [], toldDecks: [],
     });
 });
 
@@ -82,6 +82,32 @@ test("the ping carries only the fields the server accepts", async () => {
     assert.equal(p.lock, undefined);
     assert.equal(p.deck, "sr-ru");
     assert.equal(p.ui, "");
+});
+
+test("a dead deck of the catalogue goes with the next ping, once for each file", async () => {
+    const file = "https://raw.githubusercontent.com/ana/deck/1/a.apkg";
+    assert.equal(T.deadDeck("sr-en-words", "404", file), true);
+    assert.equal(T.deadDeck("sr-en-words", "404", file), false);
+    await T.sendPing("2.18", 0, NOON);
+    const p = requests[0].body;
+    assert.deepEqual(p.deaddecks, { "sr-en-words:404": 1 });
+    assert.deepEqual(allowed(p, [...fields.ping.required, ...fields.ping.optional]), []);
+    // The next day's ping says nothing of it, and a mended link that dies too is told anew.
+    await T.sendPing("2.18", 0, NOON + 24 * HOUR);
+    assert.ok(!("deaddecks" in requests[1].body));
+    assert.equal(T.deadDeck("sr-en-words", "404", file.replace("/1/", "/2/")), true);
+});
+
+test("a dead deck is not told of while statistics are off, nor beyond what the server counts", () => {
+    T.setEnabled(false);
+    assert.equal(T.deadDeck("sr-en-words", "404", "a"), false);
+    T.setEnabled(true);
+    for (let i = 0; i < 20; i++) assert.equal(T.deadDeck("deck-" + i, "sum", "file-" + i), true);
+    assert.equal(T.deadDeck("deck-20", "sum", "file-20"), false);
+    assert.equal(Object.keys(T.state.counts.deaddecks).length, 20);
+    // Left out now, it may be told of another time.
+    T.state.counts = {};
+    assert.equal(T.deadDeck("deck-20", "sum", "file-20"), true);
 });
 
 test("one ping a day, and the sums start again after it", async () => {

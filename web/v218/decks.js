@@ -171,6 +171,9 @@ const format = (s, args) => {
 // t("Учить %d %s", n, what) in the user's language.
 export const t = (ru, ...args) => format(tIn(lang(), ru), args);
 
+// A text given in every language of the interface, {ru, sr, en}.
+export const tOf = texts => (lang() === "sr" && prefs.latinFirst ? toLatin(texts.sr) : texts[lang()]);
+
 // Russian and Serbian have three plural forms, English two: the forms are given in Russian.
 export function plural(n, one, few, many) {
     if (lang() === "en") return t(n === 1 ? one : many);
