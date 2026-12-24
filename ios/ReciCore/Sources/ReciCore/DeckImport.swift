@@ -328,10 +328,12 @@ public struct DeckImporter {
                           translation:(guesses.translation.tag,guesses.translation.confidence),comparison:diff,family:family,revision:revision,sameLanguages:sameLanguages,
                           samples:samples,counts:preview.counts)
     }
-    // What the languages of the two columns read as. A column not recognised vouches for nothing.
+    // What the languages of the two columns read as. A column not recognised vouches for nothing, nor do
+    // two columns of one language: exchanged, they read the same.
     private static func sameLanguages(_ read: (learned: String?, translation: String?), _ family: ImportedFamily) -> Bool {
         func primary(_ tag: String) -> Substring { ImportLibrary.languageIdentity(tag).prefix { $0 != "-" } }
-        return [(read.learned,family.learned),(read.translation,family.translation)].allSatisfy { tag, own in tag.map(primary) == primary(own) }
+        return primary(family.learned) != primary(family.translation) &&
+            [(read.learned,family.learned),(read.translation,family.translation)].allSatisfy { tag, own in tag.map(primary) == primary(own) }
     }
     public func published(_ job: String) throws -> Bool {
         guard exists else { return false }

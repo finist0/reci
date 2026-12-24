@@ -127,10 +127,11 @@ export function canonicalTag(tag) {
     }
     return normalized;
 }
-// guess: what the languages of the two columns read as. A column not recognised vouches for nothing.
+// guess: what the languages of the two columns read as. A column not recognised vouches for nothing, nor
+// do two columns of one language: exchanged, they read the same.
 export function sameLanguages(guess,family) {
     const primary = tag => residentIdentity(tag).split("-")[0];
-    return ["learned","translation"].every(role => guess[role].tag && primary(guess[role].tag) === primary(family[role]));
+    return primary(family.learned) !== primary(family.translation) && ["learned","translation"].every(role => guess[role].tag && primary(guess[role].tag) === primary(family[role]));
 }
 export function separate(diff,family,learned,translation) {
     return !!family && (diff.direction !== "same" || diff.partial &&

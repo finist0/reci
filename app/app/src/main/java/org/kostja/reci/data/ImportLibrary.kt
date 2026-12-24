@@ -402,11 +402,15 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
 internal const val MAX_CLEAN_FIELD_BYTES = 2 * 65536
 private val tag = Regex("(?:[A-Za-z]{2,3}|[A-Za-z]{5,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[Xx](?:-[A-Za-z0-9]{1,8})+)?|[Xx](?:-[A-Za-z0-9]{1,8})+")
 
-// What the languages of the two columns read as. A column not recognised vouches for nothing.
-internal fun sameLanguages(guess: AnkiLanguages.Languages, family: ImportFamily) =
-    listOf(guess.learned.tag to family.learned, guess.translation.tag to family.translation).all { (read, own) ->
-        read != null && languageIdentity(read).substringBefore('-') == languageIdentity(own).substringBefore('-')
-    }
+// What the languages of the two columns read as. A column not recognised vouches for nothing, nor do two
+// columns of one language: exchanged, they read the same.
+internal fun sameLanguages(guess: AnkiLanguages.Languages, family: ImportFamily): Boolean {
+    fun primary(tag: String) = languageIdentity(tag).substringBefore('-')
+    return primary(family.learned) != primary(family.translation) &&
+        listOf(guess.learned.tag to family.learned, guess.translation.tag to family.translation).all { (read, own) ->
+            read != null && primary(read) == primary(own)
+        }
+}
 
 internal fun languageIdentity(tag: String): String {
     val primary = tag.substringBefore('-')
