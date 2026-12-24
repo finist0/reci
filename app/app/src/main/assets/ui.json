@@ -3536,6 +3536,34 @@
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
   "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или везу до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
  },
+ "В «Настройках» появился экран «Мой прогресс»: сколько слов выучено и сколько в работе, сколько проверок впереди и какие слова даются труднее всего.": {
+  "en": "Settings have a new screen, “My progress”: how many words are learned and in progress, how many checks are coming and which words are the hardest.",
+  "sr": "У подешавањима је нови екран „Мој напредак”: колико је речи научено, а колико се учи, колико провера предстоји и које су речи најтеже."
+ },
+ "В «Моих колодах» есть каталог готовых колод Anki для разных языков. Колоду оттуда можно добавить, предложить свою или сообщить о проблеме.": {
+  "en": "“My decks” has a catalogue of ready-made Anki decks for different languages. You can add a deck from it, suggest your own or report a problem.",
+  "sr": "У „Мојим шпиловима” је каталог готових Anki шпилова за разне језике. Шпил одатле можете да додате, предложите свој или пријавите проблем."
+ },
+ "У русских слов есть таблицы форм с ударениями, а у сербских местоимений и числительных — таблицы склонения. Нажмите «склонение», «формы» или «спряжение» на карточке.": {
+  "en": "Russian words have tables of their forms with stress, and Serbian pronouns and numerals have declension tables. Tap “declension”, “forms” or “conjugation” on the card.",
+  "sr": "Руске речи имају табеле облика са акцентима, а српске заменице и бројеви табеле промене. Додирните „деклинација”, „облици” или „конјугација” на картици."
+ },
+ "Поиск находит сербское слово и по иекавскому написанию: vrijeme найдёт «време». Чип с глобусом под полем выбирает, в какой паре языков искать.": {
+  "en": "Search finds a Serbian word by its Ijekavian spelling too: vrijeme finds “време”. The chip with the globe under the field picks the pair of languages to search.",
+  "sr": "Претрага налази српску реч и по ијекавском облику: „вријеме” налази „време”. Чип са глобусом испод поља бира језички пар у коме се тражи."
+ },
+ "Для тех, кто учит русский с переводом на сербский, появился справочник по русской грамматике на сербском.": {
+  "en": "Those who learn Russian with Serbian translations now have a reference on Russian grammar, written in Serbian.",
+  "sr": "Ко учи руски са преводом на српски, сада има приручник руске граматике на српском."
+ },
+ "На карточках из своих колод видны жирный шрифт, курсив и списки, а ссылки и слова в примерах открывают карточки той же колоды.": {
+  "en": "Cards of your own decks show bold, italics and lists, and links and words in the examples open cards of the same deck.",
+  "sr": "На картицама из ваших шпилова виде се подебљана слова, курзив и листе, а везе и речи у примерима отварају картице истог шпила."
+ },
+ "Добавлены сербские числительные и другие частые слова, новые русские слова, выражения и разборы. Исправлены ударения и переводы.": {
+  "en": "New cards: Serbian numerals and other common words, Russian words, phrases and comparisons. Stress marks and translations are corrected.",
+  "sr": "Додати су српски бројеви и друге честе речи, нове руске речи, изрази и поређења. Исправљени су акценти и преводи."
+ },
  "В школьных списках можно собрать свой список слов, найти недостающие переводы в Викисловаре и учить его столбиком и упражнениями. Откройте «Мои колоды» и нажмите «Создать список».": {
   "en": "Make your own word list, look up missing translations in Wiktionary, and study it as a column or with exercises. Open “My decks” and tap “Make a list”.",
   "sr": "Направите свој списак речи, потражите преводе који недостају у Викиречнику и учите га у колони или кроз вежбе. Отворите „Моји шпилови” и додирните „Направи списак”."
