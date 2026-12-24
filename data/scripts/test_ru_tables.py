@@ -3,6 +3,7 @@
 forms-ru.json, its headwords against the cards, and the rules on small entries of the dump."""
 
 import json
+import re
 import unittest
 
 import build_ru_tables as b
@@ -64,6 +65,29 @@ class Asset(unittest.TestCase):
 
     def test_the_list_of_the_words_is_that_of_the_tables(self):
         self.assertEqual(b.KEYS.read_text(encoding="utf-8").split("\n"), [*self.words, ""])
+
+    def test_a_card_and_its_table_agree(self):
+        """Every form a card names under a label ({мн}. кни́ги, {ген}. {мн}. книг) is in the row of
+        the table, stressed alike."""
+        rows = {"ген": "sg", "дат": "sg", "вин": "sg", "мн": "pl", "ген мн": "pl", "кратко": "short", "комп": "comp"}
+        compared = 0
+        for key, e in self.words.items():
+            # The forms after {вар}. are those of the variant (сиде́нье beside сиде́ние).
+            named, plural = self.cards[key].get("forms", "").split("{вар}")[0], False
+            for labels, forms in re.findall(r"((?:\{[^}]*\}[.: ]*(?:и )?)+)([^{;(]*)", named):
+                label = " ".join(re.findall("[а-я]+", labels))
+                # слёзы, {ген}. слёз: the genitive after a plural is that of the plural.
+                row = "pl" if label == "ген" and plural else rows.get(label)
+                plural = plural or label == "мн"
+                if row not in e:
+                    continue
+                table = {f for r in (row, "living") for f in e.get(r, "").replace("/", " ").split()}
+                for form in re.findall(f"[а-яё{A}-]+", re.sub("(но )?на ", "", forms)):
+                    # ме́ньший of ма́лый is another adjective, not its comparative.
+                    if (key, label) != ("малый", "комп"):
+                        self.assertIn(b.normal(form), table, f"{key}: {named}")
+                        compared += 1
+        self.assertGreater(compared, 1000)
 
     def test_every_fix_names_a_card(self):
         for key in b.read_fixes():
