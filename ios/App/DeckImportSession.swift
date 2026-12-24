@@ -497,6 +497,9 @@ final class DeckImportSession: ObservableObject {
         message = found.rows.isEmpty ? t("В избранном нет слов для этой пары языков")
             : found.skipped > 0 ? t("Пропущены сравнения и заметки: %d",found.skipped) : ""
     }
+    // Read as it is now: the row a view was drawn with is a letter behind when one types fast, and
+    // the field would take that older text back.
+    func text(of id: UUID) -> String { draft.rows.first { $0.id == id }?.text ?? "" }
     func retype(_ id: UUID, _ text: String) {
         guard let i = draft.rows.firstIndex(where:{ $0.id == id }) else { return }
         draft.rows[i].text = text

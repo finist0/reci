@@ -296,7 +296,7 @@ struct DeckImportScreen: View {
         ForEach(session.draft.rows) { item in
             Section {
                 Text(verbatim:item.row.word)
-                TextField(t("Нужен перевод"),text:Binding(get:{ item.text },set:{ session.retype(item.id,$0) }))
+                TextField(t("Нужен перевод"),text:Binding(get:{ session.text(of:item.id) },set:{ session.retype(item.id,$0) }))
                     .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("listMeaning-" + item.row.word)
                 if let origin = Self.origins[item.row.origin] {
                     Text(t(origin)).font(.footnote).foregroundStyle(model.palette.secondary).accessibilityIdentifier("listOrigin-" + item.row.word)
