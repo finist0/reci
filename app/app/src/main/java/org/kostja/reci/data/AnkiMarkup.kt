@@ -102,17 +102,33 @@ internal object AnkiMarkup {
         }
     }
 
-    private val wholeLink = Regex("\\u0006[^\\u001f]*\\u001f[^\\u0007]*\\u0007")
+    // s with one character for each whole link, which goes into links.
+    private fun maskedLinks(s: String, links: MutableList<String>): String {
+        val out = StringBuilder(s.length)
+        var at = 0
+        while (true) {
+            val from = s.indexOf(LINK, at)
+            val mid = if (from < 0) -1 else s.indexOf(LINK_TEXT, from)
+            val end = if (mid < 0) -1 else s.indexOf(LINK_END, mid)
+            if (end < 0) return out.append(s, at, s.length).toString()
+            out.append(s, at, from).append('\u0012')
+            links += s.substring(from, end + 1)
+            at = end + 1
+        }
+    }
 
-    // Splits a meaning into its senses where separator matches its plain text, so a mark around a
-    // sense number does not hide it: a link is never cut, and a style open at the end of a sense
+    // Splits a meaning into its senses where cutsOf cuts its plain text, in order, so a mark around
+    // a sense number does not hide it: a link is never cut, and a style open at the end of a sense
     // goes on in the next one. Each sense closes its styles.
-    fun splitRich(s: String, separator: Regex): List<String> {
-        if (!hasMarkers(s)) return s.split(separator)
+    fun splitRich(s: String, cutsOf: (String) -> List<IntRange>): List<String> {
+        if (!hasMarkers(s)) {
+            var from = 0
+            return cutsOf(s).map { cut -> s.substring(from, cut.first).also { from = cut.last + 1 } } + s.substring(from)
+        }
         val links = ArrayList<String>()
         // Earlier versions stored a deck's own U+0012, which is no link here.
-        val masked = wholeLink.replace(s.replace("\u0012", "")) { links += it.value; "\u0012" }
-        val cuts = separator.findAll(masked.filter { it !in BOLD..UNITALIC }).map { it.range }.toList()
+        val masked = maskedLinks(s.replace("\u0012", ""), links)
+        val cuts = cutsOf(masked.filter { it !in BOLD..UNITALIC })
         val parts = ArrayList<String>()
         val piece = StringBuilder()
         var bold = false

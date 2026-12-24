@@ -75,7 +75,7 @@ val copyFixtures = tasks.register<Copy>("copyFixtures") {
     from("../../tests/winter-themes.json", "../../tests/glass.json", "../../tests/glass-dim.json", "../../tests/settings-layout.json")
     from("../../tests/library-backup/sample.recibackup")
     from("../../tests/school-lists-wiktionary.json")
-    from("../../tests/anki") { include("modern.apkg", "mixed-vocabulary.apkg", "pair.tsv", "new-words.json"); into("anki") }
+    from("../../tests/anki") { include("modern.apkg", "mixed-vocabulary.apkg", "pair.tsv", "new-words.json", "hostile.json", "redirects.json", "deep-json.apkg"); into("anki") }
     into(layout.buildDirectory.dir("fixtures"))
 }
 tasks.configureEach {

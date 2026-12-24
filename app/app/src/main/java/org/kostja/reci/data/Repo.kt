@@ -12,10 +12,31 @@ import java.util.concurrent.Executors
 import kotlin.random.Random
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.regex.Pattern
 
 private val numberedSenses = Regex("""(?:^|\n)[ \t]*1[.)]\s""")
-private val senseNumber = Regex("""(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)""")
-private val senseBreak = Regex("""[;\n]+""")
+// Takes each run of semicolons and spaces once, whole, with the sense number after it when there is
+// one: a pattern that looks for the number from each place of a run takes minutes over a field of
+// 64 KB of spaces, and a deck saved with one is read at every start.
+private val senseNumber = Pattern.compile("""^\d{1,2}[.)]\s+|([;\s]+)(\d{1,2}[.)]\s+)?""")
+private val senseBreak = Pattern.compile("""[;\n]+""")
+
+private fun breakCuts(text: String): List<IntRange> = buildList {
+    val m = senseBreak.matcher(text)
+    while (m.find()) add(m.start() until m.end())
+}
+
+// Where a numbered list is cut: at a sense number with the semicolons and spaces before it and the
+// spaces after it, and at the breaks of the other runs of semicolons and spaces.
+private fun numberedCuts(text: String): List<IntRange> = buildList {
+    val m = senseNumber.matcher(text)
+    val breaks = senseBreak.matcher(text)
+    while (m.find()) {
+        if (m.start(1) < 0 || m.start(2) >= 0) { add(m.start() until m.end()); continue }
+        breaks.region(m.start(1), m.end(1))
+        while (breaks.find()) add(breaks.start() until breaks.end())
+    }
+}
 
 // A meaning keeps the structure of a dictionary entry in its lines, marked by a control character
 // no deck editor types: a line that starts with it names the part of speech of the senses below,
@@ -26,8 +47,8 @@ internal const val SENSE_MARK = "\u0001"
 
 internal fun importedSenses(text: String): List<Sense> {
     if (SENSE_MARK !in text) {
-        val separator = if (numberedSenses.containsMatchIn(AnkiMarkup.plain(text))) senseNumber else senseBreak
-        return AnkiMarkup.splitRich(text, separator).map { AnkiMarkup.keepShown(it, AnkiMarkup.plain(it).trim()) }
+        val cuts = if (numberedSenses.containsMatchIn(AnkiMarkup.plain(text))) ::numberedCuts else ::breakCuts
+        return AnkiMarkup.splitRich(text, cuts).map { AnkiMarkup.keepShown(it, AnkiMarkup.plain(it).trim()) }
             .filter { AnkiMarkup.plain(it).isNotEmpty() }.ifEmpty { listOf(text) }.map { Sense(it) }
     }
     var label = ""
@@ -53,13 +74,11 @@ internal fun importedExamples(text: String, tr: String): List<Example> {
 // marked. A backslash keeps the next character as it is: an imported example escapes its own
 // brackets so.
 internal fun markedParts(text: String): List<Pair<String, Boolean>> {
-    fun closed(from: Int): Boolean {
-        var i = from
-        while (i < text.length) {
-            if (text[i] == '\\') i++ else if (text[i] == ']') return true
-            i++
-        }
-        return false
+    var close = -1
+    var at = 0
+    while (at < text.length) {
+        if (text[at] == '\\') at++ else if (text[at] == ']') close = at
+        at++
     }
     val parts = ArrayList<Pair<String, Boolean>>()
     val part = StringBuilder()
@@ -68,7 +87,7 @@ internal fun markedParts(text: String): List<Pair<String, Boolean>> {
     while (i < text.length) {
         val c = text[i]
         if (c == '\\' && i + 1 < text.length) part.append(text[++i])
-        else if (!marked && c == '[' && closed(i + 1) || marked && c == ']') {
+        else if (!marked && c == '[' && close > i || marked && c == ']') {
             if (part.isNotEmpty() || marked) parts += part.toString() to marked
             part.setLength(0)
             marked = !marked

@@ -90,16 +90,30 @@ export function withoutBlankMarks(s) {
     }).join("\n");
 }
 
-// Splits a meaning into its senses where separator (global) matches its plain
-// text, so a mark around a sense number does not hide it: a link is never cut,
+// s with one character for each whole link, and the links.
+function maskedLinks(s) {
+    const links = [];
+    let out = "", at = 0;
+    for (let i = s.indexOf(LINK); i >= 0; i = s.indexOf(LINK, at)) {
+        const mid = s.indexOf(LINK_TEXT, i), end = mid < 0 ? -1 : s.indexOf(LINK_END, mid);
+        if (end < 0) break;
+        out += s.slice(at, i) + "\u0012";
+        links.push(s.slice(i, at = end + 1));
+    }
+    return [out + s.slice(at), links];
+}
+
+const uncut = (s, cuts) => [...cuts, [s.length]].map(([end], i) => s.slice(i ? cuts[i - 1][1] : 0, end));
+
+// Splits a meaning into its senses where cutsOf(text) cuts its plain text, as
+// [start, end) in order, so a mark around a sense number does not hide it: a link is never cut,
 // and a style open at the end of a sense goes on in the next one. Each sense
 // closes its styles.
-export function splitRich(s, separator) {
-    if (!MARKERS.test(s)) return s.split(separator);
-    const links = [];
+export function splitRich(s, cutsOf) {
+    if (!MARKERS.test(s)) return uncut(s, cutsOf(s));
     // Earlier versions stored a deck's own U+0012, which is no link here.
-    const masked = s.replaceAll("\u0012", "").replace(/\u0006[^\u001f]*\u001f[^\u0007]*\u0007/g, link => { links.push(link); return "\u0012"; });
-    const cuts = [...masked.replace(/[\u0002-\u0005]/g, "").matchAll(separator)].map(m => [m.index, m.index + m[0].length]);
+    const [masked, links] = maskedLinks(s.replaceAll("\u0012", ""));
+    const cuts = cutsOf(masked.replace(/[\u0002-\u0005]/g, ""));
     const parts = [];
     let piece = "", bold = false, italic = false, inBold = false, inItalic = false, at = 0, cut = 0, link = 0;
     // Writes the marks between the style of the text written last and this one.

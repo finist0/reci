@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {mapNotes, importedSenses, markedParts} from "../v218/anki/anki-text.js";
+import {readAnki} from "../v218/anki/anki-reader.js";
+import {items} from "../v218/search.js";
+
+// Texts a stranger's deck may hold, long runs of one thing above all, as pairs of a string and how
+// often it stands there. HostileDeckChecks.kt and HostileDeckTests.swift read the same ones.
+const fixture = JSON.parse(readFileSync(new URL("../../tests/anki/hostile.json", import.meta.url), "utf8"));
+const long = runs => runs.map(([s, n]) => s.repeat(n)).join("");
+// Far over what these texts take in linear time, far under what they took before.
+const within = (seconds, work) => {
+    const start = performance.now();
+    work();
+    assert.ok(performance.now() - start < seconds * 1000, "took " + Math.round(performance.now() - start) + " ms");
+};
+const same = (got, want, of) => assert.ok(got === want, of + ": " + JSON.stringify(got.slice(0, 200)));
+
+test("a saved meaning with a long run of spaces does not hold the start of the app", () => within(10, () => {
+    for (const {text, senses} of fixture.stored) {
+        const got = importedSenses(long(text)), of = JSON.stringify(text);
+        assert.equal(got.length, senses.length, of);
+        senses.forEach((want, i) => same(got[i].text, long(want), of));
+    }
+}));
+
+test("the brackets of a saved example are read once", () => within(10, () => {
+    for (const {text, parts, count} of fixture.marked) {
+        const got = markedParts(long(text));
+        assert.equal(got.length, count);
+        parts.forEach(([want, marked], i) => { same(got[i][0], long(want), JSON.stringify(text)); assert.equal(got[i][1], marked); });
+    }
+}));
+
+const noteOf = (...fields) => ({html: true, types: {t: {id: "t", name: "t", fields: ["Word", "Meaning", "Example", "Note"]}}, summary: {size: 1},
+    scan: each => each({guid: "g", noteId: "1", notetypeId: "t", fields, sections: []})});
+const mapping = {t: {word: 0, meaning: 1, example: 2, note: 3}};

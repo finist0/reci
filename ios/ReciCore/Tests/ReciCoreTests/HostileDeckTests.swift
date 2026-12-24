@@ -1,0 +1,65 @@
+import Foundation
+import XCTest
+@testable import ReciCore
+
+// What a stranger's deck may hold, long runs of one thing above all: web/tests/hostile.test.mjs and
+// HostileDeckChecks.kt read the same texts.
+final class HostileDeckTests: XCTestCase {
+    private func json(_ name: String) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: Fixtures.root.appendingPathComponent("tests/anki/" + name))) as? [String: Any])
+    }
+    private func texts(_ name: String) throws -> [[String: Any]] { try XCTUnwrap(json("hostile.json")[name] as? [[String: Any]]) }
+    private func long(_ runs: Any?) -> String {
+        (runs as! [[Any]]).map { String(repeating: $0[0] as! String, count: $0[1] as! Int) }.joined()
+    }
+    private func same(_ got: String?, _ want: String, _ of: Any?) {
+        XCTAssertTrue(got.map { $0.utf16.elementsEqual(want.utf16) } ?? false, "\(of ?? ""): \(got?.prefix(200) ?? "nil")")
+    }
+    // Far over what these texts take in linear time, far under what they took before.
+    private func within(_ seconds: Double, _ work: () throws -> Void) rethrows {
+        let start = Date()
+        try work()
+        XCTAssertLessThan(Date().timeIntervalSince(start), seconds)
+    }
+    private func isLimit(_ error: Error) { XCTAssertEqual((error as? AnkiError)?.code, "limit") }
+
+    func testASavedMeaningWithALongRunOfSpacesDoesNotHoldTheStartOfTheApp() throws {
+        let cases = try texts("stored")
+        within(20) {
+            for o in cases {
+                let want = (o["senses"] as! [Any]).map(long), got = Word.importedSenses(long(o["text"])).map(\.text)
+                XCTAssertEqual(got.count, want.count, "\(o["text"]!)")
+                for (g, w) in zip(got, want) { same(g, w, o["text"]) }
+            }
+        }
+    }
+
+    func testTheBracketsOfASavedExampleAreReadOnce() throws {
+        let cases = try texts("marked")
+        within(20) {
+            for o in cases {
+                let got = Word.markedParts(long(o["text"]))
+                XCTAssertEqual(got.count, o["count"] as? Int)
+                for (g, w) in zip(got, o["parts"] as! [[Any]]) {
+                    same(g.text, long(w[0]), o["text"])
+                    XCTAssertEqual(g.marked, w[1] as? Bool)
+                }
+            }
+        }
+    }
+
+    private func deck(_ notes: [[String]]) -> AnkiSource {
+        AnkiSource(notes: notes.enumerated().map { i, f in AnkiNote(guid: "g\(i)", notetypeId: "t", fields: f, sections: [], noteId: String(i)) },
+                   types: ["t": AnkiType(id: "t", name: "t", fields: ["Word", "Meaning", "Example", "Note"])], html: true)
+    }
+    private let mapping: [String: AnkiMapping?] = ["t": AnkiMapping(word: 0, meaning: 1, example: 2, exampleTranslation: nil, note: 3)]
+
+    private func file(_ name: String, _ text: String) throws -> URL {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent(name)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+}

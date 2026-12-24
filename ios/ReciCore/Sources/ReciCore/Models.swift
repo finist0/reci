@@ -133,13 +133,30 @@ public struct Word: Codable, Hashable, Identifiable {
     // is split into senses at line breaks, semicolons and sense numbers. Numbers count only in a list that
     // starts with "1." or "1)" on a line of its own: "Pos. 2)" or a year inside a rule or sentence is text.
     static let senseMark = "\u{1}"
-    private static let senseNumber = try! NSRegularExpression(pattern: #"(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)"#)
+    // Takes each run of semicolons and spaces once, whole, with the sense number after it when there
+    // is one: a pattern that looks for the number from each place of a run takes minutes over a field
+    // of 64 KB of spaces, and a deck saved with one is read at every start.
+    private static let senseNumber = try! NSRegularExpression(pattern: #"^\d{1,2}[.)]\s+|([;\s]+)(\d{1,2}[.)]\s+)?"#)
     private static let senseBreak = try! NSRegularExpression(pattern: #"[;\n]+"#)
+
+    private static func breakCuts(_ text: String) -> [NSRange] {
+        senseBreak.matches(in: text, range: NSRange(location: 0, length: text.utf16.count)).map(\.range)
+    }
+
+    // Where a numbered list is cut: at a sense number with the semicolons and spaces before it and
+    // the spaces after it, and at the breaks of the other runs of semicolons and spaces.
+    private static func numberedCuts(_ text: String) -> [NSRange] {
+        senseNumber.matches(in: text, range: NSRange(location: 0, length: text.utf16.count)).flatMap { m -> [NSRange] in
+            let run = m.range(at: 1)
+            if run.location == NSNotFound || m.range(at: 2).location != NSNotFound { return [m.range] }
+            return senseBreak.matches(in: text, range: run).map(\.range)
+        }
+    }
 
     static func importedSenses(_ text: String) -> [Sense] {
         guard text.contains(senseMark) else {
             let numbered = AnkiMarkup.plain(text).range(of: #"(?:^|\n)[ \t]*1[.)]\s"#, options: .regularExpression) != nil
-            let senses = AnkiMarkup.splitRich(text, numbered ? senseNumber : senseBreak)
+            let senses = AnkiMarkup.splitRich(text, numbered ? numberedCuts : breakCuts)
                 .map { AnkiMarkup.keepShown($0, AnkiMarkup.plain($0).trimmingCharacters(in: .whitespacesAndNewlines)) }
                 .filter { !AnkiMarkup.plain($0).isEmpty }
             return (senses.isEmpty ? [text] : senses).map { Sense(text: $0) }
@@ -169,13 +186,10 @@ public struct Word: Codable, Hashable, Identifiable {
     // backslash keeps the next character as it is: an imported example escapes its own brackets so.
     public static func markedParts(_ text: String) -> [(text: String, marked: Bool)] {
         let s = Array(text.unicodeScalars)
-        func closes(_ from: Int) -> Bool {
-            var i = from
-            while i < s.count {
-                if s[i] == "\\" { i += 1 } else if s[i] == "]" { return true }
-                i += 1
-            }
-            return false
+        var close = -1, at = 0
+        while at < s.count {
+            if s[at] == "\\" { at += 1 } else if s[at] == "]" { close = at }
+            at += 1
         }
         var parts = [(text: String, marked: Bool)](), part = String.UnicodeScalarView(), marked = false, i = 0
         while i < s.count {
@@ -183,7 +197,7 @@ public struct Word: Codable, Hashable, Identifiable {
             if c == "\\" && i + 1 < s.count {
                 i += 1
                 part.append(s[i])
-            } else if (!marked && c == "[" && closes(i + 1)) || (marked && c == "]") {
+            } else if (!marked && c == "[" && close > i) || (marked && c == "]") {
                 if !part.isEmpty || marked { parts.append((text: String(part), marked: marked)) }
                 part = String.UnicodeScalarView()
                 marked.toggle()

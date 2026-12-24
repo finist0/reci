@@ -109,25 +109,28 @@ public enum AnkiMarkup {
         }.joined(separator: "\n")
     }
 
-    private static let wholeLink = try! NSRegularExpression(pattern: #"\u0006[^\u001f]*\u001f[^\u0007]*\u0007"#)
+    // s with one character for each whole link, and the links.
+    private static func maskedLinks(_ s: String.UnicodeScalarView) -> (String.UnicodeScalarView, [String.UnicodeScalarView]) {
+        var out = String.UnicodeScalarView(), links = [String.UnicodeScalarView](), at = s.startIndex
+        while let from = s[at...].firstIndex(of: link), let mid = s[from...].firstIndex(of: linkText), let end = s[mid...].firstIndex(of: linkEnd) {
+            out.append(contentsOf: s[at..<from])
+            out.append(masked)
+            links.append(String.UnicodeScalarView(s[from...end]))
+            at = s.index(after: end)
+        }
+        out.append(contentsOf: s[at...])
+        return (out, links)
+    }
 
-    // Splits a meaning into its senses where separator matches its plain text, so a mark around a
+    // Splits a meaning into its senses where cutsOf cuts its plain text, in order, so a mark around a
     // sense number does not hide it: a link is never cut, and a style open at the end of a sense
     // goes on in the next one. Each sense closes its styles.
-    static func splitRich(_ s: String, _ separator: NSRegularExpression) -> [String] {
+    static func splitRich(_ s: String, _ cutsOf: (String) -> [NSRange]) -> [String] {
         // Earlier versions stored a deck's own U+0012, which is no link here.
         var s = s
         s.unicodeScalars.removeAll { $0 == Self.masked }
-        let ns = s as NSString
-        var links = [String](), masked = "", last = 0
-        for m in wholeLink.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
-            masked += ns.substring(with: NSRange(location: last, length: m.range.location - last)) + String(Self.masked)
-            links.append(ns.substring(with: m.range))
-            last = m.range.location + m.range.length
-        }
-        masked += ns.substring(from: last)
-        let shown = String(String.UnicodeScalarView(masked.unicodeScalars.filter { !(2...5).contains($0.value) }))
-        let cuts = separator.matches(in: shown, range: NSRange(location: 0, length: (shown as NSString).length)).map(\.range)
+        let (text, links) = maskedLinks(s.unicodeScalars)
+        let cuts = cutsOf(String(String.UnicodeScalarView(text.filter { !(2...5).contains($0.value) })))
         var parts = [String](), piece = String.UnicodeScalarView()
         var bolded = false, italicised = false, inBold = false, inItalic = false, at = 0, next = 0, nextLink = 0
         // Writes the marks between the style of the text written last and this one.
@@ -144,19 +147,19 @@ public enum AnkiMarkup {
             parts.append(String(piece))
             piece = String.UnicodeScalarView()
         }
-        for c in masked.unicodeScalars {
+        for c in text {
             if c == bold || c == unbold { bolded = c == bold; continue }
             if c == italic || c == unitalic { italicised = c == italic; continue }
             // The matches count UTF-16 units.
             let cut: NSRange? = next < cuts.count ? cuts[next] : nil
             if let cut, at == cut.location { close() }
-            let text = cut.map { at < $0.location } ?? true
+            let kept = cut.map { at < $0.location } ?? true
             at += c.value > 0xFFFF ? 2 : 1
             if let cut, at == cut.location + cut.length { next += 1 }
-            if !text { continue }
+            if !kept { continue }
             style(bolded, italicised)
             guard c == Self.masked else { piece.append(c); continue }
-            let whole = links[nextLink].unicodeScalars
+            let whole = links[nextLink]
             nextLink += 1
             piece.append(contentsOf: whole)
             for m in whole {

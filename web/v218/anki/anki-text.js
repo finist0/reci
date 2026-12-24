@@ -190,10 +190,16 @@ const inside = (html, tag) => [...html.matchAll(new RegExp("<" + tag + "\\b[^>]*
 // list that starts with "1." or "1)" on a line of its own: "Pos. 2)" or a year
 // inside a rule or sentence is text.
 const senseMark = "\u0001";
+const breaks = /[;\n]+/gu;
+const places = (text, regex, from = 0) => [...text.matchAll(regex)].map(m => [from + m.index, from + m.index + m[0].length]);
+// Where a numbered list is cut: at a sense number with the semicolons and spaces before it and the
+// spaces after it, and at the breaks of the other runs of semicolons and spaces.
+const numberedCuts = text => [...text.matchAll(/^\d{1,2}[.)]\s+|([;\s]+)(\d{1,2}[.)]\s+)?/gu)]
+    .flatMap(m => m[1] && !m[2] ? places(m[1], breaks, m.index) : [[m.index, m.index + m[0].length]]);
 export function importedSenses(text) {
     if (!text.includes(senseMark)) {
-        const separator = /(?:^|\n)[ \t]*1[.)]\s/.test(plainText(text)) ? /(?:(?:^|[;\s]+)\d{1,2}[.)]\s+|[;\n]+)/gu : /[;\n]+/gu;
-        const senses = splitRich(text, separator).map(s => keepShown(s, plainText(s).trim())).filter(s => plainText(s));
+        const cuts = /(?:^|\n)[ \t]*1[.)]\s/.test(plainText(text)) ? numberedCuts : text => places(text, breaks);
+        const senses = splitRich(text, cuts).map(s => keepShown(s, plainText(s).trim())).filter(s => plainText(s));
         return (senses.length ? senses : [text]).map(s => ({text:s, label:"", note:""}));
     }
     const senses = [];
@@ -210,18 +216,15 @@ export function importedSenses(text) {
 // the next character as it is: an imported example escapes its own brackets so.
 export function markedParts(text) {
     const parts = [];
-    let part = "", marked = false;
-    const close = from => {
-        for (let i = from; i < text.length; i++) {
-            if (text[i] === "\\") i++;
-            else if (text[i] === "]") return true;
-        }
-        return false;
-    };
+    let part = "", marked = false, close = -1;
+    for (let i = 0; i < text.length; i++) {
+        if (text[i] === "\\") i++;
+        else if (text[i] === "]") close = i;
+    }
     for (let i = 0; i < text.length; i++) {
         const c = text[i];
         if (c === "\\" && i + 1 < text.length) part += text[++i];
-        else if (!marked && c === "[" && close(i + 1) || marked && c === "]") {
+        else if (!marked && c === "[" && close > i || marked && c === "]") {
             if (part || marked) parts.push([part, marked]);
             part = "";
             marked = !marked;
