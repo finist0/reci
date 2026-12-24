@@ -19,6 +19,11 @@ public enum IntakeFailure: Error {
     }
 }
 
+// The status a server refused a download with.
+public struct RefusedDownload: Error {
+    public let status: Int
+}
+
 // Provider delivery and coordinated copying share one deadline. A late callback
 // must observe cancellation before it can leave a claimable document.
 public final class DeckReadRequest: @unchecked Sendable {
@@ -176,6 +181,16 @@ public final class DeckJob {
     public var link: String? { try? String(contentsOf:dir.appendingPathComponent("link"),encoding:.utf8) }
     // The file name or the link the deck came from, once it is read.
     public var origin: String? { try? String(contentsOf:dir.appendingPathComponent("origin"),encoding:.utf8) }
+    public func setOrigin(_ origin: String) throws {
+        try origin.write(to:dir.appendingPathComponent("origin"),atomically:true,encoding:.utf8)
+    }
+    // The id of the deck of the catalogue the job is of.
+    public var deck: String? { try? String(contentsOf:dir.appendingPathComponent("deck"),encoding:.utf8) }
+    public func setDeck(_ id: String?) throws {
+        let file = dir.appendingPathComponent("deck")
+        if let id { try id.write(to:file,atomically:true,encoding:.utf8) }
+        else if FileManager.default.fileExists(atPath:file.path) { try FileManager.default.removeItem(at:file) }
+    }
     public func stage(link: String) throws {
         try Self.address(link).absoluteString.write(to:dir.appendingPathComponent("link"),atomically:true,encoding:.utf8)
     }

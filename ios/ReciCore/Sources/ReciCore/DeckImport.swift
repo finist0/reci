@@ -272,6 +272,11 @@ public struct DeckImporter {
         return result
     }
     public func history(_ id: String) throws -> [String:[String?]] { try ImportLibrary(dir:dir,create:false).mappings(id) }
+    // The file or link each deck of the library came from.
+    public func origins() throws -> [String:String] {
+        guard FileManager.default.fileExists(atPath:dir.appendingPathComponent(ImportNotes.file).path) else { return [:] }
+        return try ImportNotes(dir:dir).origins()
+    }
     public func impact(_ id: String, revision: Int) throws -> DeckImpact {
         let db = try ImportLibrary(dir:dir,create:false)
         let result = try db.impact(id)

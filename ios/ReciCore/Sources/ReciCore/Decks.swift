@@ -6,6 +6,11 @@ import Foundation
 public struct LanguagePair: Hashable, Sendable {
     public let learned: String
     public let translation: String
+
+    public init(learned: String, translation: String) {
+        self.learned = learned
+        self.translation = translation
+    }
 }
 
 public struct LibrarySection { public let id, familyName, name, family: String }

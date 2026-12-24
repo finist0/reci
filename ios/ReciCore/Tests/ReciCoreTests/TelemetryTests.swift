@@ -48,6 +48,34 @@ final class TelemetryTests: XCTestCase {
         await t.sendPing(app: "0.12", os: "iOS 18.6", locale: "ru-RS", prefs: prefs, learned: learned)
     }
 
+    func testADeadDeckOfTheCatalogueGoesWithTheNextPingOnceForEachFile() async throws {
+        let file = "https://raw.githubusercontent.com/ana/deck/1/a.apkg"
+        XCTAssertTrue(t.deadDeck("sr-en-words", "404", file: file))
+        XCTAssertFalse(t.deadDeck("sr-en-words", "404", file: file))
+        var sent = await ping()
+        XCTAssertTrue(sent)
+        let body = try XCTUnwrap(posts.last?.body)
+        XCTAssertEqual(body["deaddecks"] as? [String: Int], ["sr-en-words:404": 1])
+        XCTAssertEqual(Set(body.keys).subtracting(names("ping", "required") + names("ping", "optional")), [])
+        clock += 24 * 60 * 60
+        sent = await ping()
+        XCTAssertTrue(sent)
+        XCTAssertNil(posts.last?.body["deaddecks"])
+        XCTAssertTrue(t.deadDeck("sr-en-words", "404", file: file.replacingOccurrences(of: "/1/", with: "/2/")), "a mended link that died too")
+    }
+
+    func testADeadDeckIsNotToldOfWithStatisticsOffNorBeyondWhatTheServerCounts() async {
+        t.setEnabled(false)
+        XCTAssertFalse(t.deadDeck("sr-en-words", "404", file: "a"))
+        t.setEnabled(true)
+        for i in 0..<20 { XCTAssertTrue(t.deadDeck("deck-\(i)", "sum", file: "file-\(i)")) }
+        XCTAssertFalse(t.deadDeck("deck-20", "sum", file: "file-20"))
+        XCTAssertEqual(t.state.counts.deaddecks.count, 20)
+        let sent = await ping()
+        XCTAssertTrue(sent)
+        XCTAssertTrue(t.deadDeck("deck-20", "sum", file: "file-20"), "left out then, told of another time")
+    }
+
     func testForgetSendsBothIdsThenStartsAfreshWithNewOnes() async {
         reply = { _ in -1 }
         await t.sendFeedback(kind: "app", text: "ещё не ушло", card: nil, email: "me@example.org", app: "1.4", os: "iOS 18.6")

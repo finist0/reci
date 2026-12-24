@@ -67,6 +67,23 @@ final class DeckIntakeTests: XCTestCase {
         XCTAssertThrowsError(try DeckJob.acquire(base:dir,create:true))
         jobs.forEach { $0.discard() }
     }
+    func testARefusedDownloadTellsItsStatusAndTheOriginCanBeNamed() async throws {
+        for status in [404,410,503] {
+            DeckServer.serve = { _ in (status,[:],Data()) }
+            let job = try DeckJob.stage(base:dir) { try $0.stage(link:self.link) }
+            defer { job.discard() }
+            do { try await fetch(job); XCTFail("A refused download went through") }
+            catch { XCTAssertEqual((error as? RefusedDownload)?.status,status) }
+            XCTAssertNil(job.file)
+            try job.setOrigin("https://ankiweb.net/shared/info/1")
+            XCTAssertEqual(job.origin,"https://ankiweb.net/shared/info/1")
+            XCTAssertNil(job.deck)
+            try job.setDeck("sr-ru-hand")
+            XCTAssertEqual(job.deck,"sr-ru-hand")
+            try job.setDeck(nil)
+            XCTAssertNil(job.deck)
+        }
+    }
     func testRecreatedPickerKeepsChosenDocumentAndTarget() throws {
         let target = "family-before-picker"
         var job: DeckJob? = try DeckJob.acquire(base:dir,create:true)

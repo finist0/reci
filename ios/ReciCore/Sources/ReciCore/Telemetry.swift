@@ -12,20 +12,23 @@ public struct Counts: Codable, Equatable {
     public var answers: [String: Int] = [:]
     public var opened: [String: Int] = [:]
     public var lock: [String: Int] = [:]
+    // The decks of the catalogue whose file is gone, "id:reason".
+    public var deaddecks: [String: Int] = [:]
 
     public init() {}
 
-    init(cards: Int, answers: [String: Int], opened: [String: Int], lock: [String: Int] = [:]) {
-        (self.cards, self.answers, self.opened, self.lock) = (cards, answers, opened, lock)
+    init(cards: Int, answers: [String: Int], opened: [String: Int], lock: [String: Int] = [:], deaddecks: [String: Int] = [:]) {
+        (self.cards, self.answers, self.opened, self.lock, self.deaddecks) = (cards, answers, opened, lock, deaddecks)
     }
 
-    // A file written by an older version has no lock answers.
+    // A file written by an older version has no lock answers and no decks.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         cards = try c.decodeIfPresent(Int.self, forKey: .cards) ?? 0
         answers = try c.decodeIfPresent([String: Int].self, forKey: .answers) ?? [:]
         opened = try c.decodeIfPresent([String: Int].self, forKey: .opened) ?? [:]
         lock = try c.decodeIfPresent([String: Int].self, forKey: .lock) ?? [:]
+        deaddecks = try c.decodeIfPresent([String: Int].self, forKey: .deaddecks) ?? [:]
     }
 
     // What was counted while a ping was on its way stays for the next one.
@@ -37,7 +40,7 @@ public struct Counts: Codable, Equatable {
             }
         }
         return Counts(cards: max(0, cards - sent.cards), answers: less(answers, sent.answers), opened: less(opened, sent.opened),
-                      lock: less(lock, sent.lock))
+                      lock: less(lock, sent.lock), deaddecks: less(deaddecks, sent.deaddecks))
     }
 }
 
@@ -75,6 +78,7 @@ public struct Ping: Codable, Equatable {
     public var lockans: [String: Int]?
     public var widgets: Widgets?
     public var wallpaper: String?
+    public var deaddecks: [String: Int]?
 }
 
 public struct CardInfo: Codable, Equatable {
@@ -212,11 +216,13 @@ public struct TelemetryState: Codable {
     public var last: Ping? = nil
     public var email = ""
     public var queue: [Message] = []
+    // The files of the catalogue already told to be gone, the last hundred.
+    public var toldDecks: [String] = []
 
     public init() {}
 
     enum CodingKeys: String, CodingKey {
-        case id, feedbackId, enabled, noticeShown, noticeClosed, sentDay, triedAt, counts, last, email, queue
+        case id, feedbackId, enabled, noticeShown, noticeClosed, sentDay, triedAt, counts, last, email, queue, toldDecks
     }
 
     public init(from decoder: Decoder) throws {
@@ -233,6 +239,7 @@ public struct TelemetryState: Codable {
         last = try c.decodeIfPresent(Ping.self, forKey: .last)
         email = try c.decodeIfPresent(String.self, forKey: .email) ?? d.email
         queue = try c.decodeIfPresent([Message].self, forKey: .queue) ?? d.queue
+        toldDecks = try c.decodeIfPresent([String].self, forKey: .toldDecks) ?? d.toldDecks
     }
 }
 
@@ -328,6 +335,21 @@ public final class Telemetry {
         }
     }
 
+    // The most counters of one kind the server takes in a ping.
+    private static let counters = 20
+
+    // A deck of the catalogue whose file is gone for everyone (Catalogue.gone): its id and the
+    // reason go with the next ping, once for each file from one install. Whether they will.
+    public func deadDeck(_ deck: String, _ reason: String, file: String) -> Bool {
+        update { s in
+            let key = deck + ":" + reason, counted = s.counts.deaddecks
+            guard s.enabled, !s.toldDecks.contains(file), counted[key] != nil || counted.count < Self.counters else { return false }
+            s.toldDecks = (s.toldDecks + [file]).suffix(100)
+            s.counts.deaddecks[key, default: 0] += 1
+            return true
+        }
+    }
+
     public func setEnabled(_ on: Bool) {
         update { s in
             s.enabled = on
@@ -371,7 +393,8 @@ public final class Telemetry {
             lock: prefs.lockMode == 1 ? "wallpaper" : "widget", learned: learned,
             cards: c.cards > 0 ? c.cards : nil, answers: c.answers.isEmpty ? nil : c.answers,
             opened: c.opened.isEmpty ? nil : c.opened, deck: prefs.deck.words.isEmpty ? "" : prefs.deckId, ui: ["ru","sr","en"].contains(prefs.uiLang) ? prefs.uiLang : "",
-            lockans: c.lock.isEmpty ? nil : c.lock, widgets: widgets, wallpaper: wallpaper
+            lockans: c.lock.isEmpty ? nil : c.lock, widgets: widgets, wallpaper: wallpaper,
+            deaddecks: c.deaddecks.isEmpty ? nil : c.deaddecks
         )
     }
 

@@ -34,6 +34,27 @@ func documentWorker<T>(timeout: TimeInterval = 120, _ body: @escaping (DeckReadR
     }
 }
 
+// The forms of the two messages about the catalogue.
+enum CatalogueForm: Equatable {
+    case flag(CatalogueDeck,problem:String?)
+    // With what a deck of the library brings: the link it came by, "" for a file, and its languages.
+    case offer(link:String,LanguagePair)
+}
+
+// Why a deck of the catalogue, or the catalogue itself, did not come.
+enum CatalogueFailure: String, Error {
+    case catalogueList, catalogueNetwork, deadLink, changedDeck
+
+    var text: String {
+        switch self {
+        case .catalogueList: t("Каталог не загрузился. Проверьте интернет или обновите приложение.")
+        case .catalogueNetwork: t("Не удалось скачать колоду. Проверьте интернет и попробуйте ещё раз.")
+        case .deadLink: t("Файла этой колоды по ссылке больше нет")
+        case .changedDeck: t("Файл колоды изменился после нашей проверки, поэтому он не загружен. Новый файл можно взять на странице колоды.")
+        }
+    }
+}
+
 @MainActor
 final class DeckImportSession: ObservableObject {
     let importer: DeckImporter
@@ -114,6 +135,31 @@ final class DeckImportSession: ObservableObject {
     // The file of this import, and the step an action takes with it: nil for any other action.
     private var tried: (name: String?, size: Int?, link: String?) = (nil,nil,nil)
     private var facts = AnkiFacts()
+
+    // The catalogue on screen: its decks, the origins of the decks in the library and the pair shown.
+    struct Browsing {
+        let decks: [CatalogueDeck], origins: Set<String>
+        var pair: LanguagePair?
+    }
+    @Published var browsing: Browsing?
+    @Published private(set) var form: CatalogueForm?
+    // The report offered after a deck of the catalogue failed, and whether we learn of it anyway.
+    @Published private(set) var flag: CatalogueForm?
+    @Published private(set) var counted = false
+    // The page of a deck whose file is no longer the one checked.
+    @Published private(set) var changedPage: URL?
+    // The deck just imported or open, if it may be offered for the catalogue.
+    @Published private(set) var offer: CatalogueForm?
+    @Published private(set) var loading: CatalogueDeck?
+    // The deck of the catalogue this import is of, and why its file is gone for everyone.
+    private var triedDeck: CatalogueDeck?
+    private var triedReason: String?
+    // The deck of the catalogue whose file the document picker was opened for.
+    private var picking: CatalogueDeck?
+    private let listCopy = Dict.dir.appendingPathComponent("catalogue.json")
+    // What a request of the list goes through, and what counts a deck that is gone.
+    var site: (@MainActor (String) async -> Data?) = { _ in nil }
+    var telemetry: Telemetry?
     private var step: String?
     @Published var html: Bool?
     @Published var header = false
@@ -161,6 +207,8 @@ final class DeckImportSession: ObservableObject {
     func work(_ body: @escaping () async throws -> Void) {
         guard !busy else { return }
         busy = true; message = ""; savedList = nil; mail = nil; step = nil
+        flag = nil; counted = false; changedPage = nil
+        if editing == nil { offer = nil }
         operation = Task {
             defer {
                 busy = false; asking = false; operation = nil
@@ -174,6 +222,13 @@ final class DeckImportSession: ObservableObject {
                 if let job, !FileManager.default.fileExists(atPath:job.dir.path) { discard() }
                 let detail = Self.error(error)
                 message = message == t("Изменения сохранены") ? message + ". " + detail : detail
+                if let step, let deck = triedDeck {
+                    guard ImportMail.offered(step,Self.failure(error)) else { return }
+                    flag = .flag(deck,problem:Catalogue.problemOf(step,reason:triedReason))
+                    if triedReason == "sum" { changedPage = URL(string:deck.page) }
+                    if let triedReason, let telemetry { counted = telemetry.deadDeck(deck.id,triedReason,file:deck.source) }
+                    return
+                }
                 mail = step.flatMap { Self.draft(tried.name,size:tried.size,link:tried.link,step:$0,error:error,facts:facts) }
             }
         }
@@ -187,8 +242,9 @@ final class DeckImportSession: ObservableObject {
     private static func failure(_ error: Error) -> String {
         if let error = error as? AnkiError { return error.code }
         if let error = error as? IntakeFailure { return error.code }
+        if let error = error as? CatalogueFailure { return error.rawValue }
         if diskFull(error) { return "quota" }
-        if error is URLError { return "network" }
+        if error is URLError || error is RefusedDownload { return "network" }
         let other = error as NSError
         return "\(other.domain) \(other.code)"
     }
@@ -199,6 +255,7 @@ final class DeckImportSession: ObservableObject {
     }
     private func nameLink(_ link: String) { tried = (URL(string:link)?.lastPathComponent,nil,link) }
     static func error(_ error: Error) -> String {
+        if let error = error as? CatalogueFailure { return error.text }
         if failure(error) == "quota" { return t("Недостаточно места. Освободите место и повторите импорт.") }
         let code = (error as? AnkiError)?.code
         if code == "limit" || error as? IntakeFailure == .limit { return t("Колода слишком велика. Экспортируйте меньший раздел.") }
@@ -209,7 +266,7 @@ final class DeckImportSession: ObservableObject {
         if let code, ["unsupportedVersion","invalidCollection","invalidArchive","invalidEncoding","invalidQuoting","needsTwoColumns","invalidSeparator"].contains(code) {
             return t("Не удалось прочитать формат колоды")
         }
-        if error is URLError || error as? IntakeFailure == .network { return t("Не удалось скачать колоду. Повторите загрузку или выберите файл.") }
+        if failure(error) == "network" { return t("Не удалось скачать колоду. Повторите загрузку или выберите файл.") }
         if error as? IntakeFailure == .invalidURL { return t("Введите прямую ссылку HTTPS без имени пользователя и пароля") }
         if error as? IntakeFailure == .busy { return t("Завершите или закройте другой импорт") }
         return t("Не удалось прочитать или сохранить колоду")
@@ -224,11 +281,43 @@ final class DeckImportSession: ObservableObject {
         editing = f; family = f?.id ?? UUID().uuidString
         name = f?.name ?? ""; learned = f?.learned ?? ""; translation = f?.translation ?? ""
         learnedChosen = f != nil; translationChosen = f != nil
-        impact = nil
+        impact = nil; offer = nil
         if let f {
             let db = importer, rev = revision
             impact = try await intakeWorker { try db.impact(f.id,revision:rev) }
+            offer = await offerOf(f.id,LanguagePair(learned:f.learned,translation:f.translation))
         }
+    }
+    private func offerOf(_ family: String, _ pair: LanguagePair) async -> CatalogueForm? {
+        let db = importer, copy = listCopy
+        guard let link = try? await intakeWorker({ Catalogue.own(Catalogue.kept(copy) ?? [],try db.origins()[family]) }) else { return nil }
+        return .offer(link:link,pair)
+    }
+
+    // Opens on the pair learned.
+    func openCatalogue(_ learned: LanguagePair) {
+        work {
+            self.message = t("Загрузка каталога…")
+            let db = self.importer
+            let list = await Catalogue.load(self.listCopy,get:self.site)
+            try Task.checkCancellation()
+            guard let list else { throw CatalogueFailure.catalogueList }
+            let origins = try await intakeWorker { try db.origins() }
+            self.browsing = Browsing(decks:list.decks,origins:Set(origins.values),
+                pair:Catalogue.pairs(list.decks.map(\.pair),learn:learned.learned,from:learned.translation).first?.pair)
+            self.message = list.kept ? t("Каталог не обновился. Показан тот, что загрузился раньше.") : ""
+        }
+    }
+    func openForm(_ form: CatalogueForm?) {
+        self.form = form
+        message = ""; flag = nil; counted = false; changedPage = nil
+    }
+    // One step back inside the catalogue; false when the screen itself is to be left.
+    func back() -> Bool {
+        guard !busy, document == nil, review == nil, form != nil || browsing != nil else { return false }
+        if form == nil { browsing = nil }
+        openForm(nil)
+        return true
     }
     func open(_ f: ImportedFamily?) {
         work {
@@ -281,8 +370,20 @@ final class DeckImportSession: ObservableObject {
         }
     }
 
+    // The deck of the catalogue an import is of. An update of a deck here keeps that deck's own name,
+    // languages and fields.
+    private func knownDeck(_ address: String?, id: String? = nil) async -> CatalogueDeck? {
+        guard editing == nil else { return nil }
+        let copy = listCopy
+        return try? await intakeWorker { Catalogue.known(Catalogue.kept(copy) ?? [],address,id:id) }
+    }
+    private func nameDeck() {
+        guard let deck = triedDeck else { return }
+        name = deck.title; learned = deck.learn; translation = deck.from
+        learnedChosen = true; translationChosen = true
+    }
     private func restore(_ pending: DeckJob, resuming: Bool = false) async throws {
-        tried = (nil,nil,nil)
+        tried = (nil,nil,nil); triedDeck = nil; triedReason = nil
         let target = try? String(contentsOf:pending.dir.appendingPathComponent("target"),encoding:.utf8)
         try await self.choose(self.families.first { $0.id == target })
         if target != nil && self.editing == nil { self.message = t("Исходная колода удалена. Подтвердите новый импорт.") }
@@ -291,11 +392,29 @@ final class DeckImportSession: ObservableObject {
             step = "open"
             try await documentWorker { try pending.finishPickedFile(request:$0) }
         }
-        if pending.file != nil { try await self.parse() }
-        else if !link.isEmpty && resuming { message = t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.") }
+        let origin = pending.origin, deck = await knownDeck(origin,id:pending.deck)
+        if pending.file != nil {
+            if let deck {
+                if try await Self.same(pending,deck) { triedDeck = deck; try pending.setOrigin(deck.source) }
+                else if origin != deck.source { try pending.setDeck(nil) }
+                else {
+                    // It came by the link, and the app was ended before the check.
+                    step = "download"; triedDeck = deck
+                    discard()
+                    triedReason = Catalogue.gone("changedDeck",status:nil)
+                    throw CatalogueFailure.changedDeck
+                }
+            }
+            try await self.parse()
+            nameDeck()
+            return
+        }
+        if pending.waitsForPicker { picking = deck }
+        if !link.isEmpty && resuming { message = t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.") }
         else if link.isEmpty { message = t("Выберите файл APKG, CSV, TSV или TXT") }
     }
-    func preparePicker(_ show: @escaping () -> Void) {
+    func preparePicker(_ deck: CatalogueDeck? = nil, _ show: @escaping () -> Void) {
+        picking = deck
         let base = jobBase, target = editing?.id
         work {
             let existing = self.job
@@ -305,6 +424,7 @@ final class DeckImportSession: ObservableObject {
                 do {
                     if let target { try target.write(to:new.dir.appendingPathComponent("target"),atomically:true,encoding:.utf8) }
                     try Data().write(to:new.dir.appendingPathComponent("picker"))
+                    if let deck { try new.setDeck(deck.id) }
                 } catch { new.discard(); throw error }
                 return new
             }
@@ -325,15 +445,19 @@ final class DeckImportSession: ObservableObject {
         if busy { deliveredFile = file; return }
         acquire(file:file)
     }
-    func acquire(file: URL?) {
-        let address = link
+    func acquire(file: URL?, deck: CatalogueDeck? = nil) {
+        let address = deck?.file ?? link
         work {
+            var chosen = file == nil ? deck : self.picking
+            self.picking = nil
+            self.triedDeck = chosen; self.triedReason = nil
             let existing = self.job, base = self.jobBase
             if self.awaitingRecovery, let existing {
                 let stored = try? String(contentsOf:existing.dir.appendingPathComponent("target"),encoding:.utf8)
                 try await self.choose(self.families.first { $0.id == stored })
                 self.awaitingRecovery = false
                 if stored != nil && self.editing == nil { self.message = t("Исходная колода удалена. Подтвердите новый импорт.") }
+                if file != nil && existing.waitsForPicker { chosen = await self.knownDeck(existing.origin,id:existing.deck); self.triedDeck = chosen }
             }
             let target = self.editing?.id
             let job: DeckJob
@@ -355,19 +479,46 @@ final class DeckImportSession: ObservableObject {
                     } catch { new.discard(); throw error }
                 }
             } else {
-                self.nameLink(try DeckJob.address(address).absoluteString)
+                let clean = try DeckJob.address(address).absoluteString
+                self.nameLink(clean)
                 self.step = "download"
+                if chosen == nil, let known = await self.knownDeck(clean), known.file != nil { chosen = known; self.triedDeck = known }
                 if let existing, existing.link == address { job = existing }
                 else { job = try await self.stageLink(base,target,address) }
             }
             if existing?.id != job.id { existing?.discard() }
             self.job = job
             try Task.checkCancellation()
+            try job.setDeck(chosen?.id)
             try Data().write(to:job.dir.appendingPathComponent("opened"))
-            if job.file == nil { try await self.download(job) }
+            if job.file == nil {
+                self.loading = chosen
+                defer { self.loading = nil }
+                do {
+                    try await self.download(job)
+                    if let chosen, try await !Self.same(job,chosen) { throw CatalogueFailure.changedDeck }
+                } catch {
+                    guard chosen != nil, !Task.isCancelled else { throw error }
+                    // A download of the catalogue is begun there again, so nothing of it waits here.
+                    self.discard()
+                    let code = Self.failure(error)
+                    self.triedReason = Catalogue.gone(code,status:(error as? RefusedDownload)?.status)
+                    throw code != "network" ? error : (self.triedReason != nil ? CatalogueFailure.deadLink : .catalogueNetwork)
+                }
+            } else if let chosen, try await !Self.same(job,chosen) {
+                // Another file of the same page: its name, languages and fields are its own.
+                self.triedDeck = nil
+                try job.setDeck(nil)
+            }
+            if let deck = self.triedDeck { try job.setOrigin(deck.source) }
             self.header = false; self.separator = nil; self.html = nil
             try await self.parse()
+            self.nameDeck()
         }
+    }
+    private static func same(_ job: DeckJob, _ deck: CatalogueDeck) async throws -> Bool {
+        guard let sum = deck.sha256, let file = job.file else { return true }
+        return try await intakeWorker { try Catalogue.sha256(file) } == sum
     }
     func parse() async throws {
         guard let file = job?.file else { throw IntakeFailure.read }
@@ -384,6 +535,9 @@ final class DeckImportSession: ObservableObject {
             try (ImportDocument(file:file,separator:sep,header:head,html:html,facts:facts), id.map { try db.history($0) } ?? [:])
         }
         document = doc; maps = doc.mappings(history:history); selected = Set(doc.sections.keys)
+        if let deck = triedDeck {
+            for (type,fields) in doc.fields { if let map = Catalogue.mapping(deck,fields) { maps[type] = map } }
+        }
         suggestName(doc)
         review = nil
     }
@@ -441,9 +595,11 @@ final class DeckImportSession: ObservableObject {
                 self.step = nil
                 self.discard()
                 try await self.choose(nil)
+                self.browsing = nil
                 self.message = t("Изменения сохранены")
                 done(publication)
                 try await self.catalogue()
+                self.offer = await self.offerOf(publication.family,publication.pair)
             } catch let e as AnkiError where e.code == "staleRevision" {
                 let old = self.editing
                 try await self.catalogue()
@@ -597,6 +753,6 @@ final class DeckImportSession: ObservableObject {
         learned = editing?.learned ?? ""; translation = editing?.translation ?? ""
         learnedChosen = editing != nil; translationChosen = editing != nil
     }
-    func cancelPicker() { if job?.waitsForPicker == true { job?.discard(); job = nil } }
+    func cancelPicker() { picking = nil; if job?.waitsForPicker == true { job?.discard(); job = nil } }
     func cancel() { if !saving { operation?.cancel() } }
 }

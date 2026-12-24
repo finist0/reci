@@ -1,0 +1,201 @@
+import CryptoKit
+import XCTest
+
+// The catalogue of Anki decks in «Мои колоды», as CatalogueUiTest.kt: a deck added from it, one
+// taken from its page by hand, a dead link and the two messages. The app gets the list and the
+// file of the deck from the environment (DeckImportUITest) and asks no site.
+final class CatalogueUITests: XCTestCase {
+    private let app = XCUIApplication()
+    private let raw = "https://raw.githubusercontent.com/ana/deck/0123456789abcdef0123456789abcdef01234567/words.tsv"
+    // The catalogue names the fields the other way round than they stand.
+    private let deck = Data("#separator:tab\n#columns:Front\tBack\nbread\tpain\nmilk\tlait\n".utf8)
+
+    override func setUp() { super.setUp(); continueAfterFailure = false }
+
+    private func launch(status: Int = 200, sum: String? = nil) throws {
+        func entry(_ id: String, _ from: String, _ title: String, _ more: [String: Any]) -> [String: Any] {
+            ["id": id, "learn": "sr", "from": from, "title": title, "author": "Ana", "licence": NSNull(), "kind": "vocabulary",
+             "about": ["ru": "Слова по темам", "sr": "Речи по темама", "en": "Words by topic"]].merging(more) { $1 }
+        }
+        let hash = SHA256.hash(data: deck).map { String(format: "%02x", $0) }.joined()
+        let list: [String: Any] = ["format": 1, "decks": [
+            // The same page as the deck of Boris, and before it: only the id tells the two apart.
+            entry("sr-en-hand", "en", "Deck of Vera", ["page": "https://ankiweb.net/shared/info/1"]),
+            entry("sr-ru-words", "ru", "Deck of Ana", ["page": "https://github.com/ana/deck", "file": raw, "size": deck.count, "sha256": sum ?? hash,
+                "level": "A1", "cards": 12, "licence": "CC BY 4.0", "fields": ["word": "Back", "meaning": "Front"]]),
+            entry("sr-ru-hand", "ru", "Deck of Boris", ["page": "https://ankiweb.net/shared/info/1"]),
+        ]]
+        app.launchEnvironment["RECI_CATALOGUE"] = String(decoding: try JSONSerialization.data(withJSONObject: list), as: UTF8.self)
+        app.launchEnvironment["RECI_CATALOGUE_STATUS"] = String(status)
+        app.launchEnvironment["RECI_IMPORT_FIXTURE"] = deck.base64EncodedString()
+        app.launchEnvironment["RECI_IMPORT_PICKER"] = "1"
+        app.launchArguments = fresh
+        app.launch()
+        app.openSettingsRoot()
+        app.shown(app.buttons["myDecks"].firstMatch).tap(.shows(app.buttons["importFile"]))
+    }
+    private func tap(_ id: String, _ effect: Effect) { app.shown(app.buttons[id].firstMatch).tap(effect) }
+    private func text(_ part: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+    private func openCatalogue() { tap("openCatalogue", .shows(app.staticTexts["deck:sr-ru-words"])) }
+    private func type(_ field: XCUIElement, _ text: String) {
+        app.shown(field).takeFocus()
+        field.typeText(text)
+    }
+
+    func testTheCatalogueOpensOnThePairOfTheCourseAndBackLeavesItForMyDecks() throws {
+        try launch()
+        openCatalogue()
+        XCTAssertTrue(text("Слова · A1 · Карточек: 12 · ").exists)
+        XCTAssertTrue(text("Автор: Ana · Лицензия: CC BY 4.0").exists)
+        XCTAssertTrue(app.shown(app.buttons["deckFile:sr-ru-hand"]).exists)
+        XCTAssertFalse(app.buttons["deckGet:sr-ru-hand"].exists)
+        XCTAssertFalse(app.staticTexts["deck:sr-en-hand"].exists, "a deck of another pair")
+        app.buttons["importBack"].tap(.shows(app.buttons["importFile"]))
+    }
+
+    func testADeckIsAddedWithTheFieldsTheLanguagesAndTheNameOfTheCatalogue() throws {
+        try launch()
+        openCatalogue()
+        tap("deckGet:sr-ru-words", .shows(app.staticTexts["pain — bread"]))
+        tap("previewImport", .shows(app.buttons["saveImport"]))
+        XCTAssertEqual(app.shown(app.textFields["deckName"]).value as? String, "Deck of Ana")
+        let family = app.buttons["importFamily"].firstMatch
+        tap("saveImport", .shows(family))
+        XCTAssertEqual(family.label, "Deck of Ana · sr → ru")
+        XCTAssertFalse(app.buttons["offerThis"].exists, "it is in the catalogue")
+        openCatalogue()
+        XCTAssertTrue(app.staticTexts["deckAdded:sr-ru-words"].exists)
+        XCTAssertFalse(app.staticTexts["deckAdded:sr-ru-hand"].exists)
+    }
+
+    func testADeckOfAPageIsAddedFromTheFileChosenByHand() throws {
+        try launch()
+        openCatalogue()
+        tap("deckFile:sr-ru-hand", .shows(app.buttons["previewImport"]))
+        tap("previewImport", .shows(app.buttons["saveImport"]))
+        XCTAssertEqual(app.shown(app.textFields["deckName"]).value as? String, "Deck of Boris")
+        let family = app.buttons["importFamily"].firstMatch
+        tap("saveImport", .shows(family))
+        XCTAssertFalse(app.buttons["offerThis"].exists)
+    }
+
+    // A new start that keeps the files of the app.
+    private func relaunch() {
+        app.terminate()
+        app.launchArguments = ["-uitest", "-AppleLanguages", "(ru)"]
+        app.launch()
+        app.openSettingsRoot()
+    }
+
+    func testAnImportTakenUpAgainIsStillOfTheDeckOfTheCatalogue() throws {
+        try launch()
+        openCatalogue()
+        for (id, sample, title) in [("deckGet:sr-ru-words", "pain — bread", "Deck of Ana"), ("deckFile:sr-ru-hand", "", "Deck of Boris")] {
+            tap(id, .shows(app.buttons["previewImport"]))
+            relaunch()
+            tap("myDecks", .shows(app.buttons["resumeImport"]))
+            tap("resumeImport", .shows(app.buttons["previewImport"]))
+            if !sample.isEmpty { XCTAssertTrue(app.shown(app.staticTexts[sample]).exists) }
+            tap("previewImport", .shows(app.buttons["saveImport"]))
+            XCTAssertEqual(app.shown(app.textFields["deckName"]).value as? String, title)
+            tap("saveImport", .shows(app.buttons["importFamily"].firstMatch))
+            XCTAssertFalse(app.buttons["offerThis"].exists, "it is in the catalogue")
+            openCatalogue()
+        }
+    }
+
+    func testALinkLeftByADownloadIsCheckedLikeANewOne() throws {
+        try launch(sum: String(repeating: "a", count: 64))
+        openCatalogue()
+        app.launchEnvironment["RECI_IMPORT_HANDOFF"] = "link"
+        app.launchEnvironment["RECI_IMPORT_LINK"] = raw
+        relaunch()
+        tap("myDecks", .shows(app.buttons["importFile"]))
+        tap("downloadImport", .shows(app.staticTexts["deadDeck"]))
+        XCTAssertTrue(text("изменился после нашей проверки").exists)
+        XCTAssertTrue(app.descendants(matching: .any)["changedPage"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["previewImport"].exists)
+    }
+
+    func testADeadLinkIsToldOfByItselfAndAMessageHasTheAnswerChosen() throws {
+        try launch(status: 404)
+        openCatalogue()
+        let told = app.staticTexts["deadDeck"], report = app.buttons["flagFailed"]
+        tap("deckGet:sr-ru-words", .shows(told))
+        XCTAssertTrue(text("по ссылке больше нет").exists)
+        report.tap(.shows(app.buttons["problem:dead"]))
+        XCTAssertTrue(app.buttons["problem:dead"].isSelected)
+        tap("formBack", .shows(app.staticTexts["deck:sr-ru-words"]))
+        XCTAssertFalse(told.exists)
+        tap("deckGet:sr-ru-words", .shows(report))
+        XCTAssertFalse(told.exists, "counted once")
+        report.tap(.shows(app.buttons["problem:dead"]))
+        tap("catalogueSend", .shows(app.descendants(matching: .any)["sentToast"].firstMatch))
+        XCTAssertTrue(app.staticTexts["deck:sr-ru-words"].exists)
+    }
+
+    func testAFileOtherThanTheOneCheckedIsNotAdded() throws {
+        try launch(sum: String(repeating: "a", count: 64))
+        openCatalogue()
+        tap("deckGet:sr-ru-words", .shows(app.staticTexts["deadDeck"]))
+        XCTAssertTrue(text("изменился после нашей проверки").exists)
+        XCTAssertTrue(app.descendants(matching: .any)["changedPage"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["previewImport"].exists)
+    }
+
+    func testWithoutAnAnswerNothingIsTold() throws {
+        try launch(status: 0)
+        openCatalogue()
+        tap("deckGet:sr-ru-words", .shows(app.buttons["flagFailed"]))
+        XCTAssertTrue(text("Не удалось скачать колоду").exists)
+        XCTAssertFalse(app.staticTexts["deadDeck"].exists)
+        app.buttons["flagFailed"].tap(.shows(app.buttons["problem:load"]))
+        XCTAssertTrue(app.buttons["problem:load"].isSelected)
+    }
+
+    func testADownloadIsCancelledBackToTheCatalogue() throws {
+        try launch(status: -1)
+        openCatalogue()
+        let cancel = app.buttons["Отмена"].firstMatch
+        tap("deckGet:sr-ru-words", .shows(cancel))
+        XCTAssertTrue(app.staticTexts["Загрузка колоды…"].exists)
+        cancel.tap(.shows(app.staticTexts["deck:sr-ru-words"]))
+        XCTAssertFalse(app.buttons["flagFailed"].exists)
+    }
+
+    func testAProblemIsChosenBeforeItIsSentAndAWrongEmailIsCaught() throws {
+        try launch()
+        openCatalogue()
+        tap("deckFlag:sr-ru-words", .shows(app.buttons["problem:other"]))
+        let error = app.staticTexts["catalogueError"]
+        tap("catalogueSend", .shows(error))
+        XCTAssertEqual(error.label, "Выберите, что не так")
+        let other = app.buttons["problem:other"]
+        app.shown(other).tap(.selected(other))
+        type(app.textFields["catalogueEmail"], "ana@\n")
+        tap("catalogueSend", Effect(what: "the wrong address named") { error.exists && error.label == "Проверьте адрес почты" })
+        tap("formBack", .shows(app.staticTexts["deck:sr-ru-words"]))
+    }
+
+    func testADeckOfOnesOwnIsOfferedAfterItsImportByTheButtonAlone() throws {
+        try launch()
+        tap("importFile", .shows(app.buttons["previewImport"]))
+        tap("previewImport", .shows(app.buttons["saveImport"]))
+        for id in ["learnedLanguage", "translationLanguage"] {
+            let field = app.searchFields.firstMatch
+            tap(id, .shows(field))
+            field.takeFocus()
+            field.typeText(id == "learnedLanguage" ? "fr" : "en")
+            app.buttons["languageCode"].tap(.hides(field))
+        }
+        tap("saveImport", .shows(app.buttons["offerThis"]))
+        let link = app.textFields["offerLink"], error = app.staticTexts["catalogueError"]
+        tap("offerThis", .shows(link))
+        tap("catalogueSend", .shows(error))
+        type(link, "https://github.com/me/deck\n")
+        tap("catalogueSend", .shows(app.descendants(matching: .any)["sentToast"].firstMatch))
+        XCTAssertTrue(app.buttons["importFile"].exists)
+    }
+}

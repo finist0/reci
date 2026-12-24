@@ -68,6 +68,9 @@ enum Dict {
         if args.contains("-uitest-patch") { return DictUpdate(dir: dir, install: install) { await TestSite.get($0) } }
         let offline = args.contains { $0.hasPrefix("-uitest") }
         return DictUpdate(dir: dir, install: install) { url in
+            #if DEBUG
+            if offline { return DeckImportUITest.catalogue(url) }
+            #endif
             guard !offline, let u = URL(string: url) else { return nil }
             return await Task.detached { await Dict.download(u) }.value
         }

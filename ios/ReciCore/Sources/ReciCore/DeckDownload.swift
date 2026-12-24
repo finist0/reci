@@ -94,7 +94,7 @@ public enum DeckDownload {
             try FileManager.default.removeItem(at:part)
             return .restart
         }
-        guard http.statusCode == 200 || partial else { throw IntakeFailure.network }
+        guard http.statusCode == 200 || partial else { throw RefusedDownload(status:http.statusCode) }
         var count = partial ? offset : 0
         let expected = http.expectedContentLength
         guard (total ?? 0) <= DeckJob.limit, expected <= Int64(DeckJob.limit-count) else { throw IntakeFailure.limit }

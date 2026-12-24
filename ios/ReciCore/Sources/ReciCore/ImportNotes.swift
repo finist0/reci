@@ -35,9 +35,10 @@ extension ImportedReport {
 // note of each card (AnkiNoteInfo), the note deflated. A file of its own that the system backup
 // leaves out, as the library's own archives do: a restored library has none.
 final class ImportNotes {
+    static let file = "import-notes.db"
     private let db: OpaquePointer
     init(dir: URL) throws {
-        let url = dir.appendingPathComponent("import-notes.db")
+        let url = dir.appendingPathComponent(Self.file)
         var handle: OpaquePointer?
         guard sqlite3_open_v2(url.path, &handle, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, nil) == SQLITE_OK, let handle else {
             sqlite3_close(handle)
@@ -118,6 +119,12 @@ final class ImportNotes {
     func origin(_ family: String) throws -> String? {
         var found: String?
         try run("SELECT origin FROM origins WHERE family=?", [.text(family)]) { found = Self.text($0, 0) }
+        return found
+    }
+    // The file or link each family came from.
+    func origins() throws -> [String: String] {
+        var found = [String: String]()
+        try run("SELECT family,origin FROM origins") { found[Self.text($0, 0)] = Self.text($0, 1) }
         return found
     }
     func note(_ family: String, _ source: String) throws -> AnkiNoteInfo? {

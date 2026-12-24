@@ -3,7 +3,7 @@ import UIKit
 import UniformTypeIdentifiers
 import ReciCore
 
-private struct DeckLanguage: Identifiable {
+struct DeckLanguage: Identifiable {
     let learned: Bool
     var id: Bool { learned }
 }
@@ -70,8 +70,21 @@ struct DeckImportScreen: View {
             Form {
                 if !session.message.isEmpty && !session.listing { Text(session.message).accessibilityIdentifier("importMessage") }
                 if let mail = session.mail, !session.listing { ImportMailOffer(text:mail) }
+                if session.counted {
+                    Text(t("Мы узнаем об этом: номер колоды в каталоге и код ошибки уйдут с анонимной статистикой.")).accessibilityIdentifier("deadDeck")
+                }
+                if let page = session.changedPage {
+                    Link(t("Страница колоды"),destination:page).accessibilityIdentifier("changedPage")
+                }
+                if let flag = session.flag {
+                    Button(t("Сообщить о проблеме")) { session.openForm(flag) }.accessibilityIdentifier("flagFailed")
+                }
                 if studying { ProgressView() }
                 else if session.busy && !session.asking {
+                    if let deck = session.loading {
+                        Text(deck.title).font(.headline)
+                        Text(t("Загрузка колоды…"))
+                    }
                     ProgressView()
                     if !session.previewCount.isEmpty { Text(t("Подготовка предпросмотра…") + " " + session.previewCount) }
                     if !session.saving { Button(t("Отмена")) { session.cancel() } }
@@ -93,6 +106,10 @@ struct DeckImportScreen: View {
                         Button(t("Отмена")) { session.discard() }
                     } else if session.listing {
                         listDraft
+                    } else if let form = session.form {
+                        CatalogueFormView(model:model,session:session,form:form)
+                    } else if let browsing = session.browsing {
+                        CatalogueView(model:model,session:session,browsing:browsing,pick:pick)
                     } else {
                         library
                     }
@@ -101,10 +118,11 @@ struct DeckImportScreen: View {
             .scrollContentBackground(.hidden)
             .background(model.palette.bg)
             .tint(model.palette.accent)
+            .overlay(alignment:.bottom) { ImportToast(model:model) }
             .navigationTitle(t("Мои колоды"))
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) {
-                    Button { leave() } label: { Image(systemName:"chevron.backward") }.accessibilityLabel(t("Назад")).accessibilityIdentifier("importBack").disabled(session.busy || studying)
+                    Button { if !session.back() { leave() } } label: { Image(systemName:"chevron.backward") }.accessibilityLabel(t("Назад")).accessibilityIdentifier("importBack").disabled(session.busy || studying)
                 }
             }
         }
@@ -117,6 +135,8 @@ struct DeckImportScreen: View {
         .onChange(of:phase) { if phase != .active { session.keepDraft() } }
         .task {
             session.course = [model.deck.target, model.deck.native]
+            session.site = model.dict.get
+            session.telemetry = model.telemetry
             session.start(pending)
         }
         .modifier(ListAlerts(session:session,source:source,lang:model.deck.target,asking:$confirmWiktionary,leaving:$confirmLeaving,leave:close))
@@ -220,19 +240,12 @@ struct DeckImportScreen: View {
                 Button(t("Назад")) { session.discard(); session.open(nil) }
             }
         }
+        if let offer = session.offer {
+            Button(t("Предложить эту колоду в каталог")) { session.openForm(offer) }.accessibilityIdentifier("offerThis")
+        }
         if session.editing == nil && session.families.isEmpty { Section { Label(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),systemImage:"rectangle.stack").accessibilityIdentifier("importIntroduction") } }
         Section(t(session.editing == nil ? "Импортировать" : "Обновить эту колоду")) {
-            Button(t("Выбрать файл")) {
-                session.preparePicker {
-                    #if DEBUG
-                    do {
-                        if let file = try DeckImportUITest.pickerResult(in:session.job) { session.receive(file); return }
-                    } catch { session.message = DeckImportSession.error(error); return }
-                    #endif
-                    pickedDocument = false
-                    picker = true
-                }
-            }.accessibilityIdentifier("importFile")
+            Button(t("Выбрать файл")) { pick(nil) }.accessibilityIdentifier("importFile")
             TextField(t("Ссылка HTTPS"),text:$session.link).keyboardType(.URL)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("importURL")
             Button(t("Скачать и проверить")) { session.acquire(file:nil) }
@@ -246,6 +259,23 @@ struct DeckImportScreen: View {
                 .accessibilityIdentifier("importFamily")
             }
             if session.job == nil { Button(t("Создать список")) { session.openList(model.deck.pair) }.accessibilityIdentifier("makeList") }
+            if session.job == nil {
+                Section(t("Каталог колод")) {
+                    Text(t("Готовые колоды Anki, которые сделали другие люди."))
+                    Button(t("Открыть каталог")) { session.openCatalogue(model.deck.pair) }.accessibilityIdentifier("openCatalogue")
+                }
+            }
+        }
+    }
+    private func pick(_ deck: CatalogueDeck?) {
+        session.preparePicker(deck) {
+            #if DEBUG
+            do {
+                if let file = try DeckImportUITest.pickerResult(in:session.job) { session.receive(file); return }
+            } catch { session.message = DeckImportSession.error(error); return }
+            #endif
+            pickedDocument = false
+            picker = true
         }
     }
 
@@ -394,7 +424,7 @@ private struct ListAlerts: ViewModifier {
     }
 }
 
-private struct DeckLanguagePicker: View {
+struct DeckLanguagePicker: View {
     let learned: Bool
     let preferred: String
     let choose: (String) -> Void
