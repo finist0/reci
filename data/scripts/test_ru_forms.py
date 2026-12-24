@@ -34,6 +34,18 @@ class DerivedWordsTest(unittest.TestCase):
                            ("сборной", "сборная")]:
             self.assertEqual(self.cards[word], {card}, word)
 
+    def test_a_noun_known_only_as_an_adjective_or_a_participle_opens_by_its_forms(self):
+        for card, stem in [("подчинённый", "подчинённ"), ("заключённый", "заключённ")]:
+            for end in ["ого", "ому", "ым", "ом", "ая", "ой", "ую", "ые", "ых", "ыми"]:
+                self.assertEqual(self.cards[stem + end], {card}, stem + end)
+        for word in ["служащего", "служащему", "служащая", "служащие", "служащими"]:
+            self.assertEqual(self.cards[word], {"служащий"}, word)
+        # Neither the neuter nor other forms of the verb.
+        for word in ["подчинённое", "заключил", "заключивший", "служил", "служивший"]:
+            self.assertNotIn("подчинённый", self.cards.get(word, set()), word)
+            self.assertNotIn("заключённый", self.cards.get(word, set()), word)
+            self.assertNotIn("служащий", self.cards.get(word, set()), word)
+
     def test_the_short_forms_of_an_adjective_like_a_participle_open_it(self):
         for word in ["напряжённа", "напряжённы", "напряжён"]:
             self.assertIn("напряжённый", self.cards[word], word)
