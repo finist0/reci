@@ -47,3 +47,10 @@ test("a field of one repeated thing is converted at once", () => within(20, () =
         for (const role of ["meaning", "example", "note"]) same(card[role], long(want[role]), role + " of " + JSON.stringify(text));
     }
 }));
+
+test("names that would fill the disk with the notes kept for a report are refused", async () => {
+    // Two note types, each of them far below the limit alone.
+    const deck = rows => new TextEncoder().encode("#separator:tab\n#notetype column:3\n#columns:w\t" + "n".repeat(65000) + "\tt\n" + "a\tb\tA\na\tb\tB\n".repeat(rows / 2));
+    assert.equal((await readAnki("a.txt", deck(4000))).summary.size, 4000);
+    await assert.rejects(readAnki("a.txt", deck(4200)), {code: "limit"});
+});

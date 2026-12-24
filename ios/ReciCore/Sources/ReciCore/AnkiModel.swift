@@ -88,6 +88,18 @@ func drained<T>(_ body: () throws -> T) rethrows -> T {
     #endif
 }
 
+// The note kept with each card for a report repeats the names of its type and its fields. Real decks
+// stay far below this; a hostile name would fill the disk.
+let longestNames = 256 * 1024 * 1024
+func checkNames(_ source: AnkiSource) throws {
+    var total = 0
+    for (id, count) in source.summary.notes {
+        guard let type = source.types[id] else { continue }
+        total += type.fields.reduce(type.name.utf8.count, { $0 + $1.utf8.count }) * count
+    }
+    if total > longestNames { throw AnkiError("limit") }
+}
+
 struct AnkiLimits {
     var input = 64 * 1024 * 1024
     var collection = 128 * 1024 * 1024

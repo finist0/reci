@@ -78,6 +78,17 @@ final class HostileDeckTests: XCTestCase {
         return url
     }
 
+    func testNamesThatWouldFillTheDiskWithTheNotesKeptForAReportAreRefused() throws {
+        func read(_ rows: Int) throws -> Int {
+            // Two note types, each of them far below the limit alone.
+            let text = "#separator:tab\n#notetype column:3\n#columns:w\t" + String(repeating: "n", count: 65000) + "\tt\n"
+                + String(repeating: "a\tb\tA\na\tb\tB\n", count: rows / 2)
+            return try AnkiReader.read(Data(text.utf8), name: "names.txt", scratch: FileManager.default.temporaryDirectory).summary.size
+        }
+        XCTAssertEqual(try read(4000), 4000)
+        XCTAssertThrowsError(try read(4200), "", isLimit)
+    }
+
     func testAnUnusuallyLongOrDeepDeckNameStandsAlone() throws {
         func branches(_ name: String) throws -> Set<String> {
             Set(try ImportDocument(file: file("deck.txt", "#separator:tab\n#deck column:3\na\tb\t\(name)\n")).branches.keys)

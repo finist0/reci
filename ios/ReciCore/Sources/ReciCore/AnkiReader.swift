@@ -35,7 +35,9 @@ enum AnkiReader {
         do {
             let db = try open(copy.url)
             defer { sqlite3_close(db) }
-            return try discover(db, copy: copy, modern: version == 3, limits: limits, facts: facts)
+            let source = try discover(db, copy: copy, modern: version == 3, limits: limits, facts: facts)
+            try checkNames(source)
+            return source
         }
         catch is CancellationError { throw CancellationError() }
         catch let error as AnkiError { throw error }

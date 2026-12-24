@@ -712,7 +712,7 @@ internal object AnkiReader {
     fun read(file: File, scratch: File, separator: Char? = null, header: Boolean = false, html: Boolean? = null, limits: AnkiLimits = AnkiLimits(),
              facts: AnkiFacts = AnkiFacts()): AnkiSource {
         try {
-            return load(file, scratch, separator, header, html, limits, facts)
+            return load(file, scratch, separator, header, html, limits, facts).also(::checkNames)
         } catch (e: java.util.concurrent.CancellationException) {
             throw e
         } catch (_: OutOfMemoryError) {
@@ -732,6 +732,18 @@ internal object AnkiReader {
             }
             throw AnkiError(code)
         }
+    }
+
+    // The note kept with each card for a report repeats the names of its type and its fields. Real
+    // decks stay far below this; a hostile name would fill the disk.
+    private const val LONGEST_NAMES = 256L * MIB
+    internal fun checkNames(source: AnkiSource) {
+        var total = 0L
+        for ((id, count) in source.summary.notes) {
+            val type = source.types[id] ?: continue
+            total += (type.name + type.fields.joinToString("")).toByteArray().size.toLong() * count
+        }
+        if (total > LONGEST_NAMES) throw AnkiError("limit")
     }
 
     private val errors = setOf("limit", "invalidArchive", "invalidCollection", "invalidEncoding",

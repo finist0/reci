@@ -1,7 +1,7 @@
 import { resolveFieldCollation } from "./anki-schema.js";
 import { fail } from "./anki-error.js";
 import { unzstd } from "./anki-zstd.js";
-import { readText, Summary } from "./anki-text.js";
+import { readText, Summary, checkNames } from "./anki-text.js";
 
 const encoder = new TextEncoder();
 const MiB = 1024 * 1024;
@@ -150,7 +150,9 @@ function discover(db, modern, facts, limits = {}) {
     const summary = new Summary();
     facts.notes = 0;
     scan(n => { summary.add(n); facts.notes = summary.size; });
-    return { summary, scan, close: () => db.close(), hints, readingFields, html: true, types: Object.fromEntries([...models].map(([id,m]) => [id, { id, name: m.name, fields: m.fields }])) };
+    const types = Object.fromEntries([...models].map(([id,m]) => [id, { id, name: m.name, fields: m.fields }]));
+    checkNames(types, summary);
+    return { summary, scan, close: () => db.close(), hints, readingFields, html: true, types };
 }
 
 function protoInteger(bytes, wanted, visitBytes) {

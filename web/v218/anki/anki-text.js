@@ -521,6 +521,18 @@ export class Summary {
     }
 }
 
+// The note kept with each card for a report repeats the names of its type and its fields. Real decks
+// stay far below this; a hostile name would fill the disk.
+const longestNames = 256 * 1024 * 1024;
+export function checkNames(types, summary) {
+    let total = 0;
+    for (const [id, count] of summary.notes) {
+        const type = types[id];
+        if (type) total += encoder.encode(type.name + type.fields.join("")).length * count;
+    }
+    if (total > longestNames) fail("limit");
+}
+
 export function suggestType(source,type) {
     const rows = source.summary.rows.get(type.id) ?? [];
     return suggestMapping(type.fields,rows[0],rows);
@@ -642,6 +654,7 @@ export function readText(bytes, options = {}) {
     try { s = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { fail("invalidEncoding"); }
     const summary = new Summary();
     const { types, html } = parseText(s, options, n => { summary.add(n); facts.notes = summary.size; });
+    checkNames(types, summary);
     // Not the names: with a wrong header setting they are the first card.
     facts.columns = Math.max(0, ...Object.values(types).map(type => type.fields.length));
     return { summary, types, html, scan: each => parseText(s, options, each) };

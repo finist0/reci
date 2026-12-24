@@ -81,6 +81,17 @@ abstract class HostileDeckChecks {
         assertEquals("invalidCollection", codeOf { AnkiReader.read(file, dir) })
     }
 
+    @Test fun namesThatWouldFillTheDiskWithTheNotesKeptForAReportAreRefused() = inFolder { dir ->
+        val file = File(dir, "names.txt")
+        // Two note types, each of them far below the limit alone.
+        fun read(rows: Int): AnkiSource {
+            file.writeText("#separator:tab\n#notetype column:3\n#columns:w\t" + "n".repeat(65000) + "\tt\n" + "a\tb\tA\na\tb\tB\n".repeat(rows / 2))
+            return AnkiReader.read(file, dir)
+        }
+        assertEquals(4000, read(4000).summary.size)
+        assertEquals("limit", codeOf { read(4200) })
+    }
+
     @Test fun anUnusuallyLongOrDeepDeckNameStandsAlone() {
         assertEquals(mapOf("a" to setOf("1", "2"), "a::b" to setOf("1"), "a::c" to setOf("2")), deckBranches(mapOf("1" to "a::b", "2" to "a::c")))
         val deepest = List(32) { "a" }.joinToString("::")

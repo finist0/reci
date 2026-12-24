@@ -725,9 +725,11 @@ enum AnkiText {
             facts.notes = summary.size
         }
         facts.columns = types.values.map(\.fields.count).max() ?? 0
-        return AnkiSource(types: types, html: isHtml, summary: summary) { each in
+        let source = AnkiSource(types: types, html: isHtml, summary: summary) { each in
             _ = try AnkiText.parse(bytes, separator: separator, header: header, html: html, limits: limits, each)
         }
+        try checkNames(source)
+        return source
     }
 
     private static func parse(_ bytes: Data, separator: UInt8?, header: Bool, html: Bool?, limits: AnkiLimits,
