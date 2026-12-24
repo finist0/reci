@@ -138,7 +138,7 @@ extension XCUIApplication {
                 if f.minY >= top - 1 && f.maxY <= bottom + 1 { break }
                 if f == swipedAt {
                     let log = touchLog() ?? ""
-                    if !dragLost(log, since: sent) { break }
+                    if !touchLost(log, since: sent) { break }
                     print("UI-RETRY: the moves of the swipe on \(self), sent at \(String(format: "%.2f", sent)), never reached the app: \(log)")
                 }
                 up = f.maxY > bottom + 1

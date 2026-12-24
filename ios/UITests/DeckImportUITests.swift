@@ -352,7 +352,8 @@ final class DeckImportUITests: XCTestCase {
         rows.firstMatch.tap()
         XCTAssertTrue(eventually { app.textFields["deckName"].isHittable })
         tap("importFile")
-        tap("Поменять поля местами")
+        let sample = app.staticTexts["Word — French"].firstMatch
+        app.shown(app.buttons["Поменять поля местами"].firstMatch).tap(.shows(sample))
         tap("previewImport")
         let warning = app.staticTexts["Обратное направление будет сохранено в новой колоде без прогресса."]
         XCTAssertTrue(warning.appears(within:uiWait))

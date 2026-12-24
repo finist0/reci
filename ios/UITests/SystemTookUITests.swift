@@ -1,6 +1,6 @@
 import XCTest
 
-// systemTook, the one case a tap is sent again, and dragLost, the one case a swipe of shown() is
+// systemTook and touchLost, the cases a tap is sent again, the second also for a swipe of shown()
 // (UI.swift), read from touch logs the app gave in the runs of the CI. No app is launched.
 final class SystemTookUITests: XCTestCase {
     // iPhone 17 Pro Max, run 48454851340: the gate of the system gestures cancelled the touch
@@ -70,7 +70,18 @@ final class SystemTookUITests: XCTestCase {
         + "idle UIScrollViewPanGestureRecognizer failed | event 5155.80, views in a window, main busy since 5155.80, "
         + "held 5154.58+0.26 5154.88+0.17 5155.12+0.12 5155.27+0.11"
 
-    // The same run: a swipe up of shown() the scroll view of the settings took.
+    // iPhone 16, run 51618546168: a tap on a button of the import form whose lift the simulator
+    // skipped.
+    private let lostTap: String = "1523.80 ended (196.7, 414.7) CellHostingView, 0.01 s late; "
+        + "1525.83 began (196.7, 487.7) CellHostingView, 0.01 s late; "
+        + "1526.00 cancelled (196.7, 487.7) CellHostingView, 0.01 s late, began on CellHostingView "
+        + "still in its window UIWindow, the point now hits the same view; "
+        + "1526.02 why: app active, scene active, 2 windows, key, 0.02 s late, taken by none of the app, "
+        + "idle UIScrollViewPanGestureRecognizer failed, _UIDragLiftGestureRecognizer possible, "
+        + "UILongPressGestureRecognizer failed | event 1526.00, views in a window, main busy since 1526.02, "
+        + "held 1525.31+0.17 1525.49+0.21"
+
+    // The same run as lostSwipe: a swipe up of shown() the scroll view of the settings took.
     private let swipe: String = "5007.80 began (220.0, 578.0) PlatformGroupContainer, 0.01 s late; "
         + "5008.06 ended (220.0, 378.0) -, 0.01 s late, taken by UIScrollViewPanGestureRecognizer ended"
 
@@ -123,30 +134,40 @@ final class SystemTookUITests: XCTestCase {
     }
 
     func testASwipeWhoseMovesNeverCameIsLost() {
-        XCTAssertTrue(dragLost(lostSwipe, since: 5155.30))
+        XCTAssertTrue(touchLost(lostSwipe, since: 5155.30))
+    }
+
+    func testATapWhoseLiftNeverCameIsLost() {
+        XCTAssertTrue(touchLost(lostTap, since: 1525.70))
+        XCTAssertFalse(systemTook(lostTap, since: 1525.70))
+        // The control got the lift, or a recognizer of the app took the touch: it may have acted.
+        XCTAssertFalse(touchLost(whole, since: 2361.50))
+        XCTAssertFalse(touchLost(lostTap + "; 1526.40 ended (196.7, 487.7) CellHostingView, 0.01 s late", since: 1525.70))
+        let taken: String = lostTap.replacingOccurrences(of: "none of the app", with: "UILongPressGestureRecognizer ended")
+        XCTAssertFalse(touchLost(taken, since: 1525.70))
     }
 
     func testASwipeTheAppGotIsNotLost() {
-        XCTAssertFalse(dragLost(swipe, since: 5007.50))
+        XCTAssertFalse(touchLost(swipe, since: 5007.50))
         // Cancelled away from where it began: the app got moves of it.
         let moved: String = lostSwipe.replacingOccurrences(of: "cancelled (220.0, 578.0)", with: "cancelled (220.0, 470.0)")
-        XCTAssertFalse(dragLost(moved, since: 5155.30))
-        XCTAssertFalse(dragLost(contextMenu, since: 1086.50))
+        XCTAssertFalse(touchLost(moved, since: 5155.30))
+        XCTAssertFalse(touchLost(contextMenu, since: 1086.50))
     }
 
     // The views changed under the touch, or the app went away: a cause in the app or the test,
     // not the simulator's, and the swipe is not sent again.
     func testASwipeCancelledByTheAppIsNotLost() {
         let gone: String = lostSwipe.replacingOccurrences(of: "still in its window UIWindow", with: "now out of a window UIWindow")
-        XCTAssertFalse(dragLost(gone, since: 5155.30))
+        XCTAssertFalse(touchLost(gone, since: 5155.30))
         let other: String = lostSwipe.replacingOccurrences(of: "the point now hits the same view",
                                                            with: "the point now hits HostingView, at began PlatformGroupContainer")
-        XCTAssertFalse(dragLost(other, since: 5155.30))
+        XCTAssertFalse(touchLost(other, since: 5155.30))
         let away: String = lostSwipe.replacingOccurrences(of: "why: app active, scene active,", with: "why: app inactive, scene -,")
-        XCTAssertFalse(dragLost(away, since: 5155.30))
+        XCTAssertFalse(touchLost(away, since: 5155.30))
     }
 
     func testASwipeBeforeTheOneSentCountsForNothing() {
-        XCTAssertFalse(dragLost(lostSwipe, since: 5156.00))
+        XCTAssertFalse(touchLost(lostSwipe, since: 5156.00))
     }
 }

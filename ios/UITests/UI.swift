@@ -184,24 +184,24 @@ private func cancelTakers(_ lines: [String]) -> [String]? {
 // touch began and was cancelled before its lift, and the one recognizer that ended on it is the
 // system gesture gate of UIKit, which ends when a gesture of the system takes the touch and then
 // cancels it in the app. No recognizer of the app ended, and no touch ended, so the control never
-// saw the lift of the finger and did nothing. A cancel with no gate in it is not counted, even one
-// that no recognizer of the app took and that woke an idle main thread (a row of the hits of the
-// search, on an iPhone 17 Pro in run 48762877633 and an iPhone 17 Pro Max in run 48846596805): the
-// same cancel, 0.18 s after the touch went down and with no lift, came on a busy main thread too
-// and with a recognizer of the app in it, and nothing in the log names who made it.
+// saw the lift of the finger and did nothing. A cancel with no gate in it is not counted here: it
+// came on an idle main thread and on a busy one, with a recognizer of the app in it and with none,
+// and this log does not name who made it. touchLost counts the ones the simulator makes.
 func systemTook(_ log: String, since sent: TimeInterval) -> Bool {
     let gate = "_UISystemGestureGateGestureRecognizer ended"
     guard let took = cancelTakers(touchEntries(log, since: sent)) else { return false }
     return took.contains(gate) && !took.contains { $0 != gate && $0.hasSuffix(" ended") }
 }
 
-// Whether the app never got the moves of a drag sent at [sent], by its touch log: the touch was
-// cancelled before its lift at the point where it began, and no recognizer of the app took it.
+// Whether the simulator lost the rest of a tap or a drag sent at [sent], by the touch log of the
+// app: the touch was cancelled before its lift at the point where it began, and no recognizer of
+// the app took it.
 // A drag the app got ends where the finger lifted, also at the end of a page. On an iPhone 17
 // Pro Max of run 50375947921 the simulator attached the digitizer of a swipe twice and skipped
 // every move as one with no touch down: the app saw the touch go down, then cancelled as the
-// digitizer went away.
-func dragLost(_ log: String, since sent: TimeInterval) -> Bool {
+// digitizer went away. The lift of a tap is lost so too: on an iPhone 16 of run 51618546168 the log
+// of the simulator skips it the same way, and the app saw a cancel as the digitizer went away.
+func touchLost(_ log: String, since sent: TimeInterval) -> Bool {
     let lines = touchEntries(log, since: sent)
     func point(_ phase: String) -> String? {
         lines.first { $0.hasPrefix(phase + " (") }.map { String($0.dropFirst(phase.count + 2).prefix { $0 != ")" }) }
@@ -261,6 +261,7 @@ extension XCUIElement {
     // - the system took the touch (systemTook): the gate of the system gestures cancelled a tap
     //   on the search button of a slow iPhone 17 Pro Max before the app got it, and a tap on the
     //   star of a card of an iPad Pro 13 that the app had on time.
+    // - the simulator lost the lift of the finger (touchLost), so the control did nothing.
     func tap(_ effect: Effect, file: StaticString = #filePath, line: UInt = #line) {
         tapAndWait(nil, effect, file: file, line: line)
     }
@@ -305,8 +306,8 @@ extension XCUIElement {
         var sent = ProcessInfo.processInfo.systemUptime
         send()
         if effect.quiet ? throughout(uiQuiet, effect.holds) : eventually(uiWait, effect.holds) { return }
-        if !effect.quiet, let log = touchLog(), systemTook(log, since: sent) {
-            print("UI-RETRY: the system took the \(hold > 0 ? "hold" : "tap") on \(self) at \(file):\(line), sent at \(String(format: "%.2f", sent)): \(log)")
+        if !effect.quiet, let log = touchLog(), systemTook(log, since: sent) || touchLost(log, since: sent) {
+            print("UI-RETRY: the system took or lost the \(hold > 0 ? "hold" : "tap") on \(self) at \(file):\(line), sent at \(String(format: "%.2f", sent)): \(log)")
             sent = ProcessInfo.processInfo.systemUptime
             send()
             if eventually(uiWait, effect.holds) { return }
