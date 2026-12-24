@@ -4,7 +4,7 @@ import {plainText} from "./anki/anki-markup.js";
 import {deflateSync} from "./vendor/anki/fflate.mjs";
 import {AnkiLanguages,Sample,Hints} from "./anki/anki-language.js";
 
-import {Comparison,fieldsOf} from "./import-review.js";
+import {Comparison,fieldsOf,sameLanguages} from "./import-review.js";
 // What the last file told of itself, sent with every answer for a report of a failure.
 let source, detector, reviewed, facts = {};
 export async function describe(file,name,options,history = {}) {
@@ -83,9 +83,11 @@ export function review(mappings,selected,profiles,progress,family,course = []) {
         }
     }});
     detector ??= new AnkiLanguages(profiles);
-    return {count,skipped,groups:[...groups.values()],names,
-        guess:detector.pair(sample,{learnedHint:hints.learned,translationHint:hints.translation,course}),
-        comparison:comparison.result(),
+    const pair = course => detector.pair(sample,{learnedHint:hints.learned,translationHint:hints.translation,course});
+    // Between close languages the columns are read as those of the family here, not of the course.
+    const agree = !!family && sameLanguages(pair([family.learned,family.translation]),family);
+    return {count,skipped,groups:[...groups.values()],names,guess:pair(course),sameLanguages:agree,
+        comparison:comparison.result(agree),
         replay:each => mapNotes(from,mappings,{},null,{select,keep:false,noteWords,each:(note,card) => card && each(card,note,from.types[note.notetypeId])})};
 }
 

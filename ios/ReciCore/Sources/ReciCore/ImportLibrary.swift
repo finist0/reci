@@ -144,7 +144,7 @@ final class ImportLibrary {
     }
     func publish(name: String, learned: String, translation: String, preview: AnkiPreview,
                  family: String, expected: Int, receipt: String? = nil,
-                 mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil, compared: ImportComparison? = nil, origin: String? = nil) throws -> DeckPublication {
+                 mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil, compared: ImportComparison? = nil, sameLanguages: Bool = false, origin: String? = nil) throws -> DeckPublication {
         var ids: [String] = []
         var pair = try LanguagePair(learned: DeckImporter.inputLanguageTag(learned), translation: DeckImporter.inputLanguageTag(translation))
         guard (1...50000).contains(preview.count) else { throw AnkiError("limit") }
@@ -154,7 +154,7 @@ final class ImportLibrary {
             if let mapping {
                 let existing = try rows("SELECT learned,translation FROM families WHERE id=?",[family]).first
                 if let old = existing {
-                    let diff = try compared ?? comparison(family,preview,mapping)
+                    let diff = try compared ?? comparison(family,preview,mapping,sameLanguages:sameLanguages)
                     guard diff.direction == .same else { throw AnkiError("invalidMapping") }
                     if old != [pair.learned,pair.translation] {
                         guard !diff.partial else { throw AnkiError("invalidMapping") }

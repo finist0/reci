@@ -310,7 +310,7 @@ export class ImportLibrary {
             sections.sort((a,b) => a.ordinal - b.ordinal);
             if (old && review) {
                 const candidate = {...old,cards,sections};
-                if (separate(compare(candidate,preview,review.mapping),old,learned,translation)) throw Error("invalidMapping");
+                if (separate(compare(candidate,preview,review.mapping,review.sameLanguages),old,learned,translation)) throw Error("invalidMapping");
                 if (moving) {
                     await checkImpact(s,cards,review.impact);
                     moved = await moveProgress(s,cards,old.learned,learned,routing);

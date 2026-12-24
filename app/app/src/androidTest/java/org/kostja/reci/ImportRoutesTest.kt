@@ -573,6 +573,49 @@ class ImportRoutesTest {
         } finally { inst.runOnMainSync { session.close() } }
     }
 
+    @Test fun aFileOfNewWordsWithoutFieldNamesGoesIntoTheDeckWhoseLanguagesItHas() {
+        val coordinator = ImportCoordinator(ctx)
+        val cases = org.json.JSONObject(inst.context.assets.open("anki/new-words.json").use { it.reader().readText() }).getJSONArray("cases")
+        val families = ArrayList<String>()
+        try {
+            for (c in (0 until cases.length()).map(cases::getJSONObject)) {
+                val dir = coordinator.newJob()
+                try {
+                    val family = "Words-" + java.util.UUID.randomUUID()
+                    fun review(rows: String) = c.getJSONArray(rows).let { a ->
+                        val file = dir.resolve("source.tsv")
+                        file.writeText((0 until a.length()).joinToString("\n") { a.getJSONArray(it).let { r -> r.getString(0) + "\t" + r.getString(1) } })
+                        val parsed = coordinator.read(file)
+                        val mapping = coordinator.mappings(parsed,null)
+                        coordinator.review(parsed,mapping,family = family) to coordinator.mappingNames(parsed,mapping)
+                    }
+                    fun save(review: Pair<org.kostja.reci.ui.ImportReview,String>) = coordinator.commit(review.first,family,
+                        c.getString("learned"),c.getString("translation"),family,coordinator.catalogue().first,review.second)
+                    families += family
+                    save(review("stored"))
+                    val update = review("file")
+                    val about = c.getString("about")
+                    Assert.assertEquals(about,c.getString("direction"),update.first.change.name.lowercase())
+                    val counts = c.optJSONArray("counts")
+                    // The library compares again when it saves.
+                    if (counts == null) Assert.assertThrows(about,IllegalArgumentException::class.java) { save(update) }
+                    else {
+                        Assert.assertEquals(about,(0..2).map(counts::getInt),
+                            listOf(update.first.changes.first,update.first.changes.second,update.first.unchanged))
+                        save(update)
+                    }
+                    val stored = c.getJSONArray("stored").length()
+                    org.kostja.reci.data.ImportLibrary(ctx).use { Assert.assertEquals(about,stored + (counts?.getInt(0) ?: 0),it.size(family)) }
+                } finally { coordinator.discard(dir) }
+            }
+        } finally {
+            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+                val known = db.families().map { it.id }.toSet()
+                families.filter { it in known }.forEach { db.delete(it,db.revision) }
+            }
+        }
+    }
+
     @Test fun staleReviewKeepsItsSourceAndReversedMappingCreatesANewFamily() {
         val coordinator = ImportCoordinator(ctx)
         val dir = coordinator.newJob()

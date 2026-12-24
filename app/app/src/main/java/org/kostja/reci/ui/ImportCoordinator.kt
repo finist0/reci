@@ -54,7 +54,8 @@ private fun sharedLink(intent: Intent): DeckInput.Link {
 
 internal data class ImportReview(val preview: AnkiPreview, val learned: AnkiLanguages.Guess,
                                  val translation: AnkiLanguages.Guess, val change: MappingChange,
-                                 val changes: Triple<Int,Int,Int>, val unchanged: Int)
+                                 val changes: Triple<Int,Int,Int>, val unchanged: Int,
+                                 val sameLanguages: Boolean = false)
 
 internal open class ImportCoordinator(private val ctx: Context, private val limits: AnkiLimits = AnkiLimits(),
                                  private val timeoutMillis: Long = 120_000,
@@ -347,7 +348,12 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
                 }
             }
             val languages = detector.pair(sample, hints.learned, hints.translation, course)
-            return ImportReview(preview, languages.learned, languages.translation, comparison.change, comparison.changes, comparison.unchanged)
+            // Between close languages the columns are read as those of the family here, not of the course.
+            val own = library?.families()?.find { it.id == family }
+            comparison.sameLanguages = own != null &&
+                sameLanguages(detector.pair(sample, hints.learned, hints.translation, listOf(own.learned, own.translation)), own)
+            return ImportReview(preview, languages.learned, languages.translation, comparison.change, comparison.changes, comparison.unchanged,
+                comparison.sameLanguages)
         } finally { library?.close() }
     }
 
@@ -381,7 +387,8 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     fun commit(review: ImportReview, name: String, learned: String, translation: String, family: String, revision: Long, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null) {
         require(name.isNotBlank() && review.preview.count > 0) { "invalidMapping" }
         val origin = job?.let { origin(root.resolve(it)) }
-        ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,family,revision,confirmedPair = true,mapping = mapping,job = job,impact = impact,origin = origin) }
+        ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,family,revision,confirmedPair = true,mapping = mapping,job = job,impact = impact,origin = origin,
+            sameLanguages = review.sameLanguages) }
     }
 
     // A new family cannot collide with a change of another one, so no revision is checked.

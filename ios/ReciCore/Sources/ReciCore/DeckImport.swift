@@ -56,13 +56,13 @@ extension ImportLibrary {
     func verifyImpact(_ id: String, _ shown: DeckImpact?) throws {
         guard let shown, try impact(id) == shown else { throw AnkiError("staleRevision") }
     }
-    func comparison(_ family: String, _ preview: AnkiPreview, _ mapping: [String:[String?]]) throws -> ImportComparison {
+    func comparison(_ family: String, _ preview: AnkiPreview, _ mapping: [String:[String?]], sameLanguages: Bool = false) throws -> ImportComparison {
         var check = try Comparison(self,family)
         try preview.forEachCard { card in
             try Task.checkCancellation()
             try check.add(card,mapping[card.notetypeId])
         }
-        return check.finish()
+        return check.finish(sameLanguages:sameLanguages)
     }
 
     static func digest(_ text: String) -> String {
@@ -81,6 +81,8 @@ extension ImportLibrary {
         // for a word field of another name or a number, how many more cards keep their word than change it.
         private var kept = [String:Int](), lost = [String:Int](), words = [String:Int]()
         private var otherWord = Set<String>()
+        // The types whose word and meaning fields kept their names, and those with a stored card.
+        private var keptNames = Set<String>(), met = Set<String>()
         // Per identity: whether the card is unchanged so far, false for a new one.
         private var seen = [String:Bool](), matched = Set<String>()
         // Per matched identity: the stored sections no incoming card has named yet.
@@ -105,6 +107,7 @@ extension ImportLibrary {
             else {
                 let a = history[c.notetypeId]?.prefix(2).map { $0 }, b = mapping?.prefix(2).map { $0 }
                 if let a, a.count == 2, a[0] != a[1], b == Array(a.reversed()) { result.direction = .reversed }
+                if let a, let b, !legacy, a.count == 2, a == b, a[0] != a[1], a.allSatisfy({ $0?.isEmpty == false }) { keptNames.insert(c.notetypeId) }
                 let numbered = b?.map { label in
                     guard let label else { return true }
                     return label.isEmpty || Int(label) != nil
@@ -120,12 +123,14 @@ extension ImportLibrary {
                 seen[key] = false
                 return
             }
+            met.insert(c.notetypeId)
             let before = Array(row.dropFirst())
             let edges = Set(try db.rows("SELECT s.source,s.name FROM memberships m JOIN sections s ON s.id=m.section WHERE m.card=?",[row[0]]))
             if matched.insert(key).inserted { uncovered[key] = Set(edges.map { $0[0] }) }
             uncovered[key]?.subtract(c.sections.map(\.id))
             // An earlier version stored some texts otherwise: without their formatting, a table
-            // without its dots or a plural with the quote of its deck. One equal side is enough to see that the sides were not exchanged.
+            // without its dots or a plural with the quote of its deck. One equal side is enough to see
+            // that the sides were not exchanged.
             // An author may write a card anew: the cards that keep a side outvote those.
             let old = [AnkiText.umlautPlural(AnkiMarkup.plain(before[0])),AnkiMarkup.plain(before[1])], new = [c.word,AnkiMarkup.plain(c.meaning)]
             if old[0] != old[1] && old == [AnkiText.umlautPlural(new[1]),new[0]] { result.direction = .reversed }
@@ -139,9 +144,13 @@ extension ImportLibrary {
             seen[key] = (seen[key] ?? true) && before == fields && c.sections.allSatisfy { edges.contains([$0.id,$0.name]) }
         }
 
-        func finish() -> ImportComparison {
+        // sameLanguages: both columns of the file read as the languages of the family. New cards alone
+        // show nothing of the direction, their languages do. They are read off the whole file, so
+        // they speak for its only note type, and under the names it had.
+        func finish(sameLanguages: Bool = false) -> ImportComparison {
             var result = self.result
-            let unproved = ambiguous.contains { type, doubted in doubted && kept[type] == nil && (legacy || history[type] != nil) }
+            let vouched = sameLanguages && ambiguous.count == 1 ? keptNames.subtracting(met) : []
+            let unproved = ambiguous.contains { type, doubted in doubted && kept[type] == nil && !vouched.contains(type) && (legacy || history[type] != nil) }
             let outvoted = lost.contains { type, count in count > kept[type,default:0] } || words.values.contains { $0 < 0 }
             if size > 0 && result.direction == .same && (unproved || outvoted) { result.direction = .uncertain }
             result.added = seen.count - matched.count
@@ -222,6 +231,8 @@ public struct DeckReview {
     // The family and the library revision the comparison was made for; nil
     // when the library changed during the review.
     fileprivate let family: String?, revision: Int?
+    // Both columns read as the languages of that family.
+    fileprivate let sameLanguages: Bool
     public let samples: [String:[String]]
     public let counts: [String:Int]
     public var count: Int { preview.count }
@@ -299,9 +310,14 @@ public struct DeckImporter {
             else { try check?.add(card,names[card.notetypeId]) }
         },progress:progress)
         let guesses = try detector.pair(sample,learnedHint:hints.learned,translationHint:hints.translation,course:course)
-        var diff = ImportComparison(), revision: Int?
+        var diff = ImportComparison(), revision: Int?, sameLanguages = false
         if let check {
-            diff = check.finish()
+            // Between close languages the columns are read as those of the family here, not of the course.
+            if let own = try check.db.families().first(where:{ $0.id == family }) {
+                let read = try detector.pair(sample,learnedHint:hints.learned,translationHint:hints.translation,course:[own.learned,own.translation])
+                sameLanguages = Self.sameLanguages((read.learned.tag,read.translation.tag),own)
+            }
+            diff = check.finish(sameLanguages:sameLanguages)
             let end = try check.db.revision()
             revision = start == end ? end : nil
         } else { diff.added = identities.count }
@@ -312,8 +328,13 @@ public struct DeckImporter {
             }
         }
         return DeckReview(preview:preview,names:names,learned:(guesses.learned.tag,guesses.learned.confidence),
-                          translation:(guesses.translation.tag,guesses.translation.confidence),comparison:diff,family:family,revision:revision,
+                          translation:(guesses.translation.tag,guesses.translation.confidence),comparison:diff,family:family,revision:revision,sameLanguages:sameLanguages,
                           samples:samples,counts:preview.counts)
+    }
+    // What the languages of the two columns read as. A column not recognised vouches for nothing.
+    private static func sameLanguages(_ read: (learned: String?, translation: String?), _ family: ImportedFamily) -> Bool {
+        func primary(_ tag: String) -> Substring { ImportLibrary.languageIdentity(tag).prefix { $0 != "-" } }
+        return [(read.learned,family.learned),(read.translation,family.translation)].allSatisfy { tag, own in tag.map(primary) == primary(own) }
     }
     public func published(_ job: String) throws -> Bool {
         guard exists else { return false }
@@ -328,7 +349,8 @@ public struct DeckImporter {
         // The review's comparison still holds if the library has not changed since.
         let compared = review.family == family && review.revision == revision ? review.comparison : nil
         return try db.publish(name:name,learned:learned,translation:translation,preview:review.preview,family:family,
-                      expected:revision,receipt:job,mapping:review.names,impact:impact,compared:compared,origin:origin)
+                      expected:revision,receipt:job,mapping:review.names,impact:impact,compared:compared,
+                      sameLanguages:review.family == family && review.sameLanguages,origin:origin)
     }
     public func rename(_ id: String, name: String, revision: Int) throws {
         guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw AnkiError("invalidMapping") }

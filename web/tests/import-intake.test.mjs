@@ -64,6 +64,27 @@ test("the same file imported again over its family leaves every card unchanged",
     const {added,changed,unchanged,retained} = read(family).comparison;
     assert.deepEqual({added,changed,unchanged,retained},{added:0,changed:0,unchanged:6,retained:0});
 });
+test("a file of new words without field names goes into the deck whose languages it has",async () => {
+    const {cases} = JSON.parse(readFileSync(new URL("../../tests/anki/new-words.json",import.meta.url)));
+    const read = async (rows,family) => {
+        const {types,sections} = await describe(new File([rows.map(r => r.join("\t")).join("\n")],"words.tsv"),"words.tsv",{});
+        const reviewed = review({[types[0].id]:types[0].mapping},sections.map(([id]) => id),profiles,null,family), cards = [];
+        reportedCards(reviewed,c => cards.push(c));
+        return {reviewed,cards};
+    };
+    for (const c of cases) {
+        const first = await read(c.stored);
+        const family = {...mergePreview({cards:[],sections:[],learned:c.learned,translation:c.translation},first),mapping:first.reviewed.names};
+        const {reviewed,cards} = await read(c.file,family), {direction,added,changed,unchanged} = reviewed.comparison;
+        assert.equal(direction,c.direction,c.about);
+        if (c.counts) assert.deepEqual([added,changed,unchanged],c.counts,c.about);
+        // The library compares again when it saves.
+        assert.equal(compare(family,{cards},reviewed.names,reviewed.sameLanguages).direction,c.direction,c.about);
+        // Other names prove nothing, whatever the languages.
+        if (c.about === "new words of the same languages")
+            assert.equal((await read(c.file,{...family,mapping:{Text:["1","3",null,null,null]}})).reviewed.comparison.direction,"uncertain");
+    }
+});
 test("modern package subdecks retain stable ids and report skipped media and cloze",async () => {
     const {types,sections} = await describe(fixture("modern.apkg"),"modern.apkg",{sqlite});
     const maps = Object.fromEntries(types.map(v => [v.id,v.mapping]));

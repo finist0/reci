@@ -773,6 +773,36 @@ test("a subset with padded language tags previews and saves to its original fami
     assert.deepEqual((await snapshot(page)).families.map(f => f.id),[first.id]);
 });
 
+test("a file of new words without field names is saved into its deck",async t => {
+    const page = await app(t);
+    const {stored,file} = JSON.parse(readFileSync(new URL("../../../tests/anki/new-words.json",import.meta.url))).cases[0];
+    const drop = rows => page.eval(`(() => {
+        const dataTransfer = new DataTransfer();
+        dataTransfer.items.add(new File([${JSON.stringify(rows.map(r => r.join("\t")).join("\n"))}],"words.tsv"));
+        document.querySelector("dialog").dispatchEvent(new DragEvent("drop",{dataTransfer}));
+    })()`);
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await page.waitFor('document.querySelector("dialog input[type=file]")');
+    await drop(stored);
+    await button(page,"Предпросмотр");
+    await value(page,"Название колоды","Words");
+    await value(page,"Учу","sr"); await value(page,"Перевод на","en");
+    await button(page,"Сохранить колоду");
+    await button(page,"Мои колоды");
+    const [first] = (await snapshot(page)).families;
+    await familyButton(page,"Words");
+    await drop(file);
+    await button(page,"Предпросмотр");
+    await value(page,"Название колоды","Words");
+    const shown = await page.eval('document.querySelector("dialog").innerText');
+    assert.ok(shown.includes(`Новых: ${file.length},`) && !shown.includes("новой колоде"),shown);
+    await button(page,"Сохранить колоду");
+    await button(page,"Мои колоды");
+    const {families} = await snapshot(page);
+    assert.deepEqual(families.map(f => [f.id,f.cards.length]),[[first.id,stored.length + file.length]]);
+});
+
 test("a deprecated language scope keeps its stars when another family uses the canonical name",async t => {
     const page = await app(t);
     const result = await page.eval(`(async () => {

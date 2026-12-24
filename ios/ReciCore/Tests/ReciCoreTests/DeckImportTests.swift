@@ -120,6 +120,29 @@ final class DeckImportTests: XCTestCase {
         XCTAssertEqual(try review(read("building\tHaus"),"first").comparison.direction,.uncertain)
     }
 
+    func testAFileOfNewWordsWithoutFieldNamesGoesIntoTheDeckWhoseLanguagesItHas() throws {
+        let fixture = try JSONSerialization.jsonObject(with:Data(contentsOf:Fixtures.root.appendingPathComponent("tests/anki/new-words.json"))) as? [String:Any]
+        let file = dir.appendingPathComponent("words.tsv")
+        for (i,c) in try XCTUnwrap(fixture?["cases"] as? [[String:Any]]).enumerated() {
+            let about = try XCTUnwrap(c["about"] as? String), id = "words\(i)"
+            let learned = try XCTUnwrap(c["learned"] as? String), translation = try XCTUnwrap(c["translation"] as? String)
+            func read(_ rows: String) throws -> ImportDocument {
+                let text = try XCTUnwrap(c[rows] as? [[String]]).map { $0.joined(separator:"\t") }.joined(separator:"\n")
+                try text.write(to:file,atomically:true,encoding:.utf8)
+                return try ImportDocument(file:file)
+            }
+            try save(review(read("stored")),id:id,revision:importer.catalogue().revision,learned:learned,translation:translation)
+            let update = try review(read("file"),id), revision = try importer.catalogue().revision
+            XCTAssertEqual("\(update.comparison.direction)",c["direction"] as? String,about)
+            if let counts = c["counts"] as? [Int] {
+                XCTAssertEqual([update.comparison.added,update.comparison.changed,update.comparison.unchanged],counts,about)
+                // The library compares again when it changed since the review.
+                try importer.rename(id,name:"Renamed",revision:revision)
+                try save(update,id:id,revision:revision + 1,learned:learned,translation:translation)
+            } else { XCTAssertThrowsError(try save(update,id:id,revision:revision,learned:learned,translation:translation),about) }
+        }
+    }
+
     func testTextRowsWithOneIdentityCanCoverTheWholeFamily() throws {
         let file = dir.appendingPathComponent("sections.tsv")
         try "#guid column:1\n#deck column:2\ng\tA\tHaus\thouse\ng\tB\tHaus\thouse".write(to:file,atomically:true,encoding:.utf8)

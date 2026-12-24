@@ -26,7 +26,7 @@ function hash(text) {
 // gives the field names of a type no later than its first card.
 export class Comparison {
     #family; #prior; #section; #mapping;
-    #seen = new Map(); #sides = new Map(); #weak = new Set();
+    #seen = new Map(); #sides = new Map(); #weak = new Set(); #types = new Set(); #kept = new Set();
     #direction = "same";
     constructor(family, mapping) {
         this.#family = family;
@@ -39,11 +39,14 @@ export class Comparison {
         const names = family?.mapping && Object.hasOwn(family.mapping,type) ? family.mapping[type].slice(0,2) : null;
         const next = this.#mapping[type].slice(0,2);
         const ambiguous = !names || names[0] === names[1] || names.some((n,i) => !n || /^\d+$/.test(n) || n !== next[i]);
+        this.#types.add(type);
+        if (names && !family.legacy && names[0] !== names[1] && names.every((n,i) => n && n === next[i])) this.#kept.add(type);
         if (ambiguous && (names || !family?.mapping || family.legacy)) this.#weak.add(type);
         if (names && names[0] !== names[1] && names[0] === next[1] && names[1] === next[0]) this.#direction = "reversed";
         if (old) {
             // An earlier version stored some texts otherwise: without their formatting, a table
-            // without its dots or a plural with the quote of its deck. One equal side is enough to see that the sides were not exchanged.
+            // without its dots or a plural with the quote of its deck. One equal side is enough to see
+            // that the sides were not exchanged.
             // An author may write a card anew: the cards that keep a side outvote those.
             const [word,b] = old.fields.map(plainText), a = umlautPlural(word), meaning = plainText(c.meaning);
             if (a !== b && a === umlautPlural(meaning) && b === c.word) this.#direction = "reversed";
@@ -64,7 +67,8 @@ export class Comparison {
         if (entry.signature !== signature) throw Error("conflictingNotes");
         for (const s of c.sections) entry.sections.set(s.id,s.name);
     }
-    result() {
+    // sameLanguages: both columns of the file read as the languages of the family (sameLanguages below).
+    result(sameLanguages = false) {
         const family = this.#family, labels = new Map(family?.sections.map(s => [s.source,s.name]));
         let direction = this.#direction, added = 0, changed = 0, unchanged = 0, partial = false;
         for (const {old,signature,sections} of this.#seen.values()) {
@@ -75,17 +79,20 @@ export class Comparison {
                 [...sections].every(([id,name]) => edges.has(id) && labels.get(id) === name)) unchanged++;
             else changed++;
         }
-        if (family && direction === "same" && ([...this.#weak].some(type => !this.#sides.get(type)?.kept) ||
+        // New cards alone show nothing of the direction, their languages do. They are read off the
+        // whole file, so they speak for its only note type, and under the names it had.
+        const vouched = type => sameLanguages && this.#types.size === 1 && this.#kept.has(type) && !this.#sides.has(type);
+        if (family && direction === "same" && ([...this.#weak].some(type => !this.#sides.get(type)?.kept && !vouched(type)) ||
             [...this.#sides.values()].some(s => s.lost > s.kept || s.words < 0))) direction = "uncertain";
         const retained = this.#prior.size - changed - unchanged;
         return {added,changed,unchanged,retained,total:this.#seen.size,partial:partial || retained > 0,direction};
     }
 }
 
-export function compare(family, preview, mapping) {
+export function compare(family, preview, mapping, sameLanguages) {
     const comparison = new Comparison(family,mapping);
     for (const c of preview.cards) comparison.add(c);
-    return comparison.result();
+    return comparison.result(sameLanguages);
 }
 export const primaryAliases = new Map([["iw","he"],["in","id"],["ji","yi"],["mo","ro"]]);
 // Storage keys must survive changes to the host's locale database.
@@ -119,6 +126,11 @@ export function canonicalTag(tag) {
         }
     }
     return normalized;
+}
+// guess: what the languages of the two columns read as. A column not recognised vouches for nothing.
+export function sameLanguages(guess,family) {
+    const primary = tag => residentIdentity(tag).split("-")[0];
+    return ["learned","translation"].every(role => guess[role].tag && primary(guess[role].tag) === primary(family[role]));
 }
 export function separate(diff,family,learned,translation) {
     return !!family && (diff.direction !== "same" || diff.partial &&

@@ -599,7 +599,7 @@ async function screen(initial,initialError,changed,school,app) {
         await ask({cards:true},batch => cards.push(...batch));
         await renew(job.id);
         publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b,origin:job.origin ?? job.name},{cards},revision,
-            {job:job.id,mapping:result.names,impact:counts});
+            {job:job.id,mapping:result.names,sameLanguages:result.sameLanguages,impact:counts});
         step = null;
         retryStudy = studyNow;
         libraryView();
