@@ -3568,6 +3568,18 @@
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
   "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или везу до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
  },
+ "Отвечать можно по-новому: собрать слово из букв на экране или провести змейкой по полю букв. Откройте Настройки → Карточки и обучение → «Как отвечать», ввод с клавиатуры теперь там же.": {
+  "en": "There are new ways to answer: build the word from letters on the screen, or draw a line through a field of letters. Open Settings → Cards and learning → “How to answer”; typing the word is there now, too.",
+  "sr": "Може да се одговара и на нове начине: саставите реч од слова на екрану или превуците линију преко поља са словима. Отворите Подешавања → Картице и учење → „Како одговарати”, где је сада и куцање речи."
+ },
+ "В задании «Змейка из букв» можно вести линию пальцем или нажимать буквы по одной. Начало слова отмечено.": {
+  "en": "In the exercise “Letter snake” you can draw a line with your finger or tap the letters one by one. The beginning of the word is marked.",
+  "sr": "У вежби „Змијица од слова” можете да превлачите линију прстом или да додирујете слова једно по једно. Почетак речи је означен."
+ },
+ "Результаты поиска остаются на месте, пока подгружаются остальные.": {
+  "en": "Search results stay in place while more of them come in.",
+  "sr": "Резултати претраге остају на месту док стижу остали."
+ },
  "В «Настройках» появился экран «Мой прогресс»: сколько слов выучено и сколько в работе, сколько проверок впереди и какие слова даются труднее всего. Разборы и заметки больше не считаются словами, поэтому число слов стало меньше.": {
   "en": "Settings have a new screen, “My progress”: how many words are learned and in progress, how many checks are coming and which words are the hardest. Comparisons and notes no longer count as words, so the number of words is smaller now.",
   "sr": "У подешавањима је нови екран „Мој напредак”: колико је речи научено, а колико се учи, колико провера предстоји и које су речи најтеже. Поређења и белешке се више не рачунају као речи, па је број речи сада мањи."
