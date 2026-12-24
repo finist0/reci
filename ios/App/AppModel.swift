@@ -125,6 +125,12 @@ final class AppModel: ObservableObject {
             p.letterSnake = args.contains("-uitest-snake")
             repo.prefs = p
         }
+        // UI tests: "-uitest-cover" shows the word first, its translation covered.
+        if args.contains("-uitest-cover") {
+            var p = repo.prefs
+            p.cardMode = 2
+            repo.prefs = p
+        }
         // UI tests: "-uitest-current KEY" puts that word on the card screen as the card of the
         // moment, as if the cards had come to it.
         if let i = args.firstIndex(of: "-uitest-current"), i + 1 < args.count, repo.word(args[i + 1]) != nil {

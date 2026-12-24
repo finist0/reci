@@ -53,6 +53,20 @@ final class TapWordUITests: XCTestCase {
         app.descendants(matching: .any).matching(identifier: "word").matching(same(text)).firstMatch
     }
 
+    // «здание» is a meaning of «кућа» and stands nowhere else on its card. Hidden from VoiceOver, it
+    // is not among the elements.
+    func testACoveredTranslationIsNoElementUntilItIsShown() {
+        app.launchArguments = fresh + ["-uitest-cover", "-uitest-current", "кућа"]
+        app.launch()
+        let cover = app.buttons["Показать перевод"].firstMatch
+        XCTAssertTrue(cover.appears(within: uiLoad))
+        onCard("кућа")
+        let meaning = app.descendants(matching: .any).matching(same("здание")).firstMatch
+        XCTAssertFalse(meaning.exists, "the covered translation can be read")
+        app.shown(cover).tap(.shows(meaning))
+        XCTAssertFalse(cover.exists)
+    }
+
     func testATapOnAWordOfAnExampleOpensTheCardOfItsBaseForm() {
         open("велики")
         let w = word("кућу")

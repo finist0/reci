@@ -276,7 +276,8 @@ private struct WordFields: View {
             .padding(.top, 10)
             GrammarLinks(w: w)
             ZStack {
-                Meanings(w: w, links: links)
+                // Under the button that covers it, VoiceOver would read it or open its cards.
+                Meanings(w: w, links: links).accessibilityHidden(covered)
                 if covered {
                     Button(action: onUncover) {
                         Text(t("Показать перевод")).font(.ui(15 * k, .semibold)).foregroundStyle(p.accent)
