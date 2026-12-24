@@ -571,7 +571,8 @@ private struct StoredForms: View {
             let column = (width - 2 * Self.sectionPad - nameColumn(s, r) - Self.cellGap * (columns - 1)) / columns
             for c in r.cells {
                 let span = CGFloat(c.span)
-                let room = column * span + Self.cellGap * (span - 1) - 2 * Self.cellPad
+                // A point to spare: the letters do not narrow quite as much as the size does.
+                let room = column * span + Self.cellGap * (span - 1) - 2 * Self.cellPad - 1
                 forms += c.lines.flatMap { pieces($0) }.map { (form: $0, room: room) }
             }
         }
