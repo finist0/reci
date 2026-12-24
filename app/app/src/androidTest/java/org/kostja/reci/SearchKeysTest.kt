@@ -5,6 +5,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -411,6 +412,12 @@ class SearchKeysTest {
     fun theLettersStayOverTheResultsThatScrollUnderThem() {
         openSearch()
         field.performTextInput("к")
+        // The deck of the other direction comes in on its own time, and its hits put the list
+        // back at the top. The number found is told once every deck searched is in.
+        compose.waitUntil(30_000) {
+            compose.onAllNodesWithTag("searchLive").fetchSemanticsNodes().firstOrNull()?.config
+                ?.getOrNull(SemanticsProperties.Text)?.any { it.text.isNotEmpty() } == true
+        }
         compose.waitForIdle()
         val panel = compose.onNodeWithTag("searchKeys")
         val rest = panel.getUnclippedBoundsInRoot()
