@@ -105,7 +105,8 @@ class ImportRoutesTest {
         inst.runOnMainSync { android.view.Choreographer.getInstance().postFrameCallback { drawn.countDown() } }
         drawn.await(5,java.util.concurrent.TimeUnit.SECONDS)
     }
-    // How far the keyboard reaches up the screen; null while a field is edited and it is not up.
+    // How far the keyboard reaches up the screen; null while a field is edited and it is not up, or
+    // while a dialog that closes still has the focus: the keyboard comes back after it.
     private fun keyboard(): Int? {
         var height: Int? = 0
         inst.runOnMainSync {
@@ -114,7 +115,8 @@ class ImportRoutesTest {
             val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
             val insets = androidx.core.view.ViewCompat.getRootWindowInsets(activity.window.decorView)
             val editing = activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).isAcceptingText
-            height = if (insets?.isVisible(ime) == true) insets.getInsets(ime).bottom else if (editing) null else 0
+            height = if (insets?.isVisible(ime) == true) insets.getInsets(ime).bottom
+                else if (editing || !activity.hasWindowFocus()) null else 0
         }
         return height
     }
