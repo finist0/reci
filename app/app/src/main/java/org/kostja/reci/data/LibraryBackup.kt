@@ -325,7 +325,7 @@ internal object LibraryBackup {
                 "state","phase" -> 3L
                 "ivl" -> 365L
                 "ease" -> 350L
-                "due","last" -> 9007199254740991L
+                "due","last","learnedAt" -> 9007199254740991L
                 "showAt" -> clockMax
                 "step","streak","lapses","seen" -> 2147483647L
                 else -> error("invalid progress field")

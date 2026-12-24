@@ -36,13 +36,22 @@ object Schedule {
     // The interval a learned word was given; Renamed weighs records by it too.
     fun ivl(p: Progress) = if (p.ivl == 0) oldLadder[minOf(p.step, oldLadder.size - 1)] else p.ivl
 
+    // When the word was learned first; 0 when nothing tells it. A record without learnedAt still
+    // does before its first check, which is due an interval after that day.
+    fun firstLearned(p: Progress): Long = when {
+        p.learnedAt != 0L -> p.learnedAt
+        p.ivl != 0 && p.step == 0 && p.lapses == 0 -> maxOf(0L, p.due - p.ivl * DAY)
+        else -> 0L
+    }
+
     // «Не знаю» while recalling. A word relearned after a check has paid for it with the lapse.
     fun missed(p: Progress) = if (p.ivl == 0 && ease(p) > EASE_LEARN_MIN) p.copy(ease = ease(p) - EASE_MISS) else p
 
-    // The word has just been learned: by the third «Знаю», or by a long press.
+    // The word has just been learned: by the third «Знаю», or by a long press. Learned again after
+    // a failed check, it keeps the date of the first time, known or not.
     fun learned(p: Progress, now: Long, long: Boolean): Progress {
         val ivl = if (p.ivl != 0) p.ivl else (if (long) LONG_IVL else FIRST_IVL) * ease(p) / EASE_START
-        return p.copy(ivl = ivl, step = 0, due = now + ivl * DAY)
+        return p.copy(ivl = ivl, step = 0, due = now + ivl * DAY, learnedAt = if (p.ivl != 0) p.learnedAt else now)
     }
 
     // «Знаю» on a learned word. Before the check is due (the word opened from a list) it proves
@@ -54,7 +63,10 @@ object Schedule {
         val i = ivl(p)
         val e = ease(p)
         val next = minOf(MAX_IVL, maxOf(i + 1, (i + minOf(late / 2, i)) * e / 100))
-        return p.copy(ivl = next, ease = minOf(EASE_MAX, e + EASE_PASS), step = Schedule.counter(p.step, 1), due = now + next * DAY)
+        return p.copy(
+            ivl = next, ease = minOf(EASE_MAX, e + EASE_PASS), step = Schedule.counter(p.step, 1), due = now + next * DAY,
+            learnedAt = firstLearned(p),
+        )
     }
 
     // «Не знаю» on a learned word: its interval goes a step back, two when it fails the first
@@ -63,6 +75,9 @@ object Schedule {
         val e = maxOf(EASE_MIN, ease(p) - EASE_MISS)
         var i = ivl(p) * 100 / e
         if (p.lapses > 0 && p.step == 0) i = i * 100 / e
-        return p.copy(ivl = maxOf(MIN_RELEARN, i), ease = e, lapses = Schedule.counter(p.lapses, 1), step = 0, due = 0)
+        return p.copy(
+            ivl = maxOf(MIN_RELEARN, i), ease = e, lapses = Schedule.counter(p.lapses, 1), step = 0, due = 0,
+            learnedAt = firstLearned(p),
+        )
     }
 }

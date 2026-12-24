@@ -103,7 +103,6 @@ import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
-import org.kostja.reci.data.State
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.lock.LockService
@@ -131,6 +130,7 @@ private fun ignoresBattery(ctx: Context) =
 
 enum class SettingsPage(val title: String) {
     Root("Настройки"),
+    Progress("Мой прогресс"),
     Learning("Карточки и обучение"),
     Themes("Тема"),
     Lock("Экран блокировки и разрешения"),
@@ -150,6 +150,7 @@ fun SettingsScreen(
     page: SettingsPage = if (lockGuide) SettingsPage.Lock else SettingsPage.Root,
     openPage: (SettingsPage) -> Unit = {},
     openShare: () -> Unit = {},
+    openWord: (String) -> Unit = {},
 ) {
     Prefs.version.intValue
     Repo.version.intValue
@@ -189,6 +190,7 @@ fun SettingsScreen(
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                 when (page) {
                     SettingsPage.Root -> SettingsRoot(openCategories, openHelp, showTours, openShare, openPage) { writing = true }
+                    SettingsPage.Progress -> SettingsProgress(tick, openWord)
                     SettingsPage.Learning -> SettingsLearning()
                     SettingsPage.Lock -> {
                         if (lockGuide) LockGuide(Prefs.lockEnabled && overlay)
@@ -365,6 +367,92 @@ fun SettingsScreen(
     }
 }
 
+private val WEEKDAYS = listOf("Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье")
+
+// How many hard words the screen lists.
+private const val HARD_SHOWN = 20
+
+// Rows of numbers in words. returned: how many times the screen came back to the front, where the
+// day may be another.
+@Composable
+private fun SettingsProgress(returned: Int, openWord: (String) -> Unit) {
+    val s = remember(returned, Repo.version.intValue, Prefs.version.intValue) { Repo.progressStats() }
+    GroupTitle(Decks.name(Decks.current.target))
+    Panel {
+        NumberRow(t("Выучено"), "${s.known}")
+        Line()
+        NumberRow(t("Из них знаю прочно"), "${s.strong}", t("Проверяются раз в три недели или реже"))
+        Line()
+        NumberRow(t("В работе"), "${s.working}")
+        Line()
+        NumberRow(t("Ещё не начато"), "${s.fresh}")
+    }
+    GroupTitle(t("Проверки"))
+    Panel {
+        val r = s.reviews
+        if (r == null) Note(t("Проверка выученных слов выключена в «Карточки и обучение»."), top = 12.dp)
+        else {
+            NumberRow(t("Ждут сейчас"), "${r.now}")
+            r.days.forEachIndexed { i, n ->
+                Line()
+                when (i) {
+                    0 -> NumberRow(t("Ещё сегодня"), "$n")
+                    1 -> NumberRow(t("Завтра"), "$n")
+                    else -> NumberRow(t(WEEKDAYS[(s.weekday + i) % 7]), "$n", row = "day $i")
+                }
+            }
+            Line()
+            NumberRow(t("Всего за 30 дней"), t("не меньше %d", r.month))
+            Note(t("Считаются выученные слова выбранных разделов. Новые и забытые слова добавят проверок."))
+        }
+    }
+    GroupTitle(t("Когда выучено"))
+    Panel {
+        NumberRow(t("За последние 5 дней"), "${s.recent}")
+        Line()
+        NumberRow(t("Раньше"), "${s.earlier}")
+        if (s.undated > 0) {
+            Line()
+            NumberRow(t("Дата неизвестна"), "${s.undated}", t("Выучены до того, как приложение стало запоминать день"))
+        }
+    }
+    GroupTitle(t("Трудные слова"))
+    Panel {
+        val shown = s.hard.take(HARD_SHOWN)
+        shown.forEachIndexed { i, hard ->
+            val w = Repo.word(hard.key) ?: return@forEachIndexed
+            if (i > 0) Line()
+            val lapses = t("не вспомнили: %d", hard.lapses)
+            NavRow(Prefs.primary(w.cyr), w.meanings.firstOrNull()?.let { Prefs.native(it) + " · " + lapses } ?: lapses) { openWord(w.key) }
+        }
+        if (shown.isEmpty()) Note(t("Здесь появятся слова, которые вы не вспомнили на проверке три раза или больше."), top = 12.dp)
+        else if (s.hard.size > shown.size) Note(t("Показано %d из %d", shown.size, s.hard.size))
+    }
+}
+
+// A number with its name, which a screen reader reads together.
+@Composable
+private fun NumberRow(title: String, value: String, summary: String? = null, row: String = title) {
+    val p = LocalPalette.current
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(horizontal = 18.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:$row"))
+            if (summary != null) Text(summary, fontSize = 13.sp, color = p.secondary, lineHeight = 17.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(value, fontSize = 16.sp, color = p.secondary)
+    }
+}
+
+@Composable
+private fun Note(text: String, top: Dp = 0.dp) = Text(
+    text, fontSize = 13.sp, color = LocalPalette.current.secondary, lineHeight = 18.sp,
+    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = top, bottom = 12.dp),
+)
+
 @Composable
 private fun SettingsLearning() {
     val p = LocalPalette.current
@@ -480,6 +568,7 @@ private fun SettingsRoot(
         NavRow(t(target.title), summary) { openPage(target) }
     }
     ProgressCard()
+    Panel { sectionRow(SettingsPage.Progress, null) }
 
     // First, so that the help is found before the settings it explains.
     Spacer(Modifier.height(14.dp))
@@ -671,9 +760,9 @@ private fun PermissionNote(title: String, text: String) {
 @Composable
 private fun ProgressCard() {
     val p = LocalPalette.current
-    val all = Repo.words
-    val counts = State.entries.associateWith { s -> all.count { Repo.progress(it).state == s } }
-    val known = counts[State.KNOWN]!!
+    val stats = remember(Repo.version.intValue, Prefs.version.intValue) { Repo.progressStats() }
+    val known = stats.known
+    val all = known + stats.working + stats.fresh
     Column(
         Modifier
             .padding(horizontal = 14.dp, vertical = 6.dp)
@@ -685,15 +774,15 @@ private fun ProgressCard() {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("$known", fontFamily = Serif, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, color = p.word)
             Spacer(Modifier.width(8.dp))
-            Text(t("из %d слов знаю", all.size), fontSize = 15.sp, color = p.secondary, modifier = Modifier.padding(bottom = 8.dp))
+            Text(t("из %d слов знаю", all), fontSize = 15.sp, color = p.secondary, modifier = Modifier.padding(bottom = 8.dp))
         }
         Spacer(Modifier.height(10.dp))
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(50)).background(p.panel)) {
-            if (all.isNotEmpty()) Box(Modifier.fillMaxWidth(known.toFloat() / all.size).fillMaxHeight().background(p.known))
+            if (all > 0) Box(Modifier.fillMaxWidth(known.toFloat() / all).fillMaxHeight().background(p.known))
         }
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Count(t("не знаю"), counts[State.DONT_KNOW]!! + counts[State.UNSURE]!!, MarkDontKnow)
+            Count(t("не знаю"), stats.unknown, MarkDontKnow)
             TodayCount()
         }
     }

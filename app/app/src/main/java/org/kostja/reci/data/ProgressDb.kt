@@ -6,7 +6,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONObject
 
-class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(ctx, name, null, 6) {
+class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(ctx, name, null, 7) {
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL(
             "CREATE TABLE progress (key TEXT PRIMARY KEY, state INTEGER NOT NULL, " +
@@ -14,7 +14,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
                 "due INTEGER NOT NULL DEFAULT 0, step INTEGER NOT NULL DEFAULT 0, " +
                 "phase INTEGER NOT NULL DEFAULT 0, streak INTEGER NOT NULL DEFAULT 0, " +
                 "show_at INTEGER NOT NULL DEFAULT 0, ivl INTEGER NOT NULL DEFAULT 0, " +
-                "ease INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0, favs TEXT)"
+                "ease INTEGER NOT NULL DEFAULT 0, lapses INTEGER NOT NULL DEFAULT 0, favs TEXT, learned_at INTEGER NOT NULL DEFAULT 0)"
         )
     }
 
@@ -39,6 +39,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
         // The star of each translation (Progress.favs); null: the star of fav in all of them. A file
         // opened by an older app after this one has the column under that app's version.
         if (oldVersion < 6 && !hasColumn(db, "favs")) db.execSQL("ALTER TABLE progress ADD COLUMN favs TEXT")
+        if (oldVersion < 7 && !hasColumn(db, "learned_at")) db.execSQL("ALTER TABLE progress ADD COLUMN learned_at INTEGER NOT NULL DEFAULT 0")
     }
 
     private fun hasColumn(db: SQLiteDatabase, name: String) = db.rawQuery("PRAGMA table_info(progress)", null).use { c ->
@@ -60,7 +61,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
     }
 
     internal fun visitRows(visit: (String,Progress) -> Unit) {
-        readableDatabase.rawQuery("SELECT key, state, fav, seen, last, due, step, phase, streak, show_at, ivl, ease, lapses, favs FROM progress", null).use { c ->
+        readableDatabase.rawQuery("SELECT key, state, fav, seen, last, due, step, phase, streak, show_at, ivl, ease, lapses, favs, learned_at FROM progress", null).use { c ->
             while (c.moveToNext()) {
                 visit(c.getString(0),Progress(
                     state = State.entries.getOrElse(c.getInt(1)) { State.NEW },
@@ -76,6 +77,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
                     ease = c.getInt(11),
                     lapses = c.getInt(12),
                     favs = if (c.isNull(13)) emptyMap() else Backup.decodeFavs(JSONObject(c.getString(13))),
+                    learnedAt = c.getLong(14),
                 ))
             }
         }
@@ -131,6 +133,7 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
             put("ivl", p.ivl)
             put("ease", p.ease)
             put("lapses", p.lapses)
+            put("learned_at", p.learnedAt)
             if (p.favs.isEmpty()) putNull("favs") else put("favs", Backup.encodeFavs(p.favs).toString())
         }
 

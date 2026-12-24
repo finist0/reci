@@ -33,7 +33,8 @@ object Renamed {
         if (words.none { it.was.isNotEmpty() }) Moves(emptyMap(), emptySet())
         else moves(words.map { it.key to it.was }, progress)
 
-    // Both keys were studied: the record further along wins whole (order: tests/renamed.json).
+    // Both keys were studied: the record further along wins whole (order: tests/renamed.json), but the
+    // word was learned on the earlier of the days known.
     fun merge(kept: Progress, old: Progress): Progress {
         val ahead = compareValuesBy(
             old, kept, { it.phase }, { interval(it) }, { if (it.phase == Repo.LEARNED) it.due else 0 },
@@ -41,7 +42,8 @@ object Renamed {
         ) > 0
         val w = if (ahead) old else kept
         val favs = (kept.favs.keys + old.favs.keys).sorted().associateWith { kept.starredIn(it) || old.starredIn(it) }
-        return w.copy(fav = kept.fav || old.fav, favs = favs, seen = Schedule.counter(kept.seen, old.seen), last = maxOf(kept.last, old.last))
+        val learnedAt = listOf(kept, old).map(Schedule::firstLearned).filter { it > 0 }.minOrNull()
+        return w.copy(learnedAt = learnedAt?.takeIf { it != Schedule.firstLearned(w) } ?: w.learnedAt, fav = kept.fav || old.fav, favs = favs, seen = Schedule.counter(kept.seen, old.seen), last = maxOf(kept.last, old.last))
     }
 
     // A learned word's interval; a word learned again after a failed check keeps the one it had.

@@ -80,6 +80,8 @@ data class Progress(
     // The decks of one language learned share a record, but each translation keeps its own star.
     // A record without one for a translation, as 2.15 saved them all, has the star of fav there.
     val favs: Map<String, Boolean> = emptyMap(),
+    // When the word was learned first (Schedule.firstLearned); 0: unknown or not learned.
+    val learnedAt: Long = 0,
 ) {
     fun starredIn(native: String) = favs[native] ?: fav
     fun withStar(native: String, on: Boolean) = copy(favs = favs + (native to on))

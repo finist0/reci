@@ -19,6 +19,7 @@ object Backup {
         .apply { if (p.ivl != 0) put("ivl", p.ivl) }
         .apply { if (p.ease != 0) put("ease", p.ease) }
         .apply { if (p.lapses != 0) put("lapses", p.lapses) }
+        .apply { if (p.learnedAt != 0L) put("learnedAt", p.learnedAt) }
         .apply { if (p.favs.isNotEmpty()) put("favs", encodeFavs(p.favs)) }
 
     internal fun encodeFavs(favs: Map<String, Boolean>) = JSONObject().apply { favs.forEach { (k, v) -> put(k, v) } }
@@ -38,6 +39,7 @@ object Backup {
         ivl = p.optInt("ivl").coerceAtLeast(0),
         ease = p.optInt("ease").coerceAtLeast(0),
         lapses = p.optInt("lapses").coerceAtLeast(0),
+        learnedAt = p.optLong("learnedAt").coerceAtLeast(0),
         favs = p.optJSONObject("favs")?.let(::decodeFavs) ?: emptyMap(),
     )
 

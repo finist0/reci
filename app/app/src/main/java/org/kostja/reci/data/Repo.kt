@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import android.util.JsonReader
 import java.text.Collator
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -624,6 +625,7 @@ object Repo {
             val p = cur.copy(
                 state = before.state, phase = before.phase, streak = before.streak, step = before.step,
                 due = before.due, showAt = before.showAt, ivl = before.ivl, ease = before.ease, lapses = before.lapses,
+                learnedAt = before.learnedAt,
             )
             when {
                 !learned -> advance(w, p, a)
@@ -642,7 +644,7 @@ object Repo {
         val b = a.before
         val before = JSONObject().put("state", b.state.ordinal).put("fav", b.fav).put("seen", b.seen).put("last", b.last)
             .put("due", b.due).put("step", b.step).put("phase", b.phase).put("streak", b.streak).put("showAt", b.showAt)
-            .put("ivl", b.ivl).put("ease", b.ease).put("lapses", b.lapses)
+            .put("ivl", b.ivl).put("ease", b.ease).put("lapses", b.lapses).put("learnedAt", b.learnedAt)
         Prefs.pendingAnswer = JSONObject().put("key", key).put("state", a.state.ordinal).put("learned", a.learned)
             .put("before", before).toString()
     }
@@ -657,6 +659,7 @@ object Repo {
             b.optLong("due"), b.optInt("step"), b.optInt("phase"), b.optInt("streak"),
             b.optLong("showAt"),
             b.optInt("ivl"), b.optInt("ease"), b.optInt("lapses"),
+            learnedAt = b.optLong("learnedAt"),
         )
         answers[key] = Answer(before, State.entries.getOrElse(o.optInt("state")) { State.NEW }, o.optBoolean("learned"))
     }
@@ -734,7 +737,7 @@ object Repo {
             update(w,undo) {
                 it.copy(
                     state = b.state, phase = b.phase, streak = b.streak, step = b.step, due = b.due, showAt = b.showAt,
-                    ivl = b.ivl, ease = b.ease, lapses = b.lapses,
+                    ivl = b.ivl, ease = b.ease, lapses = b.lapses, learnedAt = b.learnedAt,
                 )
             }
             first.answer?.let { answers[w.key] = it }
@@ -744,7 +747,7 @@ object Repo {
         }
         update(w,undo) { p ->
             when {
-                !on -> p.copy(state = State.NEW, phase = RECALL, streak = 0, step = 0, due = 0, ivl = 0, showAt = 0)
+                !on -> p.copy(state = State.NEW, phase = RECALL, streak = 0, step = 0, due = 0, ivl = 0, showAt = 0, learnedAt = 0)
                 p.phase == LEARNED -> Schedule.passed(p.copy(state = State.KNOWN), now())
                 else -> learned(p, true)
             }
@@ -887,6 +890,12 @@ object Repo {
         if (isArticle(w)) return false
         if (w.pos == "phrase") return "X:phrase" in cats || cats.any { it.startsWith("M:") && inCategory(w, it) }
         return cats.any { !it.startsWith("X:") && inCategory(w, it) }
+    }
+
+    // The numbers of «Мой прогресс», of the cards of the pair learned now.
+    fun progressStats(zone: ZoneId = ZoneId.systemDefault()): StudyStats {
+        val cats = categories
+        return StudyStats.of(words.filterNot(::isArticle).map { StudyStats.Item(it.key, progress(it), learnable(it, cats)) }, now(), zone, Prefs.reviewKnown)
     }
 
     private var queueKey: List<Any> = emptyList()

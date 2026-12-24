@@ -317,6 +317,7 @@ class AppActivity : ComponentActivity() {
                         lockGuide = s.lockGuide,
                         page = s.page,
                         openPage = { go(Screen.Settings(page = it)) },
+                        openWord = { go(Screen.Detail(it)) },
                         openCategories = { go(Screen.Categories) },
                         openSchools = { go(Screen.Schools) },
                         openHelp = { go(Screen.Help) },
