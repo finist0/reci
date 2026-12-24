@@ -1,15 +1,17 @@
 # Описание для App Store
 
 Готовые тексты и ответы для страницы приложения в App Store Connect, четыре локализации,
-тексты для версии 2.7. Ограничения Apple указаны в скобках, длина каждого текста проверена
+тексты для версии 2.18. Ограничения Apple указаны в скобках, длина каждого текста проверена
 скриптом (таблица после текстов). Как собирается и загружается сама сборка, написано в
 [ios.md](ios.md).
 
 Правила для всех текстов:
 
 - другие мобильные платформы не упоминаем (Apple, 2.3.10), поэтому в текстах нет Android;
-- названий чужих приложений и товарных знаков нет ни в текстах, ни в ключевых словах
-  (2.3.7);
+- из чужих названий есть только Anki и Викисловарь: чьи колоды импортируются и где ищутся
+  переводы; в названии, подзаголовке и ключевых словах их нет (2.3.7);
+- тексты обновляются с каждым выпуском, где появилось что-то новое для человека; описание
+  меняется только вместе с новой версией, рекламный текст в любое время;
 - не обещаем работу без интернета и не пишем, что приложение ничего не отправляет;
 - описание каждой локализации начинается с того, что приложение учит сербскому и
   русскому, а переводы есть на сербский, русский и английский.
@@ -95,7 +97,7 @@
 Его можно менять без новой версии и без проверки.
 
 ```
-Сербский и русский с переводами на сербский, русский и английский: слово на экране блокировки с ударением и примерами. Десять секунд, и оно остаётся с вами.
+Карточки на экране блокировки: сербский, русский или любой язык из вашей колоды Anki. Десять секунд, и слово остаётся с вами. Поиск работает как словарь.
 ```
 
 ### Ключевые слова (до 100 байт, через запятую)
@@ -115,7 +117,7 @@
 ### Описание (до 4000 символов)
 
 ```
-НЕРодная речь учит сербскому и русскому языку. Переводы есть на сербский, русский и английский.
+НЕРодная речь учит сербскому и русскому языку. Переводы есть на сербский, русский и английский. Для другого языка импортируйте колоду Anki: её карточки тоже придут на экран блокировки. Поиск по слову и по переводу работает как словарь.
 
 Вы берёте телефон в руки десятки раз в день. Приложение превращает каждый такой момент в маленький урок: виджет на экране блокировки показывает слово с переводом, а круглые виджеты «Знаю» и «Не знаю» отвечают прямо оттуда. Десять секунд, и слово остаётся с вами.
 
@@ -158,6 +160,14 @@
 • Выученное слово остаётся выученным и с другим переводом.
 • Интерфейс на русском, сербском или английском.
 
+СВОИ КОЛОДЫ НА ЛЮБОМ ЯЗЫКЕ
+
+• Импорт колод Anki (.apkg) и таблиц CSV, TSV, TXT: английский, немецкий, испанский и любой другой язык.
+• Свои карточки повторяются так же, как встроенные, и находятся в поиске.
+• Слова читает голос телефона, если он есть для этого языка.
+• Свой список слов: недостающие переводы приложение ищет в Викисловаре, учить можно столбиком и упражнениями.
+• Аудио и картинки из колод не импортируются.
+
 ЭКРАН БЛОКИРОВКИ
 
 • Виджеты: широкий с карточкой и круглые «Знаю» и «Не знаю». Ответ сразу показывает следующее слово.
@@ -168,6 +178,7 @@
 
 • Сербский кириллицей или латиницей, подпись другим алфавитом.
 • Произношение голосом телефона.
+• Ответ можно вводить с клавиатуры.
 • Долгое нажатие на «Знаю» сразу отмечает знакомое слово выученным.
 • Ошиблись — кнопка «назад» вернёт карточку, и ответ можно поменять.
 • Режимы «только перевод» и «только слово».
@@ -201,7 +212,7 @@ Učenje ruskog: kartice, rečnik
 ### Promotivni tekst (do 170 znakova)
 
 ```
-Ruski i srpski, sa prevodima na srpski, ruski i engleski: reč na zaključanom ekranu sa akcentom i primerima. Deset sekundi, i reč ostaje s vama.
+Kartice na zaključanom ekranu: ruski, srpski ili bilo koji jezik iz vašeg Anki špila. Deset sekundi, i reč ostaje s vama. Pretraga radi kao rečnik.
 ```
 
 ### Ključne reči (do 100 bajtova, odvojene zarezom)
@@ -221,7 +232,7 @@ učiti,početnike,jezika,rječnik,riječi,reči,akcenat,ćirilica,srpski,vidžet
 ### Opis (do 4000 znakova)
 
 ```
-Nerodna reč vas uči ruskom i srpskom jeziku, sa prevodima na srpski, ruski i engleski. Na ruskom se zove „НЕРодная речь“, što znači „nematernji govor“.
+Nerodna reč vas uči ruskom i srpskom jeziku, sa prevodima na srpski, ruski i engleski. Za drugi jezik uvezite Anki špil: i njegove kartice dolaze na zaključan ekran. Pretraga po reči i po prevodu radi kao rečnik. Na ruskom se zove „НЕРодная речь“, što znači „nematernji govor“.
 
 Telefon uzmete u ruke desetine puta dnevno. Aplikacija svaki taj trenutak pretvara u kratak čas: vidžet na zaključanom ekranu pokazuje reč sa prevodom, a okrugli vidžeti „Znam“ i „Ne znam“ odgovaraju pravo odatle. Deset sekundi, i reč ostaje s vama.
 
@@ -264,6 +275,14 @@ U OBA JEZIKA
 • Naučena reč ostaje naučena i sa drugim prevodom.
 • Interfejs na srpskom, ruskom ili engleskom.
 
+VAŠI ŠPILOVI, ZA BILO KOJI JEZIK
+
+• Uvoz Anki špilova (.apkg) i tabela CSV, TSV, TXT: engleski, nemački, španski ili bilo koji drugi jezik.
+• Vaše kartice se ponavljaju isto kao ugrađene, i pretraga ih nalazi.
+• Reči čita glas telefona, ako ga ima za taj jezik.
+• Vaš spisak reči: prevode koji nedostaju aplikacija traži u Vikirečniku, a uči se u koloni i kroz vežbe.
+• Zvuk i slike iz špilova se ne uvoze.
+
 ZAKLJUČANI EKRAN
 
 • Vidžeti: široki sa karticom i okrugli „Znam“ i „Ne znam“. Odgovor odmah pokazuje sledeću reč.
@@ -274,6 +293,7 @@ PRAKTIČNO
 
 • Srpski tekst ćirilicom ili latinicom.
 • Izgovor glasom telefona.
+• Odgovor može da se otkuca na tastaturi.
 • Dug pritisak na „Znam“ odmah označava poznatu reč kao naučenu.
 • Pogrešili ste? Dugme „nazad“ vraća karticu, i odgovor može da se promeni.
 • Pretraga po reči i po prevodu, omiljeno.
@@ -306,7 +326,7 @@ Serbian Vocabulary Flashcards
 ### Promotional text (up to 170 characters)
 
 ```
-Serbian and Russian, with translations into Serbian, Russian and English: a word on your lock screen with its stress and examples. Ten seconds, and it stays with you.
+Flashcards on your lock screen: Serbian, Russian, or any language from your own Anki deck. Ten seconds, and a word stays with you. The search works as a dictionary.
 ```
 
 ### Keywords (up to 100 bytes, comma-separated)
@@ -324,7 +344,7 @@ dictionary,words,cyrillic,latin,beginners,phrases,idioms,lock,screen,widget,srps
 ### Description (up to 4000 characters)
 
 ```
-Nerodnaya Rech teaches Serbian and Russian, with translations into Serbian, Russian and English. The name is Russian for "non-native speech".
+Nerodnaya Rech teaches Serbian and Russian, with translations into Serbian, Russian and English. For another language, import an Anki deck: its cards come to the lock screen too. Search by word or by translation works as a dictionary. The name is Russian for "non-native speech".
 
 You pick up your phone dozens of times a day. The app turns each of those moments into a short lesson: a widget on the lock screen shows a word with its translation, and the round "Know" and "Don't know" widgets answer right from there. Ten seconds, and the word stays with you.
 
@@ -357,6 +377,14 @@ ALSO INSIDE
 • Levels from A1 to C1 and 30 topics: food, transport, work, family and more.
 • Synonyms, antonyms and related words, all stressed.
 
+YOUR OWN DECKS, ANY LANGUAGE
+
+• Import Anki decks (.apkg) and CSV, TSV or TXT tables: Spanish, German, French or any other language.
+• Your cards are repeated like the built-in ones, and the search finds them.
+• The phone's voice reads the words if it has one for the language.
+• Your own word list: the app looks up missing translations in Wiktionary, and you study it as a column or with exercises.
+• Audio and pictures of a deck are not imported.
+
 LOCK SCREEN
 
 • Widgets: a wide one with the card and the round "Know" and "Don't know". An answer shows the next word at once.
@@ -366,6 +394,7 @@ LOCK SCREEN
 HANDY
 
 • Pronunciation in the phone's voice.
+• Type the answer on the keyboard if you like.
 • A long press on "Know" marks a word you already know as learned.
 • Answered by mistake? The back button brings the card back, and the answer can be changed.
 • Search by word or by translation, favorites.
@@ -405,7 +434,7 @@ Russian Vocabulary Flashcards
 Как у English (U.S.).
 
 ```
-Serbian and Russian, with translations into Serbian, Russian and English: a word on your lock screen with its stress and examples. Ten seconds, and it stays with you.
+Flashcards on your lock screen: Serbian, Russian, or any language from your own Anki deck. Ten seconds, and a word stays with you. The search works as a dictionary.
 ```
 
 ### Keywords (up to 100 bytes, comma-separated)
@@ -441,9 +470,9 @@ Serbian and Russian, with translations into Serbian, Russian and English: a word
 |---|---|---|---|---|---|
 | Название | 30 символов | 28 | 24 | 29 | 29 |
 | Подзаголовок | 30 символов | 30 | 30 | 29 | 29 |
-| Рекламный текст | 170 символов | 156 | 144 | 166 | 166 |
+| Рекламный текст | 170 символов | 153 | 147 | 164 | 164 |
 | Ключевые слова | 100 байт | 98 | 97 | 97 | 94 |
-| Описание | 4000 символов | 3052 | 2878 | 2641 | 2639 |
+| Описание | 4000 символов | 3695 | 3481 | 3325 | 3323 |
 
 ## Что ещё понадобится в App Store Connect
 
