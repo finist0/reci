@@ -356,7 +356,7 @@ internal object LibraryBackup {
                 require(prefs.isNull("uiLang") || prefs.optString("uiLang") in setOf("","sr","ru","en"))
                 for (k in listOf("uiLang","themeMode","searchDir","searchOff","searchPair"))
                     require(prefs.isNull(k) || prefs.get(k) is String)
-                for (k in listOf("latinFirst","showBothScripts","autoSpeak","reviewKnown","useMarks","typeAnswer","accentKey","searchKeys","searchInText","searchByMeaning","searchIme"))
+                for (k in listOf("latinFirst","showBothScripts","autoSpeak","reviewKnown","useMarks","typeAnswer","letterTiles","accentKey","searchKeys","searchInText","searchByMeaning","searchIme"))
                     require(prefs.isNull(k) || prefs.get(k) is Boolean)
                 for (k in listOf("cardMode","activeSize","cardCount","accentMode","theme","wordSize","glassDim","glassBlur","order","shuffleSeed"))
                     require(prefs.isNull(k) || prefs.get(k) is Number)

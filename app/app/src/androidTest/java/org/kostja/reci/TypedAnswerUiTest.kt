@@ -36,7 +36,7 @@ import org.kostja.reci.data.WordJson
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.ui.AppActivity
 
-// «Вводить слово с клавиатуры» on the card. What passes for the word is the matter of TypedAnswerTest.
+// «С клавиатуры» on the card. What passes for the word is the matter of TypedAnswerTest.
 @RunWith(AndroidJUnit4::class)
 class TypedAnswerUiTest {
     @get:Rule
@@ -87,7 +87,7 @@ class TypedAnswerUiTest {
 
         compose.openSettings()
         compose.enterSettingsSection("Карточки и обучение")
-        compose.onNodeWithText("Вводить слово с клавиатуры").performScrollTo().performClick()
+        compose.onNodeWithText("С клавиатуры").performScrollTo().performClick()
         repeat(2) {
             compose.onNodeWithContentDescription("Назад").performClick()
             compose.waitForIdle()

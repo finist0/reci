@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -85,6 +86,7 @@ import org.kostja.reci.R
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.I18n
+import org.kostja.reci.data.LetterTiles
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
@@ -127,14 +129,30 @@ fun CardScreen(
     val stage = remember(w?.key, showId, demo) { if (demo != null) t("Новое слово") else w?.let { stageLabel(it) } }
     var revealed by rememberSaveable(w?.key, showId) { mutableStateOf(w != null && Repo.answerOf(w) != null) }
     var answered by remember(w?.key, showId, demo) { mutableStateOf(if (demo != null) null else w?.let { Repo.answerOf(it) }) }
-    // «Вводить слово с клавиатуры»: what was typed for the word, once it is checked. Not on the
-    // lock card, where a keyboard would open over the keyguard.
+    // «С клавиатуры»: what was typed for the word, once it is checked. Not on the lock card,
+    // where a keyboard would open over the keyguard.
     var typed by rememberSaveable(w?.key, showId) { mutableStateOf<String?>(null) }
     val turned = turnedTo(w?.let { "${it.key}#$showId" })
     val typing = w != null && onDone == null && recall && !revealed && asksTyping(w)
-    val verdict = remember(w?.key, showId, typed, revealed) { if (w != null && revealed) typed?.let { checkTyped(it, w) } else null }
+    // «Буквами на экране»: the word as it is built.
+    val keep = letterKeep()
+    val gameId = w?.let { listOf(it.key, showId, it.cyr, it.learnedTag, asksLatin(it)) }
+    val tiled = w != null && onDone == null && recall && asksTiles(w) && (!revealed || keep.card?.first == gameId)
+    val room = tileRoom()
+    // The other cards of the deck tell which tiles are wrong, so there are none before they are read.
+    val game = remember(gameId, tiled, Repo.isLoaded) {
+        if (w == null || gameId == null || !tiled) return@remember null
+        keep.card?.takeIf { it.first == gameId }?.let { return@remember it.second }
+        if (!Repo.isLoaded) return@remember null
+        TileGame.of(w, "${w.key}#$showId", room) { keep.card = gameId to it }
+    }
+    val building = tiled && !revealed && (game != null || !Repo.isLoaded)
+    val built = game?.state?.takeIf { it.done }
+    val verdict = remember(w?.key, showId, typed, revealed, built) {
+        if (w == null || !revealed) null else typed?.let { checkTyped(it, w) } ?: built?.let(LetterTiles::verdict)
+    }
     // Once checked, the buttons are there whatever the setting: a near miss is graded by them.
-    val marks = (Prefs.useMarks || verdict != null) && !typing
+    val marks = (Prefs.useMarks || verdict != null) && !typing && !building
     // A long press on «Знаю» moves on at once, so a toast shows that it worked: the word learned,
     // or the check passed.
     var learnedToast by remember { mutableIntStateOf(0) }
@@ -161,6 +179,13 @@ fun CardScreen(
             learnedToast++
             onNext()
         }
+    }
+
+    if (building && built != null) LaunchedEffect(w?.key, showId) {
+        // The last tile lands before the card opens.
+        delay(FLY_MS.toLong())
+        revealed = true
+        TypedAnswer.knows(LetterTiles.verdict(built).kind)?.let { onAnswer(if (it) State.KNOWN else State.DONT_KNOW, false) }
     }
 
     val backdrop = remember { WinterBackdrop() }
@@ -224,14 +249,19 @@ fun CardScreen(
                                     Text(stage, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.accent, modifier = Modifier.tourAnchor("card.stage"))
                                     Spacer(Modifier.height(6.dp))
                                 }
-                                if (verdict != null) VerdictBox(verdict)
+                                if (verdict != null) VerdictBox(verdict, if (typed == null) built?.slips ?: 0 else 0)
                                 WordBody(
                                     w,
                                     slide = demo == null && Prefs.cardMode == 2 && !Repo.isArticle(w),
                                     onGrammar = onGrammar,
                                     hideWord = recall && !revealed,
                                     onReveal = { revealed = true },
-                                    typing = if (!typing) null else ({
+                                    typing = if (building) ({
+                                        BuiltWord(game) {
+                                            revealed = true
+                                            onAnswer(State.DONT_KNOW, false)
+                                        }
+                                    }) else if (!typing) null else ({
                                         TypingField(w, turned) { text ->
                                             typed = text
                                             revealed = true
@@ -246,24 +276,23 @@ fun CardScreen(
                     }
                 }
                 if (onDone == null && w != null && !quiet && Telemetry.enabled && !Telemetry.noticeClosed) StatsNotice()
-                if (short() && marks && w != null) {
+                val tiles = game?.takeIf { building }
+                if (w != null && tiles != null && lying()) {
+                    OneRow(onPrev = { Repo.step(-1) }, onNext = onNext) { TileRows(tiles, w, Modifier.weight(1f)) }
+                } else if (short() && marks && w != null) {
                     // The lock card drops «›» here: «✓» shows the next word and closes the card.
-                    OneRow(
-                        answered,
-                        Repo.isArticle(w),
-                        due,
-                        onAnswer,
-                        onPrev = { Repo.step(-1) },
-                        onNext = onDone ?: onNext,
-                        done = onDone != null,
-                    )
+                    OneRow(onPrev = { Repo.step(-1) }, onNext = onDone ?: onNext, done = onDone != null) {
+                        MarksRow(answered, Repo.isArticle(w), Modifier.weight(1f), fixedText = true, check = due, onAnswer = onAnswer)
+                    }
                 } else {
+                    if (w != null && tiles != null) TileRows(tiles, w, Modifier.padding(horizontal = 14.dp, vertical = 4.dp))
                     if (marks && w != null) {
                         MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 4.dp), check = due, onAnswer = onAnswer)
                     }
                     BottomNav(onPrev = { Repo.step(-1) }, onNext = onNext, onDone = onDone)
                 }
             }
+            if (building && game != null) FlyingTile(game)
         }
     }
     reporting?.let { ReportDialog(it) { reporting = null } }
@@ -709,15 +738,7 @@ private fun BottomNav(onPrev: () -> Unit, onNext: () -> Unit, onDone: (() -> Uni
 }
 
 @Composable
-private fun OneRow(
-    answered: State?,
-    article: Boolean,
-    check: Boolean,
-    onAnswer: (State, Boolean) -> Unit,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
-    done: Boolean,
-) {
+private fun OneRow(onPrev: () -> Unit, onNext: () -> Unit, done: Boolean = false, content: @Composable RowScope.() -> Unit) {
     val p = LocalPalette.current
     Row(
         Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 8.dp),
@@ -725,7 +746,7 @@ private fun OneRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         NavCircle(R.drawable.ic_chevron_left, t("Предыдущее слово"), 46.dp, onPrev)
-        MarksRow(answered, article, Modifier.weight(1f), fixedText = true, check = check, onAnswer = onAnswer)
+        content()
         Box(
             Modifier.size(46.dp).clip(CircleShape).winterSurface(p, CircleShape, next = true, normal = p.accent).clickable(onClick = onNext),
             contentAlignment = Alignment.Center,

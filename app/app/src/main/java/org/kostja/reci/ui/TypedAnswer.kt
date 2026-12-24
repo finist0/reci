@@ -48,9 +48,9 @@ import org.kostja.reci.data.TypedAnswer
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.t
 
-// «Вводить слово с клавиатуры» on the card: what TypedAnswer checks, as the card shows it.
+// «С клавиатуры» on the card: what TypedAnswer checks, as the card shows it.
 
-private val Word.learnedTag get() = importedLearned ?: Decks.current.target
+internal val Word.learnedTag get() = importedLearned ?: Decks.current.target
 
 fun asksTyping(w: Word) = Prefs.typeAnswer && TypedAnswer.typeable(w.cyr, w.pos, w.learnedTag)
 
@@ -108,20 +108,24 @@ fun TypingField(w: Word, focused: Boolean, onCheck: (String) -> Unit) {
                     .clickable { onCheck(text) }
                     .padding(horizontal = 20.dp, vertical = 10.dp),
             )
-            Text(
-                t("Не помню"),
-                fontSize = 15.sp.card(),
-                color = p.accent,
-                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { onCheck("") }.padding(horizontal = 14.dp, vertical = 10.dp),
-            )
+            DontRemember({ onCheck("") })
         }
     }
 }
 
+@Composable
+fun DontRemember(onClick: () -> Unit, modifier: Modifier = Modifier) = Text(
+    t("Не помню"),
+    fontSize = 15.sp.card(),
+    color = LocalPalette.current.accent,
+    modifier = modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+)
+
 // Above the word once it is checked: the verdict, and what was typed against the word.
 @Composable
-fun VerdictBox(v: TypedAnswer.Verdict) {
-    val verdict = when (v.kind) {
+fun VerdictBox(v: TypedAnswer.Verdict, slips: Int = 0) {
+    // slips: the wrong tiles taken, none where the word was typed.
+    val verdict = if (slips == 1) t("Почти: одна ошибка") else if (slips > 1) t("Ошибок: %d", slips) else when (v.kind) {
         TypedAnswer.Kind.EMPTY -> return
         TypedAnswer.Kind.RIGHT -> t("Верно")
         TypedAnswer.Kind.LOOSE -> t("Верно, но пишется так:")

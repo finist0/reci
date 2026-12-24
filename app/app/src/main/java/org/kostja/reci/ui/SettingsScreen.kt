@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -472,11 +473,18 @@ private fun SettingsLearning() {
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
         )
         Line()
-        Toggle(
-            t("Вводить слово с клавиатуры"),
-            if (Prefs.cardMode == 2) t("В режиме «Слово» вводить нечего") else t("Поле для ввода вместо кнопки «Показать слово»"),
-            Prefs.typeAnswer,
-        ) { Prefs.typeAnswer = it }
+        val answering = if (Prefs.typeAnswer) 2 else if (Prefs.letterTiles) 1 else 0
+        Choice(t("Как отвечать"), listOf(t("Кнопками"), t("Буквами на экране"), t("С клавиатуры")), answering, wrap = true) {
+            Prefs.letterTiles = it == 1
+            Prefs.typeAnswer = it == 2
+        }
+        Note(
+            if (Prefs.cardMode == 2) t("В режиме «Слово» вводить нечего") else when (answering) {
+                0 -> t("Вспомните слово и откройте его кнопкой.")
+                1 -> t("Соберите слово из букв и слогов: среди них есть лишние.")
+                else -> t("Напишите слово в поле.")
+            }
+        )
         Line()
         Choice(
             t("Слов в работе одновременно"), listOf("10", "15", "20", "30"), listOf(10, 15, 20, 30).indexOf(Prefs.activeSize).coerceAtLeast(0),
@@ -947,7 +955,7 @@ internal fun MenuChoice(
 }
 
 @Composable
-private fun Choice(title: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, onSelect: (Int) -> Unit) {
+private fun Choice(title: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, wrap: Boolean = false, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     Column(modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
         Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:$title"))
@@ -958,12 +966,15 @@ private fun Choice(title: String, options: List<String>, selected: Int, modifier
                 .clip(RoundedCornerShape(14.dp))
                 .background(p.panel)
                 .padding(3.dp)
+                // A long option takes a second line, and the others its height.
+                .then(if (wrap) Modifier.height(IntrinsicSize.Min) else Modifier)
         ) {
             options.forEachIndexed { i, o ->
                 val on = i == selected
                 Box(
                     Modifier
                         .weight(1f)
+                        .then(if (wrap) Modifier.fillMaxHeight() else Modifier)
                         .clip(RoundedCornerShape(11.dp))
                         .background(if (on) p.card else Color.Transparent)
                         .clickable { onSelect(i) }
@@ -976,7 +987,7 @@ private fun Choice(title: String, options: List<String>, selected: Int, modifier
                         fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal,
                         color = if (on) p.accent else p.secondary,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
+                        maxLines = if (wrap) 2 else 1,
                     )
                 }
             }

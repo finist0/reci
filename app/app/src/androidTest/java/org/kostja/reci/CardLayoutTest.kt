@@ -4,11 +4,16 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +67,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Telemetry
+import org.kostja.reci.data.WordJson
 import org.kostja.reci.ui.CardScreen
 import org.kostja.reci.ui.CardText
 import org.kostja.reci.ui.KeyboardLanguage
@@ -285,6 +292,53 @@ class CardLayoutTest {
         compose.waitUntil(10_000) { Telemetry.counts().has("lockans") }
         holds("a second ping", 500) { FakeServer.of("ping").size == 1 }
         assertFalse(Telemetry.counts().has("answers"))
+    }
+
+    // The bars of a phone, whatever those of the device: a tablet has larger ones.
+    private fun Modifier.bars() = consumeWindowInsets(WindowInsets(top = 1000, bottom = 1000)).padding(vertical = 24.dp)
+
+    // What a phone shows of «Буквами на экране»: the word so far, the translation and all the
+    // tiles, large enough, without scrolling.
+    @Test
+    fun theTilesAreLargeAndInSight() {
+        val w = Repo.word("пробудити")!!
+        Repo.setCategories(setOf("L3"))
+        waitIo()
+        Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
+        Prefs.cardMode = 1
+        Prefs.letterTiles = true
+        class Case(val width: Int, val height: Int, val scale: Float, val count: Int, val rows: Int)
+        var case by mutableStateOf(Case(320, 568, 1f, 6, 2))
+        compose.setContent {
+            key(case) {
+                Phone(case.width, case.height, case.scale) {
+                    ReciTheme {
+                        Box(Modifier.requiredSize(case.width.dp, case.height.dp).testTag("phone").bars()) {
+                            CardScreen(onNext = {}, onSearch = {}, onSettings = {}, onCategories = {}, onFavorites = {}, onGrammar = {}, onSchools = {})
+                        }
+                    }
+                }
+            }
+        }
+        val tile = SemanticsMatcher("a tile") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("tile:") == true }
+        for (c in listOf(case, Case(360, 740, 1f, 9, 3), Case(390, 844, 1f, 9, 3), Case(390, 844, 1.6f, 6, 2), Case(740, 360, 1f, 6, 1))) {
+            case = c
+            compose.waitForIdle()
+            val what = "${c.width}x${c.height} at ${c.scale}"
+            val tiles = compose.onAllNodes(tile)
+            val boxes = tiles.fetchSemanticsNodes().indices.map { tiles[it].getUnclippedBoundsInRoot() }
+            assertEquals(what, c.count, boxes.size)
+            assertEquals(what, c.rows, boxes.distinctBy { it.top }.size)
+            val phone = compose.onNodeWithTag("phone").getUnclippedBoundsInRoot()
+            for (b in boxes) {
+                assertTrue("$what: a tile of ${b.width}x${b.height}", b.width >= 56.dp && b.height >= 55.5.dp)
+                assertTrue("$what: a tile at $b in $phone", b.left >= phone.left && b.right <= phone.right && b.bottom <= phone.bottom)
+            }
+            for (text in listOf(compose.onNodeWithTag("built"), compose.onNode(hasText(w.meanings[0], substring = true), useUnmergedTree = true))) {
+                val b = text.getUnclippedBoundsInRoot()
+                assertTrue("$what: a text at $b", b.top >= phone.top && b.bottom <= boxes.minOf { it.top })
+            }
+        }
     }
 
     // A long phrase in a list of words, and its translation, at the normal and the largest font:
