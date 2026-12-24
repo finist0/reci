@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { serve, launch } from "./chrome.mjs";
-import { noteId, shardOf } from "../../v220/example-notes.js";
+import { noteId, shardOf } from "../../v221/example-notes.js";
 
 const words = JSON.parse(readFileSync(new URL("../../../app/app/src/main/assets/words.json", import.meta.url), "utf-8"));
 const HEAD = "велики";
@@ -76,7 +76,7 @@ test("a Serbian word of a note opens its card, and the note is still open on the
     await noteIs(page, "«Кућа» женского рода.");
     await page.waitFor("document.querySelector('.ex-note .lw')");
     await page.tap(".ex-note .lw");
-    await page.waitFor("import('./v220/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? '') === 'кућа')");
+    await page.waitFor("import('./v221/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? '') === 'кућа')");
     assert.equal(await note(page), null);
     await page.tap('[data-act="back"]');
     await asks(page);
@@ -141,7 +141,7 @@ test("an answer that comes while another card is open shows only on its own, on 
     await noteIs(page, "…");
     await page.waitFor("document.querySelector('.example .lw')");
     await page.tap(".example .lw", "кућу");
-    await page.waitFor("import('./v220/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? '') === 'кућа')");
+    await page.waitFor("import('./v221/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? '') === 'кућа')");
     const files = {};
     publish(files);
     for (const res of held) {
@@ -201,10 +201,10 @@ for (const redrawn of [false, true]) test(`a word tapped as a note comes in abov
     await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }], timestamp: start });
     release();
     await noteIs(page, Array(12).fill("«Кућа» женского рода.").join(" "));
-    if (redrawn) await page.eval("import('./v220/store.js').then(S => S.changed()).then(() => new Promise(f => requestAnimationFrame(f)))");
+    if (redrawn) await page.eval("import('./v221/store.js').then(S => S.changed()).then(() => new Promise(f => requestAnimationFrame(f)))");
     const now = await place();
     assert.ok(now.y - at.y > at.h, `the word did not move from under the finger: ${JSON.stringify([at, now])}`);
     await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + 0.1 });
-    await page.waitFor("import('./v220/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? '') === 'проблем')");
+    await page.waitFor("import('./v221/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? '') === 'проблем')");
     assert.deepEqual(page.errors, []);
 });

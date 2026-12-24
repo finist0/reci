@@ -1,4 +1,4 @@
-// A reader of clean QR matrices (no camera, no image), for the tests of v220/qrcodegen.js: it checks
+// A reader of clean QR matrices (no camera, no image), for the tests of v221/qrcodegen.js: it checks
 // the finder, timing and alignment patterns, the format and version bits, takes the mask off,
 // checks every Reed-Solomon block and returns the text. Written from the standard's tables, not
 // from the encoder, so that the two do not share a mistake; level M, versions 1 to 10, the
@@ -179,7 +179,7 @@ export function decode(m) {
     return { text, mask, version, modes };
 }
 
-// The modules of an SVG made by v220/share.js: a square of n modules with the code 4 modules in.
+// The modules of an SVG made by v221/share.js: a square of n modules with the code 4 modules in.
 export function matrixOfSvg(s) {
     const n = Number(s.match(/viewBox="0 0 (\d+) \d+"/)[1]);
     const m = Array.from({ length: n - 8 }, () => new Array(n - 8).fill(false));

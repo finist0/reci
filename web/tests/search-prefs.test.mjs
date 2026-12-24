@@ -11,7 +11,7 @@ globalThis.localStorage = {
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const S = await import("../v220/store.js");
+const S = await import("../v221/store.js");
 const saved = () => JSON.parse(storage.get("reci.prefs"));
 
 let redraws = 0;

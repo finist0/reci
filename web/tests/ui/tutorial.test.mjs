@@ -93,7 +93,7 @@ test("the help is questions on cards in sections", async t => {
 
 test("without the answer buttons the help drops what they do", async t => {
     const page = await app(t);
-    await page.eval("import('./v220/store.js').then(S => S.setPref('useMarks', false))");
+    await page.eval("import('./v221/store.js').then(S => S.setPref('useMarks', false))");
     await openHelp(page);
     const text = await helpText(page);
     assert.match(text, /Каждая пятая карточка/);
@@ -102,7 +102,7 @@ test("without the answer buttons the help drops what they do", async t => {
 
 test("without the checks of learned words the help says nothing of them", async t => {
     const page = await app(t);
-    await page.eval("import('./v220/store.js').then(S => S.setPref('reviewKnown', false))");
+    await page.eval("import('./v221/store.js').then(S => S.setPref('reviewKnown', false))");
     await openHelp(page);
     const text = await helpText(page);
     assert.match(text, /Удерживайте «Знаю» — слово сразу станет выученным/);
@@ -112,7 +112,7 @@ test("without the checks of learned words the help says nothing of them", async 
 test("the help of ru-sr names the rules, and the phrases only when it has some", async t => {
     const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ deck: "ru-sr", uiLang: "ru" }) } });
     await openHelp(page);
-    const phrases = await page.eval("import('./v220/repo.js').then(R => R.words.some(w => w.pos === 'phrase'))");
+    const phrases = await page.eval("import('./v221/repo.js').then(R => R.words.some(w => w.pos === 'phrase'))");
     const card = await page.eval("[...document.querySelectorAll('.help-card')].find(c => c.textContent.includes('Что есть в справочнике?')).textContent");
     assert.match(card, /Правила грамматики\./);
     assert.match(card, /Разборы похожих слов и заметки\./);
@@ -123,10 +123,10 @@ test("the help of a deck without a grammar reference leaves the rules out", asyn
     const page = await app(t);
     await openSettings(page);
     await page.choose("target", "ru");
-    await page.waitFor("import('./v220/decks.js').then(D => D.current().target === 'ru')");
+    await page.waitFor("import('./v221/decks.js').then(D => D.current().target === 'ru')");
     // ru-sr has a reference; ru-en, sharing its progress, still has none.
     await page.choose("native", "en");
-    await page.waitFor("import('./v220/decks.js').then(D => D.current().id === 'ru-en')");
+    await page.waitFor("import('./v221/decks.js').then(D => D.current().id === 'ru-en')");
     await page.tap('[data-act="howto"]');
     await page.waitFor("document.querySelector('.screen.howto .help-card')");
     const text = await helpText(page);

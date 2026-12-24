@@ -22,7 +22,7 @@ from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOGUE = ROOT / "dict" / "catalogue.json"
-# As in web/v220/import-inbox.js.
+# As in web/v221/import-inbox.js.
 LIMIT = 64 * 1024 * 1024
 KINDS = {"vocabulary", "phrases", "grammar", "course", "sentences"}
 ROLES = {"word", "meaning", "example", "exampleTranslation", "note"}

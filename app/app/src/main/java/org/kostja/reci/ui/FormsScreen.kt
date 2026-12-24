@@ -310,7 +310,7 @@ private fun AdjNumber(num: String, title: String, rows: List<Forms.AdjRow>, noun
     }
 }
 
-// --- Stored tables of a pronoun and a numeral (storedScreen in web/v220/ui.js) ---
+// --- Stored tables of a pronoun and a numeral (storedScreen in web/v221/ui.js) ---
 
 // The remarks under a stored table, by the id its entry gives; an example in the language learned
 // follows each.

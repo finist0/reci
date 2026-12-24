@@ -12,8 +12,8 @@ after(() => server.close());
 
 const FIELD = '[data-input="typed"]';
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
-const answer = page => page.eval("import('./v220/repo.js').then(R => R.answerOf(R.current()))");
-const key = page => page.eval("import('./v220/repo.js').then(R => R.current().key)");
+const answer = page => page.eval("import('./v221/repo.js').then(R => R.answerOf(R.current()))");
+const key = page => page.eval("import('./v221/repo.js').then(R => R.current().key)");
 const KNOWN = 3, DONT_KNOW = 1;
 
 // A card that hides its word, asked by typing.
@@ -133,8 +133,8 @@ test("a shown word and a phrase keep their cards", async t => {
     const page = await app(t, { cardMode: 0 });
     assert.equal(await has(page, FIELD), false);
     assert.equal(await has(page, ".headword"), true);
-    const phrase = await page.eval("import('./v220/repo.js').then(R => R.words.find(w => w.pos === 'phrase').key)");
-    await page.eval(`import('./v220/store.js').then(S => S.setPrefs({ cardMode: 1, currentKey: ${JSON.stringify(phrase)} }))`);
+    const phrase = await page.eval("import('./v221/repo.js').then(R => R.words.find(w => w.pos === 'phrase').key)");
+    await page.eval(`import('./v221/store.js').then(S => S.setPrefs({ cardMode: 1, currentKey: ${JSON.stringify(phrase)} }))`);
     await page.waitFor("document.querySelector('.reveal[data-act=reveal]')");
     assert.equal(await has(page, FIELD), false);
 });

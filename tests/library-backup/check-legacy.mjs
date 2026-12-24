@@ -7,7 +7,7 @@ globalThis.Date = class extends base { constructor(...args) { super(...(args.len
 const disk = new Map();
 globalThis.localStorage = {getItem:k => disk.get(k) ?? null,setItem:(k,v) => disk.set(k,v),removeItem:k => disk.delete(k)};
 const old = await import(pathToFileURL(resolve(process.argv[2])));
-const now = await import(pathToFileURL(resolve("web/v220/store.js")));
+const now = await import(pathToFileURL(resolve("web/v221/store.js")));
 const full = readFileSync("tests/library-backup/sample.recibackup");
 for (const name of ["progress-sample.json","progress-schedule.json","progress-schedule-broken.json"]) {
     const sample = JSON.parse(readFileSync("tests/"+name));

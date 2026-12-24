@@ -23,7 +23,7 @@ async function app(t, opts) {
 
 const posts = kind => server.posts.filter(p => p.kind === kind).map(p => p.body);
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
-const currentKey = page => page.eval("import('./v220/repo.js').then(R => R.current()?.key)");
+const currentKey = page => page.eval("import('./v221/repo.js').then(R => R.current()?.key)");
 const telemetry = page => page.eval("JSON.parse(localStorage.getItem('reci.telemetry'))");
 
 // Nothing is sent for that long.

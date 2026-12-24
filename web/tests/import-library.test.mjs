@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ImportLibrary, mergePreview } from "../v220/import-library.js";
-import { importedSenses } from "../v220/anki/anki-text.js";
+import { ImportLibrary, mergePreview } from "../v221/import-library.js";
+import { importedSenses } from "../v221/anki/anki-text.js";
 
 const f = JSON.parse(readFileSync(new URL("../../tests/import-library.json", import.meta.url)));
 test("opening an absent library for study never creates its database", async () => {
@@ -46,7 +46,7 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
         },
         select:async (l,t,ids) => { state.selections.set(JSON.stringify([l,t]),ids); },
         put:async (_,id,p) => { state.progress.set(id,p); }};
-    const R = await import("../v220/repo.js"), D = await import("../v220/decks.js");
+    const R = await import("../v221/repo.js"), D = await import("../v221/decks.js");
     await R.load(db);
     assert.equal(D.sectionOnCard(["S:first","S:next"],["S:next"]),"S:next");
     assert.equal(D.sectionOnCard(["S:first","M:fav"],["S:next"]),"M:fav");
@@ -74,7 +74,7 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     assert.deepEqual(R.words.filter(w => R.inCategory(w,section)).map(w => w.cyr),f.transitQueue);
     R.step(1);
     assert.equal(R.current()?.cyr,f.transitQueue[0]);
-    const search = await import("../v220/search.js");
+    const search = await import("../v221/search.js");
     const ix = search.index(D.current(),R.words);
     assert.deepEqual(search.run([ix],{learn:f.learned,inText:true},f.cards[0].note)[0].hits,[D.current().id + ":" + R.current().key]);
     assert.ok(await R.answer(R.current(),3));
@@ -83,9 +83,9 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     assert.equal(R.answerOf(R.current()),3);
     await R.toggleFav(R.current());
     assert.equal(state.revision,f.contentRevision);
-    const store = await import("../v220/store.js");
+    const store = await import("../v221/store.js");
     assert.ok(!Object.hasOwn(store.exportData().progress,R.current().key));
-    const telemetry = await import("../v220/telemetry.js");
+    const telemetry = await import("../v221/telemetry.js");
     telemetry.useStudyCategories(R.categories);
     const ping = await telemetry.ping("test",0);
     assert.equal(ping.deck,f.publicDeck);
@@ -164,7 +164,7 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     }
     await R.setCategories([travel.id],0);
     await Promise.resolve();
-    const legacyStore = await import("../v220/store.js?rollback");
+    const legacyStore = await import("../v221/store.js?rollback");
     assert.deepEqual(legacyStore.prefs.categories,[f.mixedPair.builtIn,"X:phrase"]);
     R.step(1);
     const removedKey = R.current().key;
@@ -185,7 +185,7 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     await R.switchDeck(D.pick(alt.learned,alt.translation).id);
     assert.equal(R.word(alt.key),undefined);
     assert.deepEqual(R.words.filter(w => R.inCategory(w,"M:fav")),[]);
-    const L = await import("../v220/lemmas.js");
+    const L = await import("../v221/lemmas.js");
     const ru = D.pick("ru","sr");
     assert.equal(L.otherDeck(ru,[D.current()]),null);
     assert.equal(L.otherDeck(ru,D.all)?.id,alt.source);
@@ -200,7 +200,7 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     const legacy = JSON.parse(storage.get("reci.prefs"));
     legacy.deck = "ru-sr";
     storage.set("reci.prefs",JSON.stringify(legacy));
-    const reopened = await import("../v220/store.js?old-app-migration");
+    const reopened = await import("../v221/store.js?old-app-migration");
     reopened.setCatalogue(D.available);
     assert.equal(reopened.deck(),"ru-sr");
     assert.equal(JSON.parse(storage.get("reci.prefs")).learnedTag,"ru");
@@ -216,7 +216,7 @@ test("a seeded pair migrates once and the learning queue uses its sections and p
     assert.equal(R.current()?.level,3);
     assert.equal(R.words.some(w => w.family),false);
     storage.set("reci.prefs",JSON.stringify({deck:"sr-ru",categories:[]}));
-    const repair = await import("../v220/store.js?unmarked-course");
+    const repair = await import("../v221/store.js?unmarked-course");
     repair.publishCourse("sr-ru",["S:private"]);
     assert.deepEqual(repair.prefs.categories,[]);
     repair.publishCourse("sr-ru",[]);

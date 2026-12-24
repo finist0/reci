@@ -1,16 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {address,download,limit,receiveShare} from "../v220/import-inbox.js";
-import {describe,review,summary,sectionSamples,noteOf,reportedCards} from "../v220/import-worker.js";
-import {inflateSync} from "../v220/vendor/anki/fflate.mjs";
-import {compare,separate} from "../v220/import-review.js";
-import {mergePreview,canonicalTag} from "../v220/import-library.js";
+import {address,download,limit,receiveShare} from "../v221/import-inbox.js";
+import {describe,review,summary,sectionSamples,noteOf,reportedCards} from "../v221/import-worker.js";
+import {inflateSync} from "../v221/vendor/anki/fflate.mjs";
+import {compare,separate} from "../v221/import-review.js";
+import {mergePreview,canonicalTag} from "../v221/import-library.js";
 
 const asset = path => readFileSync(new URL(path,import.meta.url));
 const fixture = name => new Blob([asset("../../tests/anki/" + name)]);
 const profiles = JSON.parse(asset("../../app/app/src/main/assets/anki-languages.json"));
-const sqlite = {wasmBinary:asset("../v220/vendor/anki/sql-wasm-browser.wasm")};
+const sqlite = {wasmBinary:asset("../v221/vendor/anki/sql-wasm-browser.wasm")};
 const input = "https://example.invalid/deck.tsv?private=key";
 const mapping = {Text:["Word","Translation",null,null,null]};
 const cardsOf = reviewed => { const list = []; reviewed.replay(c => list.push(c)); return list; };
@@ -49,7 +49,7 @@ test("an imported card keeps its own note beside the note its report sends",asyn
         return {ok:true,json:async () => JSON.parse(data),text:async () => data};
     };
     const state = {families:[family],progress:new Map(),selections:new Map([[JSON.stringify(["sr","en"]),[family.sections[0].id]]]),revision:1};
-    const R = await import("../v220/repo.js");
+    const R = await import("../v221/repo.js");
     await R.load({channel:{},snapshot:async choose => { choose?.(state.families); return structuredClone(state); },
         revision:async () => state.revision,select:async () => {},put:async () => {}});
     assert.deepEqual(R.words.filter(w => w.family === family.id).map(w => [w.cyr,w.note]),

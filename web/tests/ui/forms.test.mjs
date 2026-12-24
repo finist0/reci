@@ -112,11 +112,11 @@ test("a noun without a table keeps its topic links", async t => {
 
 test("the English deck has the table, and links from it exactly when it has a reference", async t => {
     const page = await app(t, { lang: "de-DE" });
-    assert.equal(await page.eval("import('./v220/decks.js').then(D => D.current().id)"), "sr-en");
+    assert.equal(await page.eval("import('./v221/decks.js').then(D => D.current().id)"), "sr-en");
     await forms(page, "кућа");
     assert.deepEqual(await row(page, "gen"), ["без нове куће", "без нових кућа"]);
     // Whichever decks have a reference: the test holds before and after sr-en gets one.
-    const withReference = await page.eval("import('./v220/repo.js').then(R => R.topics.length > 0)");
+    const withReference = await page.eval("import('./v221/repo.js').then(R => R.topics.length > 0)");
     assert.equal(withReference, !!DECKS.find(d => d.id === "sr-en").grammar);
     assert.equal(await page.eval("document.querySelectorAll('.forms-screen .links .link').length > 0"), withReference);
 });
@@ -187,7 +187,7 @@ test("the hint words stand small above the form and the form keeps a line of its
 // the very longest words (пољопривредницима) break there, at the smallest size. On an ordinary
 // phone none breaks.
 const WIDEST = `(async () => {
-    const R = await import('./v220/repo.js');
+    const R = await import('./v221/repo.js');
     const c = document.createElement('canvas').getContext('2d');
     c.font = '600 17px Literata, Georgia, serif';
     const best = { sg: [0, null], pl: [0, null] };
@@ -424,7 +424,7 @@ test("the yellow row keeps its words readable in a light and a dark theme", asyn
 
 const TOURS_BUT_FORMS = JSON.stringify({ done: ["card", "article", "categories", "list", "favourites", "search", "reference", "topic", "settings"] });
 const tourShown = page => page.waitFor("document.querySelector('.tour-layer:not([hidden])')?.dataset.shown");
-const tourOn = page => page.eval("import('./v220/tour.js').then(T => T.running()?.id ?? null)");
+const tourOn = page => page.eval("import('./v221/tour.js').then(T => T.running()?.id ?? null)");
 // The tip of the step and the ring around its target, with the box of the first case.
 const tourStep = page => page.eval(`(() => {
     const box = e => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; };
@@ -464,7 +464,7 @@ test("the table of forms has a tour of its own, once, with a tip on the first ca
     // Once is enough: the next table comes without it.
     await home(page);
     await forms(page, "град");
-    assert.ok(await page.stays("import('./v220/tour.js').then(T => !T.running())", 800), "the tour came again");
+    assert.ok(await page.stays("import('./v221/tour.js').then(T => !T.running())", 800), "the tour came again");
 });
 
 // An adjective or a verb has no case to tap: its table starts no tour, which would wait for a

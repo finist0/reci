@@ -1020,7 +1020,7 @@ object Forms {
 
     // --- Stored tables: pronouns, numerals and the words of a Russian deck ---
 
-    // A table of a word stored whole (storedTable in web/v220/forms.js): its sections and the remark
+    // A table of a word stored whole (storedTable in web/v221/forms.js): its sections and the remark
     // under them. A section: id, title (a UI string, or null for the only one), the heads of its
     // columns (UI strings, none for a single one), what the labels of its rows are ("cases", "ui"
     // for UI strings, "words" for words of the language) and its rows; a row: its label, which may

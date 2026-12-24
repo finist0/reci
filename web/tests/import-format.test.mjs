@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {mapNotes} from "../v220/anki/anki-text.js";
+import {mapNotes} from "../v221/anki/anki-text.js";
 
 const fixture = JSON.parse(readFileSync(new URL("../../tests/anki/markup.json", import.meta.url), "utf8"));
 const roles = ["word", "meaning", "example", "exampleTranslation", "note"];
@@ -12,7 +12,7 @@ const source = {types: {t: {id: "t", name: "t", fields: fixture.fields}}, html: 
 const convert = () => mapNotes(source, mapping).cards;
 
 test("search, lists and the lock screen get the plain text of an imported card, the card its marks", async () => {
-    const {mergePreview} = await import("../v220/import-library.js");
+    const {mergePreview} = await import("../v221/import-library.js");
     const cards = convert().map(c => ({...c, notetypeId: "t", sections: [{id: "s", name: "Deck"}]}));
     const family = mergePreview({id: "fmt", name: "Formatting", learned: "sr", translation: "en", sections: [], cards: []}, {cards});
     const state = {families: [family], revision: 1, progress: new Map(), selections: new Map()};
@@ -28,7 +28,7 @@ test("search, lists and the lock screen get the plain text of an imported card, 
         initializeSelection: async (a, b, ids) => { state.selections.set(JSON.stringify([a, b]), ids); return ids; },
         put: async () => {}, selectPublication: async p => { state.selections.set(JSON.stringify([p.learned, p.translation]), p.sections); }
     };
-    const R = await import("../v220/repo.js");
+    const R = await import("../v221/repo.js");
     await R.load(db);
     await R.importChanged({...family, sections: family.sections.map(s => s.id)});
     for (const [word, want] of Object.entries(fixture.cards)) {

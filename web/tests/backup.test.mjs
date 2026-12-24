@@ -18,7 +18,7 @@ globalThis.localStorage = {
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const S = await import("../v220/store.js");
+const S = await import("../v221/store.js");
 
 // Settings that belong to one device or one session are not carried over by Android.
 const local = ["currentKey", "todayDate", "todayCount", "shuffleSeed"];

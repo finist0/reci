@@ -1,4 +1,4 @@
-// What the "?" of an example and the note under it show (web/v220/note-view.js), with the site
+// What the "?" of an example and the note under it show (web/v221/note-view.js), with the site
 // faked: the page itself is web/tests/ui/example-notes.test.mjs's.
 // Usage: node --test web/tests/note-view.test.mjs
 
@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 const store = new Map();
 globalThis.localStorage = { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) };
 const fixture = JSON.parse(readFileSync(new URL("../../tests/example-notes.json", import.meta.url), "utf-8"));
-const { createNoteView } = await import("../v220/note-view.js");
+const { createNoteView } = await import("../v221/note-view.js");
 
 const deck = { id: "sr-ru", target: "sr" };
 const { key, sentence, note } = fixture.lookups[0];

@@ -78,7 +78,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 // language the browser asks pages in; a first start takes the interface language from it. A
 // first start asks for the languages only with `intro`, so that other tests start on the cards.
 // The tours over the screens come only with `tours`, for the same reason. `today` is the date the
-// app takes for the device's ("YYYY-MM-DD", v220/season.js): a summer day unless a test asks for
+// app takes for the device's ("YYYY-MM-DD", v221/season.js): a summer day unless a test asks for
 // another, so that no test sees the winter icon just because it runs in winter.
 export async function launch({ telemetry = { noticeShown: true, noticeClosed: true }, storage = {}, lang = "ru-RU", intro = false, tours = false, trustedSpki, today = "2026-07-01" } = {}) {
     if (!intro) storage = { "reci.intro": "done", ...storage };
@@ -221,7 +221,7 @@ export async function launch({ telemetry = { noticeShown: true, noticeClosed: tr
             if (lift) await page.lift();
         },
         lift: () => send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }),
-        // A choice (v220/menu.js) by the name of its field: its entries as [value, text], the one
+        // A choice (v221/menu.js) by the name of its field: its entries as [value, text], the one
         // chosen first,
         // and a pick by the finger, as a person makes it.
         async menuOptions(name) {

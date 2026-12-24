@@ -12,7 +12,7 @@ const read = name => readFileSync(resolve(WEB, name), "utf-8");
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 Object.defineProperty(globalThis, "navigator", { configurable: true, value: { language: "ru-RU", languages: ["ru-RU"] } });
 
-const P = await import("../v220/page-lang.js");
+const P = await import("../v221/page-lang.js");
 const ui = JSON.parse(read("../app/app/src/main/assets/ui.json"));
 
 test("each interface language has the manifest of its language, with and without shared decks", () => {

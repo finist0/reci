@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mergePreview } from "../v220/import-library.js";
+import { mergePreview } from "../v221/import-library.js";
 
 const read = name => readFileSync(new URL(name, import.meta.url), "utf8");
 const fixture = JSON.parse(read("../../tests/fav-pairs.json"));
@@ -31,8 +31,8 @@ function memoryLibrary() {
     return db;
 }
 
-const R = await import("../v220/repo.js");
-const S = await import("../v220/store.js");
+const R = await import("../v221/repo.js");
+const S = await import("../v221/store.js");
 await R.load();
 
 test("the way back follows the pair and leaves out a deleted deck", async () => {
