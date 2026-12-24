@@ -47,8 +47,8 @@ const RULES = Object.fromEntries(Object.entries(LIKE).map(([lang, table]) => [la
 const LATIN_RULES = RULES.sr.map(([from, to]) => [toLatin(from), to.map(([s, score]) => [toLatin(s), score])]);
 
 // Pieces nobody needs to read on a button, right or wrong.
-const RUDE = ["бля", "еба", "ебе", "еби", "ебу", "хуй", "хуе", "хуи", "хуя", "пизд", "јеб", "jeb", "fuck", "cunt", "shit"];
-const rude = text => RUDE.some(s => text.includes(s));
+export const RUDE = ["бля", "еба", "ебе", "еби", "ебу", "хуй", "хуе", "хуи", "хуя", "пизд", "јеб", "jeb", "fuck", "cunt", "shit"];
+export const rude = text => RUDE.some(s => text.includes(s));
 
 // --- Chance ---
 
@@ -61,12 +61,12 @@ function mixed(seed) {
 }
 
 // A number below n; the state moves on.
-function below(s, n) {
+export function below(s, n) {
     s.seed = next(s.seed);
     return mixed(s.seed) % n;
 }
 
-const oneOf = (s, list) => list[below(s, list.length)];
+export const oneOf = (s, list) => list[below(s, list.length)];
 
 // The seed of one showing of a card.
 export function seedOf(text) {
@@ -105,12 +105,12 @@ function letters(text, p, latin) {
 }
 
 // е passes for ё, so neither is ever a mistake for the other.
-const same = text => text.replaceAll("ё", "е");
+export const same = text => text.replaceAll("ё", "е");
 
-const flat = l => same(l.units.join(""));
+export const flat = l => same(l.units.join(""));
 
 // Where each letter starts in the word without its spaces, and where the last one ends.
-const starts = l => l.units.reduce((at, u) => [...at, at.at(-1) + u.length], [0]);
+export const starts = l => l.units.reduce((at, u) => [...at, at.at(-1) + u.length], [0]);
 
 // Whether a word goes on with a piece from "at", and the piece ends with a letter of it: "l" is no
 // part of "lj".
@@ -168,11 +168,16 @@ const SHORT = 4;
 // Where the word is cut: a short word letter by letter, a longer one so at times, else in pieces
 // of one to four letters, half of the word at most. A piece never goes over a space or a hyphen.
 function cut(s, longest) {
-    const { units, before } = s.word, half = Math.ceil(units.length / 2);
+    const { units } = s.word, half = Math.ceil(units.length / 2);
     const single = units.length <= SHORT || below(s, units.length > 8 ? 5 : 3) === 0;
-    const ends = [];
+    return { ends: split(s, () => (single ? 1 : Math.min(oneOf(s, [1, 1, 2, 2, 2, 2, 3, 3, 3, 4]), longest, half))), single };
+}
+
+// Where the pieces of the word end, each as many letters as next() says or fewer.
+export function split(s, next) {
+    const { units, before } = s.word, ends = [];
     for (let at = 0; at < units.length;) {
-        let size = single ? 1 : Math.min(oneOf(s, [1, 1, 2, 2, 2, 2, 3, 3, 3, 4]), longest, half);
+        let size = next();
         while (size > 1) {
             const text = units.slice(at, at + size).join("");
             const joined = at + size <= units.length && before.slice(at + 1, at + size).every(g => !g);
@@ -182,7 +187,7 @@ function cut(s, longest) {
         at += size;
         ends.push(at);
     }
-    return { ends, single };
+    return ends;
 }
 
 // The next pieces as they are cut, [from, to].
@@ -198,7 +203,7 @@ export const fits = (s, text) => goesOn(s, s.starts[s.at], same(text));
 
 // Whether another right answer goes on with it: the second spelling of the card, a synonym. Such a
 // tile would be a mistake only by the card, so it is not shown.
-function elsewhere(s, text) {
+export function elsewhere(s, text) {
     const next = s.flat.slice(0, s.starts[s.at]) + same(text);
     return s.also.some(a => goesOn(a, 0, next));
 }
@@ -238,24 +243,24 @@ function lookalikes(s, [from, to]) {
 }
 
 // A lookalike of the piece, the likelier the oftener.
-function lookalike(s, piece) {
-    const list = [...lookalikes(s, piece)].filter(([text]) => allowed(s, text));
+export function lookalike(s, piece, ok = text => allowed(s, text)) {
+    const list = [...lookalikes(s, piece)].filter(([text]) => ok(text));
     if (!list.length) return null;
     let at = below(s, list.reduce((sum, [, score]) => sum + score * score, 0));
     return list.find(([, score]) => (at -= score * score) < 0)[0];
 }
 
 // A piece of another word of the deck, as long as the pieces of this one; in the end any letter.
-function filler(s, size) {
+export function filler(s, size, ok = text => allowed(s, text)) {
     for (let i = 0; i < 30 && s.pool.length; i++) {
         const { units, before } = letters(oneOf(s, s.pool), s.lang, s.latin);
         if (units.length < size) continue;
         const from = below(s, units.length - size + 1);
         const text = units.slice(from, from + size).join("");
-        if (text.length <= LONGEST && before.slice(from + 1, from + size).every(g => !g) && allowed(s, text)) return text;
+        if (text.length <= LONGEST && before.slice(from + 1, from + size).every(g => !g) && ok(text)) return text;
     }
     const start = below(s, s.alphabet.length);
-    return [...s.alphabet.slice(start), ...s.alphabet.slice(0, start)].find(u => allowed(s, u)) ?? null;
+    return [...s.alphabet.slice(start), ...s.alphabet.slice(0, start)].find(ok) ?? null;
 }
 
 function wrong(s, order) {
@@ -295,14 +300,13 @@ function markings(alphabet) {
     return out;
 }
 
-// The word of a card as tiles, or null where there is nothing to choose from: no letters, or a deck
-// too small to take other characters from.
+// What is known of the word of a card before it is cut, or null where there is nothing to choose
+// from: no letters, or a deck with fewer than "least" to take other characters from.
 //   answer, lang: the word of the card and its language; meanings, native: its translation
 //   latin: Serbian in Cyrillic is to be shown in Latin letters
 //   others: the words of other cards that the translation asks for as well
 //   pool: words of the deck, for the letters of a language without a table here
-//   count: how many tiles; longest: the most letters on one
-export function start({ answer, lang, meanings = [], native = "", latin = false, others = [], pool = [], count = 8, longest = LONGEST }, seed) {
+export function wordOf({ answer, lang, meanings = [], native = "", latin = false, others = [], pool = [] }, least) {
     const p = primary(lang), { given, text } = whole(answer, lang);
     const word = letters(text, p, latin);
     if (!word.units.length) return null;
@@ -310,14 +314,22 @@ export function start({ answer, lang, meanings = [], native = "", latin = false,
     const latinWord = /^[a-zà-ɏ]/.test(word.units[0]);
     const fixed = p === "sr" && latinWord ? ALPHABET.sr.map(toLatin) : p === "ru" && latinWord ? null : ALPHABET[p];
     const alphabet = fixed ?? [...new Set([word, ...pool.map(w => letters(w, p, latin))].flatMap(l => l.units))].sort((a, b) => (a < b ? -1 : 1));
-    if (alphabet.length < count + 6) return null;
-    const s = {
-        lang: p, latin, word, alphabet, pool, seed, at: 0, id: 1, tiles: Array(count).fill(null), tried: [], slips: [],
+    if (alphabet.length < least) return null;
+    return {
+        lang: p, latin, word, alphabet, pool, at: 0, tried: [], slips: [],
         flat: flat(word), starts: starts(word),
         rules: fixed ? (latinWord ? LATIN_RULES : RULES[p]) : RULES[""], marks: fixed ? {} : markings(alphabet),
         also: [...accepted(answer, lang), ...others].map(a => letters(a, p, latin)).map(l => ({ flat: flat(l), starts: starts(l) })),
         sisters: sisters(meanings, p, primary(native), latin).map(units => ({ units, ends: aligned(word.units, units) })).filter(x => x.ends),
     };
+}
+
+// The word of a card as tiles, or null as above.
+//   count: how many tiles; longest: the most letters on one
+export function start({ count = 8, longest = LONGEST, ...card }, seed) {
+    const s = wordOf(card, count + 6);
+    if (!s) return null;
+    Object.assign(s, { seed, id: 1, tiles: Array(count).fill(null) });
     Object.assign(s, cut(s, longest));
     // The right one, one or two more of the next, and slips for them; then the places are mixed.
     const right = upcoming(s, oneOf(s, [2, 3])).map(x => textOf(s, x));

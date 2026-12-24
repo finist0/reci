@@ -242,32 +242,38 @@ export function letters(text, lang) {
 
 const walkable = units => !!units && units.length >= 3 && units.length <= 18;
 
+// A way of n cells through a grid, across or down, each cell once.
+export function trail(n, cols, rows, next) {
+    const steps = [[-1, 0], [0, 1], [1, 0], [0, -1]];
+    let tries = 0;
+    const walk = way => {
+        if (way.length === n) return way;
+        if (++tries > 2000) return null;
+        const at = way[way.length - 1], r = Math.floor(at / cols), c = at % cols;
+        const around = shuffle(steps.map(([dr, dc]) => [r + dr, c + dc]).filter(([y, x]) => y >= 0 && y < rows && x >= 0 && x < cols)
+            .map(([y, x]) => y * cols + x).filter(cell => !way.includes(cell)), next);
+        for (const cell of around) {
+            const done = walk([...way, cell]);
+            if (done) return done;
+        }
+        return null;
+    };
+    // A boustrophedon from the corner always fits.
+    return walk([next(cols * rows)]) ?? Array.from({length:n}, (_, i) => {
+        const r = Math.floor(i / cols), c = i % cols;
+        return r * cols + (r % 2 ? cols - 1 - c : c);
+    });
+}
+
+export const neighbours = (a, b, cols) => Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) + Math.abs(a % cols - b % cols) === 1;
+
 // 4. The translation and a square of letters: the word runs from the marked cell through
 // neighbouring cells across or down, each cell once. The other cells take letters easy to mistake
 // for the word's own.
 function snake({lang}, row, next) {
     const units = letters(row.word, lang);
     const n = units.length, size = Math.min(6, Math.max(3, Math.ceil(Math.sqrt(2 * n))));
-    const steps = [[-1, 0], [0, 1], [1, 0], [0, -1]];
-    let path = null, tries = 0;
-    const walk = trail => {
-        if (trail.length === n) return trail;
-        if (++tries > 2000) return null;
-        const at = trail[trail.length - 1], r = Math.floor(at / size), c = at % size;
-        const around = shuffle(steps.map(([dr, dc]) => [r + dr, c + dc]).filter(([y, x]) => y >= 0 && y < size && x >= 0 && x < size)
-            .map(([y, x]) => y * size + x).filter(cell => !trail.includes(cell)), next);
-        for (const cell of around) {
-            const done = walk([...trail, cell]);
-            if (done) return done;
-        }
-        return null;
-    };
-    path = walk([next(size * size)]);
-    // A boustrophedon from the corner always fits.
-    path ??= Array.from({length:n}, (_, i) => {
-        const r = Math.floor(i / size), c = i % size;
-        return r * size + (r % 2 ? size - 1 - c : c);
-    });
+    const path = trail(n, size, size, next);
     const base = lang.split("-")[0];
     const alphabet = base === "sr" ? (/[\u0400-\u04ff]/.test(row.word) ? ALPHABETS.srCyrl : ALPHABETS.srLatn) : ALPHABETS[base] ?? [...new Set(units)];
     const cells = Array(size * size).fill(null);
@@ -285,10 +291,7 @@ function snake({lang}, row, next) {
 export function snakeStep(q, chosen, cell) {
     const k = chosen.length;
     if (k >= q.letters.length || chosen.includes(cell) || q.cells[cell] !== q.letters[k]) return false;
-    if (!k) return cell === q.start;
-    const last = chosen[k - 1];
-    const dr = Math.abs(Math.floor(last / q.size) - Math.floor(cell / q.size)), dc = Math.abs(last % q.size - cell % q.size);
-    return dr + dc === 1;
+    return k ? neighbours(chosen[k - 1], cell, q.size) : cell === q.start;
 }
 
 // The marked word of an example that has exactly one, else null.
