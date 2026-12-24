@@ -223,6 +223,8 @@ function withPrefsLock(apply,db = prefsDatabase) {
 }
 
 const retryPrefs = new Map();
+// The edits whose turn has not come: the storage does not have them yet.
+const waitingPrefs = new Set();
 // A write under the library lock: apply runs in its turn, failed when the lock is refused. Null
 // when the write is done at once.
 function prefsWrite() {
@@ -234,7 +236,11 @@ function prefsWrite() {
     previousPrefs = {...stored};
     // Capture each edit before yielding. Never replay a stale whole snapshot.
     const generation = studyGeneration();
-    const remember = () => { for (const [key,value] of patch) retryPrefs.set(key,value); };
+    waitingPrefs.add(patch);
+    const remember = () => {
+        waitingPrefs.delete(patch);
+        for (const [key,value] of patch) retryPrefs.set(key,value);
+    };
     const apply = () => {
         remember();
         if (!retryPrefs.size) return;
@@ -355,12 +361,14 @@ export function keepFavBefore(id, native, ids) {
 
 const favBeforeKeys = (o, prefix) => Object.keys(o).filter(k => k.startsWith(prefix+"favBefore."));
 
-// Takes up what another tab kept; true when it was not known here.
+// Takes up what another tab kept; true when it was not known here. What this one has yet to write
+// stays.
 export function rereadFavBefore() {
     const latest = read(PREFS), id = deck(), prefix = scoped("",id);
+    const own = new Set([...retryPrefs.keys(),...[...waitingPrefs].flatMap(patch => [...patch.keys()])]);
     let dirty = false;
     for (const key of new Set([...favBeforeKeys(stored,prefix),...favBeforeKeys(latest,prefix)])) {
-        if (retryPrefs.has(key) || JSON.stringify(stored[key]) === JSON.stringify(latest[key])) continue;
+        if (own.has(key) || JSON.stringify(stored[key]) === JSON.stringify(latest[key])) continue;
         for (const o of [stored,previousPrefs]) {
             if (key in latest) o[key] = latest[key]; else delete o[key];
         }
