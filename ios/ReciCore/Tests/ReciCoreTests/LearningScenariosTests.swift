@@ -125,6 +125,7 @@ final class LearningScenariosTests: XCTestCase {
                 p.pendingAnswer?.before.ivl = 0
                 p.pendingAnswer?.before.ease = 0
                 p.pendingAnswer?.before.lapses = 0
+                p.pendingAnswer?.before.learnedAt = 0
                 repo.prefs = p
             case "pick":
                 let pool = repo.words.filter { $0.level == st["level"] as! Int }
@@ -166,6 +167,7 @@ final class LearningScenariosTests: XCTestCase {
             "word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses", "current",
             "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots", "articlesAlternate",
             "kindsAt", "keyAt", "notSeen", "sameAs", "answered", "categories", "favSaved", "order", "exhausted",
+            "learnedDaysAgo", "stats",
         ]
 
         func expect(_ e: [String: Any]) throws {
@@ -192,6 +194,14 @@ final class LearningScenariosTests: XCTestCase {
                         try check(p.due == 0, "no check for \(w.key): \(p.due)")
                     }
                 }
+                if e.keys.contains("learnedDaysAgo") {
+                    if let days = e["learnedDaysAgo"] as? Int {
+                        let got = Int((Double(clock - p.learnedAt) / Double(LearningScenariosTests.day)).rounded())
+                        try check(got == days, "days since \(w.key) was learned: \(got)")
+                    } else {
+                        try check(p.learnedAt == 0, "\(w.key) has no day: \(p.learnedAt)")
+                    }
+                }
                 if let v = e["sameAs"] as? String {
                     guard let k = kept[v] else { throw Failure(description: "nothing kept as \(v)") }
                     try check(p == k.progress, "record of \(w.key): \(p), kept \(k.progress)")
@@ -204,6 +214,11 @@ final class LearningScenariosTests: XCTestCase {
                     let got = repo.answerOf(w)
                     try check(got == want.flatMap { answers[$0] }, "answer of \(w.key): \(String(describing: got))")
                 }
+            }
+            if let want = e["stats"] as? [String: Int] {
+                let s = repo.progressStats()
+                let got = ["known": s.known, "recent": s.recent, "earlier": s.earlier, "undated": s.undated, "unknown": s.unknown]
+                for (k, n) in want { try check(got[k] == n, "\(k) words: \(String(describing: got[k]))") }
             }
             if let v = e["current"] as? String {
                 let key = try current().key

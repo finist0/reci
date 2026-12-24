@@ -76,7 +76,7 @@ final class BackupTests: XCTestCase {
         let r = repo()
         try Backup.import(file, into: r)
         let p = r.store.progress["бити"]
-        XCTAssertEqual([p?.ivl, p?.ease, p?.lapses, p?.step, p?.due], [13, 190, 2, 3, 1768348800000])
+        XCTAssertEqual([p?.ivl, p?.ease, p?.lapses, p?.step, p?.due, p?.learnedAt], [13, 190, 2, 3, 1768348800000, 1766000000000])
         // The records of the versions before come back as they were: no field added, no due moved.
         let saved = try JSONSerialization.jsonObject(with: Backup.export(r)) as! [String: Any]
         XCTAssertEqual(NSDictionary(dictionary: saved["progress"] as! [String: Any]), NSDictionary(dictionary: want))
@@ -91,7 +91,7 @@ final class BackupTests: XCTestCase {
         XCTAssertEqual(try Backup.import(file, into: r), (obj["progress"] as! [String: Any]).count)
         for (key, w) in obj["expected"] as! [String: [String: Int]] {
             let p = r.store.progress[key]
-            XCTAssertEqual([p?.ivl, p?.ease, p?.lapses], [w["ivl"], w["ease"], w["lapses"]], key)
+            XCTAssertEqual([p?.ivl, p?.ease, p?.lapses, p?.learnedAt], [w["ivl"], w["ease"], w["lapses"], w["learnedAt"]], key)
             XCTAssertEqual(p?.due, ((obj["progress"] as! [String: Any])[key] as! [String: Any])["due"] as? Int, key)
         }
     }

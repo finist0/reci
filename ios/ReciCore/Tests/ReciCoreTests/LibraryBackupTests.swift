@@ -240,6 +240,16 @@ final class LibraryBackupTests: XCTestCase {
         }
     }
 
+    func testTheDayAWordWasLearnedSurvivesAFullBackup() throws {
+        let store = Fixtures.tempStore()
+        var p = ReciCore.Progress()
+        p.state = Mark.known; p.phase = Repo.learned; p.ivl = 7; p.due = 1767830000000; p.learnedAt = 1767225200000
+        store.put("кућа",p)
+        let restored = Fixtures.tempStore().dir
+        try LibraryBackup.restore(LibraryBackup.read(LibraryBackup.export(store.dir)),into:restored)
+        XCTAssertEqual(Store(dir:restored).progress["кућа"],p)
+    }
+
     func testTheStarOfEachTranslationSurvivesAFullBackup() throws {
         let store = Fixtures.tempStore()
         var star = ReciCore.Progress()

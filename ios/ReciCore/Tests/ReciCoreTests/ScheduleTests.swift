@@ -14,6 +14,7 @@ final class ScheduleTests: XCTestCase {
             case "ivl": p.ivl = v
             case "ease": p.ease = v
             case "lapses": p.lapses = v
+            case "learnedAt": p.learnedAt = v
             default: XCTFail("unknown field \(k)")
             }
         }
@@ -27,6 +28,7 @@ final class ScheduleTests: XCTestCase {
         case "ivl": return p.ivl
         case "ease": return p.ease
         case "lapses": return p.lapses
+        case "learnedAt": return p.learnedAt
         default: return nil
         }
     }

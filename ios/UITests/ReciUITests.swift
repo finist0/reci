@@ -1092,7 +1092,7 @@ final class ReciUITests: XCTestCase {
         app.openSettingsRoot()
         let accents = app.shown(app.buttons["ку̏ћа"].firstMatch)
         accents.tap(.selected(accents))
-        let pages = ["Карточки и обучение": "learning", "Тема": "themes", "Данные и прогресс": "data",
+        let pages = ["Мой прогресс": "progress", "Карточки и обучение": "learning", "Тема": "themes", "Данные и прогресс": "data",
                      "Обратная связь": "feedback", "Экран блокировки и разрешения": "lock", "О приложении": "about"]
         for title in ["Слов в работе одновременно", "Сбросить прогресс", "Анонимная статистика"] {
             XCTAssertFalse(app.descendants(matching: .any)[title].firstMatch.exists, title)
@@ -1136,6 +1136,10 @@ final class ReciUITests: XCTestCase {
                     XCTAssertEqual(actions.map { $0.identifier == "star" ? "Поставить звезду на GitHub" : $0.label },
                                    fixture["Помочь автору"]?.compactMap { $0 as? String })
                     app.buttons["Закрыть"].tap(.hides(app.navigationBars["Помочь автору"]))
+                }
+                if screen == "Мой прогресс" {
+                    let known = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Выучено' AND label ENDSWITH '0'")).firstMatch
+                    XCTAssertTrue(known.exists, "VoiceOver reads a number with its name")
                 }
                 if screen == "Экран блокировки и разрешения" {
                     XCTAssertTrue(app.buttons["Виджеты"].exists)
