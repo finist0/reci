@@ -1,4 +1,5 @@
 import { plainText } from "./anki/anki-markup.js";
+import { umlautPlural } from "./anki/anki-text.js";
 
 // Identity is scoped to one family. Repeated GUIDs can carry separate memberships.
 // A named HTML reference can decode to two Unicode scalars.
@@ -41,18 +42,19 @@ export class Comparison {
         if (ambiguous && (names || !family?.mapping || family.legacy)) this.#weak.add(type);
         if (names && names[0] !== names[1] && names[0] === next[1] && names[1] === next[0]) this.#direction = "reversed";
         if (old) {
-            // An earlier version stored some texts otherwise: without their formatting, or a table
-            // without its dots. One equal side is enough to see that the sides were not exchanged.
+            // An earlier version stored some texts otherwise: without their formatting, a table
+            // without its dots or a plural with the quote of its deck. One equal side is enough to see that the sides were not exchanged.
             // An author may write a card anew: the cards that keep a side outvote those.
-            const [a,b] = old.fields.map(plainText), meaning = plainText(c.meaning);
-            if (a !== b && a === meaning && b === c.word) this.#direction = "reversed";
+            const [word,b] = old.fields.map(plainText), a = umlautPlural(word), meaning = plainText(c.meaning);
+            if (a !== b && a === umlautPlural(meaning) && b === c.word) this.#direction = "reversed";
             else {
                 if (!this.#sides.has(type)) this.#sides.set(type,{kept:0,lost:0,words:0});
                 const sides = this.#sides.get(type);
                 if (a !== c.word && b !== meaning) { if (ambiguous) sides.lost++; }
                 else if (a !== b) sides.kept++;
-                // Under another name the word may be that of another language: the cards tell.
-                if (a !== b && names?.[0] !== next[0]) sides.words += a === c.word ? 1 : -1;
+                // Under another name, or a mere number, the word may be that of another language:
+                // the cards tell.
+                if (a !== b && (names?.[0] !== next[0] || !next[0] || /^\d+$/.test(next[0]))) sides.words += a === c.word ? 1 : -1;
             }
         }
         // A text card's identity is its whole text.

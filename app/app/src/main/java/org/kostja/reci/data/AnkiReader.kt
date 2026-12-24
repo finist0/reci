@@ -31,7 +31,8 @@ internal object AnkiReader {
     private val reading = Regex(""" ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+]""")
     // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
     // without the ¨ key put a straight quote there.
-    private val umlautPlural = Regex("""(,[ \t]*)"-""")
+    private val quotedPlural = Regex("""(,[ \t]*)"-""")
+    fun umlautPlural(text: String) = text.replace(quotedPlural, "$1\u00a8-")
     private val deletion = Regex("""\{\{c\d+::""", RegexOption.IGNORE_CASE)
 
 
@@ -526,7 +527,7 @@ internal object AnkiReader {
     }
 
     private fun headword(source: AnkiSource, n: AnkiNote, m: AnkiMapping) =
-        withoutReadings(source, n, m.word, clean(n.fields.getOrNull(m.word).orEmpty(), source.html)).replace(umlautPlural, "$1\u00a8-")
+        umlautPlural(withoutReadings(source, n, m.word, clean(n.fields.getOrNull(m.word).orEmpty(), source.html)))
 
     // The headwords of the notes other notes link to by their id ([title|nid…] of Note Linker,
     // nidd… of the add-on that previews linked notes). They are found before any note is

@@ -549,9 +549,11 @@ enum AnkiText {
 
     // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed without the ¨
     // key put a straight quote there.
+    static func umlautPlural(_ text: String) -> String {
+        text.replacingOccurrences(of: #"(,[ \t]*)"-"#, with: "$1\u{a8}-", options: .regularExpression)
+    }
     private static func headword(_ source: AnkiSource, _ n: AnkiNote, _ m: AnkiMapping) throws -> String {
-        try withoutReadings(source, n, m.word, clean(raw(n, m.word), html: source.html))
-            .replacingOccurrences(of: #"(,[ \t]*)"-"#, with: "$1\u{a8}-", options: .regularExpression)
+        try umlautPlural(withoutReadings(source, n, m.word, clean(raw(n, m.word), html: source.html)))
     }
 
     // The headwords of the notes other notes link to by their id ([title|nid…] of Note Linker,

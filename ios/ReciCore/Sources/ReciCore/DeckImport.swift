@@ -78,7 +78,7 @@ extension ImportLibrary {
         private let family: String, size: Int, history: [String:[String?]], legacy: Bool
         private var result = ImportComparison(), ambiguous = [String:Bool]()
         // Per note type: the cards that keep a side in its place, those with both sides changed and,
-        // for a word field of another name, how many more cards keep their word than change it.
+        // for a word field of another name or a number, how many more cards keep their word than change it.
         private var kept = [String:Int](), lost = [String:Int](), words = [String:Int]()
         private var otherWord = Set<String>()
         // Per identity: whether the card is unchanged so far, false for a new one.
@@ -105,11 +105,12 @@ extension ImportLibrary {
             else {
                 let a = history[c.notetypeId]?.prefix(2).map { $0 }, b = mapping?.prefix(2).map { $0 }
                 if let a, a.count == 2, a[0] != a[1], b == Array(a.reversed()) { result.direction = .reversed }
-                if a == nil || a?.first != b?.first { otherWord.insert(c.notetypeId) }
-                let weakLabels = b?.contains { label in
+                let numbered = b?.map { label in
                     guard let label else { return true }
                     return label.isEmpty || Int(label) != nil
-                } ?? true
+                } ?? [true]
+                if a == nil || a?.first != b?.first || numbered.first == true { otherWord.insert(c.notetypeId) }
+                let weakLabels = numbered.contains(true)
                 weak = a != b || a?.first == a?.last || weakLabels
                 ambiguous[c.notetypeId] = weak
             }
@@ -123,15 +124,16 @@ extension ImportLibrary {
             let edges = Set(try db.rows("SELECT s.source,s.name FROM memberships m JOIN sections s ON s.id=m.section WHERE m.card=?",[row[0]]))
             if matched.insert(key).inserted { uncovered[key] = Set(edges.map { $0[0] }) }
             uncovered[key]?.subtract(c.sections.map(\.id))
-            // An earlier version stored some texts otherwise: without their formatting, or a table
-            // without its dots. One equal side is enough to see that the sides were not exchanged.
+            // An earlier version stored some texts otherwise: without their formatting, a table
+            // without its dots or a plural with the quote of its deck. One equal side is enough to see that the sides were not exchanged.
             // An author may write a card anew: the cards that keep a side outvote those.
-            let old = before.prefix(2).map(AnkiMarkup.plain), new = [c.word,AnkiMarkup.plain(c.meaning)]
-            if old[0] != old[1] && old == Array(new.reversed()) { result.direction = .reversed }
+            let old = [AnkiText.umlautPlural(AnkiMarkup.plain(before[0])),AnkiMarkup.plain(before[1])], new = [c.word,AnkiMarkup.plain(c.meaning)]
+            if old[0] != old[1] && old == [AnkiText.umlautPlural(new[1]),new[0]] { result.direction = .reversed }
             else if weak {
                 if old[0] != new[0] && old[1] != new[1] { lost[c.notetypeId,default:0] += 1 }
                 else if old[0] != old[1] { kept[c.notetypeId,default:0] += 1 }
-                // Under another name the word may be that of another language: the cards tell.
+                // Under another name, or a mere number, the word may be that of another language:
+                // the cards tell.
                 if old[0] != old[1] && otherWord.contains(c.notetypeId) { words[c.notetypeId,default:0] += old[0] == new[0] ? 1 : -1 }
             }
             seen[key] = (seen[key] ?? true) && before == fields && c.sections.allSatisfy { edges.contains([$0.id,$0.name]) }

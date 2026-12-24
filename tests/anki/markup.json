@@ -892,6 +892,176 @@
      1,
      2
     ]
+   },
+   {
+    "stored": [
+     [
+      "fmt-kuca",
+      "kuća",
+      "house"
+     ],
+     [
+      "fmt-stan",
+      "stan",
+      "flat"
+     ],
+     [
+      "fmt-program",
+      "program",
+      "programme"
+     ]
+    ],
+    "names": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "front": [
+     "Haus",
+     "Wohnung",
+     "program"
+    ],
+    "back": [
+     "house",
+     "flat",
+     "programme"
+    ],
+    "direction": "uncertain"
+   },
+   {
+    "stored": [
+     [
+      "fmt-kuca",
+      "kuća",
+      "house"
+     ],
+     [
+      "fmt-stan",
+      "stan",
+      "flat"
+     ],
+     [
+      "fmt-program",
+      "program",
+      "programme"
+     ]
+    ],
+    "names": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "front": [
+     "kuća",
+     "stančić",
+     "program"
+    ],
+    "back": [
+     "house",
+     "flat",
+     "programme"
+    ],
+    "direction": "same",
+    "counts": [
+     0,
+     1,
+     2
+    ]
+   },
+   {
+    "stored": [
+     [
+      "fmt-bahnhof",
+      "der Bahnhof, \"-e",
+      "station"
+     ],
+     [
+      "fmt-ball",
+      "der Ball, \"-e",
+      "ball"
+     ],
+     [
+      "fmt-haus",
+      "das Haus",
+      "house"
+     ]
+    ],
+    "names": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "front": [
+     "der Bahnhof, \"-e",
+     "der Ball, \"-e",
+     "das Haus"
+    ],
+    "back": [
+     "station",
+     "ball",
+     "house"
+    ],
+    "direction": "same",
+    "counts": [
+     0,
+     2,
+     1
+    ]
+   },
+   {
+    "stored": [
+     [
+      "fmt-bahnhof",
+      "der Bahnhof, \"-e",
+      "station"
+     ],
+     [
+      "fmt-ball",
+      "der Ball, \"-e",
+      "ball"
+     ],
+     [
+      "fmt-haus",
+      "das Haus",
+      "house"
+     ]
+    ],
+    "names": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "front": [
+     "station",
+     "ball",
+     "house"
+    ],
+    "back": [
+     "der Bahnhof, \"-e",
+     "der Ball, \"-e",
+     "das Haus"
+    ],
+    "direction": "reversed"
    }
   ]
  },

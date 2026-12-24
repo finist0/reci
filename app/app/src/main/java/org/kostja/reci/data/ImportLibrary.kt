@@ -315,7 +315,7 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
     private val otherWord = HashSet<String>()
     private val needsEvidence = HashSet<String>()
     // Per note type: the cards that keep a side in its place, those with both sides changed and, for
-    // a word field of another name, how many more cards keep their word than change it.
+    // a word field of another name or a number, how many more cards keep their word than change it.
     private class Sides(var kept: Int = 0, var lost: Int = 0, var words: Int = 0)
     private val sides = HashMap<String, Sides>()
     private var swapped = false
@@ -330,9 +330,9 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
             val incoming = selections.optJSONArray(type)
             if (old != null && incoming != null && old.optString(0) != old.optString(1) &&
                 old.optString(0) == incoming.optString(1) && old.optString(1) == incoming.optString(0)) swapped = true
-            if (old == null || incoming == null || old.optString(0) != incoming.optString(0)) otherWord += type
             // A field without a name of its own shows nothing: a text file numbers its columns.
             fun numbered(i: Int) = incoming!!.isNull(i) || incoming.getString(i).all { it in '0'..'9' }
+            if (old == null || incoming == null || old.optString(0) != incoming.optString(0) || numbered(0)) otherWord += type
             (old == null || incoming == null || old.optString(0) == old.optString(1) ||
                 old.optString(0) != incoming.optString(0) || old.optString(1) != incoming.optString(1) || numbered(0) || numbered(1)).also {
                 // A new identity cannot show that a renamed mapping of an existing
@@ -345,17 +345,19 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
         val row = library?.card(family, source)
         val before = row?.drop(1)
         if (before != null) {
-            // An earlier version stored some texts otherwise: without their formatting, or a table
-            // without its dots. One equal side is enough to see that the sides were not exchanged.
+            // An earlier version stored some texts otherwise: without their formatting, a table
+            // without its dots or a plural with the quote of its deck. One equal side is enough to see that the sides were not exchanged.
             // An author may write a card anew: the cards that keep a side outvote those.
-            val (word, meaning) = before.map(AnkiMarkup::plain)
+            val (stored, meaning) = before.map(AnkiMarkup::plain)
+            val word = AnkiReader.umlautPlural(stored)
             val incoming = AnkiMarkup.plain(card.meaning)
             // The author may exchange the texts under names that stay.
-            if (word != meaning && word == incoming && meaning == card.word) reversedCard = true
+            if (word != meaning && word == AnkiReader.umlautPlural(incoming) && meaning == card.word) reversedCard = true
             else if (weak) {
                 val s = sides.getOrPut(type) { Sides() }
                 if (word != card.word && meaning != incoming) s.lost++ else if (word != meaning) s.kept++
-                // Under another name the word may be that of another language: the cards tell.
+                // Under another name, or a mere number, the word may be that of another language:
+                // the cards tell.
                 if (word != meaning && type in otherWord) s.words += if (word == card.word) 1 else -1
             }
         }

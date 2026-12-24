@@ -465,8 +465,8 @@ const withoutReadings = (source, n, column, text) =>
         ? text.replace(/ ?([\u3400-\u9fff\u3005]+)\[[\u3041-\u30ff]+\]/gu, "$1") : text;
 // German textbooks mark an umlaut plural as "der Bahnhof, ¨-e"; decks typed
 // without the ¨ key put a straight quote there.
-const headword = (source, n, column) =>
-    withoutReadings(source, n, column, cleanField(n.fields[column] ?? "", source.html)).replace(/(,[ \t]*)"-/g, "$1\u00a8-");
+export const umlautPlural = text => text.replace(/(,[ \t]*)"-/g, "$1\u00a8-");
+const headword = (source, n, column) => umlautPlural(withoutReadings(source, n, column, cleanField(n.fields[column] ?? "", source.html)));
 
 // The headwords of the notes other notes link to by their id ([title|nid…] of
 // Note Linker, nidd… of the add-on that previews linked notes). They are found
