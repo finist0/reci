@@ -194,7 +194,7 @@ private fun <T> ChoiceField(
         ChoiceLine(
             if (lead == null) label(value) else null, widths, tag, turned = false,
             Modifier.background(if (on) p.buttonFill else p.card, shape).border(1.dp, if (on) p.buttonFill else p.faint, shape).testTag("$tag:field"),
-            lead, if (on) Color.White else p.secondary,
+            lead, if (on) p.buttonLabel else p.secondary,
         )
         val at = spot[0]
         if (!unfolding.asked || at == null) return@Box

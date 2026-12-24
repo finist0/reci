@@ -287,10 +287,10 @@ fun SelectChip(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (dot != null) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(if (selected) Color.White else dot))
+            Box(Modifier.size(8.dp).clip(CircleShape).background(if (selected) p.buttonLabel else dot))
             Spacer(Modifier.width(7.dp))
         }
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) Color.White else p.text)
+        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) p.buttonLabel else p.text)
     }
 }
 
@@ -416,7 +416,7 @@ fun CategoriesScreen(openList: (String) -> Unit, back: () -> Unit) {
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(t("Учить %d %s", total, plural(total, "карточку", "карточки", "карточек")), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+            Text(t("Учить %d %s", total, plural(total, "карточку", "карточки", "карточек")), color = if (sel.isNotEmpty()) p.buttonLabel else Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -444,7 +444,7 @@ private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, on
                 fontFamily = Serif,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Bold,
-                color = if (selected) Color.White else p.accent,
+                color = if (selected) p.buttonLabel else p.accent,
             )
         }
         Spacer(Modifier.width(14.dp))
@@ -480,7 +480,7 @@ private fun LevelRow(name: String, known: Int, total: Int, selected: Boolean, on
                 .border(2.dp, if (selected) p.buttonFill else p.divider, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            if (selected) Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(16.dp))
+            if (selected) Icon(painterResource(R.drawable.ic_check), null, tint = p.buttonLabel, modifier = Modifier.size(16.dp))
         }
     }
 }
@@ -874,7 +874,7 @@ internal fun DirChip(text: String, label: String, selected: Boolean, onClick: ()
             .semantics { contentDescription = label }
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
-        ArrowText(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) Color.White else p.text)
+        ArrowText(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) p.buttonLabel else p.text)
     }
 }
 
@@ -912,7 +912,7 @@ internal fun ToggleChip(text: String, label: String?, on: Boolean, onClick: () -
             .padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (on) Color.White else p.text)
+        Text(text, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (on) p.buttonLabel else p.text)
     }
 }
 
@@ -1277,7 +1277,7 @@ private fun KeysToggle(open: Boolean, modifier: Modifier = Modifier, onClick: ()
             Icon(
                 painterResource(R.drawable.ic_keyboard),
                 if (open) t("Скрыть буквы") else t("Показать буквы"),
-                tint = if (open) Color.White else p.secondary,
+                tint = if (open) p.buttonLabel else p.secondary,
                 modifier = Modifier.size(22.dp),
             )
         }
@@ -1545,7 +1545,7 @@ private fun LearnFavButton(text: String, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(text, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = LocalPalette.current.buttonLabel, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

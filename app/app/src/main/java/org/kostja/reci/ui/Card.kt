@@ -410,14 +410,14 @@ private fun Empty(onCategories: () -> Unit) {
             Button(
                 onClick = { Repo.learnFavSaved() },
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = Color.White),
+                colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = p.buttonLabel),
             ) { Text(t("Вернуть прежние слова")) }
             Spacer(Modifier.height(10.dp))
         }
         Button(
             onClick = onCategories,
             shape = RoundedCornerShape(16.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = Color.White),
+            colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = p.buttonLabel),
         ) { Text(t("Выбрать слова")) }
     }
 }
@@ -616,9 +616,9 @@ fun LearnedToast(check: Boolean, modifier: Modifier = Modifier) {
             .padding(horizontal = 16.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Icon(painterResource(R.drawable.ic_check), null, tint = LocalPalette.current.markLabel, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(if (check) t("Проверка пройдена") else t("Слово отмечено выученным"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (check) t("Проверка пройдена") else t("Слово отмечено выученным"), color = LocalPalette.current.markLabel, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -664,6 +664,7 @@ fun MarksRow(
                 if (article) fit(t("Перечитать позже"), t("Позже")) else t("Не знаю"),
                 answered == State.DONT_KNOW,
                 if (article) p.secondary else MarkDontKnow,
+                if (article) p.markLabel else Color.White,
                 Modifier.weight(1f),
                 style,
             ) { onAnswer(State.DONT_KNOW, false) }
@@ -673,6 +674,7 @@ fun MarksRow(
                 knowLabel,
                 answered == State.KNOWN,
                 p.known,
+                p.markLabel,
                 Modifier.weight(1f).tourAnchor(if (article) "card.hide" else "card.know", knowLabel),
                 style,
                 onLongClick = if (article) null else ({ onAnswer(State.KNOWN, true) }),
@@ -690,6 +692,7 @@ private fun Mark(
     label: String,
     selected: Boolean,
     color: Color,
+    onColor: Color,
     modifier: Modifier,
     style: TextStyle,
     onLongClick: (() -> Unit)? = null,
@@ -706,12 +709,12 @@ private fun Mark(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (selected) Color.White else color))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (selected) onColor else color))
         Spacer(Modifier.width(7.dp))
         Text(
             label,
             style = style,
-            color = if (selected) Color.White else LocalPalette.current.text,
+            color = if (selected) onColor else LocalPalette.current.text,
             maxLines = 1,
             // A short label still reads out in full.
             modifier = if (label == name) Modifier else Modifier.semantics { contentDescription = name },
@@ -737,19 +740,19 @@ private fun BottomNav(onPrev: () -> Unit, onNext: () -> Unit, onDone: (() -> Uni
                 .weight(1f)
                 .height(height)
                 .clip(RoundedCornerShape(height / 2))
-                .winterSurface(p, RoundedCornerShape(height / 2), next = true, normal = p.accent)
+                .winterSurface(p, RoundedCornerShape(height / 2), next = true, normal = p.buttonFill)
                 .clickable(onClick = onDone ?: onNext),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (onDone != null) {
-                Icon(painterResource(R.drawable.ic_check), null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(painterResource(R.drawable.ic_check), null, tint = p.buttonLabel, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(t("Готово"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(t("Готово"), color = p.buttonLabel, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
             } else {
-                Text(t("Дальше"), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(t("Дальше"), color = p.buttonLabel, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.width(8.dp))
-                Icon(painterResource(R.drawable.ic_arrow_forward), null, tint = Color.White, modifier = Modifier.size(20.dp))
+                Icon(painterResource(R.drawable.ic_arrow_forward), null, tint = p.buttonLabel, modifier = Modifier.size(20.dp))
             }
         }
         if (onDone != null) NavCircle(R.drawable.ic_chevron_right, t("Следующее слово"), height, onNext)
@@ -767,13 +770,13 @@ private fun OneRow(onPrev: () -> Unit, onNext: () -> Unit, done: Boolean = false
         NavCircle(R.drawable.ic_chevron_left, t("Предыдущее слово"), 46.dp, onPrev)
         content()
         Box(
-            Modifier.size(46.dp).clip(CircleShape).winterSurface(p, CircleShape, next = true, normal = p.accent).clickable(onClick = onNext),
+            Modifier.size(46.dp).clip(CircleShape).winterSurface(p, CircleShape, next = true, normal = p.buttonFill).clickable(onClick = onNext),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painterResource(if (done) R.drawable.ic_check else R.drawable.ic_arrow_forward),
                 if (done) t("Готово") else t("Дальше"),
-                tint = Color.White,
+                tint = p.buttonLabel,
                 modifier = Modifier.size(22.dp),
             )
         }

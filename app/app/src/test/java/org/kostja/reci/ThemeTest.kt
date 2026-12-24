@@ -17,6 +17,8 @@ import org.kostja.reci.data.Season
 import org.kostja.reci.ui.Palettes
 import org.kostja.reci.ui.WinterPalette
 import org.kostja.reci.ui.WinterTheme
+import org.kostja.reci.ui.known
+import org.kostja.reci.ui.scheme
 import org.kostja.reci.ui.themePalette
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -91,8 +93,7 @@ class ThemeTest {
     }
 
     @Test
-    fun winterAccentsReadOnCardsAndWhiteLabelsOnButtons() {
-        assertTrue(contrast(0xFFFFFF, WinterPalette.buttonFill.rgb) >= 4.5)
+    fun winterAccentsReadOnCards() {
         assertTrue(contrast(WinterPalette.accent.rgb, WinterPalette.card.rgb) >= 4.5)
     }
 
@@ -101,15 +102,17 @@ class ThemeTest {
         .sumOf { (shift, scrim) -> Math.round(0.42 * (c shr shift and 0xFF) + 0.58 * scrim).toInt() shl shift }
 
     @Test
-    fun theMainButtonOfATourReadsInEveryThemeAndTheEdgeOfATipStandsOutInTheDarkOnes() {
+    fun aLabelReadsOnTheButtonsAndTheMarksInEveryThemeAndTheEdgeOfATipStandsOutInTheDarkOnes() {
         val all = Palettes + WinterPalette
         val tour = fixture.getJSONArray("tour")
         assertEquals(all.size, tour.length())
         all.forEachIndexed { i, p ->
             val o = tour.getJSONObject(i)
             assertEquals(o.getString("name"), p.name)
-            assertEquals(p.name, listOf("fill", "label", "edge").map(o::getString), listOf(p.tourFill, p.tourLabel, p.tourEdge).map { hex(it.rgb) })
-            assertTrue(p.name, contrast(p.tourLabel.rgb, p.tourFill.rgb) >= 4.5)
+            assertEquals(p.name, listOf("fill", "label", "edge").map(o::getString), listOf(p.buttonFill, p.buttonLabel, p.tourEdge).map { hex(it.rgb) })
+            val scheme = p.scheme()
+            for ((label, fill) in listOf(p.buttonLabel to p.buttonFill, p.markLabel to p.known, p.markLabel to p.secondary, scheme.onPrimary to scheme.primary))
+                assertTrue("${p.name}: ${hex(label.rgb)} on ${hex(fill.rgb)}", contrast(label.rgb, fill.rgb) >= 4.5)
             if (p.dark) for (under in listOf(p.bg, p.card)) assertTrue(p.name, contrast(p.tourEdge.rgb, dimmed(under.rgb)) >= 3.0)
         }
     }

@@ -260,7 +260,7 @@ private fun SnakeCell(board: SnakeBoard, cell: Int, side: Dp, color: Color, shak
         val size = if (text.length > 2) minOf(17f * k, side.value * 0.3f) else minOf(22f * k, side.value * 0.42f)
         Text(
             text, Modifier.clearAndSetSemantics {}, fontFamily = Serif, fontSize = fixed(size), fontWeight = FontWeight.SemiBold,
-            color = if (on || missed) Color.White else if (tried) MarkDontKnow else p.word, maxLines = 1, softWrap = false,
+            color = if (on) (if (s.done) p.markLabel else p.buttonLabel) else if (missed) Color.White else if (tried) MarkDontKnow else p.word, maxLines = 1, softWrap = false,
         )
     }
 }

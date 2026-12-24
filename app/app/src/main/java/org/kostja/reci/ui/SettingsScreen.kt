@@ -880,7 +880,7 @@ private fun Toggle(
         Switch(
             checked = value,
             onCheckedChange = onChange,
-            colors = SwitchDefaults.colors(checkedTrackColor = p.accent, uncheckedTrackColor = p.panel),
+            colors = SwitchDefaults.colors(checkedThumbColor = p.buttonLabel, checkedTrackColor = p.buttonFill, uncheckedTrackColor = p.panel),
         )
     }
 }
@@ -1089,7 +1089,7 @@ private fun Permission(title: String, hint: String, granted: Boolean, highlight:
         }
         Text(
             if (granted) t("есть") else t("выдать"),
-            color = if (granted) p.known else Color.White,
+            color = if (granted) p.known else p.buttonLabel,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier

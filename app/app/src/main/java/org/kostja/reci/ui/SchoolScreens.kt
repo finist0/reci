@@ -304,7 +304,7 @@ private fun Question(type: String, q: SchoolExercises.Question, run: DrillRun, u
                     .testTag("drillOption:$i")
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 fontSize = 17.sp,
-                color = if (right == null) p.text else Color.White,
+                color = when (right) { true -> p.buttonLabel; false -> Color.White; null -> p.text },
             )
         }
         is SchoolExercises.Snake -> SnakeGrid(q, run, update)

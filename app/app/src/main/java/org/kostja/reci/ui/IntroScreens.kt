@@ -196,7 +196,7 @@ fun PrimaryButton(text: String, modifier: Modifier = Modifier, enabled: Boolean 
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = p.buttonLabel, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -291,7 +291,7 @@ private fun StepsText() {
     ).forEachIndexed { i, (step, note) ->
         Row(Modifier.padding(top = 14.dp)) {
             Box(Modifier.size(28.dp).clip(CircleShape).background(p.buttonFill), contentAlignment = Alignment.Center) {
-                Text("${i + 1}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text("${i + 1}", color = p.buttonLabel, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
             Spacer(Modifier.width(12.dp))
             Column {

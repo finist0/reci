@@ -394,7 +394,7 @@ fun TourOverlay(word: Word?, extra: Set<String> = emptySet()) {
                             }
                         },
                         shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(containerColor = p.tourFill, contentColor = p.tourLabel),
+                        colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = p.buttonLabel),
                         modifier = Modifier.testTag("tour.next"),
                     ) {
                         Text(if (run.skipped) t("Понятно") else if (last) t("Готово") else t("Дальше"), style = buttonStyle, maxLines = 1)

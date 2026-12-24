@@ -112,7 +112,7 @@ fun ExampleNoteButton(note: ExampleNote) {
         Modifier
             .size(30.dp * k)
             .clip(CircleShape)
-            .background(if (note.open) p.accent else p.highlight)
+            .background(if (note.open) p.buttonFill else p.highlight)
             .clickable(role = Role.Button) { note.toggle() }
             .semantics {
                 contentDescription = label
@@ -122,7 +122,7 @@ fun ExampleNoteButton(note: ExampleNote) {
         contentAlignment = Alignment.Center,
     ) {
         DisableSelection {
-            Text("?", Modifier.clearAndSetSemantics {}, fontSize = size, lineHeight = size, fontWeight = FontWeight.Bold, color = if (note.open) p.card else p.accent)
+            Text("?", Modifier.clearAndSetSemantics {}, fontSize = size, lineHeight = size, fontWeight = FontWeight.Bold, color = if (note.open) p.buttonLabel else p.accent)
         }
     }
 }

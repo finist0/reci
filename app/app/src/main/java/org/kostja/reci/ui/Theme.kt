@@ -44,12 +44,17 @@ data class Palette(
     val link: Color = accent,
     val winter: Boolean = false,
 ) {
-    // The pale winter accent reads on the card, but white labels need a deeper blue.
-    val buttonFill get() = if (winter) Color(0xFF2879AF) else accent
-    // The main button of a tour, whose label must read at 4.5:1: a dark one on the pale accents of
-    // the dark palettes, a white one elsewhere, on the link shade where the accent is too light.
-    val tourFill get() = if (dark || 1.05f / (accent.luminance() + 0.05f) >= 4.5f) buttonFill else link
-    val tourLabel get() = if (dark && !winter) bg else Color.White
+    // What is filled with the colour of the theme and has a label on it: a button, a chip that is
+    // on, a tick. The label reads at 4.5:1. It is dark on the pale accents of the dark palettes and
+    // white elsewhere, on the link shade where the accent is too light, on a deeper blue in winter.
+    val buttonFill get() = when {
+        winter -> Color(0xFF2879AF)
+        dark || 1.05f / (accent.luminance() + 0.05f) >= 4.5f -> accent
+        else -> link
+    }
+    val buttonLabel get() = if (dark && !winter) bg else Color.White
+    // On the green of Know, and on the grey of an article to read later.
+    val markLabel get() = if (dark) bg else Color.White
     // The edge of a tip of a tour: the divider of a dark theme is lost on the dimmed screen.
     val tourEdge get() = if (dark) faint else divider
     val band get() = bg
@@ -109,49 +114,51 @@ fun themePalette(systemDark: Boolean): Palette {
     return Palettes.getOrElse(Prefs.theme) { Palettes[2] }
 }
 
+// Dialogs, fields and menus take the surface containers and outlines; left out, they come in the
+// default lavender of Material 3. The primary colour is the ground of a button and also the text of
+// one without a ground: on a dark card that stays the accent.
+internal fun Palette.scheme() = if (dark) {
+    darkColorScheme(
+        primary = accent,
+        onPrimary = bg,
+        background = bg,
+        surface = card,
+        onSurface = text,
+        onSurfaceVariant = secondary,
+        surfaceVariant = panel,
+        surfaceContainerLowest = card,
+        surfaceContainerLow = card,
+        surfaceContainer = card,
+        surfaceContainerHigh = card,
+        surfaceContainerHighest = panel,
+        outline = faint,
+        outlineVariant = divider,
+    )
+} else {
+    lightColorScheme(
+        primary = buttonFill,
+        onPrimary = buttonLabel,
+        background = bg,
+        surface = card,
+        onSurface = text,
+        onSurfaceVariant = secondary,
+        surfaceVariant = panel,
+        surfaceContainerLowest = card,
+        surfaceContainerLow = card,
+        surfaceContainer = card,
+        surfaceContainerHigh = card,
+        surfaceContainerHighest = panel,
+        outline = faint,
+        outlineVariant = divider,
+    )
+}
+
 // A change of the system theme recreates the activities, the lock card's too, and they read it
 // again here. `overlay` is drawn over the whole window, on a tablet too, where the content takes
 // a column in the middle.
 @Composable
 fun ReciTheme(overlay: @Composable () -> Unit = {}, content: @Composable () -> Unit) {
     val p = themePalette(isSystemInDarkTheme())
-    // Dialogs, fields and menus take the surface containers and outlines; left out, they come
-    // in the default lavender of Material 3.
-    val scheme = if (p.dark) {
-        darkColorScheme(
-            primary = p.accent,
-            onPrimary = if (p.winter) p.bg else Color.White,
-            background = p.bg,
-            surface = p.card,
-            onSurface = p.text,
-            onSurfaceVariant = p.secondary,
-            surfaceVariant = p.panel,
-            surfaceContainerLowest = p.card,
-            surfaceContainerLow = p.card,
-            surfaceContainer = p.card,
-            surfaceContainerHigh = p.card,
-            surfaceContainerHighest = p.panel,
-            outline = p.faint,
-            outlineVariant = p.divider,
-        )
-    } else {
-        lightColorScheme(
-            primary = p.accent,
-            onPrimary = Color.White,
-            background = p.bg,
-            surface = p.card,
-            onSurface = p.text,
-            onSurfaceVariant = p.secondary,
-            surfaceVariant = p.panel,
-            surfaceContainerLowest = p.card,
-            surfaceContainerLow = p.card,
-            surfaceContainer = p.card,
-            surfaceContainerHigh = p.card,
-            surfaceContainerHighest = p.panel,
-            outline = p.faint,
-            outlineVariant = p.divider,
-        )
-    }
     // enableEdgeToEdge() follows the system theme; the bar icons must follow ours.
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -164,7 +171,7 @@ fun ReciTheme(overlay: @Composable () -> Unit = {}, content: @Composable () -> U
         }
     }
     CompositionLocalProvider(LocalPalette provides p) {
-        MaterialTheme(colorScheme = scheme) { Adaptive(p, content, overlay) }
+        MaterialTheme(colorScheme = p.scheme()) { Adaptive(p, content, overlay) }
     }
 }
 
