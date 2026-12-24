@@ -617,6 +617,8 @@ struct SearchScreen: View {
                     } header: {
                         Text(verbatim: "\(many ? "\(Decks.name(s.lang)) · \(type)" : type) · \(s.total)")
                             .accessibilityAddTraits(.isHeader)
+                            // The rows below have a fixed size: a larger heading would push them under the keyboard.
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .accessibilityIdentifier("section:\(s.id)")
                     }
                 }
