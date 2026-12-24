@@ -56,6 +56,9 @@ object TypedAnswer {
         "fr" to setOf("qn", "qc", "qqn", "qqch"),
     )
 
+    // The neighbours of Serbian that write đ, which a keyboard without it types as dj.
+    private val DJ = setOf("hr", "bs", "sh", "cnr")
+
     // Written without spaces: one other character is another word there, not a slip.
     private val UNSPACED = setOf("ja", "zh", "yue", "th", "lo", "km", "my", "bo")
 
@@ -192,6 +195,12 @@ object TypedAnswer {
         if (t == k) return Kind.RIGHT to null
         // Not by loose(): it takes the "dj" of подједнако for đ too, and "podednako" would pass.
         if (p == "sr" && plain && (t == SearchCore.loosen(k) || t == SearchCore.loosen(k.replace("đ", "dj")))) return Kind.LOOSE to null
+        // đ typed as dj is a mark left out. Only where the answer has đ: the dj of odjednom is
+        // two letters.
+        if (p in DJ && "dj" in t && "đ" in k) {
+            val (kind, hint) = compare(t.replace("dj", "đ"), k.replace("dj", "đ"), p, plain)
+            if (kind != Kind.WRONG) return Kind.NEAR to (hint ?: Hint.MARKS)
+        }
         fun lax(s: String) = if (p == "sr" && plain) SearchCore.loose(s) else s
         val a = lax(t)
         val b = lax(k)

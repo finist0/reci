@@ -61,6 +61,9 @@ public enum TypedAnswer {
 
     private static let folded: Set<String> = ["sr", "ru", "tr", "az"]
 
+    // The neighbours of Serbian that write đ, which a keyboard without it types as dj.
+    private static let dj: Set<String> = ["hr", "bs", "sh", "cnr"]
+
     // Written without spaces: one other character is another word there, not a slip.
     private static let unspaced: Set<String> = ["ja", "zh", "yue", "th", "lo", "km", "my", "bo"]
 
@@ -228,8 +231,15 @@ public enum TypedAnswer {
         if t == k { return (.right, nil) }
         // Not by loose(): it takes the "dj" of подједнако for đ too, and "podednako" would pass.
         if p == "sr" && plain {
-            let dj = k.replacingOccurrences(of: "đ", with: "dj", options: .literal)
-            if t == SearchCore.loosen(k) || t == SearchCore.loosen(dj) { return (.loose, nil) }
+            let spelled = k.replacingOccurrences(of: "đ", with: "dj", options: .literal)
+            if t == SearchCore.loosen(k) || t == SearchCore.loosen(spelled) { return (.loose, nil) }
+        }
+        // đ typed as dj is a mark left out. Only where the answer has đ: the dj of odjednom is
+        // two letters.
+        if dj.contains(p), t.contains("dj"), k.contains("đ") {
+            let one = { (s: String) -> String in s.replacingOccurrences(of: "dj", with: "đ", options: .literal) }
+            let (kind, hint) = compare(one(t), one(k), p, plain: plain)
+            if kind != .wrong { return (.near, hint ?? .marks) }
         }
         let lax = { (s: String) -> String in p == "sr" && plain ? SearchCore.loose(s) : s }
         let a = lax(t), b = lax(k)

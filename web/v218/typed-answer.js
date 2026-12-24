@@ -44,6 +44,9 @@ const OBJECTS = {
     fr: ["qn", "qc", "qqn", "qqch"],
 };
 
+// The neighbours of Serbian that write đ, which a keyboard without it types as dj.
+const DJ = ["hr", "bs", "sh", "cnr"];
+
 // Written without spaces: one other character is another word there, not a slip.
 const UNSPACED = ["ja", "zh", "yue", "th", "lo", "km", "my", "bo"];
 
@@ -168,6 +171,12 @@ function compare(t, k, p, plain) {
     if (t === k) return [RIGHT, null];
     // Not by loose(): it takes the "dj" of подједнако for đ too, and "podednako" would pass.
     if (p === "sr" && plain && (t === loosen(k) || t === loosen(k.replaceAll("đ", "dj")))) return [LOOSE, null];
+    // đ typed as dj is a mark left out. Only where the answer has đ: the dj of odjednom is
+    // two letters.
+    if (DJ.includes(p) && t.includes("dj") && k.includes("đ")) {
+        const [kind, hint] = compare(t.replaceAll("dj", "đ"), k.replaceAll("dj", "đ"), p, plain);
+        if (kind !== WRONG) return [NEAR, hint ?? MARKS];
+    }
     const lax = s => (p === "sr" && plain ? loose(s) : s);
     const a = lax(t), b = lax(k);
     const reflexive = REFLEXIVE[p];
