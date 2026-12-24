@@ -26,13 +26,23 @@ const ease = p => p.ease || EASE_START;
 // The interval a learned word was given; repo.js weighs merged records by it too.
 export const ivl = p => p.ivl || oldLadder[Math.min(p.step, oldLadder.length - 1)];
 
+// When the word was learned first; 0 when nothing tells it. A record without learnedAt still does
+// before its first check, which is due an interval after that day.
+export const firstLearned = p => p.learnedAt || (p.ivl && !p.step && !p.lapses ? Math.max(0, p.due - p.ivl * DAY) : 0);
+
+// A record with the date it is stored apart from (store.js, import-library.js). A page of 2.17 may
+// have reset or unticked the word meanwhile: a word neither learned nor being learned again after
+// a failed check has no date.
+export const withDate = (p, date) => (Number.isSafeInteger(date) && date > 0 && (p.phase === 3 || p.ivl > 0) ? { ...p, learnedAt: date } : p);
+
 // «Не знаю» while recalling. A word relearned after a check has paid for it with the lapse.
 export const missed = p => (!p.ivl && ease(p) > EASE_LEARN_MIN ? { ...p, ease: ease(p) - EASE_MISS } : p);
 
-// The word has just been learned: by the third «Знаю», or by a long press.
+// The word has just been learned: by the third «Знаю», or by a long press. Learned again after a
+// failed check, it keeps the date of the first time, known or not.
 export function learned(p, now, long) {
     const i = p.ivl || Math.floor((long ? LONG_IVL : FIRST_IVL) * ease(p) / EASE_START);
-    return { ...p, ivl: i, step: 0, due: now + i * DAY };
+    return { ...p, ivl: i, step: 0, due: now + i * DAY, learnedAt: p.ivl ? p.learnedAt ?? 0 : now };
 }
 
 // «Знаю» on a learned word. Before the check is due (the word opened from a list) it proves
@@ -43,7 +53,7 @@ export function passed(p, now) {
     const late = p.due === 0 ? 0 : Math.floor((now - p.due) / DAY);
     const i = ivl(p), e = ease(p);
     const next = Math.min(MAX_IVL, Math.max(i + 1, Math.floor((i + Math.min(Math.floor(late / 2), i)) * e / 100)));
-    return { ...p, ivl: next, ease: Math.min(EASE_MAX, e + EASE_PASS), step: Math.min(2147483647, p.step + 1), due: now + next * DAY };
+    return { ...p, ivl: next, ease: Math.min(EASE_MAX, e + EASE_PASS), step: Math.min(2147483647, p.step + 1), due: now + next * DAY, learnedAt: firstLearned(p) };
 }
 
 // «Не знаю» on a learned word: its interval goes a step back, two when it fails the first check
@@ -52,5 +62,5 @@ export function failed(p) {
     const e = Math.max(EASE_MIN, ease(p) - EASE_MISS);
     let i = Math.floor(ivl(p) * 100 / e);
     if (p.lapses > 0 && p.step === 0) i = Math.floor(i * 100 / e);
-    return { ...p, ivl: Math.max(MIN_RELEARN, i), ease: e, lapses: Math.min(2147483647, (p.lapses ?? 0) + 1), step: 0, due: 0 };
+    return { ...p, ivl: Math.max(MIN_RELEARN, i), ease: e, lapses: Math.min(2147483647, (p.lapses ?? 0) + 1), step: 0, due: 0, learnedAt: firstLearned(p) };
 }

@@ -2056,13 +2056,12 @@ const menu = (title, values, value, label, name) => `
 
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
-const settingsPages = { root: "Настройки", learning: "Карточки и обучение", themes: "Тема",
+const settingsPages = { root: "Настройки", progress: "Мой прогресс", learning: "Карточки и обучение", themes: "Тема",
         data: "Данные и прогресс", feedback: "Обратная связь", about: "О приложении" };
 
 function settingsRoot() {
-    const counts = [0, 0, 0, 0];
-    for (const w of R.words) counts[R.progress(w).state]++;
-    const all = R.words.length, knownN = counts[KNOWN];
+    const stats = R.progressStats();
+    const knownN = stats.known, all = knownN + stats.working + stats.fresh;
     const cats = R.categories();
     const voice = voiceName();
     const serbian = Decks.current().target === "sr";
@@ -2087,9 +2086,10 @@ function settingsRoot() {
     return `<div class="progress-card">
         <div class="pc-top"><span class="pc-known">${knownN}</span><span class="pc-of">${t("из %d слов знаю", all)}</span></div>
         <div class="bar-track big"><span class="bar-fill" style="width:${all ? (100 * knownN) / all : 0}%"></span></div>
-        <div class="pc-counts"><span><span class="dot" style="background:var(--red)"></span>${counts[DONT_KNOW] + counts[UNSURE]} ${t("не знаю")}</span>
+        <div class="pc-counts"><span><span class="dot" style="background:var(--red)"></span>${stats.unknown} ${t("не знаю")}</span>
             <span><span class="dot" style="background:var(--accent)"></span>${R.todayCount()} ${t("сегодня")}</span></div>
     </div>
+    ${panel(section("progress"))}
     <div class="help-row" data-tour="settings.help">${panel(navRow(t("Как пользоваться"), t("Все неочевидные приёмы"), "howto") + line +
         navRow(t("Показать туры заново"), null, "showtours"))}</div>
     ${install}
@@ -2109,6 +2109,37 @@ function settingsRoot() {
     ${panel(section("data") + line +
         navRow(t("Написать разработчику"), T.state.queue.length ? t("Ждут отправки: %d", T.state.queue.length) : t("Идея, ошибка или вопрос"), "write") + line +
         section("feedback") + line + navRow(t("Поделиться"), null, "shareapp") + line + section("about"))}`;
+}
+
+const WEEKDAYS = ["Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"];
+// How many hard words the screen lists.
+const HARD_SHOWN = 20;
+
+// Rows of numbers in words, the counterpart of SettingsProgress in SettingsScreen.kt.
+function progressSettings() {
+    const s = R.progressStats();
+    const value = (title, n, summary, row = title) => `<div class="setting" data-row="${esc(row)}">
+        <span class="setting-main"><span class="setting-title">${esc(title)}</span>${summary ? `<span class="setting-sub">${esc(summary)}</span>` : ""}</span>
+        <span class="setting-value">${esc(n)}</span></div>`;
+    const note = text => `<div class="note">${esc(text)}</div>`;
+    const words = [value(t("Выучено"), s.known), value(t("Из них знаю прочно"), s.strong, t("Проверяются раз в три недели или реже")),
+        value(t("В работе"), s.working), value(t("Ещё не начато"), s.fresh)];
+    const r = s.reviews;
+    const day = (n, i) => value(i === 0 ? t("Ещё сегодня") : i === 1 ? t("Завтра") : t(WEEKDAYS[(s.weekday + i) % 7]), n, null, i > 1 ? `day ${i}` : undefined);
+    const reviews = r && [value(t("Ждут сейчас"), r.now), ...r.days.map(day), value(t("Всего за 30 дней"), t("не меньше %d", r.month))];
+    const learned = [value(t("За последние 5 дней"), s.recent), value(t("Раньше"), s.earlier)];
+    if (s.undated) learned.push(value(t("Дата неизвестна"), s.undated, t("Выучены до того, как приложение стало запоминать день")));
+    const d = Decks.current();
+    const hard = s.hard.slice(0, HARD_SHOWN).map(({ word: w, lapses }) => `<button class="setting" data-row="hard" ${act("detail", w.key)}>
+        <span class="setting-main"><span class="setting-title" ${langAttr(d.target)}>${esc(primary(w.cyr))}</span>
+        <span class="setting-sub"><span ${langAttr(d.native)}>${nativeHtml(w.meanings[0] ?? "")}</span> · ${esc(t("не вспомнили: %d", lapses))}</span></span>
+        ${icon("arrow_forward", "faint")}</button>`);
+    return `${groupTitle(Decks.name(d.target))}${panel(words.join(line))}
+        ${groupTitle(t("Проверки"))}${panel(r ? reviews.join(line) + note(t("Считаются выученные слова выбранных разделов. Новые и забытые слова добавят проверок."))
+            : note(t("Проверка выученных слов выключена в «Карточки и обучение».")))}
+        ${groupTitle(t("Когда выучено"))}${panel(learned.join(line))}
+        ${groupTitle(t("Трудные слова"))}${panel(hard.length ? hard.join(line) + (s.hard.length > hard.length ? note(t("Показано %d из %d", hard.length, s.hard.length)) : "")
+            : note(t("Здесь появятся слова, которые вы не вспомнили на проверке три раза или больше.")))}`;
 }
 
 function learningSettings() {
@@ -2233,6 +2264,7 @@ function themeSettings(e) {
 function settingsScreen(e) {
     let content;
     switch (e.arg) {
+        case "progress": content = progressSettings(); break;
         case "learning": content = learningSettings(); break;
         case "themes": content = themeSettings(e); break;
         case "data": content = dataSettings(e); break;

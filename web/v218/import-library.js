@@ -1,6 +1,7 @@
 // The family owns source identities. Schedules refer to local card IDs so an
 // edited headword, renamed section or corrected language preserves the answer.
 import { maxCleanFieldBytes, fullClockMax, clockOffset, canonicalTag, compare, fieldsOf, identity, impact, separate } from "./import-review.js";
+import { withDate } from "./schedule.js";
 
 const utf8 = new TextEncoder();
 const publishing = "reci.libraryRestore";
@@ -9,6 +10,11 @@ const uid = prefix => prefix + crypto.randomUUID();
 // family's origin under its id alone; no backup carries them.
 const stores = ["families", "cards", "sections", "progress", "selections", "metadata", "notes"];
 const notesOf = family => IDBKeyRange.bound(family + "\n", family + "\u000b", false, true);
+// When a card was learned first (learnedAt of its record) is a row of metadata: a page of 2.17
+// still open refuses to save the library once a record has a field it does not know, and it could
+// not open a database of a newer version with a store for them.
+export const learnedKey = card => "learned:" + card;
+export const learnedRows = () => IDBKeyRange.bound("learned:","learned;",false,true);
 const request = req => new Promise((resolve, reject) => {
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -243,6 +249,7 @@ export class ImportLibrary {
                 // has since been replaced. Restoring must not publish those jobs again.
                 for (const name of stores) if (name !== "metadata") s[name].clear();
                 s.metadata.delete("backupUndo");
+                s.metadata.delete(learnedRows());
                 for (const [name,entries] of Object.entries(tables)) if (stores.includes(name))
                     for (const [key,value] of entries) s[name].put(value,key);
                 for (const page of staged) {
@@ -401,7 +408,7 @@ export class ImportLibrary {
             const cards = await request(s.cards.index("family").getAllKeys(id));
             await checkImpact(s,cards.map(id => ({id})),shown);
             const sections = await request(s.sections.index("family").getAllKeys(id));
-            for (const key of cards) { s.progress.delete(key); s.cards.delete(key); }
+            for (const key of cards) { s.progress.delete(key); s.metadata.delete(learnedKey(key)); s.cards.delete(key); }
             for (const key of sections) s.sections.delete(key);
             s.notes.delete(notesOf(id));
             s.families.delete(id);
@@ -439,14 +446,17 @@ export class ImportLibrary {
         return this.studyWrite(async s => {
             for (const f of await request(s.families.getAll())) {
                 if (f.learned !== learned) continue;
-                for (const id of await request(s.cards.index("family").getAllKeys(f.id))) s.progress.delete(id);
+                for (const id of await request(s.cards.index("family").getAllKeys(f.id))) {
+                    s.progress.delete(id);
+                    s.metadata.delete(learnedKey(id));
+                }
             }
         });
     }
     put(family, id, progress, before = {}, operation) {
         return this.studyWrite(async s => {
             if ((await request(s.cards.get(id)))?.family !== family) throw Error("missingCard");
-            const saved = await request(s.progress.get(id)) ?? {};
+            const saved = withDate(await request(s.progress.get(id)) ?? {},await request(s.metadata.get(learnedKey(id))));
             const merged = {...saved};
             if (operation === "show") {
                 merged.seen = Math.min(2147483647, (saved.seen ?? 0) + 1);
@@ -457,14 +467,16 @@ export class ImportLibrary {
                 if (operation === "schedule") {
                     const fields = ["state","phase","step","due","showAt","ivl","ease","lapses","streak"];
                     if (fields.some(key => (saved[key] ?? 0) !== (before[key] ?? 0))) throw Error("staleSchedule");
-                    // Undo can restore a schedule from before the word had an interval.
-                    for (const key of fields) if (!Object.hasOwn(progress,key)) delete merged[key];
+                    // Undo can restore a schedule from before the word had an interval or a date.
+                    for (const key of [...fields,"learnedAt"]) if (!Object.hasOwn(progress,key)) delete merged[key];
                 }
                 for (const key of Object.keys(progress)) {
                     if (before[key] !== progress[key]) merged[key] = progress[key];
                 }
             }
-            s.progress.put(merged,id);
+            const {learnedAt,...row} = merged;
+            s.progress.put(row,id);
+            if (learnedAt) s.metadata.put(learnedAt,learnedKey(id)); else s.metadata.delete(learnedKey(id));
             return merged;
         });
     }
@@ -502,9 +514,9 @@ export class ImportLibrary {
             const learned = chooseTarget?.(families);
             const selected = families.filter(f => learned === undefined || f.learned === learned);
             const contents = async store => (await Promise.all(selected.map(f => request(store.index("family").getAll(f.id))))).flat();
-            const [cards,sections,keys,values,pairs,categories,revision] = await Promise.all([
+            const [cards,sections,keys,values,pairs,categories,revision,dated,dates] = await Promise.all([
                 contents(s.cards), contents(s.sections), ...[s.progress.getAllKeys(),s.progress.getAll(),
-                    s.selections.getAllKeys(),s.selections.getAll(),s.metadata.get("revision")].map(request)
+                    s.selections.getAllKeys(),s.selections.getAll(),s.metadata.get("revision"),s.metadata.getAllKeys(learnedRows()),s.metadata.getAll(learnedRows())].map(request)
             ]);
             families.sort((a,b) => a.created - b.created);
             const byFamily = new Map(families.map(f => [f.id,Object.assign(f,{cards:[],sections:[]})]));
@@ -512,7 +524,8 @@ export class ImportLibrary {
                 list.sort((a,b) => a.ordinal - b.ordinal);
                 for (const row of list) byFamily.get(row.family)[key].push(row);
             }
-            const snapshot = {families,progress:new Map(keys.map((k,i) => [k,values[i]])),
+            const days = new Map(dated.map((k,i) => [k,dates[i]]));
+            const snapshot = {families,progress:new Map(keys.map((k,i) => [k,withDate(values[i],days.get(learnedKey(k)))])),
                 selections:new Map(pairs.map((p,i) => [JSON.stringify(p),categories[i]])), revision:revision ?? 0};
             return project ? project(snapshot) : snapshot;
         });

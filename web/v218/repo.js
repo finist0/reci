@@ -9,6 +9,7 @@ import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
+import { studyStats } from "./study-stats.js";
 import { importedSenses } from "./anki/anki-text.js";
 import { plainText, ImportedIndex } from "./anki/anki-markup.js";
 import { fold, stemmer } from "./search.js";
@@ -708,7 +709,8 @@ export function renamedMoves(cards, get) {
     return { put, drop };
 }
 
-// Both keys were studied: the record further along wins whole (order: tests/renamed.json).
+// Both keys were studied: the record further along wins whole (order: tests/renamed.json), but the
+// word was learned on the earlier of the days known.
 function mergeProgress(kept, old) {
     kept = { ...emptyProgress, ...kept };
     old = { ...emptyProgress, ...old };
@@ -719,6 +721,8 @@ function mergeProgress(kept, old) {
     const d = a.map((x, i) => x - b[i]).find(x => x !== 0) ?? 0;
     const w = d > 0 ? old : kept;
     const out = { ...w, fav: kept.fav || old.fav, seen: Math.min(2147483647, kept.seen + old.seen), last: Math.max(kept.last, old.last) };
+    const learnedAt = Math.min(...[kept, old].map(Schedule.firstLearned).filter(Boolean));
+    if (Number.isFinite(learnedAt) && learnedAt !== Schedule.firstLearned(w)) out.learnedAt = learnedAt;
     const natives = new Set([...Object.keys(kept.favs ?? {}), ...Object.keys(old.favs ?? {})]);
     if (natives.size) out.favs = Object.fromEntries([...natives].sort().map(n => [n, starOf(kept, n) || starOf(old, n)]));
     return out;
@@ -854,6 +858,7 @@ export function answer(w, a, learnedNow = false) {
         const p = {
             ...cur, state: before.state, phase: before.phase, streak: before.streak, step: before.step,
             due: before.due, showAt: before.showAt ?? 0, ivl: before.ivl ?? 0, ease: before.ease ?? 0, lapses: before.lapses ?? 0,
+            learnedAt: before.learnedAt ?? 0,
         };
         if (!learnedNow) return advance(w, p, a);
         return p.phase === LEARNED ? Schedule.passed(p, clock.now()) : learned(p, true);
@@ -950,7 +955,7 @@ export function setLearned(w, on) {
             restore = (first.before.state === KNOWN) === on;
             if (restore) return {...first.before,fav:p.fav,seen:p.seen,last:p.last};
             return on ? (p.phase === LEARNED ? Schedule.passed({...p,state:KNOWN},clock.now()) : learned(p,true))
-                : {...p,state:NEW,phase:RECALL,streak:0,step:0,due:0,ivl:0,showAt:0};
+                : {...p,state:NEW,phase:RECALL,streak:0,step:0,due:0,ivl:0,showAt:0,learnedAt:0};
         },() => {
             ticked.set(w.key,first);
             answers.delete(w.key);
@@ -971,7 +976,7 @@ export function setLearned(w, on) {
         const b = first.before;
         update(w, p => ({
             ...p, state: b.state, phase: b.phase, streak: b.streak, step: b.step, due: b.due, showAt: b.showAt ?? 0,
-            ivl: b.ivl ?? 0, ease: b.ease ?? 0, lapses: b.lapses ?? 0,
+            ivl: b.ivl ?? 0, ease: b.ease ?? 0, lapses: b.lapses ?? 0, learnedAt: b.learnedAt ?? 0,
         }));
         if (first.answer) answers.set(w.key, first.answer);
         // Unless another answer was kept since.
@@ -979,7 +984,7 @@ export function setLearned(w, on) {
         return true;
     }
     update(w, p => {
-        if (!on) return { ...p, state: NEW, phase: RECALL, streak: 0, step: 0, due: 0, ivl: 0, showAt: 0 };
+        if (!on) return { ...p, state: NEW, phase: RECALL, streak: 0, step: 0, due: 0, ivl: 0, showAt: 0, learnedAt: 0 };
         return p.phase === LEARNED ? Schedule.passed({ ...p, state: KNOWN }, clock.now()) : learned(p, true);
     });
     return true;
@@ -1007,6 +1012,12 @@ export function markShown(w) {
     update(w,record);
     Store.setPrefsWithProgress(counted());
     return true;
+}
+
+// The numbers of «Мой прогресс», of the cards of the pair learned now.
+export function progressStats() {
+    const cats = categories();
+    return studyStats(words.filter(w => !isArticle(w)).map(w => ({ word: w, p: progress(w), chosen: learnable(w, cats) })), clock.now(), prefs.reviewKnown);
 }
 
 export function resetAll() {

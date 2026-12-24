@@ -1,8 +1,9 @@
 import {directory,extract} from "./anki-reader.js";
 import {Zip,ZipDeflate} from "../vendor/anki/fflate.mjs";
 import * as review from "../import-review.js";
-import {ImportLibrary} from "../import-library.js";
+import {ImportLibrary,learnedKey,learnedRows} from "../import-library.js";
 import {all,languageStore} from "../decks.js";
+import {withDate} from "../schedule.js";
 import {emptyProgress,validStars,backupReservation,scopedBackup as storedScope,scopeWrites,legacyProjection,prefsWritten,backupTranslations,backupPair,storedCardCount,backupSettings} from "../store.js";
 
 const {clockOffset,fullClockMax,storageTag,maxCleanFieldBytes} = review;
@@ -90,7 +91,7 @@ export function validateScope(file, clockMax = fullClockMax) {
             if (field === "fav") check(typeof value === "boolean");
             else if (field === "favs") check(validStars(value));
             else {
-                const max = {state:3,phase:3,ivl:365,ease:350,due:Number.MAX_SAFE_INTEGER,last:Number.MAX_SAFE_INTEGER,
+                const max = {state:3,phase:3,ivl:365,ease:350,due:Number.MAX_SAFE_INTEGER,last:Number.MAX_SAFE_INTEGER,learnedAt:Number.MAX_SAFE_INTEGER,
                     step:2147483647,streak:2147483647,lapses:2147483647,seen:2147483647,showAt:clockMax}[field];
                 check(Number.isSafeInteger(value) && value >= 0 && value <= max);
             }
@@ -193,7 +194,10 @@ async function tables(readRows,languages,builtins,stage) {
     const scheduled = new Set(), routes = new Set();
     for await (const [id,json] of readRows("progress")) {
         const p = JSON.parse(json); check(cards.has(id) && !scheduled.has(id)); scheduled.add(id);
-        validateScope({app:"reci",progress:{card:p}}); add("progress",id,{...emptyProgress,...p});
+        validateScope({app:"reci",progress:{card:p}});
+        const {learnedAt,...row} = p;
+        add("progress",id,{...emptyProgress,...row});
+        if (learnedAt) add("metadata",learnedKey(id),learnedAt);
     }
     for await (const [a,b,json] of readRows("selections")) {
         const ids = JSON.parse(json);
@@ -235,9 +239,9 @@ export async function exportLibrary() {
                         parts.push([name,batch.length,new Blob([JSON.stringify(batch)])])));
                     emitters.get(table).add(row);
                 }
-                async function visit(name,fn) {
+                async function visit(name,fn,range) {
                     await new Promise((ok,fail) => {
-                        const req = stores[name].openCursor();
+                        const req = stores[name].openCursor(range);
                         req.onerror = () => fail(req.error);
                         req.onsuccess = () => {
                             const c = req.result;
@@ -293,9 +297,11 @@ export async function exportLibrary() {
                     ranks.set(tag,ordered);
                     offsets.set(tag,clockOffset(scope.prefs.cardCount,fullClockMax,ordered.size));
                 }
+                const learned = new Map();
+                await visit("metadata",(key,value) => learned.set(key,value),learnedRows());
                 await visit("progress",(id,p) => {
                     const tag = shiftedCards.get(id);
-                    emit("progress",[id,JSON.stringify(projectedProgress(p,offsets.get(tag),fullClockMax,ranks.get(tag)))]);
+                    emit("progress",[id,JSON.stringify(projectedProgress(withDate(p,learned.get(learnedKey(id))),offsets.get(tag),fullClockMax,ranks.get(tag)))]);
                 });
                 await visit("selections",(pair,ids) => {
                     if (!all.some(d => d.target === pair[0] && d.native === pair[1]) && !families.some(f => f.learned === pair[0] && f.translation === pair[1])) return;

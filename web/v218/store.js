@@ -1,7 +1,12 @@
 // Settings and progress kept in the browser, the counterpart of Prefs and ProgressDb.
 
+import { withDate } from "./schedule.js";
+
 const PREFS = "reci.prefs";
 const PROGRESS = "reci.progress";
+// key -> when the word was learned first (learnedAt of its record), under a name of its own: a page
+// of 2.17 still open refuses to save the library once a record has a field it does not know.
+const DATES = "reci.learnedAt";
 
 // The deck learned before there were others (decks.js).
 export const FIRST = "sr-ru";
@@ -417,13 +422,28 @@ export function setPrefsWithProgress(values) {
 // (schedule.js) when it has one; only words that were touched. Each
 // language learned keeps its own: Russian вода and Serbian вода are different cards, Serbian
 // вода with Russian or English translations is one.
-let progressKey = scoped(PROGRESS);
-const progress = new Map(Object.entries(read(progressKey)));
+let progressKey = scoped(PROGRESS), datesKey = scoped(DATES);
+const progress = new Map(Object.entries(withDates(read(progressKey), read(datesKey))));
 
 function loadProgress() {
     progress.clear();
     progressKey = scoped(PROGRESS);
-    for (const [k, v] of Object.entries(read(progressKey))) progress.set(k, v);
+    datesKey = scoped(DATES);
+    for (const [k, v] of Object.entries(withDates(read(progressKey), read(datesKey)))) progress.set(k, v);
+}
+
+function withDates(records, dates) {
+    return Object.fromEntries(Object.entries(records).map(([k, p]) => [k, withDate(p, dates[k])]));
+}
+
+// The records as they are stored, and the dates.
+function splitDates(records) {
+    const plain = {}, dates = {};
+    for (const [k, { learnedAt, ...p }] of Object.entries(records)) {
+        plain[k] = p;
+        if (learnedAt) dates[k] = learnedAt;
+    }
+    return [plain, dates];
 }
 
 export function setStores(f) {
@@ -445,7 +465,7 @@ export const getProgress = key => progress.get(key);
 
 // The schedule fields at 0 are left out: most words never get them, and the storage is small.
 // What is not a positive whole number, as a broken progress file may have, counts as 0.
-const SPARSE = ["ivl", "ease", "lapses"];
+const SPARSE = ["ivl", "ease", "lapses", "learnedAt"];
 
 function sparse(p) {
     const out = { ...p };
@@ -462,10 +482,11 @@ let saveTimer = 0;
 function progressWrite() {
     clearTimeout(saveTimer);
     saveTimer = 0;
-    const key = progressKey, values = Object.fromEntries(progress);
-    if (!privatePreferences) { write(key,values); return null; }
+    const key = progressKey, dated = datesKey, [values, dates] = splitDates(Object.fromEntries(progress));
+    const store = () => { write(key,values); write(dated,dates); };
+    if (!privatePreferences) { store(); return null; }
     const generation = studyGeneration();
-    return {apply:() => { if (localStorage.getItem("reci.libraryRestore") === null && currentGeneration(generation)) write(key,values); },
+    return {apply:() => { if (localStorage.getItem("reci.libraryRestore") === null && currentGeneration(generation)) store(); },
         failed:() => { refused.add(key); changed(); }};
 }
 export function saveProgress() {
@@ -476,7 +497,7 @@ export function saveProgress() {
 // Switches the settings of the cards and the progress to another deck.
 export function useDeck(id) {
     if (saveTimer) saveProgress();
-    const left = progressKey;
+    const left = progressKey, leftDates = datesKey;
     if (!catalogue.length) stored.deck = id;
     else {
         const previous = catalogue.find(d => d.id === deck());
@@ -494,6 +515,7 @@ export function useDeck(id) {
     // is read anew, and what was not stored of the one left is gone.
     if (scoped(PROGRESS) !== left) {
         refused.delete(left);
+        refused.delete(leftDates);
         loadProgress();
     }
     changed();
@@ -566,7 +588,7 @@ export function scopedBackup(scope,saved = backupSettings()) {
     projection.categories = projection.categories.filter(k => !k.startsWith("S:"));
     return {app:"reci",format:1,exported:new Date().toISOString(),prefs:projection,
         ...(saved[slot(scope,"seedOrigin")]?.value === projection.shuffleSeed ? {shuffleSeed64:saved[slot(scope,"seedOrigin")].raw} : {}),
-        progress:JSON.parse(localStorage.getItem(slot(scope,PROGRESS))) ?? {}};
+        progress:withDates(JSON.parse(localStorage.getItem(slot(scope,PROGRESS))) ?? {},read(slot(scope,DATES)))};
 }
 
 export function legacyProjection(file) {
@@ -599,7 +621,8 @@ export function scopeWrites(scopes,route) {
         else delete latest[slot(scope,"seedOrigin")];
         for (const k of ["lastShown","pendingAnswer","currentKey","courseSnapshot"]) delete latest[slot(scope,k)];
         for (const key of favBeforeKeys(latest,slot(scope,""))) delete latest[key];
-        writes.push([slot(scope,PROGRESS),JSON.stringify(legacyProjection({app:"reci",progress:file.progress}).progress)]);
+        const [records,dates] = splitDates(legacyProjection({app:"reci",progress:file.progress}).progress);
+        writes.push([slot(scope,PROGRESS),JSON.stringify(records)],[slot(scope,DATES),JSON.stringify(dates)]);
     }
     if (route) {
         if (route.active) {
