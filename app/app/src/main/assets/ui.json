@@ -3897,5 +3897,7 @@
  "Если колоды из каталога по ссылке больше нет, уходит и то, какая это колода, и код ошибки.": {"en": "If a deck of the catalogue is no longer at its link, which deck it is and the error code are sent too.", "sr": "Ако шпила из каталога више нема на вези, шаље се и који је то шпил и код грешке."},
  "Мы узнаем об этом: номер колоды в каталоге и код ошибки уйдут с анонимной статистикой.": {"en": "We will learn of it: the deck's id in the catalogue and the error code go with the anonymous statistics.", "sr": "Сазнаћемо за ово: ознака шпила у каталогу и код грешке иду уз анонимну статистику."},
  "Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию.": {"en": "We need a link to the deck's page or file on the Internet. We will check the deck and its licence before adding it to the catalogue.", "sr": "Потребна је веза до странице или датотеке шпила на интернету. Проверићемо шпил и лиценцу пре него што га додамо у каталог."},
- "Предложить эту колоду в каталог": {"en": "Suggest this deck for the catalogue", "sr": "Предложи овај шпил за каталог"}
+ "Предложить эту колоду в каталог": {"en": "Suggest this deck for the catalogue", "sr": "Предложи овај шпил за каталог"},
+ "Хотите учить другой язык? Можно импортировать колоду Anki для любого языка.": {"en": "Want to learn another language? You can import an Anki deck for any language.", "sr": "Желите да учите други језик? Можете да увезете Anki шпил за било који језик."},
+ "Импортировать колоду": {"en": "Import a deck", "sr": "Увези шпил"}
 }

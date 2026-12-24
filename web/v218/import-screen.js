@@ -61,7 +61,9 @@ function toggle(title,on,change) {
     label.append(el,document.createTextNode(title)); return label;
 }
 
-// school gives the current deck, its cards and its starred cards, for a word list made here.
+// school gives the current deck, its cards and its starred cards, for a word list made here, and
+// whether the first start still asks for the languages: then no deck is learned yet, so nothing
+// here goes by its languages, and an import is studied at once.
 export async function openLibraryScreen(changed,school,app) {
 
     const hash = /^#import(-error)?=([\w-]+)$/.exec(location.hash);
@@ -100,7 +102,7 @@ async function screen(initial,initialError,changed,school,app) {
     // The import in hand or the open family, if it may be offered for the catalogue: {link, learned, translation}.
     let offer = null;
     // Columns read the deck from the study projection, which holds the pair learned.
-    const ownPair = f => f.learned === school.deck().target && f.translation === school.deck().native;
+    const ownPair = f => !school.first() && f.learned === school.deck().target && f.translation === school.deck().native;
     const studyColumns = id => button(t("Учить столбиком"),() => leave(id));
     // The file of this import, with its deck of the catalogue if it came from there, and the step
     // an action takes with it: null for any other action.
@@ -383,7 +385,7 @@ async function screen(initial,initialError,changed,school,app) {
         } else {
             for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
                 () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
-            if (!job) body.append(button(t("Создать список"),openDraft));
+            if (!job && !school.first()) body.append(button(t("Создать список"),openDraft));
         }
         body.append(node("h3",t(family ? "Обновить эту колоду" : "Импортировать")));
         if (!family && !families.length) body.append(node("p",t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.")));
@@ -700,7 +702,7 @@ async function screen(initial,initialError,changed,school,app) {
         }
         body.append(button(t("Предпросмотр"),() => run(async () => {
             message.textContent = t("Подготовка предпросмотра…"); step = "preview";
-            result = await ask({mappings,selected:[...selected],family,course:[current().target,current().native]});
+            result = await ask({mappings,selected:[...selected],family,course:school.first() ? [] : [current().target,current().native]});
             message.textContent = "";
             comparison = result.comparison;
             confirmView();
@@ -750,7 +752,7 @@ async function screen(initial,initialError,changed,school,app) {
         translation.oninput = () => { correction = {...correction,translation:readLanguage(translation)}; update(); };
         name.oninput = () => { correction = {...correction,name:name.value}; };
         update();
-        for (const [label,studyNow] of [["Сохранить колоду",false],["Сохранить и учить",true]])
+        for (const [label,studyNow] of [["Сохранить колоду",false],["Сохранить и учить",true]].slice(school.first() ? 1 : 0))
             body.append(button(t(label),() => run(() => save(studyNow))));
         body.append(button(t("Выбор полей"),mappingView));
     }

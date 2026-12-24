@@ -2327,6 +2327,8 @@ function pairScreen(e) {
             <div class="pair-app">НЕРодная речь</div>
             <div class="pair-title">${t("Что будем учить?")}</div>
             <div class="pair-options">${targets}</div>
+            <div class="pair-other"><p>${t("Хотите учить другой язык? Можно импортировать колоду Anki для любого языка.")}</p>
+                <button class="pair-import" ${act("importdeck")}${off}>${t("Импортировать колоду")}</button></div>
             <div class="pair-sub">${t("Перевод на")}</div>
             <div class="pair-chips">${natives}</div>
             <div class="pair-sub">${t("Язык интерфейса")}</div>
@@ -2832,7 +2834,7 @@ async function openImport() {
                 if (Decks.pairPending()) Decks.pairChosen();
                 home();
             }
-        },{deck:Decks.current,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))},
+        },{deck:Decks.current,first:Decks.pairPending,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))},
             () => VERSION);
         if (columns) go("columns", columns);
     } catch { alert(t("Не удалось прочитать или сохранить колоду")); }

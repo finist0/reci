@@ -1238,11 +1238,14 @@ a.setting { color: inherit; text-decoration: none; }
 .pair-sample { font: 15px var(--serif); color: var(--secondary); }
 .pair-option .radio { width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--faint); flex: none; }
 .pair-option.on .radio { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 6px, transparent 7px); }
+.pair-other { margin-top: 14px; font-size: 14px; line-height: 19px; color: var(--secondary); }
+.pair-other p { margin: 0 0 10px; }
+.pair-import { padding: 10px 16px; min-height: 44px; border-radius: 999px; background: var(--card); font-size: 16px; font-weight: 600; color: var(--accent); }
 .pair-sub { font: 600 22px var(--serif); color: var(--word); margin: 28px 0 12px; }
 .pair-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .pair-chip, .pair-ui { padding: 10px 16px; border-radius: 999px; background: var(--card); border: 2px solid transparent; font-size: 16px; color: var(--text); }
 .pair-chip.on, .pair-ui.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
-.pair-option[disabled], .pair-chip[disabled], .pair-ui[disabled] { opacity: .6; }
+.pair-option[disabled], .pair-import[disabled], .pair-chip[disabled], .pair-ui[disabled] { opacity: .6; }
 .pair-note { margin-top: 24px; padding: 16px; border-radius: 18px; background: var(--card); font-size: 14px; line-height: 19px; color: var(--secondary); }
 
 /* Share the app: the tiles and the QR code of one of them (ui/ShareApp.kt). */
