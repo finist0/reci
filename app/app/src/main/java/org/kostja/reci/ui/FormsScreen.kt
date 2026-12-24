@@ -29,6 +29,7 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,12 +46,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -78,6 +81,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import kotlin.math.roundToInt
+import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.Labels
@@ -104,8 +108,10 @@ fun FormsScreen(key: String, open: (String) -> Unit, back: () -> Unit) {
     val verb = if (adj == null) w?.let { Forms.verbOf(it) } else null
     val stored = if (adj == null && verb == null) w?.let { Forms.storedOf(it) } else null
     val noun = if (adj == null && verb == null && stored == null) w?.let { Forms.of(it) } else null
+    // The table of a Russian word opened before the tables are in.
+    val waiting = stored == null && w != null && Decks.current.target == "ru" && Forms.hasTable(w)
     Column(Modifier.fillMaxSize().background(p.card).systemBarsPadding()) {
-        Header(if (w != null && (adj != null || verb != null || stored != null || noun != null)) Prefs.primary(w.cyr) else "", back)
+        Header(if (w != null && (adj != null || verb != null || stored != null || noun != null || waiting)) Prefs.primary(w.cyr) else "", back)
         if (w == null) return@Column
         Column(
             Modifier
@@ -119,6 +125,15 @@ fun FormsScreen(key: String, open: (String) -> Unit, back: () -> Unit) {
                 verb != null -> VerbForms(w, verb, open)
                 stored != null -> StoredForms(w, stored, open)
                 noun != null -> NounForms(w, noun, open)
+                waiting -> {
+                    LaunchedEffect(key) { Forms.loadTables() }
+                    Text(Labels.pos(w.pos), fontSize = 14.sp, color = p.secondary)
+                    Text(
+                        if (Forms.tablesPending) t("Таблица загружается…") else t("Не удалось загрузить таблицу. Откройте её снова."),
+                        fontSize = 15.sp, color = p.secondary,
+                        modifier = Modifier.padding(top = 16.dp).testTag("forms-wait").semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
             }
             Spacer(Modifier.height(24.dp))
         }

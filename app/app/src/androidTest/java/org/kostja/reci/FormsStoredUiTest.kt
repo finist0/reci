@@ -3,8 +3,10 @@ package org.kostja.reci
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -15,17 +17,21 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.Forms
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.AppActivity
+import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -134,9 +140,85 @@ class FormsStoredUiTest {
         compose.waitForIdle()
     }
 
+    private fun awaitTable() = compose.waitUntil(30_000) { compose.onAllNodesWithTag("forms-wait").fetchSemanticsNodes().isEmpty() }
+
+    // Learns ru-sr on the card of дом with the tables of the Russian words held back; the block
+    // gets what lets them in, which returns once they are there.
+    private fun held(block: (release: () -> Unit) -> Unit) {
+        val gate = CountDownLatch(1)
+        Forms.dropTables()
+        Forms.readTables = { gate.await(); Forms.tablesAsset() }
+        try {
+            learning("ru-sr") {
+                card("дом")
+                block {
+                    gate.countDown()
+                    // The clock stands meanwhile: on a slow device the press would grow long, which
+                    // selects the text under it and is no click.
+                    compose.mainClock.autoAdvance = false
+                    compose.waitUntil(30_000) { Forms.storedOf(Repo.word("дом")!!) != null }
+                    compose.mainClock.autoAdvance = true
+                    compose.waitForIdle()
+                }
+            }
+        } finally {
+            gate.countDown()
+            Forms.readTables = Forms::tablesAsset
+        }
+    }
+
+    // Where the parts of the card stand, from its top to the lines under the grammar.
+    private fun places() = listOf("headword", "word-speaker", "word-grammar", "forms-link").map { compose.onNodeWithTag(it).getUnclippedBoundsInRoot() }
+
+    @Test
+    fun theTablesComeInUnderAFingerOnTheCardAndThePressCounts() = held { release ->
+        compose.onNodeWithTag("forms-link").performTouchInput { down(center) }
+        val before = places()
+        release()
+        assertEquals(before, places())
+        compose.onNodeWithTag("forms-link").performTouchInput { up() }
+        compose.waitForIdle()
+        tag("forms-stored-cases-gen").assert(hasText("до\u0301ма", substring = true))
+    }
+
+    @Test
+    fun aTableOpenedBeforeTheTablesAreInSaysSoAndComesInItsPlace() = held { release ->
+        compose.onNodeWithTag("forms-link").performClick()
+        compose.onNodeWithTag("forms-wait").assert(hasText("Таблица загружается…"))
+        compose.onNodeWithContentDescription("Назад").performTouchInput { down(center) }
+        release()
+        compose.onAllNodesWithTag("forms-wait").assertCountEquals(0)
+        tag("forms-stored-cases-gen").assert(hasText("до\u0301ма", substring = true))
+        compose.onNodeWithContentDescription("Назад").performTouchInput { up() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("forms-link").assertIsDisplayed()
+    }
+
+    @Test
+    fun aTableThatDoesNotLoadSaysSoAndLoadsWhenOpenedAgain() {
+        Forms.dropTables()
+        Forms.readTables = { throw IOException() }
+        try {
+            learning("ru-sr") {
+                forms("дом")
+                val failed = hasTestTag("forms-wait") and hasText("Не удалось загрузить таблицу", substring = true)
+                compose.waitUntil(30_000) { compose.onAllNodes(failed).fetchSemanticsNodes().isNotEmpty() }
+                Forms.readTables = Forms::tablesAsset
+                compose.onNodeWithContentDescription("Назад").performClick()
+                compose.onNodeWithTag("forms-link").performClick()
+                awaitTable()
+                tag("forms-stored-cases-gen").assert(hasText("до\u0301ма", substring = true))
+            }
+        } finally {
+            Forms.readTables = Forms::tablesAsset
+            Forms.loadTables()
+        }
+    }
+
     @Test
     fun aRussianNounShowsBothNumbersWithTheirStress() = learning("ru-sr") {
         forms("дом")
+        awaitTable()
         tag("forms-stored-cases-gen").assert(hasText("до\u0301ма", substring = true))
             .assert(hasContentDescription("мн. ч.: домо\u0301в", substring = true))
         tag("forms-stored-cases-prep").assert(hasContentDescription("предложный", substring = true))
@@ -145,6 +227,7 @@ class FormsStoredUiTest {
     @Test
     fun aRussianVerbShowsItsPersonsAndItsFuture() = learning("ru-sr") {
         forms("читать")
+        awaitTable()
         tag("forms-stored-pres-он / она / оно").assert(hasText("чита\u0301ет", substring = true))
         tag("forms-stored-fut-я").assert(hasText("бу\u0301ду чита\u0301ть", substring = true))
         tag("forms-stored-ger-").assert(hasText("чита\u0301я", substring = true))

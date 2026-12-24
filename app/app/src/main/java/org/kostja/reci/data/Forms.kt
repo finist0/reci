@@ -1,8 +1,13 @@
 package org.kostja.reci.data
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.concurrent.thread
 
 // A row of the seven cases in Forms.CASES order, each with its variants.
 typealias FormRow = Map<String, List<String>>
@@ -1050,6 +1055,8 @@ object Forms {
             private const val LANG = " \"lang\": "
 
             fun parse(json: String): RussianData {
+                // An entry is parsed only when it is asked for, too late to tell a file cut short.
+                require(json.trimEnd().endsWith("\n}"))
                 val entries = HashMap<String, String>()
                 var lang = JSONObject()
                 for (l in json.lineSequence()) {
@@ -1220,12 +1227,57 @@ object Forms {
 
     private val storedData by lazy { StoredData.parse(ctx.assets.open("forms.json").bufferedReader().use { it.readText() }) }
 
-    private val russianData by lazy { RussianData.parse(ctx.assets.open("forms-ru.json").bufferedReader().use { it.readText() }) }
+    // The tables of the decks that teach Russian. The keys of the words with one, a small file, are
+    // read with the cards of such a deck, so a card is whole from its first drawing. The tables,
+    // large, are read after the cards on a thread of their own, and a screen that waits for them
+    // draws them once they are in.
+    private val russianKeys by lazy { ctx.assets.open("forms-ru-keys.txt").bufferedReader().useLines { it.toHashSet() } }
+    private var russianData by mutableStateOf<RussianData?>(null)
+    private var russianLoad: Thread? = null
+    private var russianFailed by mutableStateOf(false)
 
-    // The table stored whole of a Serbian pronoun or numeral or of a Russian word, or null.
+    // Where the tables are read from; the tests hold them back here.
+    @VisibleForTesting
+    var readTables: () -> String = ::tablesAsset
+
+    fun tablesAsset() = ctx.assets.open("forms-ru.json").bufferedReader().use { it.readText() }
+
+    // Called off the main thread before the cards of a deck that teaches Russian are shown.
+    fun preloadKeys() {
+        russianKeys
+    }
+
+    // Whether the tables are still on their way, not in and not failed.
+    val tablesPending get() = russianData == null && !russianFailed
+
+    // A load that failed is tried again by the next call.
+    @Synchronized
+    fun loadTables() {
+        if (russianData != null || russianLoad?.isAlive == true) return
+        russianFailed = false
+        russianLoad = thread(name = "forms-ru") {
+            try {
+                russianData = RussianData.parse(readTables())
+            } catch (_: Exception) {
+                russianFailed = true
+            }
+        }
+    }
+
+    @VisibleForTesting
+    @Synchronized
+    fun dropTables() {
+        russianLoad?.join()
+        russianLoad = null
+        russianData = null
+        russianFailed = false
+    }
+
+    // The table stored whole of a Serbian pronoun or numeral or of a Russian word, or null: also
+    // for a Russian word whose table is not in yet, which hasTable tells.
     fun storedOf(w: Word): StoredTable? = when (Decks.current.target) {
         "sr" -> pronounTable(w.pos, w.cyr, storedData)
-        "ru" -> russianTable(w.key, w.acc.ifEmpty { w.cyr }, russianData)
+        "ru" -> russianData?.let { russianTable(w.key, w.acc.ifEmpty { w.cyr }, it) }
         else -> null
     }
 
@@ -1233,10 +1285,14 @@ object Forms {
     fun verbTableOf(v: Verb, w: Word): List<VerbSection> = verbTable(v, verbData, Accents.strip(w.cyr).removeSuffix(" се"))
 
     // Whether the word has a table of forms, and so a way to it from its card.
-    fun hasTable(w: Word): Boolean = when (w.pos) {
-        "noun" -> of(w)
-        "adj", "num" -> adjOf(w)
-        "verb" -> verbOf(w)
-        else -> null
-    } != null || storedOf(w) != null
+    fun hasTable(w: Word): Boolean {
+        if (Decks.current.target == "ru") return w.key in russianKeys
+        val made = when (w.pos) {
+            "noun" -> of(w)
+            "adj", "num" -> adjOf(w)
+            "verb" -> verbOf(w)
+            else -> null
+        }
+        return made != null || storedOf(w) != null
+    }
 }

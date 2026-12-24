@@ -417,7 +417,9 @@ object Repo {
         }
         restorePending()
         byKey = list.associateBy { it.key }
+        if (d.target == "ru") Forms.preloadKeys()
         loaded = list
+        if (d.target == "ru") Forms.loadTables()
         val cursor = Prefs.currentKey
         if (cursor != null && cursor.startsWith("I:") && byKey[cursor]?.let { w -> categories.any { inCategory(w,it) } } != true) {
             Prefs.setCurrent(0, null, null)

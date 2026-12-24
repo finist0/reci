@@ -4,6 +4,7 @@ import android.content.Context
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -24,6 +25,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.util.Locale
+import java.util.concurrent.CountDownLatch
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -418,6 +420,27 @@ class DeckTest {
         assertTrue(Forms.of(Repo.word("кућа")!!) != null)
         assertTrue(Grammar.formsLinksFor(Repo.word("кућа")!!).isEmpty())
         assertTrue(Grammar.linksFor(Repo.word("сафари")!!).isEmpty())
+    }
+
+    @Test
+    fun aRussianCardKnowsItsTableBeforeTheTablesAreIn() = withEnglish {
+        val gate = CountDownLatch(1)
+        Forms.dropTables()
+        Forms.readTables = { gate.await(); Forms.tablesAsset() }
+        try {
+            switchTo("ru-sr")
+            val house = Repo.word("дом")!!
+            assertTrue(Forms.hasTable(house))
+            assertFalse("a word not declined", Forms.hasTable(Repo.word("кофе")!!))
+            assertNull(Forms.storedOf(house))
+            gate.countDown()
+            val end = System.nanoTime() + 30_000_000_000
+            while (Forms.storedOf(house) == null && System.nanoTime() < end) Thread.sleep(10)
+            assertNotNull(Forms.storedOf(house))
+        } finally {
+            gate.countDown()
+            Forms.readTables = Forms::tablesAsset
+        }
     }
 
     @Test

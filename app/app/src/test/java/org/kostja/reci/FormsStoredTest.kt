@@ -3,6 +3,7 @@ package org.kostja.reci
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -67,12 +68,20 @@ class FormsStoredTest {
             Forms.russianTable(it.getString("key"), it.getString("acc"), russian)
         }
 
+    @Test
+    fun aBrokenFileOfTheRussianTablesFailsToLoad() {
+        for (broken in listOf("", russianJson.take(russianJson.length / 2), "{\n}")) {
+            assertThrows(Exception::class.java) { Forms.RussianData.parse(broken) }
+        }
+    }
+
     // The asset is read by its lines: every entry of it is found and is whole.
     @Test
     fun everyRussianTableNamesACardAndFillsItsColumns() {
         val words = JSONObject(russianJson).getJSONObject("words")
         assertEquals(words.keys().asSequence().toSet(), russian.keys)
         val cards = cards("words-ru-sr.json").map { it.getString("key") }.toSet()
+        assertEquals(russian.keys, File("src/main/assets/forms-ru-keys.txt").readLines().toSet())
         for (key in russian.keys) {
             val e = words.getJSONObject(key)
             assertEquals(key, e.keys().asSequence().associateWith { e.getString(it) }, russian[key])
