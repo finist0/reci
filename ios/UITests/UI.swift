@@ -39,17 +39,18 @@ struct Effect {
     static func unseen(_ what: String) -> Effect { Effect(what: what, holds: { true }, new: false) }
 
     // An element turns selected: a chip of a choice.
-    static func selected(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to be selected") { el.isSelected } }
+    static func selected(_ el: XCUIElement) -> Effect { Effect(what: "\(el) to be selected") { el.exists && el.isSelected } }
 
     // The selection of an element turns over: a star, a chip of several that may be chosen.
     static func turned(_ el: XCUIElement) -> Effect {
         let before = el.isSelected
-        return Effect(what: "\(el) to turn \(before ? "off" : "on")") { el.isSelected != before }
+        return Effect(what: "\(el) to turn \(before ? "off" : "on")") { el.exists && el.isSelected != before }
     }
 
-    // A field takes the keyboard focus.
+    // A field takes the keyboard focus. It may come only with the tap: to ask an element that is not
+    // there for anything but exists fails the test at once, here and below.
     static func focus(_ field: XCUIElement) -> Effect {
-        Effect(what: "\(field) to take the focus") { NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field) }
+        Effect(what: "\(field) to take the focus") { field.exists && NSPredicate(format: "hasKeyboardFocus == true").evaluate(with: field) }
     }
 
     // «Дальше» on a card: another word or another article comes.
@@ -65,7 +66,7 @@ struct Effect {
 
     // The value of an element becomes one of these.
     static func value(_ el: XCUIElement, in values: [String]) -> Effect {
-        Effect(what: "\(el) to read one of \(values)") { values.contains(el.value as? String ?? "") }
+        Effect(what: "\(el) to read one of \(values)") { el.exists && values.contains(el.value as? String ?? "") }
     }
 }
 

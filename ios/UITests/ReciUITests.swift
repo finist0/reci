@@ -1298,6 +1298,7 @@ final class ReciUITests: XCTestCase {
         turnTypingOn()
         XCTAssertTrue(typed.appears(within: uiWait))
         XCTAssertFalse(eventually(uiQuiet) { Effect.focus(typed).holds() })
+        XCTAssertTrue(typed.exists)
     }
 
     func testDontRememberShowsTheWord() {
