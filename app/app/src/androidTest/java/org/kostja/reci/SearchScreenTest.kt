@@ -12,18 +12,15 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
-import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -78,12 +75,10 @@ class SearchScreenTest {
 
     private fun type(text: String) {
         field.performTextInput(text)
-        compose.waitUntil(10_000) { live().isNotEmpty() }
+        compose.awaitFound()
     }
 
-    // What is shown and told by TalkBack about the hits, once typing has paused.
-    private fun live(): String = compose.onAllNodesWithTag("searchLive").fetchSemanticsNodes().firstOrNull()?.config
-        ?.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+    private fun live() = compose.searchLive()
 
     // The headings of the sections, as TalkBack hears them.
     private fun headings(): List<String> = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
@@ -204,10 +199,8 @@ class SearchScreenTest {
         type("к")
         val total = headings().first().substringAfterLast(" · ").toInt()
         assertTrue("$total words", total > 150)
-        val list = compose.onNode(hasScrollToIndexAction())
-        list.performScrollToNode(hasText("Ещё ${total - 50}"))
-        compose.onNodeWithText("Ещё ${total - 50}").performClick()
-        list.performScrollToNode(hasText("Ещё ${total - 150}"))
+        compose.clickResult(hasText("Ещё ${total - 50}"))
+        compose.scrollToResult(hasText("Ещё ${total - 150}"))
         compose.onNodeWithText("Ещё ${total - 150}").assertIsDisplayed()
     }
 
@@ -223,9 +216,7 @@ class SearchScreenTest {
     fun aSectionOfTheReferenceOpensFromTheSearch() {
         openSearch()
         type("падеж")
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор"))
-        compose.onNodeWithText("Падежи: обзор").performClick()
-        compose.waitForIdle()
+        compose.clickResult(hasText("Падежи: обзор"))
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         compose.onNodeWithText("Падежи: обзор").assertIsDisplayed()
     }

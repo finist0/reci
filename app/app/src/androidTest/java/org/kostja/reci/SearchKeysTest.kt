@@ -5,7 +5,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
@@ -29,7 +28,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
@@ -145,7 +143,7 @@ class SearchKeysTest {
     fun theLettersSlideAwayAndBackTheResultsMakingRoomBelowThem() {
         openSearch()
         field.performTextInput("ку")
-        compose.waitForIdle()
+        compose.awaitFound()
         val first = firstWord("ку")
         val fixed = { listOf(chip("Оба направления"), chip("Русский → Сербский"), toggle()) }
         val start = fixed()
@@ -189,7 +187,7 @@ class SearchKeysTest {
             openSearch()
             if (!out) hide.performClick()
             field.performTextInput("кућа")
-            compose.waitForIdle()
+            compose.awaitFound()
             val row = compose.onAllNodesWithText("кућа")[1].assertIsDisplayed()
             val area = compose.onNode(hasScrollToIndexAction()).getUnclippedBoundsInRoot()
             val r = row.getUnclippedBoundsInRoot()
@@ -364,7 +362,7 @@ class SearchKeysTest {
         // not on the row it merges into: the tree is the unmerged one. The list is scrolled to
         // the card, wherever its section comes.
         val card = hasTestTag("hitWord") and hasText(Prefs.primary("мачка"))
-        compose.waitUntil(10_000) { runCatching { compose.onNode(hasScrollToIndexAction(), useUnmergedTree = true).performScrollToNode(card) }.isSuccess }
+        compose.scrollToResult(card)
         compose.onNode(card, useUnmergedTree = true).assertIsDisplayed()
 
         // Translations in between leave the letters as they were.
@@ -412,13 +410,7 @@ class SearchKeysTest {
     fun theLettersStayOverTheResultsThatScrollUnderThem() {
         openSearch()
         field.performTextInput("к")
-        // The deck of the other direction comes in on its own time, and its hits put the list
-        // back at the top. The number found is told once every deck searched is in.
-        compose.waitUntil(30_000) {
-            compose.onAllNodesWithTag("searchLive").fetchSemanticsNodes().firstOrNull()?.config
-                ?.getOrNull(SemanticsProperties.Text)?.any { it.text.isNotEmpty() } == true
-        }
-        compose.waitForIdle()
+        compose.awaitFound()
         val panel = compose.onNodeWithTag("searchKeys")
         val rest = panel.getUnclippedBoundsInRoot()
         val rows = { compose.onAllNodesWithTag("hitWord", useUnmergedTree = true) }

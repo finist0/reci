@@ -8,7 +8,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -21,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -81,12 +79,9 @@ class SearchBothTest {
 
     private val field get() = compose.onNode(hasSetTextAction())
 
-    private fun live(): String = compose.onAllNodesWithTag("searchLive").fetchSemanticsNodes().firstOrNull()?.config
-        ?.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-
     private fun type(text: String) {
         field.performTextInput(text)
-        compose.waitUntil(10_000) { live().isNotEmpty() }
+        compose.awaitFound()
     }
 
     private fun exists(text: String, substring: Boolean = false) =
@@ -96,23 +91,8 @@ class SearchBothTest {
     private fun words(): List<String> = compose.onAllNodesWithTag("hitWord", useUnmergedTree = true).fetchSemanticsNodes()
         .map { n -> n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty() }
 
-    // Clicks the text of a row the list was scrolled to: the letters may lie over it there.
-    private fun clickRow(text: SemanticsMatcher) {
-        val row = compose.onAllNodes(text, useUnmergedTree = true)[0]
-        compose.onAllNodesWithTag("searchKeys").fetchSemanticsNodes().firstOrNull()?.let { letters ->
-            val under = letters.positionInRoot.y + letters.size.height - row.fetchSemanticsNode().positionInRoot.y
-            if (under > 0) compose.onNode(hasScrollToIndexAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, -under) }
-            compose.waitForIdle()
-        }
-        row.performClick()
-    }
-
-    private fun openRow(text: String) {
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText(text))
-        // The word of a row, not the field, which may hold the same text.
-        clickRow(hasTestTag("hitWord") and hasText(text))
-        compose.waitForIdle()
-    }
+    // The word of a row, not the field or a translation, which may hold the same text.
+    private fun openRow(text: String) = compose.clickResult(hasTestTag("hitWord") and hasText(text))
 
     // The whole texts that have a mark.
     private fun markedTexts(): List<String> = compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes()
@@ -157,9 +137,7 @@ class SearchBothTest {
         chip.performScrollTo().performClick()
         field.performTextClearance()
         field.performTextInput("дом")
-        compose.waitUntil(30_000) {
-            runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("кућа")) }.isSuccess
-        }
+        compose.scrollToResult(hasTestTag("hitWord") and hasText("кућа"))
         val (head, sub) = rowMarks("кућа")
         assertEquals(emptyList<String>(), head)
         assertTrue(sub.toString(), sub.isNotEmpty() && sub.all { plain(it) == "дом" })
@@ -298,9 +276,6 @@ class SearchBothTest {
         compose.onNodeWithContentDescription("Русский → Сербский").performClick()
         field.performTextClearance()
         field.performTextInput("дом")
-        compose.waitUntil(30_000) {
-            runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("кућа")) }.isSuccess
-        }
         openRow("кућа")
         awaitMarks()
         assertTrue(marked().toString(), marked().all { plain(it) == "дом" })
@@ -311,10 +286,10 @@ class SearchBothTest {
     fun aTopicOpenedFromTheSearchMarksItsTitleAndTheCellsOfItsTables() {
         openSearch()
         type("падеж")
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор"))
+        compose.scrollToResult(hasText("Падежи: обзор"))
         // The row is marked as the topic is once opened.
         assertTrue("the row: ${markedTexts()}", "Падежи: обзор" in markedTexts())
-        clickRow(hasText("Падежи: обзор"))
+        compose.clickResult(hasText("Падежи: обзор"))
         awaitMarks()
         assertTrue("the title: ${markedTexts()}", "Падежи: обзор" in markedTexts())
         activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -323,10 +298,7 @@ class SearchBothTest {
         chip.performScrollTo().performClick()
         field.performTextClearance()
         field.performTextInput("srbij")
-        compose.waitUntil(30_000) {
-            runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Падежи: обзор")) }.isSuccess
-        }
-        clickRow(hasText("Падежи: обзор"))
+        compose.clickResult(hasText("Падежи: обзор"))
         awaitMarks()
         assertTrue(marked().toString(), marked().all { it.matches(Regex("Србиј|Srbij")) })
         assertTrue("the title is not marked: ${markedTexts()}", "Падежи: обзор" !in markedTexts())
@@ -345,13 +317,13 @@ class SearchBothTest {
                 // The line is told after a pause on the clock of Compose, which stands still by itself.
                 compose.mainClock.advanceTimeBy(100)
                 compose.waitForIdle()
-                live().isEmpty()
+                compose.searchLive().isEmpty()
             }
         } finally {
             gate.countDown()
         }
-        compose.waitUntil(20_000) { live().isNotEmpty() }
-        assertTrue(live(), live().startsWith("Найдено: "))
+        compose.waitUntil(20_000) { compose.searchLive().isNotEmpty() }
+        assertTrue(compose.searchLive(), compose.searchLive().startsWith("Найдено: "))
         assertTrue(exists("ru → sr"))
     }
 
@@ -362,10 +334,6 @@ class SearchBothTest {
         openSearch()
         type("дом")
         compose.onNodeWithContentDescription("Перевод: искать и в переводах, примерах и тексте статей").performScrollTo().performClick()
-        // Below the headwords that start with дом: the list composes it once scrolled to.
-        compose.waitUntil(30_000) {
-            runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("кућа")) }.isSuccess
-        }
         openRow("кућа")
         awaitMarks()
         assertTrue(marked().toString(), marked().any { plain(it) == "дом" })
