@@ -232,3 +232,15 @@ test("a plural-only noun links the cases, not the masculine declension", async t
     assert.equal(await has(page, ".forms-link"), false);
     assert.deepEqual(await texts(page, ".links .link"), ["§ Падежи: обзор", "§ Предлоги и падежи"]);
 });
+
+test("the index of the reference scrolls to its last topic inside a small screen", async t => {
+    const page = await app(t, { deck: "sr-ru", uiLang: "ru" });
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 568, deviceScaleFactor: 2, mobile: true });
+    await reference(page);
+    const box = await page.eval(`(() => {
+        const list = document.querySelector("[data-results]"), before = list.getBoundingClientRect().bottom;
+        list.scrollTop = list.scrollHeight;
+        return { before, moved: list.scrollTop, last: [...list.querySelectorAll(".tile")].at(-1).getBoundingClientRect().bottom, height: innerHeight };
+    })()`);
+    assert.ok(box.before <= box.height && box.moved > 0 && box.last <= box.height, JSON.stringify(box));
+});

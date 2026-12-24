@@ -95,6 +95,9 @@ const defaults = {
     useMarks: true,
     // Where a card hides the word, a field to type it instead of the button that shows it.
     typeAnswer: false,
+    // There, tiles with letters to put the word together. A page of an older version still open
+    // knows only typeAnswer, so that one wins.
+    letterTiles: false,
     reviewKnown: true,
     accentMode: 1,
     accentKey: true,

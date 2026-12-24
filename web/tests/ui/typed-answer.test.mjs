@@ -3,7 +3,7 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
 
-// The setting «Вводить слово с клавиатуры» on the card. What passes for the word is the matter of
+// «Как отвечать: С клавиатуры» on the card. What passes for the word is the matter of
 // web/tests/typed-answer.test.mjs.
 
 let server;
@@ -36,7 +36,7 @@ test("the setting is off, and turns the button into a field", async t => {
     await page.waitFor("document.querySelector('.reveal[data-act=reveal]') && document.querySelector('.marks')");
 
     await openSettings(page, "learning");
-    await page.tap('[data-act="typeanswer"]');
+    await page.tap('[data-act="answering"]', "С клавиатуры");
     await settingsBack(page);
     await page.tap('[data-act="back"]');
     await page.waitFor(`document.querySelector('${FIELD}')`);

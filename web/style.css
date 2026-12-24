@@ -115,7 +115,7 @@ input { font: inherit; color: var(--text); }
     box-shadow: inset 0 0 0 1px rgb(150 207 246 / .24), 0 3px 12px rgb(0 10 24 / .32);
 }
 
-.winter :is(.deck, .icons, .marks, .circle, .clock) {
+.winter :is(.deck, .icons, .marks, .circle, .clock, .letter-tile) {
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
     background: linear-gradient(145deg, rgb(20 48 75 / calc(.75 * var(--glass-dim-mul) + var(--glass-dim-add))), rgb(11 27 46 / calc(.86 * var(--glass-dim-mul) + var(--glass-dim-add))));
@@ -282,6 +282,40 @@ input { font: inherit; color: var(--text); }
 .mark .dot { background: var(--c); }
 .mark.on { background: var(--c); color: #fff; }
 .mark.on .dot { background: #fff; }
+
+/* The letters the word is built from: larger than the keys of a phone, and never smaller. */
+.letter-tiles { --k: min(var(--card-scale, 1), 1.35); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 14px; flex: none; }
+.letter-tiles[data-count="8"] { grid-template-columns: repeat(4, 1fr); }
+.letter-tile {
+    position: relative;
+    min-width: 0;
+    min-height: calc(56px * max(var(--k, 1), 1));
+    border-radius: 14px;
+    background: var(--card);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .16);
+    color: var(--word);
+    font: 600 calc(22px * var(--k, 1)) var(--serif);
+    text-align: center;
+}
+.letter-tile:active { background: var(--hl); }
+.letter-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.letter-tile.tried { color: var(--red); opacity: .5; }
+.letter-tile.gone { visibility: hidden; }
+.letter-tile.fresh { animation: tile-in .3s ease-out; }
+.letter-tile.flying { position: fixed; z-index: 20; display: grid; place-items: center; pointer-events: none; }
+@keyframes tile-in { from { opacity: 0; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .letter-tile.fresh { animation: none; } }
+/* On a computer a digit takes the tile. */
+@media (hover: hover) and (pointer: fine) {
+    .letter-tile::before { content: attr(data-key); position: absolute; top: 4px; left: 8px; color: var(--secondary); font: 11px var(--sans); }
+    .letter-tile.flying::before { content: none; }
+}
+/* Lying down, one row of them and «Не помню» beside the word leave room for what is asked. */
+@media (max-height: 480px) {
+    .letter-tiles, .letter-tiles[data-count="8"] { grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); }
+    .typing .built { flex: 1 1 0; }
+    .card-body .typing { margin-bottom: 6px; }
+}
 
 .tip {
     display: flex;
@@ -601,6 +635,8 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     background: none; color: var(--text); font: 600 calc(22px * var(--k, 1)) var(--serif);
 }
 .typing .reveal { margin: 0; }
+.built { flex: 1 1 100%; min-height: calc(38px * var(--k, 1)); color: var(--word); font: 600 calc(28px * var(--k, 1)) var(--serif); white-space: pre-wrap; }
+.built .slot { display: inline-block; width: 1.1em; height: .9em; margin-left: 2px; border-bottom: 2px solid var(--accent); vertical-align: baseline; }
 .verdict { margin-bottom: 14px; padding-right: 40px; color: var(--accent); }
 .verdict.right, .verdict.loose { color: var(--known); }
 .verdict.wrong { color: var(--red); }
@@ -609,6 +645,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .compared u { text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .compared del { color: var(--red); }
 .compared ins { color: var(--secondary); }
+.compared del + del { margin-left: 4px; }
 .hints { display: flex; flex-direction: column; gap: 10px; font-size: calc(16px * var(--k, 1)); line-height: calc(22px * var(--k, 1)); }
 
 .reveal {
@@ -1059,6 +1096,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     white-space: nowrap;
 }
 
+.choice[data-wrap] .segments button { white-space: normal; padding: 9px 4px; line-height: 1.2; }
 .segments button.on { background: var(--card); color: var(--accent); font-weight: 600; }
 
 .themes { display: flex; gap: 12px; overflow-x: auto; margin: 10px -18px 0; padding: 0 14px; }
@@ -1218,6 +1256,8 @@ a.setting { color: inherit; text-decoration: none; }
     .controls { display: flex; gap: 8px; align-items: center; padding: 4px 14px 8px; }
     .controls .bottom { display: contents; }
     .controls .marks { flex: 1; min-width: 0; margin: 0; order: 1; }
+    .controls:has(.letter-tiles) { flex-wrap: wrap; justify-content: space-between; }
+    .controls .letter-tiles { flex: 1 0 100%; margin: 0; }
     .controls .circle { width: 46px; height: 46px; }
     .controls .next { flex: none; width: 46px; height: 46px; border-radius: 50%; order: 2; }
     .controls .next-label { display: none; }

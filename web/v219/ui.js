@@ -17,6 +17,7 @@ import * as G from "./grammar.js";
 import * as SC from "./search.js";
 import { ijekavian as makeIjekavian } from "./ijekavian.js";
 import * as Typed from "./typed-answer.js";
+import * as Tiles from "./letter-tiles.js";
 import * as Tut from "./tutorial.js";
 import * as Lm from "./lemmas.js";
 import * as Tours from "./tours.js";
@@ -626,7 +627,8 @@ function details(w) {
 const importedSpeaker = w => importedVoice(w)
     ? `<div class="gramrow"><button class="speak" ${act("sayimported", w.key)} aria-label="${t("Произнести")}">${icon("volume")}</button></div>` : "";
 
-// typing: the field that asks for the hidden word, in place of the button that shows it.
+// typing: the field that asks for the hidden word, or the word built from tiles, in place of the
+// button that shows it.
 function wordBody(w, { slide = false, covered = slide, hideWord = false, typing = "" } = {}) {
     if (w.family) {
         const learned = w.learned, translation = w.translation;
@@ -711,7 +713,7 @@ function stageLabel(w) {
     return t("Новое слово");
 }
 
-// --- Typing the word («Вводить слово с клавиатуры», typed-answer.js) ---
+// --- Typing the word («С клавиатуры», typed-answer.js) ---
 
 const learnedTag = w => w.learned ?? Decks.current().target;
 
@@ -726,7 +728,9 @@ const typingField = (w, s) => `
         <button class="link" ${act("giveup")}>${t("Не помню")}</button>
     </div>`;
 
-function verdictText({ kind, hint }) {
+function verdictText({ kind, hint, slips }) {
+    if (hint === Tiles.TILE) return t("Почти: одна ошибка");
+    if (slips > 1) return t("Ошибок: %d", slips);
     if (kind === Typed.RIGHT) return t("Верно");
     if (kind === Typed.LOOSE) return t("Верно, но пишется так:");
     if (kind === Typed.WRONG) return t("Неверно");
@@ -747,12 +751,155 @@ function verdictBox(w, v) {
 // The word is shown and the verdict answers for the user; a near miss waits for the buttons.
 function checkTyped(typed) {
     const w = R.word(show.key);
-    show.verdict = Typed.check(typed, w.cyr, learnedTag(w), () => Typed.synonyms(w, R.words));
+    judge(w, Typed.check(typed, w.cyr, learnedTag(w), () => Typed.synonyms(w, R.words)));
+}
+
+function judge(w, verdict) {
+    show.verdict = verdict;
     show.revealed = true;
     if (show.verdict.kind !== Typed.EMPTY) announce(`${verdictText(show.verdict)} ${w.cyr}`);
     schedule();
     const knows = Typed.knows(show.verdict.kind);
     if (knows !== null) answer(knows ? KNOWN : DONT_KNOW, false);
+}
+
+// --- The word from tiles («Буквами на экране», letter-tiles.js) ---
+
+const FRESH_MS = 300, FLY_MS = 220, HELD_MS = 700;
+
+// Some words of the deck, for the letters of a language without a table of its own.
+let tilePool = { words: null, list: [] };
+
+function poolOfTiles() {
+    if (tilePool.words !== R.words) {
+        const words = R.words.filter(w => Typed.typeable(w.cyr, w.pos, learnedTag(w))), step = Math.ceil(words.length / 300);
+        tilePool = { words: R.words, list: words.filter((_, i) => i % step === 0).map(w => w.cyr) };
+    }
+    return tilePool.list;
+}
+
+// Large letters and a small screen take fewer tiles and shorter pieces, not smaller buttons.
+function startTiles(w, s) {
+    const scale = Store.cardScale(prefs.wordSize);
+    return Tiles.start({
+        answer: w.cyr, lang: learnedTag(w), meanings: w.meanings, native: w.translation ?? Decks.current().native,
+        latin: !w.family && Decks.current().target === "sr" && prefs.latinFirst,
+        others: Typed.synonyms(w, R.words), pool: poolOfTiles(),
+        count: scale > 1.25 || innerHeight < 700 ? 6 : innerWidth < 480 ? 9 : 8, longest: scale > 1.25 ? 2 : scale > 1.1 ? 3 : 4,
+    }, Tiles.seedOf(s.id));
+}
+
+// Whether the card on screen waits for its word to be built. The tiles stay with the showing of the
+// card, so the way back from another screen finds them as they were.
+function asksTiles(w, s) {
+    if (!prefs.letterTiles || prefs.typeAnswer || !s.recall || s.revealed || !Typed.typeable(w.cyr, w.pos, learnedTag(w))) return false;
+    if (s.tiles === undefined || s.tilesLatin !== prefs.latinFirst) Object.assign(s, { tiles: startTiles(w, s), tilesLatin: prefs.latinFirst, held: "" });
+    return s.tiles !== null;
+}
+
+// The letters a voice may say alike are told apart.
+const SOFT = /[ћђљњ]|ć|đ|lj|nj/g, HARD = /[чџ]|č|dž/g;
+
+function tileName(text, tag) {
+    const notes = tag.startsWith("sr") ? [...(text.match(SOFT) ?? []).map(l => t("мягкое %s", l)), ...(text.match(HARD) ?? []).map(l => t("твёрдое %s", l))]
+        : tag.startsWith("ru") ? [text.includes("ь") ? t("мягкий знак") : "", text.includes("ъ") ? t("твёрдый знак") : ""].filter(Boolean) : [];
+    return [text, ...notes].join(", ");
+}
+
+function tileButton(s, x, slot, tag, fresh = false) {
+    if (!x) return `<span class="letter-tile gone" aria-hidden="true"></span>`;
+    const tried = s.tiles.tried.includes(x.id), name = tileName(x.text, tag);
+    return `<button class="letter-tile${fresh ? " fresh" : ""}${tried ? " tried" : ""}" ${act("tile", x.id)} data-key="${slot + 1}" lang="${esc(tag)}" dir="auto"
+        aria-label="${esc(tried ? `${name}: ${t("не подходит")}` : name)}">${esc(x.text)}</button>`;
+}
+
+const builtText = s => `<span dir="auto">${esc(Tiles.built(s.tiles))}</span>${Tiles.done(s.tiles) ? "" : '<i class="slot" aria-hidden="true"></i>'}`;
+
+const builtLine = (w, s) => `
+    <div class="typing"><div class="built" data-built lang="${esc(learnedTag(w))}" dir="auto">${builtText(s)}</div>
+        <button class="link" ${act("giveup")}>${t("Не помню")}</button></div>`;
+
+const tileRows = (w, s) => `<div class="letter-tiles" data-count="${s.tiles.tiles.length}" role="group" aria-label="${t("Соберите слово из букв")}">${
+    s.tiles.tiles.map((x, i) => tileButton(s, x, i, learnedTag(w))).join("")}</div>`;
+
+// Not the one in flight, which is a copy.
+const tileEls = () => [...root.querySelectorAll(".letter-tiles .letter-tile")];
+
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+// Only what a tap changed is drawn anew: the other tiles keep their places, and the focus stays.
+function redrawTiles(s) {
+    const tag = learnedTag(R.word(s.key)), line = root.querySelector("[data-built]");
+    if (line) line.innerHTML = builtText(s);
+    tileEls().forEach((el, i) => {
+        const x = s.tiles.tiles[i], other = el.dataset.arg !== String(x?.id);
+        if (!other && s.tiles.tried.includes(x.id) === el.classList.contains("tried")) return;
+        const focused = el === document.activeElement;
+        el.outerHTML = tileButton(s, x, i, tag, other);
+        if (focused) tileEls()[i].focus();
+    });
+}
+
+function flyTile(el) {
+    const slot = root.querySelector(".built .slot");
+    if (!el || !slot || calm()) return;
+    const a = el.getBoundingClientRect(), b = slot.getBoundingClientRect();
+    const copy = Object.assign(document.createElement("div"), { className: "letter-tile flying", textContent: el.textContent });
+    copy.setAttribute("aria-hidden", "true");
+    Object.assign(copy.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px` });
+    root.querySelector(".screen").append(copy);
+    const by = `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px) scale(.8)`;
+    const over = () => copy.remove();
+    copy.animate([{ transform: "none" }, { transform: by, opacity: 0.3 }], { duration: FLY_MS, easing: "ease-out" }).finished.then(over, over);
+}
+
+function tapTile(id) {
+    const s = show, els = tileEls(), el = els.find(e => e.dataset.arg === String(id));
+    if (!s?.tiles || s.revealed || !el) return;
+    const columns = els.filter(e => e.offsetTop === els[0].offsetTop).length;
+    const before = s.tiles, [after, how] = Tiles.tap(before, id, columns);
+    if (!how) return;
+    s.tiles = after;
+    if (how !== "right") {
+        redrawTiles(s);
+        if (!calm()) tileEls().find(e => e.dataset.arg === String(id)).animate(
+            [0, -6, 6, -4, 4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 300 });
+        announce(t("Не подходит"));
+        return;
+    }
+    const now = performance.now();
+    s.fresh = new Map(after.tiles.filter(x => x && !before.tiles.includes(x)).map(x => [x.id, now + FRESH_MS]));
+    flyTile(el);
+    redrawTiles(s);
+    if (!Tiles.done(after)) return void announce(Tiles.built(after));
+    // The last tile lands before the card opens.
+    setTimeout(() => {
+        if (show === s && !s.revealed) judge(R.word(s.key), Tiles.verdict(s.tiles));
+    }, calm() ? 0 : FLY_MS);
+}
+
+let heldTimer = 0;
+
+// Letters of a keyboard take tiles too, and so do the digits: the tiles are numbered there.
+function typeTile(letter) {
+    const s = show;
+    clearTimeout(heldTimer);
+    if (/^[1-9]$/.test(letter)) {
+        s.held = "";
+        const x = s.tiles.tiles[letter - 1];
+        if (x) tapTile(x.id);
+        return;
+    }
+    const r = Tiles.type(s.tiles, s.held, letter);
+    s.held = r.held;
+    if (r.take !== null) tapTile(r.take);
+    if (r.again && !Tiles.done(s.tiles)) typeTile(letter);
+    else if (r.held) heldTimer = setTimeout(() => {
+        if (show !== s || s.revealed || !s.held) return;
+        const id = Tiles.typed(s.tiles, s.held);
+        s.held = "";
+        if (id !== null) tapTile(id);
+    }, HELD_MS);
 }
 
 // Set by a turn of the card: the field of the next one takes the focus then, but not on the way
@@ -854,7 +1001,7 @@ function cardScreen() {
             </div></div>` + bottomNav();
     }
     const s = demo ? demoShow(w) : cardShow(w);
-    const typing = asksTyping(w, s);
+    const tiles = asksTiles(w, s), typing = tiles || asksTyping(w, s);
     // Once checked, the buttons are there whatever the setting: a near miss is graded by them.
     const verdict = s.revealed ? s.verdict : null;
     const fav = R.starred(w);
@@ -863,12 +1010,13 @@ function cardScreen() {
             ${cardScroll(`card-${esc(s.id)}`, w, `
                 ${s.stage ? `<div class="stage" data-tour="card.stage">${esc(s.stage)}</div>` : ""}
                 ${verdict ? verdictBox(w, verdict) : ""}
-                ${wordBody(w, { typing: typing ? typingField(w, s) : "", slide: !demo && prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
+                ${wordBody(w, { typing: tiles ? builtLine(w, s) : typing ? typingField(w, s) : "", slide: !demo && prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
                 `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}" data-tour="card.star">${icon(fav ? "star" : "star_border")}</button>`)}
             ${learnedToast ? toast(learnedToast) : sentToast ? toast(sentToast) : ""}
         </div>
         ${Store.libraryWriteFailed ? toast(t("Не удалось сохранить изменения в колоде")) : unsaved() ? unsavedNotice() : Tour.holds() ? "" : statsNotice()}
         <div class="controls">
+            ${tiles ? tileRows(w, s) : ""}
             ${(prefs.useMarks || verdict) && !typing ? marksRow(s.answered, R.isArticle(w)) : ""}
             ${bottomNav()}
         </div>
@@ -2225,8 +2373,12 @@ function learningSettings() {
     t("Видно только перевод: вспомните слово и откройте его кнопкой или ответом."),
     t("Видно только слово: перевод открывается по нажатию.")][prefs.cardMode];
     const sizes = [10, 15, 20, 30];
+    const answering = prefs.typeAnswer ? 2 : prefs.letterTiles ? 1 : 0;
+    const answeringText = prefs.cardMode === 2 ? t("В режиме «Слово» вводить нечего")
+        : [t("Вспомните слово и откройте его кнопкой."), t("Соберите слово из букв и слогов: среди них есть лишние."), t("Напишите слово в поле.")][answering];
     return panel(choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode, "cardmode") + `<div class="note">${esc(modeText)}</div>` + line +
-        toggle(t("Вводить слово с клавиатуры"), prefs.cardMode === 2 ? t("В режиме «Слово» вводить нечего") : t("Поле для ввода вместо кнопки «Показать слово»"), prefs.typeAnswer, "typeanswer") + line +
+        choice(t("Как отвечать"), [t("Кнопками"), t("Буквами на экране"), t("С клавиатуры")], answering, "answering", "data-wrap") +
+        `<div class="note">${esc(answeringText)}</div>` + line +
         choice(t("Слов в работе одновременно"), sizes.map(String), Math.max(0, sizes.indexOf(prefs.activeSize)), "activesize") + line +
         toggle(t("Кнопки «Не знаю / Знаю»"), null, prefs.useMarks, "usemarks") + line +
         toggle(t("Проверять выученные слова"), t("Через неделю, потом всё реже, до раза в год; забытые слова\u00A0— чаще"), prefs.reviewKnown, "reviewknown") + line +
@@ -2595,7 +2747,7 @@ function render() {
     if (rendered === e) saveScroll(e);
     const focused = document.activeElement?.dataset?.input;
     // Restore focus after a toggle or the theme editor redraws the settings.
-    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme], [data-act=examplenote]") ? document.activeElement.dataset : null;
+    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme], [data-act=examplenote], .letter-tile") ? document.activeElement.dataset : null;
     drawnWithoutLinks = false;
     applyTheme();
     Season.showIcon(Season.current());
@@ -3084,6 +3236,10 @@ const actions = {
     },
     check: () => checkTyped(show.typed ?? ""),
     giveup: () => checkTyped(""),
+    // A tile that has just come lets no tap through that was meant for the one before it.
+    tile: arg => {
+        if (!(performance.now() < show?.fresh?.get(Number(arg)))) tapTile(Number(arg));
+    },
     prev: () => {
         R.step(-1);
         turned = true;
@@ -3185,7 +3341,7 @@ const actions = {
     },
     cardmode: arg => setPref("cardMode", Number(arg)),
     activesize: arg => setPref("activeSize", [10, 15, 20, 30][Number(arg)]),
-    typeanswer: () => setPref("typeAnswer", !prefs.typeAnswer),
+    answering: arg => setPrefs({ letterTiles: arg === "1", typeAnswer: arg === "2" }),
     usemarks: () => setPref("useMarks", !prefs.useMarks),
     reviewknown: () => setPref("reviewKnown", !prefs.reviewKnown),
     theme: browseTheme,
@@ -3502,6 +3658,15 @@ document.addEventListener("keydown", ev => {
     else if (ev.target === document.body && top().name === "card" && !top().report && show?.verdict && show.answered !== null && !Tour.running()) actions.next();
     else return;
     ev.preventDefault();
+});
+
+// The tiles are taken from the keyboard as well, whatever has the focus but a field.
+document.addEventListener("keydown", ev => {
+    if (ev.isComposing || ev.repeat || (ev.ctrlKey || ev.altKey || ev.metaKey) && !ev.getModifierState("AltGraph")) return;
+    if (!/^[\p{L}1-9]\p{M}*$/u.test(ev.key) || ev.target.closest?.("input, textarea, select, dialog, .modal")) return;
+    if (top().name !== "card" || top().report || Tour.running() || !show?.tiles || !root.querySelector(".letter-tiles") || root.querySelector(".modal")) return;
+    ev.preventDefault();
+    typeTile(ev.key);
 });
 
 // Arrows move within a group of radio chips and choose, as in a native radio group.
