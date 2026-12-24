@@ -1,4 +1,5 @@
 import Foundation
+import UIKit
 import XCTest
 
 final class DeckImportUITests: XCTestCase {
@@ -58,12 +59,19 @@ final class DeckImportUITests: XCTestCase {
         choose("translationLanguage","en")
     }
 
+    private let onPad = UIDevice.current.userInterfaceIdiom == .pad
     // The navigation bar of the system document picker: the same identifier to save and to open.
     private var documentPicker: XCUIElement { app.navigationBars["FullDocumentManagerViewControllerNavigationBar"] }
     // The picker is drawn by another process, and shown() may not find its elements in the snapshot
     // of the app: the taps in it only wait for them to stand still.
-    // The save picker shows no Cancel: a swipe down closes the sheet in both modes.
+    // On an iPhone the save picker shows no Cancel: a swipe down closes the sheet in both modes.
+    // On an iPad the sheet springs back from that swipe, and both modes have Cancel over the list
+    // of locations.
     private func closeDocumentPicker() {
+        if onPad {
+            app.navigationBars["com_apple_DocumentManager_Service.DOCSidebarView"].buttons["Отменить"].tap(.hides(documentPicker))
+            return
+        }
         let title = documentPicker.staticTexts.firstMatch
         XCTAssertTrue(title.appears(within:uiWait))
         let from = title.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.5))
@@ -97,12 +105,15 @@ final class DeckImportUITests: XCTestCase {
         let save = documentPicker.buttons.matching(NSPredicate(format:"label IN %@",["Переместить","Сохранить"] as NSArray)).firstMatch
         save.tap(.hides(documentPicker))
         app.shown(app.buttons["Восстановить всю библиотеку"].firstMatch).tap(.shows(documentPicker))
-        // The open picker starts in «Недавние», empty right after the save: the saved file is under «Обзор».
+        // The open picker starts in «Недавние», empty right after the save: the saved file is under
+        // «Обзор» on an iPhone, and an iPad has the list of locations beside «Недавние».
         let file = app.descendants(matching:.any).matching(NSPredicate(format:"label BEGINSWITH %@",name)).firstMatch
-        let location = app.cells.matching(NSPredicate(format:"label BEGINSWITH %@","На iPhone")).firstMatch
+        let device = onPad ? "На iPad" : "На iPhone"
+        let location = app.cells.matching(NSPredicate(format:"label BEGINSWITH %@",device)).firstMatch
         let browse = app.tabBars["DOC.browsingModeTabBar"].buttons["Обзор"]
-        let found = Effect(what:"the saved library or the «На iPhone» location to show") { file.exists || location.exists }
-        if !found.holds() { browse.tap(found) }
+        let found = Effect(what:"the saved library or the «\(device)» location to show") { file.exists || location.exists }
+        if onPad { XCTAssertTrue(eventually { found.holds() },"no \(found.what)") }
+        else if !found.holds() { browse.tap(found) }
         // «Обзор» may show its list of locations rather than the folder it last saved into.
         if !file.exists { location.tap(.shows(file)) }
         let replace = app.alerts.buttons["Заменить"]
