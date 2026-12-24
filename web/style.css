@@ -16,8 +16,10 @@
 :root {
     --bg: #EEF2E6; --card: #FFFFFB; --accent: #4F7F34; --word: #263D1A; --hl: #DCE9CF; --known: #4F7F34;
     --text: #1E1F24; --secondary: #6E6A64; --faint: #A8A29A; --divider: #EAE3D8; --panel: #F3EDE3; --title: #B8322A;
-    --tour-fill: var(--accent); --tour-label: #FFFFFF; --tour-edge: var(--divider);
-    --button: var(--accent); --red: #D64545; --unsure: #E0A526; --word-size: 42px;
+    /* What is written on a button, and on the green of Know: theme.js sets both to read there. */
+    --button: var(--accent); --button-label: #FFFFFF; --mark-label: #FFFFFF;
+    --tour-fill: var(--button); --tour-label: var(--button-label); --tour-edge: var(--divider);
+    --red: #D64545; --unsure: #E0A526; --word-size: 42px;
     /* Frosted glass of the winter themes. Only a stand-in: ui.js sets it from the setting
        (store.js glassFilter) before it draws a screen. */
     --glass-blur: blur(14px) saturate(1.1);
@@ -231,7 +233,7 @@ input { font: inherit; color: var(--text); }
 
 .primary {
     background: var(--button);
-    color: #fff;
+    color: var(--button-label);
     border-radius: 16px;
     padding: 12px 24px;
     font-weight: 600;
@@ -248,7 +250,7 @@ input { font: inherit; color: var(--text); }
     flex: none;
 }
 
-.primary.off { background: var(--faint); }
+.primary.off { background: var(--faint); color: #fff; }
 
 .marks {
     display: flex;
@@ -280,8 +282,9 @@ input { font: inherit; color: var(--text); }
 .marks.tight .mark::after { content: attr(data-brief); }
 .marks.nodot .dot { display: none; }
 .mark .dot { background: var(--c); }
-.mark.on { background: var(--c); color: #fff; }
-.mark.on .dot { background: #fff; }
+/* The modules of the versions before 2.20 set no --on. */
+.mark.on { background: var(--c); color: var(--on, #fff); }
+.mark.on .dot { background: currentColor; }
 
 /* The letters the word is built from: larger than the keys of a phone, and never smaller. */
 .letter-tiles { --k: min(var(--card-scale, 1), 1.35); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 14px; flex: none; }
@@ -322,9 +325,9 @@ input { font: inherit; color: var(--text); }
 .letter-snake .letter-tile { min-height: 0; aspect-ratio: 1; margin: 3px; touch-action: none; overflow: hidden; }
 .letter-snake .letter-tile.long { font-size: calc(17px * var(--k, 1)); }
 .letter-snake .letter-tile.start { box-shadow: inset 0 0 0 3px var(--button); }
-.letter-snake .letter-tile.on { background: var(--button); color: #fff; }
+.letter-snake .letter-tile.on { background: var(--button); color: var(--button-label); }
 .letter-snake .letter-tile.missed { background: var(--red); color: #fff; opacity: 1; }
-.letter-snake.done .letter-tile.on { background: var(--known); }
+.letter-snake.done .letter-tile.on { background: var(--known); color: var(--mark-label); }
 .letter-snake.done polyline { stroke: var(--known); }
 .built .draw-hint { color: var(--secondary); font: 15px var(--sans); }
 /* Lying down, one row of them and «Не помню» beside the word leave room for what is asked. */
@@ -363,7 +366,7 @@ input { font: inherit; color: var(--text); }
     padding: 9px 16px;
     border-radius: 999px;
     background: var(--known);
-    color: #fff;
+    color: var(--mark-label);
     font-size: 14px;
     font-weight: 600;
     white-space: nowrap;
@@ -394,7 +397,7 @@ input { font: inherit; color: var(--text); }
     height: 54px;
     border-radius: 27px;
     background: var(--button);
-    color: #fff;
+    color: var(--button-label);
     font-size: 17px;
     font-weight: 600;
     display: flex;
@@ -595,7 +598,7 @@ input { font: inherit; color: var(--text); }
 .ex-ask:empty { display: none; }
 .ask-ex { position: relative; width: calc(30px * var(--k, 1)); height: calc(30px * var(--k, 1)); border-radius: 50%; background: var(--hl); color: var(--accent); display: grid; place-items: center; font-size: calc(16px * var(--k, 1)); font-weight: 700; -webkit-user-select: none; user-select: none; }
 .ask-ex::after { content: ""; position: absolute; inset: -7px; }
-.ask-ex[aria-expanded="true"] { background: var(--accent); color: var(--card); }
+.ask-ex[aria-expanded="true"] { background: var(--button); color: var(--button-label); }
 .ex-note { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--panel); color: var(--text); font-size: calc(14px * var(--k, 1)); line-height: calc(20px * var(--k, 1)); overflow-wrap: anywhere; }
 /* Empty, it takes no room but stays in the tree: a screen reader tells what comes into it. */
 .ex-note:empty { margin: 0; padding: 0; }
@@ -779,7 +782,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     font-weight: 500;
 }
 
-.chip.on { background: var(--button); border-color: var(--button); color: #fff; }
+.chip.on { background: var(--button); border-color: var(--button); color: var(--button-label); }
 
 .level { display: flex; align-items: center; gap: 14px; padding: 12px 16px; cursor: pointer; }
 
@@ -795,7 +798,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     flex: none;
 }
 
-.level-badge.on { background: var(--button); color: #fff; }
+.level-badge.on { background: var(--button); color: var(--button-label); }
 .level-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
 .level-name { font-size: 16px; font-weight: 500; }
 .level-count { font-size: 12px; color: var(--secondary); margin-top: 4px; }
@@ -814,7 +817,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     flex: none;
 }
 
-.check.on { background: var(--button); border-color: var(--button); color: #fff; }
+.check.on { background: var(--button); border-color: var(--button); color: var(--button-label); }
 .check .ic { width: 16px; height: 16px; }
 
 .searchbar { display: flex; align-items: center; gap: 10px; padding: 8px 14px 0 12px; flex: none; }
@@ -930,7 +933,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     min-height: 48px; padding: 10px 14px; border-radius: 12px; text-align: start; font-size: 17px;
     background: var(--card); border: 1px solid var(--divider); color: var(--text); overflow-wrap: anywhere;
 }
-.drill-option.right { background: var(--known); border-color: var(--known); color: #fff; }
+.drill-option.right { background: var(--known); border-color: var(--known); color: var(--mark-label); }
 .drill-option.wrong { background: var(--red); border-color: var(--red); color: #fff; }
 .drill-option:disabled { opacity: 1; }
 .drill-verdict { text-align: center; font-weight: 600; margin: 0; }
@@ -950,7 +953,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .pair-chip.menu-field { flex: none; min-height: 40px; }
 .pair-chip:not(.menu-head) .menu-text { display: none; }
 .pair-chip.on { background: var(--button); border-color: var(--button); }
-.pair-chip.on .ic { color: #fff; }
+.pair-chip.on .ic { color: var(--button-label); }
 /* The arrow of a direction chip, at the middle of the small letters around it. */
 .arrow svg { width: 1.15em; height: .72em; vertical-align: middle; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 /* The deck of a card found in the deck searched along. */
@@ -962,7 +965,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 /* A 44px target around the 36px circle; the margin keeps the row height and the circle at the edge. */
 .keys-toggle { width: 44px; height: 44px; margin: -4px; padding: 4px; background-clip: content-box; color: var(--secondary); }
-.keys-toggle.on { background-color: var(--button); color: #fff; }
+.keys-toggle.on { background-color: var(--button); color: var(--button-label); }
 /* The letters slide in from the right over the results and stay at the top while the results
    scroll under them. At the top of the list the results start below them, so none is covered for
    good: the room grows and shrinks as they slide. The ground hides what is under them and keeps a
@@ -1105,7 +1108,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 }
 
 .switch.on { background: var(--button); }
-.switch.on::after { left: 24px; top: 4px; width: 24px; height: 24px; background: #fff; }
+.switch.on::after { left: 24px; top: 4px; width: 24px; height: 24px; background: var(--button-label); }
 
 .choice { padding: 12px 18px; }
 .segments { display: flex; margin-top: 8px; padding: 3px; border-radius: 14px; background: var(--panel); }

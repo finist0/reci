@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,25 +40,66 @@ const contrast = (a, b) => {
     return (x + 0.05) / (y + 0.05);
 };
 
-test("winter accents read on the card and white labels on buttons", () => {
+test("winter accents read on the card", () => {
     const v = Th.colors(Th.currentPalette({ themeMode: "winter-snow" }, false));
     assert.ok(contrast(v.accent, v.card) >= 4.5);
-    assert.ok(contrast("#FFFFFF", v.button) >= 4.5);
-    for (const p of Th.palettes) assert.equal(Th.colors(p).button, p[3]);
 });
 
 // The dimmed screen under a tip, as .tour-dim in style.css leaves it.
 const dimmed = c => "#" + channels(c).map((v, i) => Math.round(0.42 * v + 0.58 * [12, 17, 14][i]).toString(16).padStart(2, "0")).join("");
 
-test("the main button of a tour reads in every theme and the edge of a tip stands out in the dark ones", () => {
+test("a label reads on the buttons and the marks in every theme, and the edge of a tip stands out in the dark ones", () => {
     const all = [...Th.palettes, Th.currentPalette({ themeMode: "winter-snow" }, false)];
     assert.deepEqual(all.map(p => p[0]), fixture.tour.map(o => o.name));
     all.forEach((p, i) => {
         const v = Th.colors(p), o = fixture.tour[i];
-        assert.deepEqual([v["tour-fill"], v["tour-label"], v["tour-edge"]], [o.fill, o.label, o.edge], o.name);
-        assert.ok(contrast(v["tour-label"], v["tour-fill"]) >= 4.5, o.name);
+        assert.deepEqual([v.button, v["button-label"], v["tour-edge"]], [o.fill, o.label, o.edge], o.name);
+        assert.ok(contrast(v["button-label"], v.button) >= 4.5, o.name);
+        for (const fill of [v.known, v.secondary]) assert.ok(contrast(v["mark-label"], fill) >= 4.5, o.name);
         if (p[6]) for (const under of [v.bg, v.card]) assert.ok(contrast(v["tour-edge"], dimmed(under)) >= 3, o.name);
     });
+});
+
+const css = readFileSync(resolve(WEB, "style.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
+const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
+
+// What a rule of style.css writes on the colour of the theme or on the green of Know.
+test("every label on a colour of the theme takes the colour that reads there", () => {
+    const labels = { button: "var(--button-label)", known: "var(--mark-label)", "tour-fill": "var(--tour-label)" };
+    let seen = 0;
+    for (const [selector, body] of rules) {
+        const fill = /background(?:-color)?:\s*var\(--(button|known|tour-fill|accent)\)/.exec(body)?.[1];
+        const label = /(?:^|[;\s])color:\s*([^;]+)/.exec(body)?.[1].trim();
+        if (!fill || !label) continue;
+        seen++;
+        assert.equal(label, labels[fill], selector);
+    }
+    assert.ok(seen >= 10, `rules seen: ${seen}`);
+    // The colour of these stands in another rule, or comes from the button itself.
+    for (const [selector, line] of [
+        [".mark.on", "color: var(--on, #fff)"],
+        [".switch.on::after", "background: var(--button-label)"],
+        [".pair-chip.on .ic", "color: var(--button-label)"],
+    ]) assert.ok(rules.some(([s, body]) => s === selector && body.includes(line)), `${selector}: ${line}`);
+});
+
+// The published modules of older versions are drawn by this sheet too and know no newer variable:
+// without a default the whole declaration is lost.
+test("every variable of the sheet has a value under each version served", async () => {
+    const own = new Set([...css.matchAll(/(--[\w-]+)\s*:/g)].map(m => m[1]));
+    const versions = readdirSync(WEB).filter(d => d === "js" || /^v\d+$/.test(d));
+    assert.ok(versions.length > 2);
+    for (const version of versions) {
+        const dir = resolve(WEB, version);
+        const code = readdirSync(dir).filter(f => f.endsWith(".js")).map(f => readFileSync(resolve(dir, f), "utf-8")).join("\n");
+        const theme = readFileSync(resolve(dir, "theme.js"), "utf-8");
+        const sets = v => own.has(v) || code.includes(`${v}:`) || code.includes(`setProperty("${v}"`) || new RegExp(`[{,]\\s*${v.slice(2)}\\s*[:,]`).test(theme);
+        for (const [selector, body] of rules) {
+            // A part of the page that version does not have.
+            if ([...selector.matchAll(/\.([a-z][\w-]*)/g)].some(m => !code.includes(m[1]))) continue;
+            for (const [, v] of body.matchAll(/var\((--[\w-]+)\)/g)) assert.ok(sets(v), `${version}: ${v} in ${selector}`);
+        }
+    }
 });
 
 // The faint text (a mark that is off, a hint) on the dark card of the winter themes.

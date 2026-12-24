@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-9326f131cefa38be";
+const CACHE = "reci-shell-216-2c12eb8b14ede046";
 const integrity = {
     "v220/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v220/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -47,13 +47,13 @@ const integrity = {
     "v220/store.js": "sha256-igLJGDv7yrwgXwZolSAL1h/6Anjd9Cj+rdwrln+dkWQ=",
     "v220/study-stats.js": "sha256-CW7XQmzCgoL1ORNIe1MoLC3T030CDsAAVh9k822jv3E=",
     "v220/telemetry.js": "sha256-tceEXBH6uuBTHOEWUDYowcNLuGHAsCA6qZrkd5i0xX0=",
-    "v220/theme.js": "sha256-mcibit+wUkTEnf0L0ZckdvBIYvhvQixSpgKwp/qlNiI=",
+    "v220/theme.js": "sha256-xAwv4+yDxOouY2eLGHLuuZK8mYslI62lSrEPT/XjBds=",
     "v220/tour-layout.js": "sha256-oPD5mXDni9Mata/B9AzE+RqJJ+ZmZKKL10tjCAVDWD8=",
     "v220/tour.js": "sha256-mrveHrTE2MMwZ4H/RtKhMp//EfKuKYnljMDS7TpgZEo=",
     "v220/tours.js": "sha256-Q8Xr0zJ7ZsXQNyTJ2BetvwqiqJKZtrKuWTEm7VBHn1o=",
     "v220/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
     "v220/typed-answer.js": "sha256-lQeeX9arnHTzLie+v6UavVatJIkHDc+KbwbOkqZaLvQ=",
-    "v220/ui.js": "sha256-eCBk9vKAR9j/QeJ9JCs3F6nMOhDT8QZW1YUv5s7t6Do=",
+    "v220/ui.js": "sha256-OSHgU62gADwn3lRoZZXOhBricGbhBg1ddhqrUQbc/RI=",
     "v220/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v220/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v220/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
@@ -77,7 +77,7 @@ const integrity = {
     "v220/wiktionary.js": "sha256-q/i3dKUKWEE9QIhl5rVkQ4E/KUn19oEvMAq1UmJV5k8=",
     "v220/word-index.js": "sha256-UhMjqT08fg5CfcMocPusrTbN6bOENmp1rlZ5NPEDQMg=",
     "index.html": "sha256-6fIp6DoznZX+nnPfgX1xOOOqjw4W+tUKM73IQvTdwjY=",
-    "style.css": "sha256-GCE2ssYUN+q5nFnL4i7UJlzUCk/r+Of2+lBccro0WLs=",
+    "style.css": "sha256-NAVP/tP0RBHw8MlbP4bgywFAYHbGF1QUjPgs70O+9Aw=",
     "./": "sha256-6fIp6DoznZX+nnPfgX1xOOOqjw4W+tUKM73IQvTdwjY="
 };
 const ASSETS = "../app/app/src/main/";

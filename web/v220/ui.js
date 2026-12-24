@@ -255,13 +255,13 @@ const line = '<div class="line"></div>';
 
 const chip = (text, selected, a, arg, opts = {}) => `
     <button class="chip ${selected ? "on" : ""}" ${act(a, arg)} ${opts.long ? `data-long="${opts.long}"` : ""} ${opts.tour ? `data-tour="${opts.tour}"` : ""}>
-        ${opts.dot ? `<span class="dot" style="background:${selected ? "#fff" : opts.dot}"></span>` : ""}${esc(text)}
+        ${opts.dot ? `<span class="dot" style="background:${selected ? "currentColor" : opts.dot}"></span>` : ""}${esc(text)}
     </button>`;
 
 // Articles are read, not learned, so their buttons only say whether to show them again. Their
 // labels are long: fit() swaps in the short one when the full one does not fit.
 const mark = (on, color, state, label, brief, extra = "") => `
-        <button class="mark ${on ? "on" : ""}" style="--c:${color}" ${act("mark", state)} ${extra}
+        <button class="mark ${on ? "on" : ""}" style="--c:${color};--on:${color === "var(--red)" ? "#fff" : "var(--mark-label)"}" ${act("mark", state)} ${extra}
             ${brief ? `aria-label="${label}" data-brief="${brief}"` : ""}><span class="dot"></span><span class="mark-text">${label}</span></button>`;
 
 function marksRow(answered, article) {

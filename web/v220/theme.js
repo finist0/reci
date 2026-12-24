@@ -95,23 +95,28 @@ function luminance(c) {
     return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-// The main button of a tour, whose label must read at 4.5:1: a dark one on the pale accents of the
-// dark palettes, a white one elsewhere, on the link shade where the accent is too light. And the
-// edge of a tip: the divider of a dark theme is lost on the dimmed screen.
-function tour(palette, button, link) {
+// What is filled with the colour of the theme and has a label on it: a button, a chip that is on, a
+// tick. The label reads at 4.5:1. It is dark on the pale accents of the dark palettes and white
+// elsewhere, on the link shade where the accent is too light. On the green of Know, and on the grey of an
+// article to read later, it is dark in every dark theme.
+function filled(palette, link) {
     const [, bg, , accent, , , dark] = palette;
-    const { faint, divider } = base(dark);
+    const winter = palette === winterPalette;
     return {
-        "tour-fill": dark || 1.05 / (luminance(accent) + 0.05) >= 4.5 ? button : link,
-        "tour-label": dark && palette !== winterPalette ? bg : "#FFFFFF",
-        "tour-edge": dark ? faint : divider,
+        button: winter ? "#2879AF" : dark || 1.05 / (luminance(accent) + 0.05) >= 4.5 ? accent : link,
+        "button-label": dark && !winter ? bg : "#FFFFFF",
+        "mark-label": dark ? bg : "#FFFFFF",
     };
 }
 
 // The CSS colours of a palette.
 export function colors(palette) {
     const [, bg, card, accent, word, hl, dark, link = accent] = palette;
-    const button = palette === winterPalette ? "#2879AF" : accent;
+    const { faint, divider } = base(dark);
     const panel = palette === winterPalette ? { panel: "#142B44" } : {};
-    return { bg, card, accent, button, word, hl, link, known: known(accent, dark), ...base(dark), ...panel, ...tour(palette, button, link) };
+    return {
+        bg, card, accent, word, hl, link, known: known(accent, dark), ...base(dark), ...panel, ...filled(palette, link),
+        // The edge of the tip of a tour: the divider of a dark theme is lost on the dimmed screen.
+        "tour-edge": dark ? faint : divider,
+    };
 }
