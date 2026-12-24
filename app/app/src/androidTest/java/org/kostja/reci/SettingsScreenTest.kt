@@ -50,6 +50,7 @@ import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.Palettes
 import java.text.Collator
+import java.util.Calendar
 import java.util.Locale
 
 // Every setting of the app, changed on the settings screen and checked on the card.
@@ -624,5 +625,37 @@ class SettingsScreenTest {
         val keyguard = inst.targetContext.getSystemService(android.app.KeyguardManager::class.java)
         comes(5_000) { !keyguard.isKeyguardLocked }
         Thread.sleep(500)
+    }
+
+    // The settings stay open over midnight, then are opened anew: no card was shown on the new day.
+    @Test
+    fun theCardsOfTodayEndAtMidnight() {
+        val midnight = Calendar.getInstance().apply {
+            add(Calendar.DAY_OF_YEAR, 2)
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        try {
+            // The first card counts for the real day, before the clock is set.
+            compose.waitUntil("the first card counts", 20_000) { Prefs.shownOn(Repo.today()) == 1 }
+            // A day with no card yet, a second before its end.
+            Repo.now = { midnight - 1000 }
+            assertEquals(0, Prefs.shownOn(Repo.today()))
+            next()
+            compose.waitUntil("the next card counts", 20_000) { Prefs.shownOn(Repo.today()) > 0 }
+            assertEquals(1, Prefs.shownOn(Repo.today()))
+            compose.openSettings()
+            compose.waitUntil(20_000) { exists("1 сегодня") }
+            Repo.now = { midnight + 1000 }
+            compose.waitUntil(20_000) { exists("0 сегодня") }
+            // The card behind the settings is not shown again on the way back: it counts once.
+            back()
+            compose.openSettings()
+            compose.waitUntil(20_000) { exists("0 сегодня") }
+        } finally {
+            Repo.now = System::currentTimeMillis
+        }
     }
 }

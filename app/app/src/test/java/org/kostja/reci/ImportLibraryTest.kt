@@ -23,18 +23,18 @@ class ImportLibraryTest {
         awaitLoad()
         val card = Repo.words.first()
         Prefs.setCurrent(0,card.key,WordJson.write(card))
-        val initial = Prefs.todayCount
+        val initial = Prefs.shownOn(Repo.today())
         synchronized(Repo) {
             // Hold load() at its monitor while both surfaces read the saved snapshot.
             Repo::class.java.getDeclaredField("loaded").apply { isAccessible = true }.set(Repo,null)
             Repo.loadAsync()
             assertTrue(Repo.markShown(requireNotNull(Repo.current())))
-            assertEquals(initial + 1,Prefs.todayCount)
+            assertEquals(initial + 1,Prefs.shownOn(Repo.today()))
             assertEquals("${card.key}#${Prefs.cardCount}",Prefs.lastShown)
             assertFalse(Repo.markShown(requireNotNull(Repo.current())))
         }
         awaitLoad()
-        assertEquals(initial + 1,Prefs.todayCount)
+        assertEquals(initial + 1,Prefs.shownOn(Repo.today()))
     }
 
     @Test fun privateCoursePreservesAnOlderEmptyChoice() {
@@ -350,7 +350,7 @@ class ImportLibraryTest {
                 val durable = Repo.progress(removed)
                 val answer = Repo.answerOf(removed)
                 val pending = Prefs.pendingAnswer
-                val count = Prefs.todayCount
+                val count = Prefs.shownOn(Repo.today())
                 val last = Prefs.lastShown
                 assertTrue(pair.getString("builtIn") in Prefs.categories)
                 lib.delete("mixed",lib.revision)
@@ -363,7 +363,7 @@ class ImportLibraryTest {
                 assertEquals(durable,Repo.progress(removed))
                 assertEquals(answer,Repo.answerOf(removed))
                 assertEquals(pending,Prefs.pendingAnswer)
-                assertEquals(count,Prefs.todayCount)
+                assertEquals(count,Prefs.shownOn(Repo.today()))
                 assertEquals(last,Prefs.lastShown)
                 assertFalse(counted)
                 assertTrue(Repo.answer(removed,State.DONT_KNOW))

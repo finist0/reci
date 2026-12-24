@@ -265,7 +265,7 @@ class LockSettingsTest {
         Robolectric.buildActivity(AppActivity::class.java).setup()
         assertEquals(w.key, Repo.current()!!.key)
         assertEquals(1, Repo.progress(w).seen)
-        assertEquals(1, Prefs.todayCount)
+        assertEquals(1, Prefs.shownOn(Repo.today()))
     }
 
     // Runs the ping on the network thread and its result on the main one.

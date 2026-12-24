@@ -85,8 +85,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.kostja.reci.R
@@ -690,9 +694,25 @@ private fun ProgressCard() {
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Count(t("не знаю"), counts[State.DONT_KNOW]!! + counts[State.UNSURE]!!, MarkDontKnow)
-            Count(t("сегодня"), Prefs.todayCount, p.accent)
+            TodayCount()
         }
     }
+}
+
+// The day may end while the screen is open: it is read each minute, as the clock of the card is.
+@Composable
+private fun TodayCount() {
+    var day by remember { mutableIntStateOf(Repo.today()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(Unit) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                day = Repo.today()
+                delay(1000L * (60 - (Repo.now() / 1000) % 60))
+            }
+        }
+    }
+    Count(t("сегодня"), Prefs.shownOn(day), LocalPalette.current.accent)
 }
 
 @Composable

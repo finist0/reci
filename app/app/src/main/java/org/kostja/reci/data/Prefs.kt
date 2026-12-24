@@ -398,8 +398,8 @@ object Prefs {
         if (ids.isEmpty() || shipped.isNotEmpty()) keepFavBefore(deck,"",favBefore(deck,deck.native))
     }
 
-    val todayCount: Int
-        get() = int("today_count", 0)
+    // The cards shown on a day (Repo.today): the count kept is that of the day of the last one.
+    fun shownOn(day: Int): Int = if (int("today_date", 0) == day) int("today_count", 0) else 0
 
     // The answer to the card on screen with the progress it was given on, as JSON; "" when none.
     internal fun restorePending(deck: Deck, card: String, previous: String) {

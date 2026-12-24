@@ -746,23 +746,28 @@ object Repo {
         return true
     }
 
+    // The day of the device, as countShown keeps it.
+    fun today(): Int {
+        val c = Calendar.getInstance().apply { timeInMillis = now() }
+        return c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
+    }
+
     fun markShown(w: Word, onCounted: () -> Unit = {}): Boolean {
         if (restoringBackup) return false
         val showing = "${w.key}#${Prefs.studyClock}"
         if (revisit || Prefs.lastShown == showing) return false
         if (!w.imported) {
             update(w) { it.copy(seen = Schedule.counter(it.seen, 1), last = now(), showAt = 0) }
-            val c = Calendar.getInstance()
-            Prefs.countShown(c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR), showing)
+            Prefs.countShown(today(), showing)
             onCounted()
             return true
         }
         if (!pendingShowings.add(showing)) return false
-        val c = Calendar.getInstance()
+        val today = today()
         val deck = Decks.current
         update(w,rejected = { pendingShowings.remove(showing) },saved = {
             pendingShowings.remove(showing)
-            Prefs.countShown(c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR), showing,deck)
+            Prefs.countShown(today, showing,deck)
             onCounted()
         }) { it.copy(seen = Schedule.counter(it.seen, 1), last = now(), showAt = 0) }
         return true
