@@ -130,7 +130,8 @@ test("the help of a deck without a grammar reference leaves the rules out", asyn
     await page.tap('[data-act="howto"]');
     await page.waitFor("document.querySelector('.screen.howto .help-card')");
     const text = await helpText(page);
-    assert.doesNotMatch(text, /«§»|склонение|латиницей|Правила грамматики/);
+    assert.doesNotMatch(text, /«§»|латиницей|Правила грамматики/);
+    assert.match(text, /«склонение» в строке грамматики — таблица всех форм слова/);
     assert.match(text, /«≈» — чем похожие слова отличаются/);
     assert.match(text, /Разборы похожих слов и заметки/);
 });
