@@ -570,4 +570,12 @@ private struct DeckDocumentPicker: UIViewControllerRepresentable {
         return picker
     }
     func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {}
+    // A process of the system draws the picker and goes on sending to it while it loads. A message
+    // that comes as the picker is let go aborts the app: one closed early outlives its sheet.
+    static func dismantleUIViewController(_ picker: UIDocumentPickerViewController, coordinator: Coordinator) {
+        Task { @MainActor in
+            try? await Task.sleep(for:.seconds(30))
+            withExtendedLifetime(picker) {}
+        }
+    }
 }
