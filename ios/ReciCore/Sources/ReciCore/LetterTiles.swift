@@ -123,8 +123,8 @@ public enum LetterTiles {
         """)
 
     // Pieces nobody needs to read on a button, right or wrong.
-    private static let rudePieces = ["бля", "еба", "ебе", "еби", "ебу", "хуй", "хуе", "хуи", "хуя", "пизд", "јеб", "jeb", "fuck", "cunt", "shit"]
-    private static func rude(_ text: String) -> Bool { rudePieces.contains { text.range(of: $0, options: .literal) != nil } }
+    static let rudePieces = ["бля", "еба", "ебе", "еби", "ебу", "хуй", "хуе", "хуи", "хуя", "пизд", "јеб", "jeb", "fuck", "cunt", "shit"]
+    static func rude(_ text: String) -> Bool { rudePieces.contains { text.range(of: $0, options: .literal) != nil } }
 
     // --- Chance ---
 
@@ -137,12 +137,12 @@ public enum LetterTiles {
     }
 
     // A number below n; the state moves on.
-    private static func below(_ s: inout State, _ n: Int) -> Int {
+    static func below(_ s: inout State, _ n: Int) -> Int {
         s.seed = s.seed &+ 0x6d2b79f5
         return Int(mixed(s.seed)) % n
     }
 
-    private static func oneOf<T>(_ s: inout State, _ list: [T]) -> T { list[below(&s, list.count)] }
+    static func oneOf<T>(_ s: inout State, _ list: [T]) -> T { list[below(&s, list.count)] }
 
     // The seed of one showing of a card.
     public static func seedOf(_ text: String) -> Int32 {
@@ -202,7 +202,7 @@ public enum LetterTiles {
     }
 
     // е passes for ё, so neither is ever a mistake for the other.
-    private static func same(_ text: String) -> String {
+    static func same(_ text: String) -> String {
         guard text.unicodeScalars.contains("ё") else { return text }
         return text.replacingOccurrences(of: "ё", with: "е", options: .literal)
     }
@@ -266,13 +266,19 @@ public enum LetterTiles {
     // pieces of one to four letters, half of the word at most. A piece never goes over a space or
     // a hyphen.
     private static func cut(_ s: inout State, _ longest: Int) {
-        let units = s.card.word.units, before = s.card.word.before
-        let half = (units.count + 1) / 2
+        let units = s.card.word.units, half = (units.count + 1) / 2
         let single = units.count <= shortWord || below(&s, units.count > 8 ? 5 : 3) == 0
+        s.card.ends = split(s.card.word) { single ? 1 : min(oneOf(&s, [1, 1, 2, 2, 2, 2, 3, 3, 3, 4]), longest, half) }
+        s.card.single = single
+    }
+
+    // Where the pieces of the word end, each as many letters as next() says or fewer.
+    static func split(_ word: Letters, _ next: () -> Int) -> [Int] {
+        let units = word.units, before = word.before
         var ends = [Int]()
         var at = 0
         while at < units.count {
-            var size = single ? 1 : min(oneOf(&s, [1, 1, 2, 2, 2, 2, 3, 3, 3, 4]), longest, half)
+            var size = next()
             while size > 1 {
                 if at + size <= units.count && before[(at + 1)..<(at + size)].allSatisfy({ $0.isEmpty }) {
                     let text = units[at..<(at + size)].joined()
@@ -283,8 +289,7 @@ public enum LetterTiles {
             at += size
             ends.append(at)
         }
-        s.card.ends = ends
-        s.card.single = single
+        return ends
     }
 
     // The next pieces as they are cut.
@@ -296,16 +301,18 @@ public enum LetterTiles {
     private static func textOf(_ s: State, _ p: Range<Int>) -> String { s.card.word.units[p].joined() }
 
     // Whether the word goes on with this tile.
-    public static func fits(_ s: State, _ text: String) -> Bool {
-        s.card.line.goesOn(s.card.line.starts[s.at], Array(same(text).utf16))
-    }
+    public static func fits(_ s: State, _ text: String) -> Bool { fits(s.card, s.at, text) }
+
+    static func fits(_ card: Card, _ at: Int, _ text: String) -> Bool { card.line.goesOn(card.line.starts[at], Array(same(text).utf16)) }
 
     // Whether another right answer goes on with it: the second spelling of the card, a synonym.
     // Such a tile would be a mistake only by the card, so it is not shown.
-    private static func elsewhere(_ s: State, _ text: String) -> Bool {
-        let next = Array(s.card.line.flat[..<s.card.line.starts[s.at]]) + Array(same(text).utf16)
-        return s.card.also.contains { $0.goesOn(0, next) }
+    static func elsewhere(_ card: Card, _ at: Int, _ text: String) -> Bool {
+        let next = Array(card.line.flat[..<card.line.starts[at]]) + Array(same(text).utf16)
+        return card.also.contains { $0.goesOn(0, next) }
     }
+
+    private static func elsewhere(_ s: State, _ text: String) -> Bool { elsewhere(s.card, s.at, text) }
 
     private static func onScreen(_ s: State, _ text: String) -> Bool { s.tiles.contains { $0.map { same($0.text) == same(text) } ?? false } }
 
@@ -366,9 +373,14 @@ public enum LetterTiles {
         return found
     }
 
-    // A lookalike of the piece, the likelier the oftener.
     private static func lookalike(_ s: inout State, _ p: Range<Int>) -> String? {
-        let list = lookalikes(s, p).filter { allowed(s, $0.text) }
+        let now = s
+        return lookalike(&s, p) { allowed(now, $0) }
+    }
+
+    // A lookalike of the piece, the likelier the oftener.
+    static func lookalike(_ s: inout State, _ p: Range<Int>, _ ok: (String) -> Bool) -> String? {
+        let list = lookalikes(s, p).filter { ok($0.text) }
         if list.isEmpty { return nil }
         var at = below(&s, list.reduce(0) { $0 + $1.score * $1.score })
         for slip in list {
@@ -378,9 +390,14 @@ public enum LetterTiles {
         return nil
     }
 
+    private static func filler(_ s: inout State, _ size: Int) -> String? {
+        let now = s
+        return filler(&s, size) { allowed(now, $0) }
+    }
+
     // A piece of another word of the deck, as long as the pieces of this one; in the end any
     // letter.
-    private static func filler(_ s: inout State, _ size: Int) -> String? {
+    static func filler(_ s: inout State, _ size: Int, _ ok: (String) -> Bool) -> String? {
         let card = s.card
         for _ in 0..<(card.pool.isEmpty ? 0 : 30) {
             let other = letters(oneOf(&s, card.pool), card.lang, card.latin)
@@ -388,10 +405,10 @@ public enum LetterTiles {
             let from = below(&s, other.units.count - size + 1)
             let text = other.units[from..<(from + size)].joined()
             let whole = other.before[(from + 1)..<(from + size)].allSatisfy { $0.isEmpty }
-            if text.utf16.count <= longestPiece && whole && allowed(s, text) { return text }
+            if text.utf16.count <= longestPiece && whole && ok(text) { return text }
         }
         let start = below(&s, card.alphabet.count)
-        return (card.alphabet[start...] + card.alphabet[..<start]).first { allowed(s, $0) }
+        return (card.alphabet[start...] + card.alphabet[..<start]).first(where: ok)
     }
 
     private static func wrong(_ s: inout State, _ first: Int) -> String? {
@@ -434,17 +451,15 @@ public enum LetterTiles {
         return out
     }
 
-    // The word of a card as tiles, or nil where there is nothing to choose from: no letters, or a
-    // deck too small to take other characters from.
+    // What is known of the word of a card before it is cut, or nil where there is nothing to
+    // choose from: no letters, or a deck with fewer than [least] to take other characters from.
     //   answer, lang: the word of the card and its language; meanings, native: its translation
     //   latin: Serbian in Cyrillic is to be shown in Latin letters
     //   others: the words of other cards that the translation asks for as well
     //   pool: words of the deck, for the letters of a language without a table here
-    //   count: how many tiles; longest: the most letters on one
-    public static func start(
-        _ answer: String, lang: String, seed: Int32, meanings: [String] = [], native: String = "", latin: Bool = false,
-        others: [String] = [], pool: [String] = [], count: Int = 8, longest: Int = 4
-    ) -> State? {
+    static func cardOf(
+        _ answer: String, lang: String, meanings: [String], native: String, latin: Bool, others: [String], pool: [String], least: Int
+    ) -> Card? {
         let p = TypedAnswer.primary(lang)
         let whole = TypedAnswer.whole(answer, lang: lang)
         var word = letters(whole.text, p, latin)
@@ -453,8 +468,8 @@ public enum LetterTiles {
         let latinWord = ("a"..."z").contains(first) || ("à"..."ɏ").contains(first)
         let fixed: [String]? = p == "sr" ? (latinWord ? latinLetters : serbianLetters) : p == "ru" && !latinWord ? russianLetters : nil
         let alphabet = fixed ?? Set(word.units + pool.flatMap { letters($0, p, latin).units }).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
-        if alphabet.count < count + 6 { return nil }
-        let card = Card(
+        if alphabet.count < least { return nil }
+        return Card(
             lang: p, latin: latin, word: word, alphabet: alphabet, known: Set(alphabet), pool: pool,
             rules: fixed == nil ? other : p == "ru" ? russian : latinWord ? Self.latin : serbian,
             marks: fixed == nil ? markings(alphabet) : [:],
@@ -462,6 +477,16 @@ public enum LetterTiles {
             sisters: sisters(meanings, p, TypedAnswer.primary(native), latin).compactMap { aligned(word.units, $0) },
             line: Line(word)
         )
+    }
+
+    // The word of a card as tiles, or nil as above.
+    //   count: how many tiles; longest: the most letters on one
+    public static func start(
+        _ answer: String, lang: String, seed: Int32, meanings: [String] = [], native: String = "", latin: Bool = false,
+        others: [String] = [], pool: [String] = [], count: Int = 8, longest: Int = 4
+    ) -> State? {
+        guard let card = cardOf(answer, lang: lang, meanings: meanings, native: native, latin: latin, others: others, pool: pool, least: count + 6)
+        else { return nil }
         var s = State(card: card, seed: seed, tiles: [Tile?](repeating: nil, count: count))
         cut(&s, longest)
         // The right one, one or two more of the next, and slips for them; then the places are mixed.

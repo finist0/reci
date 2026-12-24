@@ -441,6 +441,38 @@ public enum SchoolExercises {
         }
     }
 
+    // A way of n cells through a grid, across or down, each cell once. next(m) gives a number
+    // below m.
+    static func trail(_ n: Int, _ columns: Int, _ rows: Int, _ next: (Int) -> Int) -> [Int] {
+        var tries = 0
+        func walk(_ way: [Int]) -> [Int]? {
+            if way.count == n { return way }
+            tries += 1
+            if tries > 2000 { return nil }
+            let at = way[way.count - 1], row = at / columns, column = at % columns
+            let near: [(row: Int, column: Int)] = [(row - 1, column), (row, column + 1), (row + 1, column), (row, column - 1)]
+            var around = [Int]()
+            for (r, c) in near where (0..<rows).contains(r) && (0..<columns).contains(c) {
+                let cell = r * columns + c
+                if !way.contains(cell) { around.append(cell) }
+            }
+            for i in stride(from: around.count - 1, to: 0, by: -1) { around.swapAt(i, next(i + 1)) }
+            for cell in around {
+                if let done = walk(way + [cell]) { return done }
+            }
+            return nil
+        }
+        // Row by row there and back from the corner always fits.
+        return walk([next(columns * rows)]) ?? (0..<n).map { i in
+            let row = i / columns, column = i % columns
+            return row * columns + (row % 2 == 1 ? columns - 1 - column : column)
+        }
+    }
+
+    static func neighbours(_ a: Int, _ b: Int, _ columns: Int) -> Bool {
+        abs(a / columns - b / columns) + abs(a % columns - b % columns) == 1
+    }
+
     // A square of letters: the word runs from the marked cell through neighbouring cells across or
     // down, each cell once. The other cells take letters easy to mistake for the word's own.
     public struct Snake: Equatable, Sendable {
@@ -460,30 +492,7 @@ public enum SchoolExercises {
 
         fileprivate init(_ units: [String], word: String, lang: String, _ numbers: inout Numbers) {
             let n = units.count, size = min(6, max(3, Int(Double(2 * n).squareRoot().rounded(.up))))
-            var tries = 0
-            func walk(_ trail: [Int]) -> [Int]? {
-                if trail.count == n { return trail }
-                tries += 1
-                if tries > 2000 { return nil }
-                let at = trail[trail.count - 1], row = at / size, column = at % size
-                let near: [(row: Int, column: Int)] = [(row - 1, column), (row, column + 1), (row + 1, column), (row, column - 1)]
-                var around = [Int]()
-                for (r, c) in near where (0..<size).contains(r) && (0..<size).contains(c) {
-                    let cell = r * size + c
-                    if !trail.contains(cell) { around.append(cell) }
-                }
-                numbers.shuffle(&around)
-                for cell in around {
-                    if let done = walk(trail + [cell]) { return done }
-                }
-                return nil
-            }
-            // Row by row there and back from the corner always fits.
-            let first = numbers.next(size * size)
-            let path = walk([first]) ?? (0..<n).map { i in
-                let row = i / size, column = i % size
-                return row * size + (row % 2 == 1 ? size - 1 - column : column)
-            }
+            let path = trail(n, size, size) { numbers.next($0) }
             let base = primary(lang), alphabet: [String]
             switch base {
             case "sr": alphabet = word.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) } ? serbian : latin
@@ -508,7 +517,7 @@ public enum SchoolExercises {
         public func takes(_ cell: Int, after chosen: [Int]) -> Bool {
             guard chosen.count < letters.count, !chosen.contains(cell), cells[cell] == letters[chosen.count] else { return false }
             guard let last = chosen.last else { return cell == start }
-            return abs(last / size - cell / size) + abs(last % size - cell % size) == 1
+            return neighbours(last, cell, size)
         }
     }
 
