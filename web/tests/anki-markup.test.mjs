@@ -1,11 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {mapNotes, importedSenses, senseLine, cleanField, richField} from "../v218/anki/anki-text.js";
-import {plainText, listed, textRuns, textWords, ImportedIndex} from "../v218/anki/anki-markup.js";
-import {Comparison} from "../v218/import-review.js";
-import {mergePreview} from "../v218/import-library.js";
-import {fold} from "../v218/search.js";
+import {mapNotes, importedSenses, senseLine, cleanField, richField} from "../v219/anki/anki-text.js";
+import {plainText, listed, textRuns, textWords, ImportedIndex} from "../v219/anki/anki-markup.js";
+import {Comparison} from "../v219/import-review.js";
+import {mergePreview} from "../v219/import-library.js";
+import {fold} from "../v219/search.js";
 
 const fixture = JSON.parse(readFileSync(new URL("../../tests/anki/markup.json", import.meta.url), "utf8"));
 const roles = ["word", "meaning", "example", "exampleTranslation", "note"];

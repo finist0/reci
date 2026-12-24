@@ -18,7 +18,7 @@ async function app(t, opts) {
     return page;
 }
 
-const deck = page => page.eval("import('./v218/decks.js').then(D => D.current().id)");
+const deck = page => page.eval("import('./v219/decks.js').then(D => D.current().id)");
 const menu = name => `document.querySelector('[data-menu="${name}"]')`;
 const options = (page, name) => page.eval(`[...${menu(name)}.options].map(o => o.textContent)`);
 const results = page => page.eval("[...document.querySelectorAll('[data-results] [data-act=detail]')].map(e => e.dataset.arg)");
@@ -52,7 +52,7 @@ test("Russian with English translations, chosen in the settings", async t => {
     const page = await app(t, { lang: "en-US" });
     await openSettings(page);
     await page.eval(`(() => { const s = ${menu("target")}; s.value = "ru"; s.dispatchEvent(new Event("change", { bubbles: true })) })()`);
-    await page.waitFor(`import('./v218/decks.js').then(D => D.current().id === "ru-en")`);
-    assert.equal(await page.eval("import('./v218/repo.js').then(R => R.word('я').meanings.join())"), "I");
+    await page.waitFor(`import('./v219/decks.js').then(D => D.current().id === "ru-en")`);
+    assert.equal(await page.eval("import('./v219/repo.js').then(R => R.word('я').meanings.join())"), "I");
     assert.deepEqual(page.errors, []);
 });

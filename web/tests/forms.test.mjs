@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { nounForms, nounTable, hints, adjForms, adjHints, adjTable, verbForms, verbHints, verbCompound, verbTable, pronounTable, russianTable, CASES } = await import("../v218/forms.js");
+const { nounForms, nounTable, hints, adjForms, adjHints, adjTable, verbForms, verbHints, verbCompound, verbTable, pronounTable, russianTable, CASES } = await import("../v219/forms.js");
 const { deckLine, adjLine, verbLine } = await import("./forms-deck.mjs");
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");

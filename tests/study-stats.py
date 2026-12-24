@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The numbers of the screen «Мой прогресс» for the tests of all ports.
 
-The model below is the reference: StudyStats.kt, StudyStats.swift and web/v218/study-stats.js must
+The model below is the reference: StudyStats.kt, StudyStats.swift and web/v219/study-stats.js must
 give every case of tests/study-stats.json. After a change to the model:
 
     python3 -I tests/study-stats.py > tests/study-stats.json

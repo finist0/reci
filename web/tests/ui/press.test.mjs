@@ -19,7 +19,7 @@ async function app(t) {
     return page;
 }
 
-const currentKey = page => page.eval("import('./v218/repo.js').then(R => R.current()?.key)");
+const currentKey = page => page.eval("import('./v219/repo.js').then(R => R.current()?.key)");
 const deckCount = page => page.eval("document.querySelector('.deck-count').textContent");
 const known = async page => Number((await deckCount(page)).split("/")[0]);
 
@@ -44,12 +44,12 @@ test("a long press on a due check says the check passed", async t => {
     const page = await app(t);
     const first = await currentKey(page);
     await page.longPress(".mark", "Знаю");
-    await page.eval("import('./v218/repo.js').then(R => { const later = Date.now() + 22 * 864e5; R.clock.now = () => later })");
+    await page.eval("import('./v219/repo.js').then(R => { const later = Date.now() + 22 * 864e5; R.clock.now = () => later })");
     for (let i = 0; i < 8 && (await currentKey(page)) !== first; i++) await page.tap('[data-act="next"]');
     assert.equal(await currentKey(page), first);
     await page.longPress(".mark", "Знаю");
     assert.match(await page.eval("document.querySelector('.toast')?.textContent ?? ''"), /Проверка пройдена/);
-    assert.equal(await page.eval(`import('./v218/repo.js').then(R => R.progress(R.word(${JSON.stringify(first)})).step)`), 1);
+    assert.equal(await page.eval(`import('./v219/repo.js').then(R => R.progress(R.word(${JSON.stringify(first)})).step)`), 1);
     assert.deepEqual(page.errors, []);
 });
 
@@ -138,7 +138,7 @@ test("a hold on any star opens the favourites, to be learnt on their own", async
     assert.match(await page.eval("document.querySelector('h1, .title')?.textContent ?? document.body.innerText"), /Избранное · 1/);
     await page.tap(".learn-fav");
     await page.waitFor("!!document.querySelector('.star')");
-    assert.deepEqual(await page.eval("import('./v218/store.js').then(S => S.prefs.categories)"), ["M:fav"]);
+    assert.deepEqual(await page.eval("import('./v219/store.js').then(S => S.prefs.categories)"), ["M:fav"]);
     assert.equal(await currentKey(page), word);
     await page.tap(".star");
     await page.longPress(".star");
@@ -152,7 +152,7 @@ test("a hold on any star opens the favourites, to be learnt on their own", async
 // The tests below make that busy moment themselves, so they wait for the real one to pass first:
 // the word indexes of the deck learned and of the other one read. Read during a test, they would
 // hold up its timers too, in an order the test does not set.
-const settled = page => page.waitFor(`Promise.all([import('./v218/repo.js'),import('./v218/decks.js')]).then(([R,D]) =>
+const settled = page => page.waitFor(`Promise.all([import('./v219/repo.js'),import('./v219/decks.js')]).then(([R,D]) =>
     !!R.wordIndex(D.all.find(d => d.id === 'sr-ru')) && !!R.wordIndex(D.all.find(d => d.id === 'ru-sr')))`, 60000);
 
 test("a hold handled late by a busy page is still a hold", async t => {

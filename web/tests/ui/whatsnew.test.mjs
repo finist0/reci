@@ -14,7 +14,7 @@ const NEWS = [
 ];
 
 const FILES = {
-    "/web/v218/version.js": 'export const VERSION = "9.9";\n',
+    "/web/v219/version.js": 'export const VERSION = "9.9";\n',
     "/app/app/build.gradle.kts": 'versionName = "9.10"\n',
     "/app/app/src/main/assets/whatsnew.json": JSON.stringify(NEWS),
 };

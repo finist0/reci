@@ -1,4 +1,4 @@
-import {receiveShare} from "./v218/import-inbox.js";
+import {receiveShare} from "./v219/import-inbox.js";
 
 const base = new URL("./",self.location.href);
 self.addEventListener("install",event => event.waitUntil(self.skipWaiting()));

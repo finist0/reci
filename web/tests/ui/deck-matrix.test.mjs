@@ -32,7 +32,7 @@ let server;
 before(async () => (server = await serve()));
 after(() => server.close());
 
-const deck = page => page.eval("import('./v218/decks.js').then(D => D.current().id)");
+const deck = page => page.eval("import('./v219/decks.js').then(D => D.current().id)");
 const textOf = (page, sel) => page.eval(`document.querySelector(${JSON.stringify(sel)})?.textContent.trim() ?? null`);
 const menu = name => `document.querySelector('[data-menu="${name}"]')`;
 const options = (page, name) => page.eval(`[...${menu(name)}.options].map(o => o.textContent)`);
@@ -44,9 +44,9 @@ const choose = (page, name, value) =>
 // Picks a deck as a person would: the language learned, then the translations if still needed.
 async function pick(page, d) {
     await choose(page, "target", d.target);
-    await page.waitFor(`import('./v218/decks.js').then(D => D.current().target === "${d.target}")`);
+    await page.waitFor(`import('./v219/decks.js').then(D => D.current().target === "${d.target}")`);
     if ((await deck(page)) !== d.id) await choose(page, "native", d.native);
-    await page.waitFor(`import('./v218/decks.js').then(D => D.current().id === "${d.id}")`);
+    await page.waitFor(`import('./v219/decks.js').then(D => D.current().id === "${d.id}")`);
 }
 
 // Each interface language starts from a browser in another one, so that the menu has work to do.
@@ -75,7 +75,7 @@ for (const [lang, ui] of Object.entries(UI)) {
 
             // The card on screen: the word in the language learned, the translation of this deck.
             await page.waitFor("document.querySelector('.headword')");
-            const key = await page.eval("import('./v218/repo.js').then(R => R.current()?.key)");
+            const key = await page.eval("import('./v219/repo.js').then(R => R.current()?.key)");
             const card = cards[d.id].get(key);
             assert.ok(card, `${what}: ${key} is not a card of the deck`);
             assert.match(bare(await textOf(page, ".headword")), LETTERS[d.target], what);

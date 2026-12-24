@@ -12,8 +12,8 @@ globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const json = path => JSON.parse(readFileSync(resolve(WEB, path), "utf-8"));
-const S = await import("../v218/search.js");
-const { parse } = await import("../v218/repo.js");
+const S = await import("../v219/search.js");
+const { parse } = await import("../v219/repo.js");
 
 const text = json("../tests/search-text.json");
 const fx = json("../tests/search-decks.json");
@@ -175,9 +175,9 @@ test("Russian typed on a Serbian keyboard: the search cases", () => {
 });
 
 test("the search cases over the cards of imported decks, Serbian by our forms, others by stems or as written", async () => {
-    const WI = await import("../v218/word-index.js");
-    const { importedExamples } = await import("../v218/repo.js");
-    const { importedSenses } = await import("../v218/anki/anki-text.js");
+    const WI = await import("../v219/word-index.js");
+    const { importedExamples } = await import("../v219/repo.js");
+    const { importedSenses } = await import("../v219/anki/anki-text.js");
     const im = json("../tests/search-imported.json");
     const wix = WI.read(im.index, im.listed);
     const by = WI.lookup(wix);
@@ -197,7 +197,7 @@ test("the search cases over the cards of imported decks, Serbian by our forms, o
 });
 
 test("an Ijekavian spelling finds the Ekavian card after what is as typed", async () => {
-    const { ijekavian } = await import("../v218/ijekavian.js");
+    const { ijekavian } = await import("../v219/ijekavian.js");
     const ij = json("../tests/ijekavian.json");
     const find = ijekavian(ij.list.join("\n"));
     const [sr, ruDeck] = ["sr-ru", "ru-sr"].map(id => fx.decks.find(d => d.id === id));
@@ -271,7 +271,7 @@ function real(id) {
 }
 
 test("the fast folding gives the keys of the plain steps for every field of the decks the app carries", async () => {
-    const D = await import("../v218/data.js");
+    const D = await import("../v219/data.js");
     const plain = (text, lang) => {
         const s = D.copied(text).normalize("NFC").toLowerCase().replaceAll("ё", "е").replace(/[[\]{}]/g, "")
             .replace(/[^\p{L}\p{Nd}\p{M}]+/gu, " ").trim();

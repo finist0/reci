@@ -2,7 +2,7 @@ import Foundation
 
 // Word lists to learn for a lesson: the words of a pasted text or of the favourites, translated
 // from the dictionary of the pair where it has them, saved as a private deck of the library.
-// The port of web/v218/school-list.js; tests/school-lists.json checks both.
+// The port of web/v219/school-list.js; tests/school-lists.json checks both.
 public enum SchoolList {
     // A word of a pasted text with the senses typed after a dash or a tab on its line.
     public struct Entry: Equatable {
