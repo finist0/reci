@@ -1,6 +1,7 @@
 package org.kostja.reci.ui
 
 import android.os.PowerManager
+import android.content.Context
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +36,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -623,10 +625,33 @@ fun LearnedToast(check: Boolean, modifier: Modifier = Modifier) {
 }
 
 // TalkBack is on: a hold is then an item of the actions menu, not a gesture, and the help and
-// the tours say so.
+// the tours say so. Switched on or off while the screen is open, it is noticed at once. Tests set
+// readerRuns and readerWatch, as no TalkBack runs on their devices.
 @Composable
-fun screenReader(): Boolean =
-    LocalContext.current.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+fun screenReader(): Boolean {
+    val ctx = LocalContext.current
+    var on by remember(ctx) { mutableStateOf(readerRuns(ctx)) }
+    DisposableEffect(ctx) {
+        val stop = readerWatch(ctx) { on = readerRuns(ctx) }
+        // It may have changed between the first look and the watch.
+        on = readerRuns(ctx)
+        onDispose { stop() }
+    }
+    return on
+}
+
+internal var readerRuns: (Context) -> Boolean = {
+    it.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+}
+
+// Calls back on the main thread when the reader is switched on or off; gives what ends the watch.
+internal var readerWatch: (Context, () -> Unit) -> () -> Unit = { ctx, changed ->
+    val service = ctx.getSystemService(AccessibilityManager::class.java)
+    val listener = AccessibilityManager.TouchExplorationStateChangeListener { changed() }
+    service?.addTouchExplorationStateChangeListener(listener)
+    val stop: () -> Unit = { service?.removeTouchExplorationStateChangeListener(listener) }
+    stop
+}
 
 // Long-press on «Знаю» marks a word the user already knows as learned at once. Articles are
 // read, not learned, so their buttons only say whether to show them again.

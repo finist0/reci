@@ -43,6 +43,8 @@ import org.kostja.reci.data.t
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.WordCards
 import org.kostja.reci.ui.plain
+import org.kostja.reci.ui.readerRuns
+import org.kostja.reci.ui.readerWatch
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -59,6 +61,8 @@ class TapWordUiTest {
 
     private var activity: ActivityScenario<AppActivity>? = null
     private val spoken = CopyOnWriteArrayList<String>()
+    private val noReader = readerRuns
+    private val noWatch = readerWatch
 
     @Before
     fun freshStart() {
@@ -70,6 +74,8 @@ class TapWordUiTest {
 
     @After
     fun close() {
+        readerRuns = noReader
+        readerWatch = noWatch
         Speaker.heard = null
         activity?.close()
     }
@@ -409,6 +415,54 @@ class TapWordUiTest {
         assertTrue("no action for «кућа» among ${actions.map { it.label }}", open != null)
         InstrumentationRegistry.getInstrumentation().runOnMainSync { open!!.action() }
         awaitCard("кућа")
+    }
+
+    private fun actionsOf(shown: String) = textOf(shown).fetchSemanticsNode().config.getOrElse(SemanticsActions.CustomActions) { emptyList() }
+
+    // The action that opens the card of the word, whose label may have its stress mark.
+    private fun actionFor(shown: String, word: String) = actionsOf(shown).firstOrNull { bare(it.label) == bare(t("Открыть карточку: %s", word)) }
+
+    private fun act(shown: String, word: String) {
+        compose.waitUntil(20_000) { actionFor(shown, word) != null }
+        val open = actionFor(shown, word)!!
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { open.action() }
+    }
+
+    // The cards the words of a card open have their actions before its deck is in, as the tap works.
+    @Test
+    fun aScreenReaderHasTheActionsBeforeTheDeckIsIn() {
+        readerRuns = { true }
+        val gate = CountDownLatch(1)
+        OtherDecks.io.execute { gate.await() }
+        try {
+            lookAtDirt()
+            act(shownStarting("Машина"), "машина")
+            compose.waitUntil(20_000) { exists("ru → sr") && shownPlain("машина") }
+            assertTrue("the deck of ru-sr came in", OtherDecks.held("ru-sr") == null)
+        } finally {
+            gate.countDown()
+        }
+    }
+
+    // Switched on over an open card, a reader is noticed at once, not on the next card.
+    @Test
+    fun aScreenReaderSwitchedOnOverACardHasItsActions() {
+        val changed = CopyOnWriteArrayList<() -> Unit>()
+        readerRuns = { false }
+        readerWatch = { _, f -> changed += f; { changed -= f } }
+        val gate = CountDownLatch(1)
+        OtherDecks.io.execute { gate.await() }
+        try {
+            lookAtDirt()
+            val shown = shownStarting("Машина")
+            awaitLinks(shown)
+            assertEquals("a name read with no reader on", null, actionFor(shown, "машина"))
+            readerRuns = { true }
+            InstrumentationRegistry.getInstrumentation().runOnMainSync { changed.forEach { it() } }
+            compose.waitUntil(20_000) { actionFor(shown, "машина") != null }
+        } finally {
+            gate.countDown()
+        }
     }
 
     @Test

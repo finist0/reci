@@ -841,11 +841,20 @@ internal fun LinkedText(
         }
     }
     val cards = words.flatMap { it.second }.distinct()
+    val reader = screenReader()
+    // The names of the actions: on a card only looked at before its deck is in, the cards the words
+    // open are read alone too.
+    val nameless = if (reader) cards.filter { sh.word(it) == null } else emptyList()
+    val named by produceState<OtherDecks.Held?>(null, d.id, nameless) {
+        value = if (nameless.isEmpty()) null else withContext(Dispatchers.IO) { OtherDecks.peek(d.id, nameless) }
+    }
     val opens = if (onGrammar == null || cards.isEmpty() && foreign.isEmpty()) Modifier else Modifier
         .onPlaced { placed[0] = it }
         .pointerInput(Unit) { awaitTaps({ placed[0]!!.localToRoot(it) }) { tapped(it) } }
         .semantics {
-            cardActions(cards.mapNotNull { k -> sh.word(k)?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } } })
+            cardActions(cards.mapNotNull { k ->
+                (sh.word(k) ?: named?.byKey?.get(k))?.let { w -> CustomAccessibilityAction(t("Открыть карточку: %s", sh.headword(w))) { onGrammar("w:$k"); true } }
+            })
         }
     Box {
         Text(annotated, fontFamily = fontFamily, fontSize = fontSize.card(), lineHeight = lineHeight.card(), color = color.takeOrElse { p.text }, onTextLayout = { layout = it },
