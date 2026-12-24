@@ -68,8 +68,10 @@ class ImportRoutesTest {
         }
         scenario = ActivityScenario.launch(intent)
     }
+    // Between two activities the app has no screen at all, which is no error while one is awaited.
+    private fun shows(what: SemanticsMatcher) = compose.onAllNodes(what).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
     private fun waitText(text: String) {
-        compose.waitUntil(60000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(60000) { shows(hasText(text)) }
     }
     private fun tap(text: String) {
         waitText(text)
@@ -488,6 +490,7 @@ class ImportRoutesTest {
                 Decks.current.target == "fr" && Decks.current.native == "en" &&
                     Repo.current()?.imported == true
             }
+            compose.waitUntil(60000) { shows(hasContentDescription("Настройки")) }
             Assert.assertTrue(Repo.categories.all { it.startsWith("S:") })
             compose.openSettings()
             compose.enterSettingsSection("Что учим")
@@ -1184,13 +1187,10 @@ class ImportRoutesTest {
         preparePaste(fresh = false)
         try {
             tap("Сохранить и учить")
-            val question = "Список не сохранён. Закрыть и потерять его?"
-            compose.waitUntil(60000) {
-                compose.onAllNodesWithText(question).fetchSemanticsNodes().isNotEmpty() ||
-                    Decks.current.target == "fr" && Repo.current()?.imported == true
-            }
-            compose.onNodeWithText(question).assertDoesNotExist()
-            compose.waitUntil(60000) { compose.onAllNodesWithContentDescription("Настройки").fetchSemanticsNodes().isNotEmpty() }
+            val question = hasText("Список не сохранён. Закрыть и потерять его?")
+            compose.waitUntil(60000) { shows(question) || Decks.current.target == "fr" && Repo.current()?.imported == true }
+            compose.waitUntil(60000) { shows(question) || shows(hasContentDescription("Настройки")) }
+            compose.onNode(question).assertDoesNotExist()
             finishApp()
             switch("sr-ru")
             launch()

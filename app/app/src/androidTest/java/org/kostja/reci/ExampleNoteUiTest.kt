@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -203,7 +204,9 @@ class ExampleNoteUiTest {
                 ctx.startActivity(Intent(ctx, AppActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(AppActivity.EXTRA_ROUTE, "grammar:w:кућа"))
             }
             val other = Prefs.headword(word("кућа"))
-            compose.waitUntil(20_000) { compose.onAllNodes(hasText(other)).fetchSemanticsNodes().isNotEmpty() && shown(ASK) == 0 }
+            // While the screen takes the new route it may be no screen of the app for a moment.
+            fun count(what: SemanticsMatcher) = compose.onAllNodes(what).fetchSemanticsNodes(atLeastOneRootRequired = false).size
+            compose.waitUntil(20_000) { count(hasText(other)) > 0 && count(hasTestTag(ASK)) == 0 }
         } finally {
             go.countDown()
         }
