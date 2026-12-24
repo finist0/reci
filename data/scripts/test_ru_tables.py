@@ -62,6 +62,9 @@ class Asset(unittest.TestCase):
                 cells = e["pl"].split()
                 self.assertIn(cells[3], (cells[0], cells[1]), key)
 
+    def test_the_list_of_the_words_is_that_of_the_tables(self):
+        self.assertEqual(b.KEYS.read_text(encoding="utf-8").split("\n"), [*self.words, ""])
+
     def test_every_fix_names_a_card(self):
         for key in b.read_fixes():
             self.assertIn(key, self.cards)

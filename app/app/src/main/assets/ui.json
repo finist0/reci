@@ -712,6 +712,18 @@
   "en": "Could not load the dictionary. Check the internet connection and open the page again.",
   "sr": "Речник није учитан. Проверите интернет и отворите поново."
  },
+ "Не удалось загрузить таблицу. Откройте её снова.": {
+  "en": "Could not load the table. Open it again.",
+  "sr": "Табела није учитана. Отворите је поново."
+ },
+ "Не удалось загрузить таблицу. Проверьте интернет и откройте снова.": {
+  "en": "Could not load the table. Check the internet connection and open it again.",
+  "sr": "Табела није учитана. Проверите интернет и отворите поново."
+ },
+ "Таблица загружается…": {
+  "en": "Loading the table…",
+  "sr": "Табела се учитава…"
+ },
  "Не удалось связаться с сервером. Попробуйте позже": {
   "en": "Could not reach the server. Try again later",
   "sr": "Веза са сервером није успела. Покушајте касније"

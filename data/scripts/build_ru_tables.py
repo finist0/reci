@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The tables of forms of the Russian words of the decks that teach Russian, with their stress:
-app/app/src/main/assets/forms-ru.json, from the inflection tables of the Russian Wiktionary
+app/app/src/main/assets/forms-ru.json, with the list of its words in forms-ru-keys.txt, from the inflection tables of the Russian Wiktionary
 dump of kaikki.org (CC BY-SA).
 
 Russian stress cannot be told from the spelling, so the tables are stored whole rather than
@@ -25,7 +25,7 @@ Each entry (the "words" of the file, by the card's key) is one of:
 The personal pronouns, whose table the dump gives for all of them at once, are written here.
 
 Usage: build_ru_tables.py <ru.jsonl> [--check]
---check: exit 1 if the file is not what it would write.
+--check: exit 1 if the files are not what it would write.
 """
 
 import json
@@ -37,6 +37,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "app/app/src/main/assets"
 OUT = ASSETS / "forms-ru.json"
+# The keys of its cards, a line each: small, so an app reads it with the cards and shows the way to
+# a table before the tables are in.
+KEYS = ASSETS / "forms-ru-keys.txt"
 DECK = ASSETS / "words-ru-sr.json"
 
 ACUTE = "\u0301"
@@ -441,9 +444,11 @@ def main(argv):
     before = set(json.loads(OUT.read_text(encoding="utf-8"))["words"]) if OUT.exists() else set()
     for what, keys in (("lost", before - set(data["words"])), ("new", set(data["words"]) - before)):
         print(f"{what}: {len(keys)} {' '.join(sorted(keys))}".rstrip())
+    keys = "".join(k + "\n" for k in data["words"])
     if "--check" in argv:
-        return 0 if OUT.read_text(encoding="utf-8") == text else 1
+        return 0 if OUT.read_text(encoding="utf-8") == text and KEYS.read_text(encoding="utf-8") == keys else 1
     OUT.write_text(text, encoding="utf-8")
+    KEYS.write_text(keys, encoding="utf-8")
     return 0
 
 
