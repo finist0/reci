@@ -3469,6 +3469,54 @@ root.addEventListener("pointerdown", ev => {
     for (const t of ["pointermove", "pointerup", "pointercancel"]) root.addEventListener(t, cancel, { signal: gesture.signal });
 });
 
+// A tap on a word whose text moves under the finger: the note on an example comes in above it, or the
+// screen is drawn anew. The browser gives the click to what is under the finger at the lift, another
+// word or none. The finger is followed on the screen, and the tap is that of the word it went down on.
+let wordPress = null;
+// The click that comes after such a tap.
+let clickSpent = false;
+
+const copiesOf = el => [...root.querySelectorAll(`[data-act="${el.dataset.act}"][data-arg="${CSS.escape(el.dataset.arg)}"]`)];
+const scrollOf = el => el.closest("[data-scroll]")?.scrollTop ?? 0;
+
+root.addEventListener("pointerdown", ev => {
+    clickSpent = false;
+    const el = ev.target.closest(".lw, .fw");
+    wordPress = null;
+    if (!el || !ev.isPrimary || ev.button) return;
+    const { left, top: y } = el.getBoundingClientRect(), copies = copiesOf(el);
+    // What comes in stands above the word more often than below: its copies are counted from the last.
+    wordPress = { el, left, y, scroll: scrollOf(el), copy: copies.indexOf(el) - copies.length, screen: top(), down: ev };
+});
+
+window.addEventListener("pointermove", ev => {
+    const down = wordPress?.down;
+    if (ev.pointerId === down?.pointerId && Math.hypot(ev.clientX - down.clientX, ev.clientY - down.clientY) >= 10) wordPress = null;
+});
+window.addEventListener("pointercancel", () => (wordPress = null));
+window.addEventListener("pointerup", ev => {
+    const p = wordPress;
+    if (ev.pointerId !== p?.down.pointerId) return;
+    wordPress = null;
+    if (longFired || ev.timeStamp - p.down.timeStamp >= HOLD_MS || top() !== p.screen) return;
+    const el = p.el.isConnected ? p.el : copiesOf(p.el).at(p.copy);
+    if (!el) return;
+    const { left, top: y } = el.getBoundingClientRect();
+    // The click finds a word that stands where it was. A scroll moved the text, or a selection was made.
+    if (el === p.el && left === p.left && y === p.y || Math.abs(scrollOf(el) - p.scroll) >= 1) return;
+    const sel = getSelection();
+    if (!sel.isCollapsed && sel.toString() !== selectedAtPress) return;
+    clickSpent = true;
+    onShownDeck(() => actions[el.dataset.act](el.dataset.arg, el));
+});
+// One from the keyboard (detail 0) is no part of the press.
+window.addEventListener("click", ev => {
+    if (!clickSpent || !ev.detail) return;
+    clickSpent = false;
+    ev.preventDefault();
+    ev.stopPropagation();
+}, true);
+
 // A button may be released outside the page.
 for (const t of ["pointerup", "pointercancel"]) window.addEventListener(t, () => (pressing = false));
 

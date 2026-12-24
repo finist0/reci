@@ -493,3 +493,74 @@ test("on a card only looked at a word of two cards offers those of its deck", as
     assert.equal(await header(page), "ru → sr");
     assert.deepEqual(page.errors, []);
 });
+
+// --- A word that moves under the finger ---
+
+const examplesMoved = page => page.eval("document.querySelector('.examples').insertAdjacentHTML('beforebegin', '<div style=\"height:120px\"></div>')");
+
+// Where the first word of the examples of «време» with several cards stands, brought into view.
+async function wordOfSeveral(page) {
+    await card(page, "време");
+    return page.eval(`(async () => {
+        const el = [...document.querySelectorAll(".example .lw")].find(e => e.textContent === "Немам");
+        el.scrollIntoView({ block: "center" });
+        await new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)));
+        const r = el.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    })()`);
+}
+
+const touchAt = (page, type, points, timestamp) => page.send("Input.dispatchTouchEvent", { type, touchPoints: points, timestamp });
+
+test("a word that moves under the finger offers its cards, and the click after it does not close them", async t => {
+    const page = await app(t);
+    const at = await wordOfSeveral(page), start = Date.now() / 1000;
+    await page.eval("window.reciClicked = false");
+    await touchAt(page, "touchStart", [at], start);
+    await examplesMoved(page);
+    await touchAt(page, "touchEnd", [], start + 0.1);
+    await page.waitFor("window.reciClicked");
+    await page.waitFor("document.querySelector('.card-choice')");
+    assert.ok(await page.stays("document.querySelector('.card-choice')", 300), "the click closed the cards offered");
+    await page.tap(".card-choice [role=menuitem]:nth-child(2)");
+    await onCard(page, "немати");
+    assert.deepEqual(page.errors, []);
+});
+
+test("a word pressed with the mouse opens its cards though it moved", async t => {
+    const page = await app(t);
+    const at = await wordOfSeveral(page);
+    const mouse = type => page.send("Input.dispatchMouseEvent", { type, ...at, button: "left", clickCount: 1 });
+    await mouse("mousePressed");
+    await examplesMoved(page);
+    await mouse("mouseReleased");
+    await page.waitFor("document.querySelector('.card-choice')");
+    assert.ok(await page.stays("document.querySelector('.card-choice')", 300), "the click closed the cards offered");
+});
+
+test("a drag over a word that moves scrolls the card and opens nothing", async t => {
+    const page = await app(t);
+    const at = await wordOfSeveral(page), start = Date.now() / 1000;
+    // Room to scroll, whatever the length of the card.
+    await page.eval("document.querySelector('.card-scroll').insertAdjacentHTML('beforeend', '<div style=\"height:2000px\"></div>')");
+    const scroll = () => page.eval("document.querySelector('.card-scroll').scrollTop");
+    const from = await scroll();
+    await touchAt(page, "touchStart", [at], start);
+    await examplesMoved(page);
+    for (let i = 1; i <= 6; i++) await touchAt(page, "touchMove", [{ x: at.x, y: at.y - i * 20 }], start + i * 0.03);
+    await touchAt(page, "touchEnd", [], start + 0.25);
+    await page.waitFor(`document.querySelector('.card-scroll').scrollTop > ${from + 50}`);
+    assert.ok(await page.stays(`!document.querySelector('.card-choice') && ${HEADWORD}.then(h => h === "време")`, 500), "the drag was taken for a tap");
+});
+
+test("a drag of the mouse over a word that moves selects and opens nothing", async t => {
+    const page = await app(t);
+    const at = await wordOfSeveral(page);
+    const mouse = (type, dx) => page.send("Input.dispatchMouseEvent", { type, x: at.x + dx, y: at.y, button: "left", buttons: 1, clickCount: 1 });
+    await mouse("mousePressed", 0);
+    for (let dx = 10; dx <= 60; dx += 10) await mouse("mouseMoved", dx);
+    await examplesMoved(page);
+    await mouse("mouseReleased", 60);
+    await page.waitFor("getSelection().toString().length > 0");
+    assert.ok(await page.stays(`!document.querySelector('.card-choice') && ${HEADWORD}.then(h => h === "време")`, 500), "the selection was taken for a tap");
+});

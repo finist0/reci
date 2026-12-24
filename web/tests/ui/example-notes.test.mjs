@@ -172,3 +172,39 @@ for (const [name, prefs] of [["the largest text, dark", { wordSize: 72, themeMod
             await page.eval("getComputedStyle(document.querySelector('.ex-note')).backgroundColor"));
     });
 }
+
+// The note on the first example comes in above the word while a finger is on it: the word goes
+// down, and the browser gives the click to what took its place.
+for (const redrawn of [false, true]) test(`a word tapped as a note comes in above it opens its card${redrawn ? ", also on a card drawn anew" : ""}`, async t => {
+    let release = () => {}, held = false;
+    const files = {};
+    publish(files, Array(12).fill(NOTE).join(" "));
+    const { page } = await app(t, { files, intercept: (req, res) => {
+        if (held || !req.url.endsWith(SHARD)) return false;
+        held = true;
+        release = () => {
+            res.writeHead(200, { "content-type": "application/json" });
+            res.end(files[SHARD]);
+        };
+        return true;
+    } });
+    await card(page, HEAD);
+    await asks(page);
+    const word = `[...document.querySelectorAll(".example:nth-child(2) .lw")].find(e => e.textContent === "проблем")`;
+    await page.eval(`(${word}).scrollIntoView({ block: "center" }), new Promise(f => requestAnimationFrame(() => requestAnimationFrame(f)))`);
+    await page.eval(`document.querySelector(${JSON.stringify(ASK)}).click()`);
+    for (const end = Date.now() + 20000; !held; await page.sleep(20)) assert.ok(Date.now() < end, "the note was not asked for");
+    const place = () => page.eval(`(() => { const r = (${word}).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, h: r.height }; })()`);
+    const at = await place();
+    // The times are those of the finger, however long the note takes: a tap, not a hold.
+    const start = Date.now() / 1000;
+    await page.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: at.x, y: at.y }], timestamp: start });
+    release();
+    await noteIs(page, Array(12).fill("«Кућа» женского рода.").join(" "));
+    if (redrawn) await page.eval("import('./v218/store.js').then(S => S.changed()).then(() => new Promise(f => requestAnimationFrame(f)))");
+    const now = await place();
+    assert.ok(now.y - at.y > at.h, `the word did not move from under the finger: ${JSON.stringify([at, now])}`);
+    await page.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [], timestamp: start + 0.1 });
+    await page.waitFor("import('./v218/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? '') === 'проблем')");
+    assert.deepEqual(page.errors, []);
+});
