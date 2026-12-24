@@ -27,13 +27,7 @@ final class ExampleNoteUITests: XCTestCase {
     private func open(_ how: String) {
         app.launchArguments = fresh + ["-uitest-notes", how]
         XCTAssertTrue(app.startFresh())
-        let field = app.textFields["searchField"]
-        app.buttons["search"].tap(.shows(field))
-        XCTAssertTrue(field.appears(within: uiWait))
-        field.typeText("велики")
-        let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "велики")).firstMatch
-        XCTAssertTrue(hit.appears(within: uiWait))
-        hit.tap(.shows(card("велики")))
+        app.openFound(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "велики")).firstMatch, by: "велики", .shows(card("велики")))
         XCTAssertTrue(ask.appears(within: uiWait), "no «?» at the example")
     }
 

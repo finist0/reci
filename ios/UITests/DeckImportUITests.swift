@@ -311,7 +311,7 @@ final class DeckImportUITests: XCTestCase {
         field.takeFocus()
         field.typeText("шљокица")
         let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "šljokica")).firstMatch
-        XCTAssertTrue(row.appears(within: uiWait))
+        XCTAssertTrue(app.inList(row), "no row šljokica")
         row.tap(.hides(field))
         XCTAssertTrue(app.staticTexts["a sequin"].appears(within: uiWait))
         XCTAssertFalse(app.buttons["Знаю"].exists, "no answers on a card only looked at")

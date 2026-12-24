@@ -12,16 +12,7 @@ final class FormsUITests: XCTestCase {
     }
 
     private func card(_ word: String) {
-        let field = app.textFields["searchField"]
-        app.buttons["Поиск"].tap(.shows(field))
-        field.takeFocus()
-        field.typeText(word)
-        // At the largest text size a row is taller than the room above the keyboard of a small
-        // phone: the return key puts the keyboard away.
-        field.typeText("\n")
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
-        XCTAssertTrue(app.inList(row), "no row \(word)")
-        row.tap(.shows(app.staticTexts["headword"]))
+        app.openFound(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch, by: word, .shows(app.staticTexts["headword"]))
     }
 
     private func forms(_ word: String) {

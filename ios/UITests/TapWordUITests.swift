@@ -33,13 +33,7 @@ final class TapWordUITests: XCTestCase {
 
     // The card of a word, found by the search.
     private func open(_ word: String) {
-        let field = app.textFields["searchField"]
-        app.buttons["search"].tap(.shows(field))
-        XCTAssertTrue(field.appears(within: uiWait))
-        field.typeText(word)
-        let hit = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
-        XCTAssertTrue(hit.appears(within: uiWait))
-        hit.tap(.shows(card(word)))
+        app.openFound(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch, by: word, .shows(card(word)))
         onCard(word)
     }
 

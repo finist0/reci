@@ -46,13 +46,7 @@ final class ReferenceUITests: XCTestCase {
 
     // Opens the card of a word through the search.
     private func card(_ word: String) {
-        let field = app.textFields["searchField"]
-        app.buttons["search"].tap(.shows(field))
-        field.takeFocus()
-        field.typeText(word)
-        let row = app.buttons.matching(label(beginning: word)).firstMatch
-        XCTAssertTrue(row.appears(within: uiWait))
-        row.tap(.shows(app.staticTexts["headword"]))
+        app.openFound(app.buttons.matching(label(beginning: word)).firstMatch, by: word, .shows(app.staticTexts["headword"]))
         XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
     }
 
@@ -237,14 +231,7 @@ final class PatchedReferenceUITests: XCTestCase {
     func testAVerbLinksTheTopicOnAspectOfThePatchedReference() {
         openReference()
         app.back()
-        let field = app.textFields["searchField"]
-        app.buttons["search"].tap(.shows(field))
-        XCTAssertTrue(field.appears(within: uiWait))
-        field.takeFocus()
-        field.typeText("читать")
-        let row = app.buttons.matching(label(beginning: "читать")).firstMatch
-        XCTAssertTrue(row.appears(within: uiWait))
-        row.tap(.shows(app.staticTexts["headword"]))
+        app.openFound(app.buttons.matching(label(beginning: "читать")).firstMatch, by: "читать", .shows(app.staticTexts["headword"]))
         let link = app.buttons.matching(label(beginning: "§ Глаголски вид")).firstMatch
         XCTAssertTrue(link.appears(within: uiWait))
         app.shown(link).tap(.shows(app.staticTexts["Глаголски вид: чита́ть — прочита́ть"]))

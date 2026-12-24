@@ -74,6 +74,19 @@ extension XCUIApplication {
         return false
     }
 
+    // Opens a row of the search as a person does: the return key puts the keyboard away, and the
+    // list is scrolled to the row. With the keyboard up a small phone may show no row at all, for
+    // the headers of the list grow with the text size of the system.
+    func openFound(_ row: XCUIElement, by query: String, _ effect: Effect, file: StaticString = #filePath, line: UInt = #line) {
+        let field = textFields["searchField"]
+        buttons["search"].tap(.shows(field), file: file, line: line)
+        field.takeFocus(file: file, line: line)
+        field.typeText(query)
+        field.typeText("\n")
+        XCTAssertTrue(inList(row), "no row \(query)", file: file, line: line)
+        row.tap(effect, file: file, line: line)
+    }
+
     // On iOS 18 a tap does not scroll a button of a row wider than the screen into view, and asking
     // whether such a button is hittable fails the test: bring it in by its frame instead.
     func shown(_ el: XCUIElement) -> XCUIElement {

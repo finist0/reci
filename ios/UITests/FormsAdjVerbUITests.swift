@@ -13,13 +13,7 @@ final class FormsAdjVerbUITests: XCTestCase {
     }
 
     private func card(_ word: String) {
-        let field = app.textFields["searchField"]
-        app.buttons["Поиск"].tap(.shows(field))
-        field.takeFocus()
-        field.typeText(word)
-        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch
-        XCTAssertTrue(row.appears(within: uiWait))
-        row.tap(.shows(app.staticTexts["headword"]))
+        app.openFound(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch, by: word, .shows(app.staticTexts["headword"]))
     }
 
     private func forms(_ word: String, first: String) {

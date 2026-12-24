@@ -14,14 +14,8 @@ final class FormsStoredUITests: XCTestCase {
 
     // The card of a word, found by the search: its row starts with the word and goes on with no
     // letter, so that оба does not open обала.
-    private func card(_ word: String, search: String = "Поиск") {
-        let field = app.textFields["searchField"]
-        app.buttons[search].tap(.shows(field))
-        field.takeFocus()
-        field.typeText(word)
-        let row = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "(?s)\(word)(\\P{L}.*)?")).firstMatch
-        XCTAssertTrue(row.appears(within: uiWait))
-        row.tap(.shows(app.staticTexts["headword"]))
+    private func card(_ word: String) {
+        app.openFound(app.buttons.matching(NSPredicate(format: "label MATCHES %@", "(?s)\(word)(\\P{L}.*)?")).firstMatch, by: word, .shows(app.staticTexts["headword"]))
     }
 
     private func forms(_ word: String, first: String) {
@@ -70,7 +64,7 @@ final class FormsStoredUITests: XCTestCase {
         app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(sr)"] + args
         app.launch()
         XCTAssertTrue(app.firstScreen())
-        card(word, search: "Претрага")
+        card(word)
         app.shown(app.buttons["forms-link"]).tap(.shows(el(first)))
     }
 
