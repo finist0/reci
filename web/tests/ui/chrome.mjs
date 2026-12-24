@@ -64,6 +64,8 @@ export function serve({ files = {}, onRequest, intercept, tls } = {}) {
         url: `${tls ? "https" : "http"}://127.0.0.1:${server.address().port}/web/`,
         posts,
         status,
+        // Answers a request `intercept` held back.
+        handle,
         close: () => server.close(),
     })));
 }

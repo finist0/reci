@@ -48,22 +48,40 @@ test("a first start learns Serbian, unless the browser speaks Serbian or a close
     assert.equal(Decks.guess(["ru-RU"]), "sr-ru");
 });
 
-test("the tables of a deck that teaches Russian come with it, and only with it", async () => {
+test("the tables of a deck that teaches Russian come after its cards, and only for it", async () => {
     const asked = [];
     const real = globalThis.fetch;
-    globalThis.fetch = url => (asked.push(String(url)), real(url));
+    let release;
+    const gate = new Promise(r => (release = r));
+    let broken = true;
+    globalThis.fetch = async url => {
+        asked.push(String(url));
+        if (!url.endsWith("forms-ru.json")) return real(url);
+        await gate;
+        if (broken) throw Error("offline");
+        return real(url);
+    };
     try {
         assert.equal(R.storedOf(R.word("дом") ?? { key: "дом", pos: "noun", cyr: "дом" }), null, "a Serbian noun has the table of rules");
+        assert.ok(!asked.some(u => u.includes("forms-ru")));
         await R.switchDeck("ru-sr");
-        assert.equal(asked.filter(u => u.endsWith("forms-ru.json")).length, 1);
         const house = R.word("дом");
-        assert.ok(R.hasTable(house));
+        assert.ok(R.hasTable(house), "the card is whole before the tables");
+        assert.ok(!R.hasTable(R.word("кофе")), "a word not declined has no way to a table");
+        assert.equal(R.storedOf(house), null);
+        const failed = R.loadTables();
+        release();
+        await assert.rejects(failed);
+        broken = false;
+        asked.length = 0;
+        await Promise.all([R.loadTables(), R.loadTables()]);
+        assert.equal(asked.filter(u => u.endsWith("forms-ru.json")).length, 1, "tried again, once for both");
         assert.equal(R.storedOf(house).sections[0].rows[1].cells[1].lines[0].text, "домо\u0301в");
         assert.equal(R.formsOf(house), null);
-        assert.ok(!R.hasTable(R.word("кофе")), "a word not declined has no way to a table");
         assert.deepEqual(R.storedLinksFor(house).filter(id => !R.topic(id)), []);
         await R.switchDeck("sr-ru");
         await R.switchDeck("ru-sr");
+        await R.loadTables();
         assert.equal(asked.filter(u => u.endsWith("forms-ru.json")).length, 1, "read once");
     } finally {
         globalThis.fetch = real;

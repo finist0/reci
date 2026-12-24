@@ -185,7 +185,11 @@ let adjData = null;
 let verbData = null;
 // The whole of forms.json, which the tables of pronouns and numerals come from.
 let allForms = null;
+// The tables of the decks that teach Russian: the keys of the words with one come with the cards
+// of such a deck, so a card is whole from its first drawing; the tables, large, come after it.
+let russianKeys = null;
 let russianForms = null;
+let russianLoad = null;
 
 export const load = privateLibrary => changeProjection(() => loadDecks(privateLibrary));
 
@@ -281,11 +285,17 @@ async function fetchDeck(d) {
     const [w, g] = await Promise.all([
         fetch(ASSETS + d.words).then(r => r.json()),
         d.grammar ? fetch(ASSETS + d.grammar).then(r => r.json()).catch(() => []) : [],
-        // The tables of a deck that teaches Russian, large, are read for such a deck only.
-        d.target === "ru" && !russianForms ? fetch(ASSETS + "forms-ru.json").then(r => r.json()).then(f => { russianForms = f; }).catch(() => {}) : null,
+        d.target === "ru" && !russianKeys ? fetch(ASSETS + "forms-ru-keys.txt").then(r => (r.ok ? r.text() : ""))
+            .then(s => { if (s) russianKeys = new Set(s.trim().split("\n")); }).catch(() => {}) : null,
     ]);
+    if (d.target === "ru") idle(() => loadTables().catch(() => {}));
     return [w.map(x => parse(x, d)), g];
 }
+
+// Resolves once the tables of the Russian words are in; a load that failed is tried again by the
+// next call.
+export const loadTables = () => (russianLoad ??= fetch(ASSETS + "forms-ru.json").then(r => r.json())
+    .then(f => { russianForms = f; }).catch(e => { russianLoad = null; throw e; }));
 
 async function readLibrary(chooseTarget) {
     if (!library) { chooseTarget([]); return; }
@@ -669,12 +679,14 @@ export const adjFormsOf = w => (adjData && serbian() ? adjForms(w.pos === "num" 
 export const verbFormsOf = w => (verbData && serbian() ? verbForms(w, verbData) : null);
 export const adjTableOf = a => adjTable(a, adjData);
 export const verbTableOf = (v, w) => verbTable(v, verbData, strip(w.cyr).replace(/ се$/, ""));
-// The table stored whole of a Serbian pronoun or numeral or of a Russian word, or null.
-export const storedOf = w => (viewing ? null : serbian() ? allForms?.stored && pronounTable(w, allForms)
-    : Decks.current().target === "ru" && russianForms ? russianTable(w, russianForms) : null);
+const russian = () => !viewing && Decks.current().target === "ru";
+// The table stored whole of a Serbian pronoun or numeral or of a Russian word, or null: also for a
+// Russian word whose table is not in yet (loadTables), which hasTable tells.
+export const storedOf = w => (serbian() ? allForms?.stored && pronounTable(w, allForms)
+    : russian() && russianForms ? russianTable(w, russianForms) : null);
 
 // Whether the word has a table of forms, and so a way to it from its card.
-export const hasTable = w => !!(formsOf(w) ?? adjFormsOf(w) ?? verbFormsOf(w) ?? storedOf(w));
+export const hasTable = w => (russian() ? !!russianKeys?.has(w.key) : !!(formsOf(w) ?? adjFormsOf(w) ?? verbFormsOf(w) ?? storedOf(w)));
 
 // The topics of a word card by the rules of the language learned (grammar.js, Grammar.kt), only
 // those the deck's reference has.

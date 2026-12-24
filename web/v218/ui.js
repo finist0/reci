@@ -1818,9 +1818,9 @@ function formsScreen(e) {
     const v = w && R.verbFormsOf(w);
     if (v) return verbScreen(w, v);
     const stored = w && R.storedOf(w);
-    if (stored) return storedScreen(w, stored);
+    if (stored) return storedScreen(w, storedBody(w, stored));
     const p = w && R.formsOf(w);
-    if (!p) return `<div class="screen-col">${header("")}</div>`;
+    if (!p) return w && R.hasTable(w) ? storedScreen(w, waitForTable(w)) : `<div class="screen-col">${header("")}</div>`;
     const rows = R.formsTable(p);
     if (!rows.some(r => r.case === e.caseOpen)) e.caseOpen = null;
     const plural = p.pluralCollective ? `${t("мн. ч.")} (${t("собир.")})` : t("мн. ч.");
@@ -1978,19 +1978,37 @@ function storedSection(s) {
         <table>${head}<tbody>${body}</tbody></table></div>`;
 }
 
-// The forms of a word stored whole (a Serbian pronoun or numeral, a Russian word): its sections, the remark under them
-// and the topics its card would link.
-function storedScreen(w, tb) {
-    const links = R.storedLinksFor(w);
-    const note = tb.note ? `<div class="forms-note" data-note="${tb.note.id}">${esc(t(STORED_NOTES[tb.note.id]))} <span class="sr-text">${esc(primary(marked(tb.note.example)))}</span></div>` : "";
-    return `<div class="screen-col forms-screen">${header(primary(w.cyr))}
+// The table of a Russian word opened before the tables are in: a line that says so, and the table
+// in its place once they come. Only that part is drawn: a finger may be on the button above it.
+function waitForTable(w) {
+    const here = () => root.querySelector(`.forms-wait[data-key="${CSS.escape(w.key)}"]`);
+    const failed = () => here()?.replaceChildren(t("Не удалось загрузить таблицу. Проверьте интернет и откройте снова."));
+    R.loadTables().then(() => {
+        const tb = R.storedOf(w);
+        if (!tb) return failed();
+        const line = here();
+        if (!line) return;
+        line.outerHTML = storedBody(w, tb);
+        fit();
+    }, failed);
+    return `<div class="forms-note forms-wait" role="status" data-key="${esc(w.key)}">${t("Таблица загружается…")}</div>`;
+}
+
+// The screen of the forms of a word stored whole (a Serbian pronoun or numeral, a Russian word).
+const storedScreen = (w, body) => `<div class="screen-col forms-screen">${header(primary(w.cyr))}
         <div class="scroll" data-scroll="forms">
             <div class="gram">${gramLine(w)}</div>
-            ${tb.sections.map(storedSection).join("")}
-            ${note}
-            ${links.length ? `<div class="links">${links.map(topicLink).join("")}</div>` : ""}
+            ${body}
         </div>
     </div>`;
+
+// Its sections, the remark under them and the topics its card would link.
+function storedBody(w, tb) {
+    const links = R.storedLinksFor(w);
+    const note = tb.note ? `<div class="forms-note" data-note="${tb.note.id}">${esc(t(STORED_NOTES[tb.note.id]))} <span class="sr-text">${esc(primary(marked(tb.note.example)))}</span></div>` : "";
+    return `${tb.sections.map(storedSection).join("")}
+            ${note}
+            ${links.length ? `<div class="links">${links.map(topicLink).join("")}</div>` : ""}`;
 }
 
 const VERB_SECTIONS = {

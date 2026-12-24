@@ -125,13 +125,17 @@ test("a numeral without forms has no way to a table", async t => {
 
 const russian = (t, prefs = {}) => app(t, { storage: { "reci.prefs": JSON.stringify({ deck: "ru-sr", ...prefs }) } });
 // The card of a Russian word by its key, whatever the search shows it as.
-async function russianForms(page, key) {
+async function russianCard(page, key) {
     await page.tap('[data-act="search"]');
     await page.type(key);
     await page.waitFor(`[...document.querySelectorAll(".row-word")].some(e => e.textContent.replace(/\u0301/g, "") === ${JSON.stringify(key)})`);
     const shown = await page.eval(`[...document.querySelectorAll(".row-word")].find(e => e.textContent.replace(/\u0301/g, "") === ${JSON.stringify(key)}).textContent`);
     await page.tap(".row-word", shown);
     await page.waitFor("document.querySelector('.forms-link')");
+}
+
+async function russianForms(page, key) {
+    await russianCard(page, key);
     await page.tap(".forms-link");
     await page.waitFor("document.querySelector('.stored-table')");
 }
@@ -164,3 +168,70 @@ for (const word of ["новый", "преподаватель", "читать", 
         assert.ok(await page.eval("[...document.querySelectorAll('.stored-table')].every(g => g.scrollWidth <= g.clientWidth)"));
     });
 }
+
+// A page on the card of дом with the tables of the Russian words held back, and what lets them in:
+// it answers the request and waits until the page has them.
+async function held(t) {
+    let release;
+    const gate = new Promise(r => (release = r));
+    const own = await serve({ intercept: (req, res) => {
+        if (!req.url.endsWith("forms-ru.json") || req.held) return false;
+        req.held = true;
+        gate.then(() => own.handle(req, res));
+        return true;
+    } });
+    t.after(() => own.close());
+    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ deck: "ru-sr" }) } });
+    t.after(() => page.close());
+    await page.open(own.url);
+    await russianCard(page, "дом");
+    return { page, release: () => (release(), page.eval("import('./v218/repo.js').then(R => R.loadTables())")) };
+}
+
+const finger = (page, type, at) => page.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });
+const PLACES = "JSON.stringify([...document.querySelectorAll('.screen *')].map(e => { const r = e.getBoundingClientRect(); return [e.className, r.x, r.y, r.width, r.height]; }))";
+
+test("the tables come in under a finger on the card: nothing moves and the press counts", async t => {
+    const { page, release } = await held(t);
+    await finger(page, "touchStart", await page.point(".forms-link"));
+    const before = await page.eval(PLACES);
+    await release();
+    assert.equal(await page.eval(PLACES), before);
+    await finger(page, "touchEnd");
+    await page.waitFor("document.querySelector('.stored-table')");
+});
+
+test("a table opened before the tables are in says so and comes in its place", async t => {
+    const { page, release } = await held(t);
+    await page.tap(".forms-link");
+    await page.waitFor("document.querySelector('.forms-wait')?.textContent === 'Таблица загружается…'");
+    await finger(page, "touchStart", await page.point(".forms-screen [data-act=back]"));
+    await release();
+    await page.waitFor("document.querySelector('.stored-table')");
+    assert.equal(await page.eval("document.querySelector('.forms-wait')"), null);
+    assert.deepEqual((await rows(page, "cases"))[1][1], [[1, "до\u0301ма"], [1, "домо\u0301в"]]);
+    await finger(page, "touchEnd");
+    await page.waitFor("!document.querySelector('.forms-screen') && document.querySelector('.headword')");
+    assert.deepEqual(page.errors, []);
+});
+
+test("a table that does not load says so and loads when opened again", async t => {
+    let broken = true;
+    const own = await serve({ intercept: (req, res) => {
+        if (!broken || !req.url.endsWith("forms-ru.json")) return false;
+        res.writeHead(503);
+        res.end();
+        return true;
+    } });
+    t.after(() => own.close());
+    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ deck: "ru-sr" }) } });
+    t.after(() => page.close());
+    await page.open(own.url);
+    await russianCard(page, "дом");
+    await page.tap(".forms-link");
+    await page.waitFor("document.querySelector('.forms-wait')?.textContent.startsWith('Не удалось загрузить таблицу')");
+    broken = false;
+    await page.tap(".forms-screen [data-act=back]");
+    await page.tap(".forms-link");
+    await page.waitFor("document.querySelector('.stored-table')");
+});
