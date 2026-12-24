@@ -1,0 +1,277 @@
+{
+ "about": "The word of a card built from tiles, letter-tiles.js. cases: the word, the seed, how the tiles stand (columns), the taps and after the start and each tap the tiles in their places, the built part and what the tap was. A tap is a number: the place of a tile; the state before it tells which.",
+ "decks": {
+  "de": [["das Haus","house"],["der Hund, -e","dog"],["die Straße","street"],["schön","beautiful"],["die Übung","exercise"],["der Schlüssel","key"],["sich freuen","to be glad"],["das Frühstück","breakfast"],["arbeiten","to work"],["die Zeitung","newspaper"],["der Apfel","apple"],["verstehen","to understand"],["die Brücke","bridge"],["jdn. einladen","to invite"],["das Mädchen","girl"],["vielleicht","perhaps"],["die Wohnung","flat"],["zwei","two"],["der Stuhl","chair"],["die Küche","kitchen"],["groß","big"],["das Wetter","weather"],["die Milch","milk"],["fünf","five"],["der Bäcker","baker"],["aufstehen","to get up"],["die Schwester","sister"],["das Gemüse","vegetables"],["hören","to hear"],["der Zug","train"]],
+  "ja": [["こども","child"],["ねこ","cat"],["みず","water"],["おはよう","good morning"],["あなた","you"],["食べる","to eat"],["学校","school"],["先生","teacher"],["新しい","new"],["ともだち","friend"]],
+  "hr": [["polje","field"],["ljubav","love"],["nježan","tender"],["džep","pocket"],["čovjek","man"],["ćevap","kebab"],["žaba","frog"],["školjka","shell"],["đak","pupil"],["uho","ear"],["zgrada","building"],["mjesec","month"],["cvijet","flower"],["rijeka","river"],["konj","horse"]],
+  "hi": [["पानी","water"],["किताब","book"],["लड़का","boy"],["विद्यालय","school"],["धन्यवाद","thanks"],["हिन्दी","Hindi"],["अच्छा","good"],["खाना","food"],["घर","house"],["मित्र","friend"],["चाय","tea"],["नदी","river"]],
+  "th": [["น้ำ","water"],["ขอบคุณ","thanks"],["ภาษา","language"],["แมว","cat"],["หมา","dog"],["รถไฟ","train"],["เด็ก","child"],["ผู้หญิง","woman"],["บ้าน","house"],["ปลา","fish"]],
+  "ar": [["بَيْت","house"],["كِتَاب","book"],["مَدْرَسَة","school"],["شَمْس","sun"],["قَلَم","pen"],["جَدِيد","new"],["صَغِير","small"],["طَوِيل","long"],["ظَهْر","back"],["وَقْت","time"]],
+  "he": [["בַּיִת","house"],["סֵפֶר","book"],["שֶׁמֶשׁ","sun"],["יֶלֶד","boy"],["מַיִם","water"],["כֶּלֶב","dog"],["חָתוּל","cat"],["גָּדוֹל","big"],["קָטָן","small"],["זְמַן","time"],["עֵץ","tree"],["דֶּרֶךְ","way"]]
+ },
+ "seeds": [["",-2128831035],["млеко#1",511572259],["a",-468965076],["kuća#2147483648",-839419861]],
+ "cases": [
+  {"start": {"answer":"млеко","lang":"sr","native":"ru","meanings":["молоко"],"seed":1,"columns":4},
+   "tiles": "еок мол еко мл лм нл око мљ",
+   "taps": [
+    [3,"right","мл","еок мол еко ако лм нл око мљ"],
+    [2,"right","млеко","еок мол  ако лм нл око мљ"]
+   ],
+   "verdict": ["right",null,[["equal","млеко"]]]},
+  {"start": {"answer":"млеко","lang":"sr","native":"ru","meanings":["молоко"],"seed":7,"columns":4},
+   "tiles": "ље ле ло г м н ли мо",
+   "taps": [
+    [4,"right","м","ље ле ло г ко н ли мо"],
+    [0,"wrong","м","ље ле ло г ко н ли мо"],
+    [1,"right","мле","ље о ло г ко н ли мо"],
+    [4,"right","млеко","ље о ло г  н ли мо"]
+   ],
+   "verdict": ["near","tile",[["equal","м"],["extra","ље"],["equal","леко"]]]},
+  {"start": {"answer":"кућа","lang":"sr","native":"ru","meanings":["дом"],"seed":3,"columns":4},
+   "tiles": "к ч о у г х и ђ",
+   "taps": [
+    [0,"right","к","ћ ч о у г х и ђ"],
+    [0,"wrong","к","ћ ч о у г х и ђ"],
+    [3,"right","ку","ћ ч о а ц х и ђ"],
+    [1,"wrong","ку","ћ ч о а ц х и ђ"],
+    [0,"right","кућ","е ч о а ц х и ђ"],
+    [3,"right","кућа","е ч о  ц х и ђ"]
+   ],
+   "verdict": ["wrong",null,[["equal","к"],["extra","ћ"],["equal","у"],["extra","ч"],["equal","ћа"]]]},
+  {"start": {"answer":"конјугација","lang":"sr","native":"ru","meanings":["спряжение"],"latin":true,"seed":4,"columns":4},
+   "tiles": "g a u m o nj k h",
+   "taps": [
+    [6,"right","k","g a u m o nj lj h"],
+    [0,"wrong","k","g a u m o nj lj h"],
+    [4,"right","ko","g a u m i nj lj h"],
+    [0,"wrong","ko","g a u m i nj lj h"],
+    [5,"right","konj","g a u m i o lj h"],
+    [0,"wrong","konj","g a u m i o lj h"],
+    [2,"right","konju","g a k m i o lj h"],
+    [0,"right","konjug","e a k m i o lj h"],
+    [1,"right","konjuga","e c k č i o lj h"],
+    [1,"right","konjugac","e j k č i o lj h"],
+    [4,"right","konjugaci","e j k č a o lj h"],
+    [1,"right","konjugacij","e t k č a o lj h"],
+    [4,"right","konjugacija","e t k č  o lj h"]
+   ],
+   "verdict": ["wrong",null,[["equal","k"],["extra","g"],["equal","o"],["extra","g"],["equal","nj"],["extra","g"],["equal","ugacija"]]]},
+  {"start": {"answer":"љубав","lang":"sr","native":"en","meanings":["love"],"latin":true,"count":9,"seed":5,"columns":3},
+   "tiles": "nj j v u b l i o lj",
+   "taps": [
+    [5,"wrong","","nj j v u b l i o lj"],
+    [8,"right","lj","nj j v u b l i o e"],
+    [3,"right","lju","nj j v a b l i o e"],
+    [4,"right","ljub","nj j v a b l i o e"],
+    [3,"right","ljuba","nj j v f b l i o e"],
+    [2,"right","ljubav","nj j  f b l i o e"]
+   ],
+   "verdict": ["near","tile",[["extra","l"],["equal","ljubav"]]]},
+  {"start": {"answer":"смејати се","lang":"sr","native":"ru","meanings":["смеяться"],"seed":6,"columns":4},
+   "tiles": "јаћ шме и сма сме смје јат јати",
+   "taps": [
+    [4,"right","сме","јаћ шме и сма сје смје јат јати"],
+    [0,"wrong","сме","јаћ шме и сма сје смје јат јати"],
+    [7,"right","смејати ","јаћ шме и сма сје смје јат се"],
+    [7,"right","смејати се","јаћ шме и сма сје смје јат "]
+   ],
+   "verdict": ["near","tile",[["equal","сме"],["extra","јаћ"],["equal","јати се"]]]},
+  {"start": {"answer":"веш-машина","lang":"sr","native":"ru","meanings":["стиральная машина"],"count":6,"longest":2,"seed":7,"columns":3},
+   "tiles": "м аш б в ф еш",
+   "taps": [
+    [3,"right","в","м аш б ош ф еш"],
+    [0,"wrong","в","м аш б ош ф еш"],
+    [5,"right","веш-","м аш б ош ф н"],
+    [1,"wrong","веш-","м аш б ош ф н"],
+    [0,"right","веш-м","ач аш б ош ф н"],
+    [1,"right","веш-маш","ач ин б ош ф н"],
+    [1,"right","веш-машин","ач а б ош ф н"],
+    [1,"right","веш-машина","ач  б ош ф н"]
+   ],
+   "verdict": ["wrong",null,[["equal","в"],["extra","м"],["equal","еш"],["extra","аш"],["equal","-машина"]]]},
+  {"start": {"answer":"џеп","lang":"sr-Latn","native":"en","meanings":["pocket"],"seed":8,"columns":4},
+   "tiles": "ч џ п ж и е ђ а",
+   "taps": [
+    [1,"right","џ","ч б п н и е ђ а"],
+    [0,"wrong","џ","ч б п н и е ђ а"],
+    [5,"right","џе","ч б п н и в ђ а"],
+    [0,"wrong","џе","ч б п н и в ђ а"],
+    [2,"right","џеп","ч б  н и в ђ а"]
+   ],
+   "verdict": ["wrong",null,[["equal","џ"],["extra","ч"],["equal","е"],["extra","ч"],["equal","п"]]]},
+  {"start": {"answer":"kuća","lang":"sr-Latn","native":"en","meanings":["house"],"seed":9,"columns":4},
+   "tiles": "o k đ u č g i h",
+   "taps": [
+    [1,"right","k","o c đ u č g i e"],
+    [3,"right","ku","o c đ ć č g i e"],
+    [3,"right","kuć","o c đ a č g i e"],
+    [3,"right","kuća","o c đ  č g i e"]
+   ],
+   "verdict": ["right",null,[["equal","kuća"]]]},
+  {"start": {"answer":"город","lang":"ru","native":"sr","meanings":["град"],"seed":10,"columns":4},
+   "tiles": "ра гр ор ро го т га ко",
+   "taps": [
+    [4,"right","го","ра гр ор ро д т га ко"],
+    [0,"wrong","го","ра гр ор ро д т га ко"],
+    [3,"right","горо","ра гр ор дь д т га ко"],
+    [4,"right","город","ра гр ор дь  т га ко"]
+   ],
+   "verdict": ["near","tile",[["equal","го"],["extra","ра"],["equal","род"]]]},
+  {"start": {"answer":"ёлка","lang":"ru","native":"sr","meanings":["јелка"],"seed":11,"columns":4},
+   "tiles": "р г ю х о ё л к",
+   "taps": [
+    [5,"right","ё","р г ю х о я л к"],
+    [0,"wrong","ё","р г ю х о я л к"],
+    [6,"right","ёл","р г ю х о я а к"],
+    [0,"wrong","ёл","р г ю х о я а к"],
+    [7,"right","ёлк","р г ю х о я а к"],
+    [6,"right","ёлка","р г ю х о я  к"]
+   ],
+   "verdict": ["wrong",null,[["equal","ё"],["extra","р"],["equal","л"],["extra","р"],["equal","ка"]]]},
+  {"start": {"answer":"учиться","lang":"ru","native":"sr","meanings":["учити"],"seed":5,"columns":4},
+   "tiles": "и ц щ ч у ш о ю",
+   "taps": [
+    [4,"right","у","и ц щ ч т ш о ю"],
+    [0,"wrong","у","и ц щ ч т ш о ю"],
+    [3,"right","уч","и ц щ ъ т ы о ю"],
+    [1,"wrong","уч","и ц щ ъ т ы о ю"],
+    [0,"right","учи","ь ц щ ъ т ы о д"],
+    [0,"wrong","учи","ь ц щ ъ т ы о д"],
+    [4,"right","учит","ь ц щ ъ е ы о и"],
+    [0,"right","учить","с ц щ ъ е ы о и"],
+    [0,"right","учитьс","я ц щ ъ е ы о и"],
+    [0,"right","учиться"," ц щ ъ е ы о и"]
+   ],
+   "verdict": ["wrong",null,[["equal","у"],["extra","и"],["equal","ч"],["extra","ц"],["equal","и"],["extra","ь"],["equal","ться"]]]},
+  {"start": {"answer":"длинный","lang":"ru","native":"en","meanings":["long"],"count":9,"seed":13,"columns":3},
+   "tiles": "е ш ы р т с л б д",
+   "taps": [
+    [8,"right","д","е ш ы р т с л б и"],
+    [6,"right","дл","е я ы р т с м б и"],
+    [8,"right","дли","е я ы р т с м б н"],
+    [8,"right","длин","е и ы р т с м б н"],
+    [8,"right","длинн","е и ы о т с м б й"],
+    [2,"right","длинны","е и я о т с м б й"],
+    [8,"right","длинный","е и я о т с м б "]
+   ],
+   "verdict": ["right",null,[["equal","длинный"]]]},
+  {"start": {"answer":"пријатељ","lang":"sr","native":"ru","meanings":["друг"],"others":["другар","пријан"],"pool":["дрво","друга","дршка"],"seed":3,"columns":4},
+   "tiles": "ија еја пр ћ рп иај бр пл",
+   "taps": [
+    [2,"right","пр","ија еја т ћ рп иај бр пл"],
+    [1,"wrong","пр","ија еја т ћ рп иај бр пл"],
+    [0,"right","прија","ељ еја т ћ рп иај бр пл"],
+    [2,"right","пријат","ељ еја ијељ ћ рп иај бр пл"],
+    [0,"right","пријатељ"," еја ијељ ћ рп иај бр пл"]
+   ],
+   "verdict": ["near","tile",[["equal","пр"],["extra","еја"],["equal","ијатељ"]]]},
+  {"start": {"answer":"der Hund, -e","lang":"de","native":"en","meanings":["dog"],"deck":"de","seed":15,"columns":4},
+   "tiles": "i u m ä h ü o n",
+   "taps": [
+    [4,"right","der H","i u m ä d ü o n"],
+    [0,"wrong","der H","i u m ä d ü o n"],
+    [1,"right","der Hu","i t m ä d ü o n"],
+    [0,"wrong","der Hu","i t m ä d ü o n"],
+    [7,"right","der Hun","i t m ä d ü o b"],
+    [4,"right","der Hund","i t m ä  ü o b"]
+   ],
+   "verdict": ["wrong",null,[["equal","der H"],["extra","i"],["equal","u"],["extra","i"],["equal","nd"]]]},
+  {"start": {"answer":"das Frühstück","lang":"de","native":"en","meanings":["breakfast"],"deck":"de","seed":16,"columns":4},
+   "tiles": "phr fl u ü fr vr rf hs",
+   "taps": [
+    [4,"right","das Fr","phr fl u ü tt vr rf hs"],
+    [0,"wrong","das Fr","phr fl u ü tt vr rf hs"],
+    [3,"right","das Frü","phr fl u hz tt vr rf hs"],
+    [0,"wrong","das Frü","phr fl u hz tt vr rf hs"],
+    [7,"right","das Frühs","phr fl u hz tt vr rf t"],
+    [0,"wrong","das Frühs","phr fl u hz tt vr rf t"],
+    [7,"right","das Frühst","phr uc u hz tt vr rf üc"],
+    [7,"right","das Frühstüc","phr uc u hz tt c rf k"],
+    [7,"right","das Frühstück","phr uc u hz tt c rf "]
+   ],
+   "verdict": ["wrong",null,[["equal","das Fr"],["extra","phr"],["equal","ü"],["extra","phr"],["equal","hs"],["extra","phr"],["equal","tück"]]]},
+  {"start": {"answer":"食べる","lang":"ja","native":"en","meanings":["to eat"],"deck":"ja","seed":17,"columns":4},
+   "tiles": "ず こ べ い 学 よ 食 る",
+   "taps": [
+    [6,"right","食","校 こ べ い 学 よ た る"],
+    [2,"right","食べ","だ こ 先 い 学 よ た る"],
+    [7,"right","食べる","だ こ 先 い 学 よ た "]
+   ],
+   "verdict": ["right",null,[["equal","食べる"]]]},
+  {"start": {"answer":"земља","lang":"sr","native":"ru","meanings":["земля"],"latin":true,"seed":1134979746,"columns":4},
+   "tiles": "s z a i n l ž e",
+   "taps": [
+    [1,"right","z","s j a i n l ž e"],
+    [0,"wrong","z","s j a i n l ž e"],
+    [7,"right","ze","nj j a i n l ž m"],
+    [7,"right","zem","nj j a i n l ž lj"],
+    [5,"wrong","zem","nj j a i n l ž lj"],
+    [7,"right","zemlj","nj j a i n l ž o"],
+    [2,"right","zemlja","nj j  i n l ž o"]
+   ],
+   "verdict": ["wrong",null,[["equal","z"],["extra","s"],["equal","em"],["extra","l"],["equal","lja"]]]},
+  {"start": {"answer":"пријатељ","lang":"sr","native":"ru","meanings":["друг"],"latin":true,"seed":2,"columns":4},
+   "tiles": "elj pri jot jta pre jat prj bri",
+   "taps": [
+    [1,"right","pri","elj el jot jta pre jat prj bri"],
+    [0,"wrong","pri","elj el jot jta pre jat prj bri"],
+    [5,"right","prijat","elj el jot jta pre jelj prj bri"],
+    [1,"wrong","prijat","elj el jot jta pre jelj prj bri"],
+    [0,"right","prijatelj"," el jot jta pre jelj prj bri"]
+   ],
+   "verdict": ["wrong",null,[["equal","pri"],["extra","elj"],["equal","jat"],["extra","el"],["equal","elj"]]]},
+  {"start": {"answer":"polje","lang":"hr","native":"en","meanings":["field"],"deck":"hr","seed":3,"columns":4},
+   "tiles": "o u b a p e v s",
+   "taps": [
+    [4,"right","p","o u b a i e v s"],
+    [1,"wrong","p","o u b a i e v s"],
+    [0,"right","po","lj u ž a i e v s"],
+    [1,"wrong","po","lj u ž a i e v s"],
+    [0,"right","polj","dž u ž a i e v s"],
+    [0,"wrong","polj","dž u ž a i e v s"],
+    [5,"right","polje","dž u ž a i  v s"]
+   ],
+   "verdict": ["wrong",null,[["equal","p"],["extra","u"],["equal","o"],["extra","u"],["equal","lj"],["extra","dž"],["equal","e"]]]},
+  {"start": {"answer":"पानी","lang":"hi","native":"en","meanings":["water"],"deck":"hi","seed":3,"columns":4},
+   "tiles": "नी न पा दी न् हि ना वा",
+   "taps": [
+    [2,"right","पा","नी न ध दी न् हि ना वा"],
+    [1,"wrong","पा","नी न ध दी न् हि ना वा"],
+    [0,"right","पानी"," न ध दी न् हि ना वा"]
+   ],
+   "verdict": ["near","tile",[["equal","पा"],["extra","न"],["equal","नी"]]]},
+  {"start": {"answer":"น้ำ","lang":"th","native":"en","meanings":["water"],"deck":"th","seed":3,"columns":4},
+   "tiles": "ำ ด็ น้ ห น แ บ้ ไ",
+   "taps": [
+    [4,"wrong","","ำ ด็ น้ ห น แ บ้ ไ"],
+    [0,"wrong","","ำ ด็ น้ ห น แ บ้ ไ"],
+    [2,"right","น้","ำ ด็ า ห ล แ บ้ ไ"],
+    [0,"right","น้ำ"," ด็ า ห ล แ บ้ ไ"]
+   ],
+   "verdict": ["wrong",null,[["extra","น"],["extra","ำ"],["equal","น้ำ"]]]},
+  {"start": {"answer":"بَيْت","lang":"ar","native":"en","meanings":["house"],"deck":"ar","seed":3,"columns":4},
+   "tiles": "شَ ب يْ ي بَ وِ م تَ",
+   "taps": [
+    [1,"wrong","","شَ ب يْ ي بَ وِ م تَ"],
+    [0,"wrong","","شَ ب يْ ي بَ وِ م تَ"],
+    [4,"right","بَ","شَ ب يْ ي صَ وِ م تَ"],
+    [3,"wrong","بَ","شَ ب يْ ي صَ وِ م تَ"],
+    [2,"right","بَيْ","شَ ب ت ي صَ وِ م تَ"],
+    [0,"wrong","بَيْ","شَ ب ت ي صَ وِ م تَ"],
+    [2,"right","بَيْت","شَ ب  ي صَ وِ م تَ"]
+   ],
+   "verdict": ["wrong",null,[["extra","ب"],["extra","شَ"],["equal","بَ"],["extra","ي"],["equal","يْ"],["extra","شَ"],["equal","ت"]]]},
+  {"start": {"answer":"בַּיִת","lang":"he","native":"en","meanings":["house"],"deck":"he","seed":3,"columns":4},
+   "tiles": "בַּ לֶ ב ן יִ ל יֶ ץ",
+   "taps": [
+    [2,"wrong","","בַּ לֶ ב ן יִ ל יֶ ץ"],
+    [1,"wrong","","בַּ לֶ ב ן יִ ל יֶ ץ"],
+    [0,"right","בַּ","בַּ לֶ ב ן יִ ל יֶ ץ"],
+    [0,"wrong","בַּ","בַּ לֶ ב ן יִ ל יֶ ץ"],
+    [4,"right","בַּיִ","בַּ לֶ ב ן ת ל יֶ ץ"],
+    [0,"wrong","בַּיִ","בַּ לֶ ב ן ת ל יֶ ץ"],
+    [4,"right","בַּיִת","בַּ לֶ ב ן  ל יֶ ץ"]
+   ],
+   "verdict": ["wrong",null,[["extra","ב"],["extra","לֶ"],["equal","בַּ"],["extra","בַּ"],["equal","יִ"],["extra","בַּ"],["equal","ת"]]]}
+ ]
+}

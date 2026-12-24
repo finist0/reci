@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-7d8f7292062f71ed";
+const CACHE = "reci-shell-216-f3f7020712b2d1ee";
 const integrity = {
     "v219/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v219/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -27,6 +27,7 @@ const integrity = {
     "v219/import-screen.js": "sha256-RO4He7FK8Sq2aL3JB3TJYfX5Ku8P/9Yj++d4Snpfafw=",
     "v219/import-worker.js": "sha256-M50Sckrl2o5NX2qcHSyQ6AAkhD+Yzas6PrVqcdoSGrs=",
     "v219/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
+    "v219/letter-tiles.js": "sha256-xKQtiEtwbuQzeRSWDiegv3vF3RLGIk6MOlAUhLS4dOM=",
     "v219/list-drafts.js": "sha256-JbDYzRJGvbSU/+6ld+jf0Mo49Ac7j1GzbOLwAH3y+wU=",
     "v219/net.js": "sha256-3xrTPZQrbslZyVBWUzQBkAmtkziENT3x4Yb0x3ylijs=",
     "v219/note-view.js": "sha256-QidlD9v55YpVywPdcvEQXhlUn6L30fO5i4QbuM4lC0A=",
@@ -49,7 +50,7 @@ const integrity = {
     "v219/tour.js": "sha256-mrveHrTE2MMwZ4H/RtKhMp//EfKuKYnljMDS7TpgZEo=",
     "v219/tours.js": "sha256-Q8Xr0zJ7ZsXQNyTJ2BetvwqiqJKZtrKuWTEm7VBHn1o=",
     "v219/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
-    "v219/typed-answer.js": "sha256-hCWH3kyDeYRomKotUc9TEEBmtxfx7lY5xB17+5D/9v4=",
+    "v219/typed-answer.js": "sha256-lQeeX9arnHTzLie+v6UavVatJIkHDc+KbwbOkqZaLvQ=",
     "v219/ui.js": "sha256-miP1PR2ADf0L+5ytTAlRuFuAf7pv8BxWWaZaBkrXXnU=",
     "v219/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v219/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
@@ -102,6 +103,7 @@ const CORE = [
     "v219/import-mail.js",
     "v219/catalogue.js",
     "v219/typed-answer.js",
+    "v219/letter-tiles.js",
     "v219/anki/anki-markup.js",
 ];
 

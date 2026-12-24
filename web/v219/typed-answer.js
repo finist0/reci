@@ -138,6 +138,27 @@ export function typeable(answer, pos, lang) {
     return k !== "" && k.split(" ").length <= MAX_WORDS;
 }
 
+// The one way to write the answer that letter tiles build (letter-tiles.js), with what stands before
+// the word itself and is given: an article, the "to" of an English verb.
+export function whole(answer, lang) {
+    const p = primary(lang), part = withoutSquare(answer).split(BREAK)[0], head = part.split(COMMA)[0];
+    const some = [head, part].find(s => key(withoutBrackets(s), p) && !minor(withoutBrackets(s), p));
+    const all = (some ? withoutBrackets(some) : withoutSquare(answer).replace(/[()]/g, " ")).replace(JOINTS, "$1");
+    // The first side of a slash: "le" of le/la, but all of "der Hund" of der Hund/die Hunde.
+    const words = [];
+    for (const word of all.trim().split(/\s+/)) {
+        const [first, second] = word.split(/[/／]/);
+        words.push(first);
+        if (second && minor(second, p) && !minor(first, p)) break;
+    }
+    const text = withoutObjects(words.join(" "), p), [, lead, rest] = text.match(/^(\p{L}+(?:['’]|\s+))(\S.*)$/u) ?? [];
+    const given = lead && (ARTICLES[p]?.includes(key(lead, p)) || p === "en" && /^to\s/i.test(lead)) && !rest.split(" ").every(w => minor(w, p));
+    return given ? { given: lead, text: rest } : { given: "", text };
+}
+
+// Every way to write the answer that passes for it.
+export const accepted = (answer, lang) => variants(answer, primary(lang)).full;
+
 // How many letters to change, put in, leave out or swap with the next one.
 function distance(x, y) {
     const d = Array.from({ length: x.length + 1 }, (_, i) => Array.from({ length: y.length + 1 }, (_, j) => i + j));
