@@ -12,6 +12,9 @@ DUMP = [{"word": "жалкий", "forms": [{"form": "жа́лкая"}, {"form": 
         {"word": "мятеж", "forms": [{"form": "мяте́ж"}]},
         {"word": "метод", "senses": [{"tags": ["masculine"]}], "forms": [{"form": "ме́тод"}]},
         {"word": "метод", "senses": [{"tags": ["form-of", "genitive"]}], "forms": [{"form": "мето́д"}]},
+        {"word": "здоровый", "senses": [{}], "forms": [{"form": "здоро́вый"}, {"form": "здоро́ва"}]},
+        {"word": "здорова", "forms": [{"form": "здорова́"}]},
+        {"word": "сад", "senses": [{}], "forms": [{"form": "са́ду"}, {"form": "в саду́", "tags": ["locative"]}]},
         {"word": "край", "forms": [{"form": "кра́ю"}]},
         {"word": "кое-что", "forms": [{"form": "ко́е-что́"}]}]
 
@@ -44,6 +47,18 @@ class Stress(unittest.TestCase):
             self.assertEqual(self.check(card), [("мето́д", ["ме́тод"])])
         self.assertEqual(self.check({"note": "нема {мето́д}", "examples": [{"ru": "много [мето́д]"}]}), [])
         self.assertEqual(self.check({"related": [{"ru": "много мето́д", "sr": "много метода"}]}), [])
+
+    def test_the_forms_of_a_card_are_those_of_its_headword(self):
+        self.assertEqual(self.check({"key": "здоровый", "forms": "здорова́"}), [("здорова́", ["здоро́ва"])])
+        self.assertEqual(self.check({"key": "здоровый", "note": "здорова́"}), [])
+        self.assertEqual(self.check({"key": "сад", "forms": "са́ду, у {саду́}"}), [])
+
+    def test_e_and_yo_are_told_apart(self):
+        self.assertEqual(self.check({"note": "мятёж"}), [("мятёж", ["мяте́ж"])])
+
+    def test_a_compound_is_compared_by_its_parts(self):
+        self.assertEqual(self.check({"note": "мето́д-мяте́ж, ме́тод-мяте́ж"}), [])
+        self.assertEqual([w for w, _ in self.check({"note": "ме́тод-мя́теж"})], ["ме́тод-мя́теж"])
 
     def test_the_words_the_dump_lacks_are_listed(self):
         self.assertEqual(self.compare({"note": "хемингуэ́й, жа́лкая"})[1], [("cards.jsonl", "k", "хемингуэ́й")])

@@ -265,12 +265,13 @@ RU_GRAM = {"noun": ("м. р.", "ж. р.", "с. р.", "мн."), "verb": ("нес�
 
 def ru_stress_ok(text):
     """Every Russian word of two or more syllables carries one acute after a vowel; ё is
-    stressed itself and takes none. In a hyphenated word (когда-нибудь, давным-давно) each
-    part takes at most one mark, and the word at least one."""
+    stressed itself and takes none, but words that begin with трёх- or четырёх- (трёхсо́тый,
+    трёмста́м) may have the stress on another syllable. In a hyphenated word (когда-нибудь,
+    давным-давно) each part takes at most one mark, and the word at least one."""
     for w in re.findall(r"[а-яё\u0301-]+", unicodedata.normalize("NFC", text).lower()):
         for part in w.split("-"):
             marks = part.count("\u0301")
-            if marks > 1 or ("ё" in part and marks):
+            if marks > 1 or (marks and "ё" in re.sub("^(тр|четыр)ё[хм]", "", part)):
                 return False
             if any(part[i - 1] not in RU_VOWELS for i, c in enumerate(part) if c == "\u0301"):
                 return False
