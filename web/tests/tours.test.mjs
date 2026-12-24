@@ -20,6 +20,9 @@ globalThis.localStorage = {
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
 const Tours = await import("../v218/tours.js");
+const L = await import("../v218/lemmas.js");
+const G = await import("../v218/grammar.js");
+const { parse } = await import("../v218/repo.js");
 
 const fixture = json("tests/tours.json");
 const content = json("app/app/src/main/assets/tours.json");
@@ -52,6 +55,29 @@ test("a need is met by what is there and a negated one by what is not", () => {
     assert.ok(!Tours.meets(["marks"], has()));
     assert.ok(Tours.meets(undefined, has()));
 });
+
+// The card the card tour is shown on has what its tips speak of: a tip with nothing to point at is
+// left out without a word. TourDemoTest.kt and ToursTests.swift check the same.
+for (const d of json("app/app/src/main/assets/decks.json")) {
+    test(`the demo card of the card tour has all its tips speak of (${d.id})`, () => {
+        const words = json("app/app/src/main/assets/" + d.words).map(x => parse(x, d));
+        const w = words.find(x => x.key === content.demo[d.id]);
+        const compares = words.filter(x => x.pos === "compare");
+        if (compares.length) assert.ok(compares.some(c => c.related.some(r => r.word === w.cyr)), "no comparison");
+        if (d.grammar) {
+            const topics = new Set(json("app/app/src/main/assets/" + d.grammar).map(x => x.id));
+            const links = G.links(d.target, w, true, id => topics.has(id));
+            assert.ok(links.inline || links.links.length, "no topic");
+        }
+        const texts = w.examples.map(e => e.text);
+        const asked = texts.flatMap(x => L.pieces(x, true, d.target, d.native)).filter(p => p.learned && !p.head).map(p => p.text);
+        const forms = d.target === "sr" ? json("app/app/src/main/assets/forms.json").nouns : null;
+        const found = L.resolve(L.prepare(words, d.target, forms), asked, w.key);
+        const word = Tours.wordToOpen(texts, d.target, d.native, found);
+        assert.ok(word, "no word opens one other card");
+        assert.notEqual(found.get(L.lookupKey(word[1], d.target))[0], w.key, "the word opens the demo card itself");
+    });
+}
 
 // Every tip the web shows points at a target its screens mark and needs only what the app tells;
 // the card tour has a demo card for each deck; each step has one tip per target in any settings.
