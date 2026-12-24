@@ -1,0 +1,1273 @@
+{
+ "format": 1,
+ "decks": [
+  {
+   "id": "sr-ru-kavaleryan-a1-a2",
+   "learn": "sr",
+   "from": "ru",
+   "title": "Serbian A1–A2 (Serbian ↔ Russian)",
+   "author": "Arkadiy Kavaleryan",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1–A2",
+   "about": {
+    "ru": "Слова с примерами, собранные на занятиях с преподавателем. Колода лежит на AnkiWeb.",
+    "sr": "Речи с примерима, сакупљене на часовима с наставником. Шпил је на сајту AnkiWeb.",
+    "en": "Words with examples gathered in lessons with a teacher. The deck is on AnkiWeb."
+   },
+   "page": "https://ankiweb.net/shared/info/1699908765"
+  },
+  {
+   "id": "sr-ru-kavaleryan-a2-b1",
+   "learn": "sr",
+   "from": "ru",
+   "title": "Serbian A2–B1 (Serbian ↔ Russian)",
+   "author": "Arkadiy Kavaleryan",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A2–B1",
+   "about": {
+    "ru": "Слова с примерами, собранные на занятиях с преподавателем. Колода лежит на AnkiWeb.",
+    "sr": "Речи с примерима, сакупљене на часовима с наставником. Шпил је на сајту AnkiWeb.",
+    "en": "Words with examples gathered in lessons with a teacher. The deck is on AnkiWeb."
+   },
+   "page": "https://ankiweb.net/shared/info/1249315075"
+  },
+  {
+   "id": "sr-ru-haruhiistjp-verbs",
+   "learn": "sr",
+   "from": "ru",
+   "title": "Serbian Verbs RU (gap sentences)",
+   "author": "haruhiistjp",
+   "licence": "CC BY-SA 4.0",
+   "kind": "grammar",
+   "about": {
+    "ru": "50 частых сербских глаголов, по три предложения с переводом на каждый. Тексты написаны ИИ.",
+    "sr": "50 честих српских глагола, по три реченице с преводом за сваки. Текстове је писала вештачка интелигенција.",
+    "en": "50 common Serbian verbs with three translated sentences each. The texts were written by AI."
+   },
+   "cards": 150,
+   "page": "https://github.com/haruhiistjp/serbian-deck",
+   "file": "https://github.com/haruhiistjp/serbian-deck/releases/download/v2.0/Serbian_Verbs_RU.apkg",
+   "size": 3307162,
+   "sha256": "07221bed3bef47ee8e58de34157050b3c108bd6401148f37eb9f1c2be332f865",
+   "fields": {
+    "word": "Verb",
+    "meaning": "Gloss",
+    "example": "Sentence",
+    "exampleTranslation": "Russian",
+    "note": "Note"
+   }
+  },
+  {
+   "id": "sr-en-haruhiistjp-freq",
+   "learn": "sr",
+   "from": "en",
+   "title": "Serbian Frequency (text only)",
+   "author": "haruhiistjp",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Частотные слова с примерами. Тексты написаны ИИ, часть проверил носитель языка.",
+    "sr": "Честе речи с примерима. Текстове је писала вештачка интелигенција, део је проверио изворни говорник.",
+    "en": "Frequent words with examples. Written by AI, partly checked by a native speaker."
+   },
+   "cards": 2293,
+   "page": "https://github.com/haruhiistjp/serbian-deck",
+   "file": "https://github.com/haruhiistjp/serbian-deck/releases/download/v2.0/Serbian_Frequency_complete.apkg",
+   "size": 291074,
+   "sha256": "7c2898d0051907761fd7cc35bff6c559ec585ea4ac07bf34e42ff92b150155d3"
+  },
+  {
+   "id": "sr-en-haruhiistjp-verbs",
+   "learn": "sr",
+   "from": "en",
+   "title": "Serbian Verbs (gap sentences)",
+   "author": "haruhiistjp",
+   "licence": "CC BY-SA 4.0",
+   "kind": "grammar",
+   "about": {
+    "ru": "50 частых сербских глаголов, по три предложения с переводом на каждый. Тексты написаны ИИ.",
+    "sr": "50 честих српских глагола, по три реченице с преводом за сваки. Текстове је писала вештачка интелигенција.",
+    "en": "50 common Serbian verbs with three translated sentences each. The texts were written by AI."
+   },
+   "cards": 150,
+   "page": "https://github.com/haruhiistjp/serbian-deck",
+   "file": "https://github.com/haruhiistjp/serbian-deck/releases/download/v2.0/Serbian_Verbs.apkg",
+   "size": 3298970,
+   "sha256": "ebe90aaedc91dad607da12cb8582030ae40cdf9ba65b253bccd8b11d477d9d1c",
+   "fields": {
+    "word": "Verb",
+    "meaning": "Gloss",
+    "example": "Sentence",
+    "exampleTranslation": "English",
+    "note": "Note"
+   }
+  },
+  {
+   "id": "sr-en-sowcow-wiktionary",
+   "learn": "sr",
+   "from": "en",
+   "title": "Serbian en.wiktionary GPT",
+   "author": "sowcow",
+   "licence": null,
+   "kind": "vocabulary",
+   "about": {
+    "ru": "5000 частотных слов со статьями Викисловаря. Переводы машинные, примеры написаны ИИ.",
+    "sr": "5000 честих речи с чланцима из Викиречника. Преводи су машински, примере је писала вештачка интелигенција.",
+    "en": "5,000 frequent words with Wiktionary entries. Machine translations, examples written by AI."
+   },
+   "cards": 4962,
+   "page": "https://github.com/sowcow/serbian-anki-deck",
+   "file": "https://github.com/sowcow/serbian-anki-deck/releases/download/v2-2023/Serbian-en-Wiktionary-GPT.apkg",
+   "size": 5963692,
+   "sha256": "e7d3e15553db2e80565e58e571e245b019f10d5b309abcd19dd5193b12bda7b6"
+  },
+  {
+   "id": "sr-en-darigov",
+   "learn": "sr",
+   "from": "en",
+   "title": "UFLF Srpskohrvatski-English Vocabulary",
+   "author": "darigovresearch",
+   "licence": "CC BY 4.0",
+   "kind": "course",
+   "about": {
+    "ru": "Сербохорватский, латиница: слова и фразы открытого курса по 14 темам.",
+    "sr": "Српскохрватски, латиница: речи и фразе отвореног курса у 14 тема.",
+    "en": "Serbo-Croatian in Latin letters: words and phrases of an open course, 14 topics."
+   },
+   "cards": 1587,
+   "page": "https://github.com/darigovresearch/Universal-Foreign-Language-Flashcards/tree/master/sh-en",
+   "file": "https://raw.githubusercontent.com/darigovresearch/Universal-Foreign-Language-Flashcards/426cd30d3eb1a330d0fddd978e76d5f57e3c9e3c/sh-en/APKG/UFLF%20sh-en%20Srpskohrvatski-English%20Vocabulary%20%28Darigov%20Decks%29.apkg",
+   "size": 149652,
+   "sha256": "3b93cf5d047f8247957f79c59bc759cfc4fd0978a4b1cadb2c7fd4bf568f6e15"
+  },
+  {
+   "id": "hr-en-lazydictionary",
+   "learn": "hr",
+   "from": "en",
+   "title": "1100 Common Croatian Words",
+   "author": "lazydictionary",
+   "licence": null,
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Частые хорватские слова с родом, формами и примером. Примеры написаны ИИ.",
+    "sr": "Честе хрватске речи с родом, облицима и примером. Примере је писала вештачка интелигенција.",
+    "en": "Common Croatian words with gender, forms and an example. Examples written by AI."
+   },
+   "cards": 1113,
+   "page": "https://github.com/lazydictionary/Croatian-Frequency-Deck",
+   "file": "https://raw.githubusercontent.com/lazydictionary/Croatian-Frequency-Deck/76be17a59f2dbc54e2f7a905db99d0cc0a4253a5/1100%20Common%20Croatian%20Words.apkg",
+   "size": 186046,
+   "sha256": "5a8f5aa636c1f1127b3d30d222967cebebd49eb7635adf153163d1f1dc5a443f"
+  },
+  {
+   "id": "bs-en-zmaj",
+   "learn": "bs",
+   "from": "en",
+   "title": "Zmaj – Bosnian (English)",
+   "author": "zmaj-lernapp",
+   "licence": "CC BY-SA 4.0",
+   "kind": "course",
+   "level": "A1–B2",
+   "about": {
+    "ru": "Слова и фразы открытого курса боснийского, 65 уроков.",
+    "sr": "Речи и фразе отвореног курса босанског, 65 лекција.",
+    "en": "Words and phrases of an open Bosnian course, 65 lessons."
+   },
+   "cards": 1728,
+   "page": "https://github.com/zmaj-lernapp/zmaj",
+   "file": "https://github.com/zmaj-lernapp/zmaj/releases/download/v1.2.1/zmaj-bosnian-en.apkg",
+   "size": 22627856,
+   "sha256": "629f32f279d3214f6935af5c1e75d036db85b42e88d90f9eca8b4593b02ae806"
+  },
+  {
+   "id": "ru-en-azmat-top4906",
+   "learn": "ru",
+   "from": "en",
+   "title": "Russian to English top 4906 (Wiktionary frequency list)",
+   "author": "Azmat Habibullah",
+   "licence": "CC BY-SA 3.0",
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Частотные русские слова со значениями из английского Викисловаря, без ударений. У слов из одной буквы (и, в, я) описана буква, а не слово.",
+    "sr": "Честе руске речи са значењима из енглеског Викиречника, без акцената. Код речи од једног слова (и, в, я) описано је слово азбуке, а не реч.",
+    "en": "Frequent Russian words with meanings from the English Wiktionary, without stress marks. One-letter words (и, в, я) are explained as letters, not as words."
+   },
+   "cards": 4855,
+   "page": "https://github.com/AzmatHabibullah/AnkiRussian",
+   "file": "https://raw.githubusercontent.com/AzmatHabibullah/AnkiRussian/dd07eeafb525f015abbde82c17688d9fbb8f4785/anki_russian/output/Russian%20to%20English%20top%204906.apkg",
+   "size": 2261210,
+   "sha256": "83b1247ef4d11de0f74d536963e637eecd75868362d14c8066232d4acf68b004"
+  },
+  {
+   "id": "ru-en-ankilangs-625",
+   "learn": "ru",
+   "from": "en",
+   "title": "Russian (EN to RU) | 625 Words | AnkiLangs.org",
+   "author": "AnkiLangs",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Самые нужные слова по темам.",
+    "sr": "Најпотребније речи по темама.",
+    "en": "The most useful words by topic."
+   },
+   "cards": 629,
+   "page": "https://ankilangs.org/decks/en-to-ru-625/",
+   "file": "https://github.com/ankilangs/ankilangs/releases/download/EN_to_RU_625_Words%2F1.0.0/Russian.EN.to.RU.-.625.Words.-.AnkiLangs.org.-.v1.0.0.apkg",
+   "size": 4987773,
+   "sha256": "fc2f44be2cb829f404cc08500c82432ed06fe26ba5ee4824ae84708405018368",
+   "fields": {
+    "word": "Target Text",
+    "meaning": "Source Text"
+   }
+  },
+  {
+   "id": "en-ru-viton13-phrases",
+   "learn": "en",
+   "from": "ru",
+   "title": "Американский английский A0-C2 (8755 фраз)",
+   "author": "VITON13 School (viton13com)",
+   "licence": null,
+   "kind": "phrases",
+   "level": "A0–C2",
+   "about": {
+    "ru": "Разговорные американские фразы с переводом: 54 раздела по темам и уровням.",
+    "sr": "Разговорне америчке фразе с преводом: 54 одељка по темама и нивоима.",
+    "en": "Spoken American phrases with translations: 54 sections by topic and level."
+   },
+   "cards": 8755,
+   "page": "https://github.com/viton13com/american-english-anki",
+   "file": "https://github.com/viton13com/american-english-anki/releases/download/v1.0/viton13-american-english-a0-c2.apkg",
+   "size": 1187030,
+   "sha256": "0a1e931f8deabf04a4a87f896ce0cc8ee0e573e0d792c4844cd04fc84ed43bf1"
+  },
+  {
+   "id": "en-ru-wordkeep-3000",
+   "learn": "en",
+   "from": "ru",
+   "title": "Wordkeep · Oxford 3000 (все 3060 слов в одном детективе)",
+   "author": "phloya",
+   "licence": "CC BY-NC-SA 4.0",
+   "kind": "vocabulary",
+   "level": "A1–B2",
+   "about": {
+    "ru": "Слова списка Oxford 3000. Примеры складываются в одну детективную историю.",
+    "sr": "Речи са списка Oxford 3000. Примери чине једну детективску причу.",
+    "en": "The words of the Oxford 3000 list. The examples make up one mystery story."
+   },
+   "cards": 3060,
+   "page": "https://github.com/phloya/wordkeep",
+   "file": "https://github.com/phloya/wordkeep/releases/download/v2.0.0/Wordkeep-Oxford-3000.apkg",
+   "size": 5648987,
+   "sha256": "4d83251a212c055d5803f20f07a567d05c3732250408957c398278a559c8d39e"
+  },
+  {
+   "id": "en-tr-ciwga-3000",
+   "learn": "en",
+   "from": "tr",
+   "title": "Oxford 3000 Vocabulary (GPT-4 definitions, Turkish)",
+   "author": "ciwga (Mustafa D.)",
+   "licence": "MIT",
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Слова списка Oxford 3000 с примером и толкованием. Тексты написаны ИИ.",
+    "sr": "Речи са списка Oxford 3000 с примером и објашњењем. Текстове је писала вештачка интелигенција.",
+    "en": "The words of the Oxford 3000 list with an example and a definition. Written by AI."
+   },
+   "cards": 3354,
+   "page": "https://github.com/ciwga/Oxford3000_Vocab",
+   "file": "https://raw.githubusercontent.com/ciwga/Oxford3000_Vocab/8e74221a4e27325b6adda08df0fb592f6525107e/oxford3000_vocabulary.apkg",
+   "size": 1360090,
+   "sha256": "bf5d56637c1b7535c25e346f11fb97dbd5a5699210c31bdb441dd69edfb8122b",
+   "fields": {
+    "word": "Word",
+    "meaning": "Turkish Translation",
+    "example": "Example Sentence",
+    "note": "Definition"
+   }
+  },
+  {
+   "id": "en-de-ankilangs-625",
+   "learn": "en",
+   "from": "de",
+   "title": "Englisch (DE zu EN) | 625 Wörter | AnkiLangs.org",
+   "author": "AnkiLangs",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Самые нужные слова, незаконченная колода.",
+    "sr": "Најпотребније речи, недовршен шпил.",
+    "en": "The most useful words, an unfinished deck."
+   },
+   "cards": 111,
+   "page": "https://ankilangs.org/decks/de-to-en-625/",
+   "file": "https://github.com/ankilangs/ankilangs/releases/download/DE_to_EN_625_Words%2F0.2.0/Englisch.DE.zu.EN.-.625.Worter.-.AnkiLangs.org.-.v0.2.0.apkg",
+   "size": 1744246,
+   "sha256": "e8b4785659b1f5a09a5e765b05df8cad61d10e5e247597997cff8539a4f96d1e",
+   "fields": {
+    "word": "Target Text",
+    "meaning": "Source Text"
+   }
+  },
+  {
+   "id": "en-es-ankilangs-625",
+   "learn": "en",
+   "from": "es",
+   "title": "Inglés (ES a EN) | 625 palabras | AnkiLangs.org",
+   "author": "AnkiLangs",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Самые нужные слова, незаконченная колода.",
+    "sr": "Најпотребније речи, недовршен шпил.",
+    "en": "The most useful words, an unfinished deck."
+   },
+   "cards": 111,
+   "page": "https://ankilangs.org/",
+   "file": "https://github.com/ankilangs/ankilangs/releases/download/ES_to_EN_625_Words%2F0.2.0/Ingles.ES.a.EN.-.625.palabras.-.AnkiLangs.org.-.v0.2.0.apkg",
+   "size": 1744701,
+   "sha256": "d937a9456a05d84ba8a8cffb6468d8ba60701038204dc2d27be48b5ad4ba43f3",
+   "fields": {
+    "word": "Target Text",
+    "meaning": "Source Text"
+   }
+  },
+  {
+   "id": "en-zh-vdetn-idioms",
+   "learn": "en",
+   "from": "zh",
+   "title": "V-Det-N English Idioms (611)",
+   "author": "Shiyang Zheng",
+   "licence": "MIT",
+   "kind": "phrases",
+   "about": {
+    "ru": "Английские идиомы с китайским переводом и примером с переводом.",
+    "sr": "Енглески идиоми са кинеским преводом и преведеним примером.",
+    "en": "English idioms with a Chinese translation and a translated example."
+   },
+   "cards": 611,
+   "page": "https://github.com/ShiyangZheng/idiom-shower-anki",
+   "file": "https://raw.githubusercontent.com/ShiyangZheng/idiom-shower-anki/9667f1e9ed0dc4447125b01b39aa921923490f27/V-Det-N-English-Idioms.apkg",
+   "size": 340186,
+   "sha256": "49e2f0826cb3d29de995535ea918d88331fd511bfdfffe9809f75a8e4ece395c",
+   "fields": {
+    "word": "Idiom",
+    "meaning": "CN_Meaning",
+    "example": "Example",
+    "exampleTranslation": "Example_CN"
+   }
+  },
+  {
+   "id": "de-ru-xplassal-a1",
+   "learn": "de",
+   "from": "ru",
+   "title": "Deutsch A1 — Sticker Modules v3",
+   "author": "XPLassal (Mykhailo Checheliev)",
+   "licence": "MIT",
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Слова уровня A1 с множественным числом и примером с переводом.",
+    "sr": "Речи нивоа A1 с множином и преведеним примером.",
+    "en": "A1 words with the plural and a translated example."
+   },
+   "cards": 731,
+   "page": "https://github.com/XPLassal/deutsch-a1-anki",
+   "file": "https://raw.githubusercontent.com/XPLassal/deutsch-a1-anki/93902e4e56a2dc8aca205a1e6defb0678f16f880/deutsch_a1.apkg",
+   "size": 385242,
+   "sha256": "ff27c20da3d15082317fb56e9479a7d7edf0dff8aea8c178b62245c57325a2ab"
+  },
+  {
+   "id": "de-en-samdozer-verbs",
+   "learn": "de",
+   "from": "en",
+   "title": "Top 100 German Verbs",
+   "author": "SamDozer",
+   "licence": "MIT",
+   "kind": "grammar",
+   "about": {
+    "ru": "100 самых частых глаголов с примером и переводом.",
+    "sr": "100 најчешћих глагола с примером и преводом.",
+    "en": "The 100 most common verbs with a translated example."
+   },
+   "cards": 100,
+   "page": "https://github.com/SamDozer/anki-german-top-100-verbs",
+   "file": "https://raw.githubusercontent.com/SamDozer/anki-german-top-100-verbs/3f676b2eff2432c6d1e4269372bea0285ba06b70/Top-100-German-Verbs.apkg",
+   "size": 2885769,
+   "sha256": "318f9b22335b587bd28bc375374fe668773d8d6d47b573961c405d3529e14eb2"
+  },
+  {
+   "id": "de-en-gbrlpzz-pareto",
+   "learn": "de",
+   "from": "en",
+   "title": "German Pareto Deck",
+   "author": "gbrlpzz (Gabriele Pizzi)",
+   "licence": "CC BY-SA 3.0",
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Частотные слова с примерами и предложения с готовыми фразами из Tatoeba. Карточки с пропусками не загружаются.",
+    "sr": "Честе речи с примерима и реченице с готовим фразама са сајта Tatoeba. Картице за допуњавање се не учитавају.",
+    "en": "Frequent words with examples and sentences with set phrases, from Tatoeba. Cloze cards are left out."
+   },
+   "cards": 2605,
+   "page": "https://github.com/gbrlpzz/german-pareto-deck",
+   "file": "https://github.com/gbrlpzz/german-pareto-deck/releases/download/v0.3/german-pareto-deck.apkg",
+   "size": 369193,
+   "sha256": "1221a8079ac22aca53c5efbd1a636b5aad4434f05e14751e472cc2756e503eba",
+   "fields": {
+    "word": "Sentence",
+    "meaning": "Translation"
+   }
+  },
+  {
+   "id": "de-en-ghrgriner-phrases",
+   "learn": "de",
+   "from": "en",
+   "title": "German Phrases (advanced)",
+   "author": "ghrgriner",
+   "licence": "CC BY-SA 4.0",
+   "kind": "phrases",
+   "level": "B2–C1",
+   "about": {
+    "ru": "Выражения и слова для продолжающих.",
+    "sr": "Изрази и речи за напредније.",
+    "en": "Phrases and words for advanced learners."
+   },
+   "cards": 3080,
+   "page": "https://github.com/ghrgriner/advanced-german-phrases-etal",
+   "file": "https://github.com/ghrgriner/advanced-german-phrases-etal/releases/download/v2026.12.13/German_Phrases_v2026.12.13.apkg",
+   "size": 876575,
+   "sha256": "85d72744323b222ce912876071e2dc7d4e747d6bbfcb31e422ba80bc8bb56480"
+  },
+  {
+   "id": "de-en-salemsajjad-a1",
+   "learn": "de",
+   "from": "en",
+   "title": "Deutsch A1.1",
+   "author": "salemsajjad (Sajjad Salem)",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Слова с родом, множественным числом и примером с переводом.",
+    "sr": "Речи с родом, множином и преведеним примером.",
+    "en": "Words with gender, plural and a translated example."
+   },
+   "cards": 394,
+   "page": "https://github.com/salemsajjad/german-anki-decks",
+   "file": "https://raw.githubusercontent.com/salemsajjad/german-anki-decks/e81d9b267a9aaaa1a95b41e34c0d2b584ef58a11/decks/Deutsch_A1_1.apkg",
+   "size": 8551570,
+   "sha256": "8d6766cb713534dec6018614595df417315c9fcf5ab6aa05c337214957877117"
+  },
+  {
+   "id": "de-en-salemsajjad-b2-1",
+   "learn": "de",
+   "from": "en",
+   "title": "Deutsch B2.1",
+   "author": "salemsajjad (Sajjad Salem)",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "level": "B2",
+   "about": {
+    "ru": "Слова первой половины B2 с примером и переводом.",
+    "sr": "Речи прве половине нивоа B2 с примером и преводом.",
+    "en": "Words of the first half of B2 with a translated example."
+   },
+   "cards": 776,
+   "page": "https://github.com/salemsajjad/german-anki-decks",
+   "file": "https://raw.githubusercontent.com/salemsajjad/german-anki-decks/e81d9b267a9aaaa1a95b41e34c0d2b584ef58a11/decks/Deutsch_B2_1.apkg",
+   "size": 20722431,
+   "sha256": "29240741d1fcbce4c1a56a1a7ea2e2b8999de7e90db2c532c08cd66860ce1fbf"
+  },
+  {
+   "id": "de-en-salemsajjad-b2-2",
+   "learn": "de",
+   "from": "en",
+   "title": "Deutsch B2.2",
+   "author": "salemsajjad (Sajjad Salem)",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "level": "B2",
+   "about": {
+    "ru": "Слова второй половины B2 с примером и переводом.",
+    "sr": "Речи друге половине нивоа B2 с примером и преводом.",
+    "en": "Words of the second half of B2 with a translated example."
+   },
+   "cards": 776,
+   "page": "https://github.com/salemsajjad/german-anki-decks",
+   "file": "https://raw.githubusercontent.com/salemsajjad/german-anki-decks/e81d9b267a9aaaa1a95b41e34c0d2b584ef58a11/decks/Deutsch_B2_2.apkg",
+   "size": 20551555,
+   "sha256": "c17ee7858c21ff35271759b39e1748e129d444e65c84bbec4d5e7c69a2198def"
+  },
+  {
+   "id": "de-en-salemsajjad-driving",
+   "learn": "de",
+   "from": "en",
+   "title": "Deutsch Führerschein",
+   "author": "salemsajjad (Sajjad Salem)",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Слова для экзамена на водительские права с примером и переводом.",
+    "sr": "Речи за возачки испит с примером и преводом.",
+    "en": "Words for the driving test with a translated example."
+   },
+   "cards": 350,
+   "page": "https://github.com/salemsajjad/german-anki-decks",
+   "file": "https://raw.githubusercontent.com/salemsajjad/german-anki-decks/e81d9b267a9aaaa1a95b41e34c0d2b584ef58a11/decks/Deutsch_Fuehrerschein.apkg",
+   "size": 10968612,
+   "sha256": "7f855a908a696144e6bfa581ac88ce993ecf5497136ae8727817b7615107bf9f"
+  },
+  {
+   "id": "de-en-garethfr-irregular",
+   "learn": "de",
+   "from": "en",
+   "title": "German Irregular Verbs",
+   "author": "garethfr",
+   "licence": "GPL-3.0",
+   "kind": "grammar",
+   "about": {
+    "ru": "Формы неправильных глаголов, каждая с примером и переводом.",
+    "sr": "Облици неправилних глагола, сваки с примером и преводом.",
+    "en": "The forms of irregular verbs, each with a translated example."
+   },
+   "cards": 568,
+   "page": "https://github.com/garethfr/anki-irregular-german-verbs",
+   "file": "https://raw.githubusercontent.com/garethfr/anki-irregular-german-verbs/a06dc6e043989e10871dfb302b676b24ebdd8f37/German_Irregular_Verbs.apkg",
+   "size": 122006,
+   "sha256": "965353c0ae75f5e7f584f2235421552c29efb6ff4acbf74d2c14eede15f0d545"
+  },
+  {
+   "id": "de-en-yuhouzhou-prep",
+   "learn": "de",
+   "from": "en",
+   "title": "German Prepositions Master Deck",
+   "author": "yuhouzhou (Yuhou Zhou)",
+   "licence": "MIT",
+   "kind": "grammar",
+   "about": {
+    "ru": "Глаголы, прилагательные и существительные с их предлогами.",
+    "sr": "Глаголи, придеви и именице с њиховим предлозима.",
+    "en": "Verbs, adjectives and nouns with their prepositions."
+   },
+   "cards": 439,
+   "page": "https://github.com/yuhouzhou/german-prepositions-anki",
+   "file": "https://github.com/yuhouzhou/german-prepositions-anki/releases/download/v1.0.0/German_Prepositions_Master_Deck.apkg",
+   "size": 418010,
+   "sha256": "d39d8c5add45393a6f06965093774e34c06eed8365bd09bebd343d6cedcb64fc",
+   "fields": {
+    "word": "Word",
+    "meaning": "Meaning_EN",
+    "example": "Sentence_Full",
+    "exampleTranslation": "Sentence_EN",
+    "note": "Preposition"
+   }
+  },
+  {
+   "id": "de-en-andreysey-beruf",
+   "learn": "de",
+   "from": "en",
+   "title": "German B1+/B2 Beruf",
+   "author": "andreysey",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "B1–B2",
+   "about": {
+    "ru": "Немецкий для работы: слова с примерами.",
+    "sr": "Немачки за посао: речи с примерима.",
+    "en": "German for work: words with examples."
+   },
+   "cards": 3633,
+   "page": "https://github.com/andreysey/anki-b2",
+   "file": "https://raw.githubusercontent.com/andreysey/anki-b2/f9062bedb722697da61816de7f02e339be6c61c6/anki/Anki_B1plus_B2.apkg",
+   "size": 654923,
+   "sha256": "4c8a15caf0b619a214dabc458c6065d94d27111214454ba3fc8906c52193d67a"
+  },
+  {
+   "id": "de-en-ankilangs-625",
+   "learn": "de",
+   "from": "en",
+   "title": "German (EN to DE) | 625 Words | AnkiLangs.org v0.2.0",
+   "author": "AnkiLangs",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Самые нужные слова, незаконченная колода.",
+    "sr": "Најпотребније речи, недовршен шпил.",
+    "en": "The most useful words, an unfinished deck."
+   },
+   "cards": 111,
+   "page": "https://github.com/ankilangs/ankilangs",
+   "file": "https://github.com/ankilangs/ankilangs/releases/download/EN_to_DE_625_Words/0.2.0/German.EN.to.DE.-.625.Words.-.AnkiLangs.org.-.v0.2.0.apkg",
+   "size": 2851923,
+   "sha256": "64a3a371dfe8498f607a257e6230faac1eff4170bf1da22f7ad1da5ac73366de",
+   "fields": {
+    "word": "Target Text",
+    "meaning": "Source Text"
+   }
+  },
+  {
+   "id": "es-en-darigov",
+   "learn": "es",
+   "from": "en",
+   "title": "UFLF Español-English Vocabulary",
+   "author": "darigovresearch",
+   "licence": "CC BY 4.0",
+   "kind": "course",
+   "about": {
+    "ru": "Слова и фразы открытого курса по темам.",
+    "sr": "Речи и фразе отвореног курса по темама.",
+    "en": "Words and phrases of an open course by topic."
+   },
+   "cards": 1223,
+   "page": "https://github.com/darigovresearch/Universal-Foreign-Language-Flashcards",
+   "file": "https://raw.githubusercontent.com/darigovresearch/Universal-Foreign-Language-Flashcards/426cd30d3eb1a330d0fddd978e76d5f57e3c9e3c/es-en/APKG/UFLF%20es-en%20Espa%C3%B1ol-English%20Vocabulary%20%28Darigov%20Decks%29.apkg",
+   "size": 116668,
+   "sha256": "f361f76cb0c4a7a91a8c24f53a2b69646fcbdfea61e74e0bc2b2f3de640983bd"
+  },
+  {
+   "id": "es-en-iceninja3-top2000",
+   "learn": "es",
+   "from": "en",
+   "title": "Spanish Top 2000 (1T sentence cards)",
+   "author": "iceninja3",
+   "licence": null,
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Частотные слова с примером и переводом.",
+    "sr": "Честе речи с примером и преводом.",
+    "en": "Frequent words with a translated example."
+   },
+   "cards": 1958,
+   "page": "https://github.com/iceninja3/Languages/tree/main/Spanish",
+   "file": "https://raw.githubusercontent.com/iceninja3/Languages/5e351a6aab59729e8e71acf0e0b6ed325f3ad858/Spanish/Spanish_Top_2000.apkg",
+   "size": 23563561,
+   "sha256": "a361fccdafc6fcdc6169fa5c6ff612b002bbc30cf6347acb0db22e4dad1950a1",
+   "fields": {
+    "word": "Word_Lemma",
+    "meaning": "Word_Definition",
+    "example": "Sentence_Spanish",
+    "exampleTranslation": "Sentence_English"
+   }
+  },
+  {
+   "id": "es-en-ankilangs-625",
+   "learn": "es",
+   "from": "en",
+   "title": "Spanish (EN to ES) | 625 Words | AnkiLangs.org",
+   "author": "AnkiLangs",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Самые нужные слова по темам.",
+    "sr": "Најпотребније речи по темама.",
+    "en": "The most useful words by topic."
+   },
+   "cards": 629,
+   "page": "https://ankilangs.org/decks/en-to-es-625/",
+   "file": "https://github.com/ankilangs/ankilangs/releases/download/EN_to_ES_625_Words/1.0.0/Spanish.EN.to.ES._.625.Words._.AnkiLangs.org.apkg",
+   "size": 5111680,
+   "sha256": "b8e4f71d2c859ec3052213a3ecb4a38d50e30a632e591accf97c1db62e5298d1",
+   "fields": {
+    "word": "Target Text",
+    "meaning": "Source Text"
+   }
+  },
+  {
+   "id": "es-en-by-ear",
+   "learn": "es",
+   "from": "en",
+   "title": "Learn Spanish by Ear (Aprende español de oído)",
+   "author": "THEBEST1278",
+   "licence": "CC BY-SA 4.0",
+   "kind": "phrases",
+   "about": {
+    "ru": "Фразы для начинающих с произношением и пояснениями.",
+    "sr": "Фразе за почетнике с изговором и објашњењима.",
+    "en": "Phrases for beginners with pronunciation and notes."
+   },
+   "cards": 835,
+   "page": "https://github.com/THEBEST1278/Learn-Spanish-Pimsleur-Style",
+   "size": 17953266,
+   "fields": {
+    "word": "Target",
+    "meaning": "English",
+    "note": "Note"
+   }
+  },
+  {
+   "id": "fr-en-darigov",
+   "learn": "fr",
+   "from": "en",
+   "title": "UFLF Français-English Vocabulary",
+   "author": "darigovresearch",
+   "licence": "CC BY 4.0",
+   "kind": "course",
+   "about": {
+    "ru": "Слова и фразы открытого курса по темам.",
+    "sr": "Речи и фразе отвореног курса по темама.",
+    "en": "Words and phrases of an open course by topic."
+   },
+   "cards": 1603,
+   "page": "https://github.com/darigovresearch/Universal-Foreign-Language-Flashcards",
+   "file": "https://raw.githubusercontent.com/darigovresearch/Universal-Foreign-Language-Flashcards/426cd30d3eb1a330d0fddd978e76d5f57e3c9e3c/fr-en/APKG/UFLF%20fr-en%20Fran%C3%A7ais-English%20Vocabulary%20%28Darigov%20Decks%29.apkg",
+   "size": 151445,
+   "sha256": "af024cd25ed4991d8ef062de78adbe60b970fe0255a4f3f9a6eca96a237e1c6a"
+  },
+  {
+   "id": "fr-en-abhijaynair-core",
+   "learn": "fr",
+   "from": "en",
+   "title": "French Core Vocabulary (A1–B1)",
+   "author": "AbhijayNair",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1–B1",
+   "about": {
+    "ru": "Основные слова и обороты с примером и переводом.",
+    "sr": "Основне речи и изрази с примером и преводом.",
+    "en": "Core words and expressions with a translated example."
+   },
+   "cards": 921,
+   "page": "https://github.com/AbhijayNair/french-anki",
+   "file": "https://raw.githubusercontent.com/AbhijayNair/french-anki/a96f00d4a5a6f7a357800a2319d41df185e47ca4/French_Core_Vocabulary_A1-B1.apkg",
+   "size": 418010,
+   "sha256": "7b98db6436effa8521a64cc7b1d613036c6f89ed1a9f8854cdc66f139e6acfbc"
+  },
+  {
+   "id": "fr-en-ankilangs-625",
+   "learn": "fr",
+   "from": "en",
+   "title": "French (EN to FR) | 625 Words | AnkiLangs.org v0.2.0",
+   "author": "AnkiLangs",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Самые нужные слова, незаконченная колода.",
+    "sr": "Најпотребније речи, недовршен шпил.",
+    "en": "The most useful words, an unfinished deck."
+   },
+   "cards": 111,
+   "page": "https://github.com/ankilangs/ankilangs",
+   "file": "https://github.com/ankilangs/ankilangs/releases/download/EN_to_FR_625_Words/0.2.0/French.EN.to.FR.-.625.Words.-.AnkiLangs.org.-.v0.2.0.apkg",
+   "size": 1705595,
+   "sha256": "842af96063e62a43235bea032b8ab9d895db3ac35fb0639422996b4d9db0472c",
+   "fields": {
+    "word": "Target Text",
+    "meaning": "Source Text"
+   }
+  },
+  {
+   "id": "fr-uk-dietrichliko",
+   "learn": "fr",
+   "from": "uk",
+   "title": "Livret de communication français-ukrainien (fr-uk)",
+   "author": "dietrichliko",
+   "licence": "CC BY-NC-SA 3.0",
+   "kind": "phrases",
+   "about": {
+    "ru": "Простые фразы для общения.",
+    "sr": "Једноставне фразе за споразумевање.",
+    "en": "Simple phrases for getting by."
+   },
+   "cards": 173,
+   "page": "https://github.com/dietrichliko/fr-uk-flashcards",
+   "file": "https://github.com/dietrichliko/fr-uk-flashcards/releases/download/v1.2/fr-uk.apkg",
+   "size": 7612356,
+   "sha256": "74a5f8fb0435ab6a25f5a5ad3769c22d8655dba411681d9aaecd38f221731c7b"
+  },
+  {
+   "id": "it-en-cameron-frequency",
+   "learn": "it",
+   "from": "en",
+   "title": "Cam's Decks — Italian frequency (+ cognates, 625, numbers)",
+   "author": "cameronengineer",
+   "licence": null,
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Частотные слова с примером и пояснением. Тексты написаны ИИ.",
+    "sr": "Честе речи с примером и објашњењем. Текстове је писала вештачка интелигенција.",
+    "en": "Frequent words with an example and a note. Written by AI."
+   },
+   "cards": 2936,
+   "page": "https://github.com/cameronengineer/italian-flashcards",
+   "size": 52636821
+  },
+  {
+   "id": "it-en-cameron-a1",
+   "learn": "it",
+   "from": "en",
+   "title": "Cam's Decks — Italiano CILS A1",
+   "author": "cameronengineer",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Слова уровня A1 с пояснениями. Тексты написаны ИИ.",
+    "sr": "Речи нивоа A1 с објашњењима. Текстове је писала вештачка интелигенција.",
+    "en": "A1 words with notes. Written by AI."
+   },
+   "cards": 482,
+   "page": "https://github.com/cameronengineer/italian-flashcards",
+   "size": 7674167
+  },
+  {
+   "id": "it-en-ankilangs-625",
+   "learn": "it",
+   "from": "en",
+   "title": "Italian (EN to IT) | 625 Words | AnkiLangs.org v0.2.0",
+   "author": "AnkiLangs",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Самые нужные слова, незаконченная колода.",
+    "sr": "Најпотребније речи, недовршен шпил.",
+    "en": "The most useful words, an unfinished deck."
+   },
+   "cards": 111,
+   "page": "https://github.com/ankilangs/ankilangs",
+   "file": "https://github.com/ankilangs/ankilangs/releases/download/EN_to_IT_625_Words/0.2.0/Italian.EN.to.IT.-.625.Words.-.AnkiLangs.org.-.v0.2.0.apkg",
+   "size": 1508256,
+   "sha256": "86c410c1c6a51e97658db1d36b9419d9a5feb38ebe4df8fa8bd88b4fc0865262",
+   "fields": {
+    "word": "Target Text",
+    "meaning": "Source Text"
+   }
+  },
+  {
+   "id": "pt-en-ep-spoken",
+   "learn": "pt",
+   "from": "en",
+   "title": "European Portuguese Spoken Frequency (10,000 lemmas)",
+   "author": "professorcdp (Jim Ranalli)",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Европейский португальский: 10 000 частотных слов с примерами из субтитров. Переводы написаны ИИ.",
+    "sr": "Европски португалски: 10.000 честих речи с примерима из титлова. Преводе је писала вештачка интелигенција.",
+    "en": "European Portuguese: 10,000 frequent words with examples from subtitles. Meanings written by AI."
+   },
+   "cards": 10000,
+   "page": "https://github.com/professorcdp/EPspokenfrequency",
+   "file": "https://raw.githubusercontent.com/professorcdp/EPspokenfrequency/6881814767beba569e11106e8dd49132e9ef51fc/out/EP_Spoken_Frequency.apkg",
+   "size": 5923034,
+   "sha256": "276074e757dad2274f4e9aa1d598a7a66c8dd8e95084c1778c9e598b9bc8c61b",
+   "fields": {
+    "word": "Lemma_PT",
+    "meaning": "Gloss_EN",
+    "example": "Example_PT",
+    "exampleTranslation": "Example_EN"
+   }
+  },
+  {
+   "id": "pt-en-darigov",
+   "learn": "pt",
+   "from": "en",
+   "title": "UFLF Português-English Vocabulary",
+   "author": "darigovresearch",
+   "licence": "CC BY 4.0",
+   "kind": "course",
+   "about": {
+    "ru": "Слова и фразы открытого курса, первые темы.",
+    "sr": "Речи и фразе отвореног курса, прве теме.",
+    "en": "Words and phrases of an open course, the first topics."
+   },
+   "cards": 201,
+   "page": "https://github.com/darigovresearch/Universal-Foreign-Language-Flashcards",
+   "file": "https://raw.githubusercontent.com/darigovresearch/Universal-Foreign-Language-Flashcards/426cd30d3eb1a330d0fddd978e76d5f57e3c9e3c/pt-en/APKG/UFLF%20pt-en%20Portugu%C3%AAs-English%20Vocabulary%20%28Darigov%20Decks%29.apkg",
+   "size": 26230,
+   "sha256": "f5205aea864740fc09ca5d790ff2610d58ac4c2aa4cdc19c98f7b41da041afbc"
+  },
+  {
+   "id": "pt-en-ankilangs-625",
+   "learn": "pt",
+   "from": "en",
+   "title": "Portuguese (EN to PT) | 625 Words | AnkiLangs.org",
+   "author": "AnkiLangs",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Европейский португальский: самые нужные слова по темам.",
+    "sr": "Европски португалски: најпотребније речи по темама.",
+    "en": "European Portuguese: the most useful words by topic."
+   },
+   "cards": 629,
+   "page": "https://ankilangs.org/decks/en-to-pt-625/",
+   "file": "https://github.com/ankilangs/ankilangs/releases/download/EN_to_PT_625_Words/1.0.0/Portuguese.EN.to.PT.-.625.Words.-.AnkiLangs.org.-.v1.0.0.apkg",
+   "size": 5974435,
+   "sha256": "759afbd7cc9e17235c7a4347632dd4321e77fb542a7e2bb2a62de07a55f3f37e",
+   "fields": {
+    "word": "Target Text",
+    "meaning": "Source Text"
+   }
+  },
+  {
+   "id": "pt-en-by-ear",
+   "learn": "pt",
+   "from": "en",
+   "title": "Learn Portuguese by Ear (Aprenda português de ouvido)",
+   "author": "THEBEST1278",
+   "licence": "CC BY-SA 4.0",
+   "kind": "phrases",
+   "about": {
+    "ru": "Бразильский португальский: фразы для начинающих с произношением и пояснениями.",
+    "sr": "Бразилски португалски: фразе за почетнике с изговором и објашњењима.",
+    "en": "Brazilian Portuguese: phrases for beginners with pronunciation and notes."
+   },
+   "cards": 812,
+   "page": "https://github.com/THEBEST1278/Portuguese-Learning-Pimsleur-Style",
+   "size": 20427106,
+   "fields": {
+    "word": "Target",
+    "meaning": "English",
+    "note": "Note"
+   }
+  },
+  {
+   "id": "tr-en-by-ear",
+   "learn": "tr",
+   "from": "en",
+   "title": "Learn Turkish by Ear (Kulaktan Türkçe)",
+   "author": "THEBEST1278",
+   "licence": "CC BY-SA 4.0",
+   "kind": "phrases",
+   "about": {
+    "ru": "Фразы для начинающих с произношением и пояснениями.",
+    "sr": "Фразе за почетнике с изговором и објашњењима.",
+    "en": "Phrases for beginners with pronunciation and notes."
+   },
+   "cards": 926,
+   "page": "https://github.com/THEBEST1278/Learn-Turkish-Pimsleur-Style",
+   "size": 25444028,
+   "fields": {
+    "word": "Target",
+    "meaning": "English",
+    "note": "Note"
+   }
+  },
+  {
+   "id": "pl-en-pierogi3k",
+   "learn": "pl",
+   "from": "en",
+   "title": "Pierogi 3k — 3000 most frequent Polish words",
+   "author": "abrost2000",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "about": {
+    "ru": "3000 самых частых слов с примером и переводом.",
+    "sr": "3000 најчешћих речи с примером и преводом.",
+    "en": "The 3,000 most frequent words with a translated example."
+   },
+   "cards": 3000,
+   "page": "https://github.com/abrost2000/polish_3k",
+   "file": "https://github.com/abrost2000/polish_3k/releases/download/v2.2.0/pierogi_3k.apkg",
+   "size": 35734090,
+   "sha256": "67f395213a47a6d676f655d743793910838f353e5ff38904f65c8a58aef22556",
+   "fields": {
+    "word": "Word",
+    "meaning": "Meaning",
+    "example": "Sentence",
+    "exampleTranslation": "SentenceMeaning"
+   }
+  },
+  {
+   "id": "zh-ru-alsrnv-hsk1",
+   "learn": "zh",
+   "from": "ru",
+   "title": "КитАй — HSK 1",
+   "author": "alsrnv",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "HSK 1",
+   "about": {
+    "ru": "Слова HSK 1 с переводом.",
+    "sr": "Речи за HSK 1 с преводом.",
+    "en": "HSK 1 words with translations."
+   },
+   "cards": 300,
+   "page": "https://github.com/alsrnv/learn-chinese/blob/main/vocabulary/README.md",
+   "file": "https://raw.githubusercontent.com/alsrnv/learn-chinese/e7181236bb3363a0e7dc68fa0ae04d3e7d1a13d6/vocabulary/kitai-hsk1.apkg",
+   "size": 110810,
+   "sha256": "c9eead3af243bad79de05f2a7b409d77fa317c4d5c7ee8b83fa52fccf318c4aa"
+  },
+  {
+   "id": "zh-ru-alsrnv-hsk2",
+   "learn": "zh",
+   "from": "ru",
+   "title": "КитАй — HSK 2",
+   "author": "alsrnv",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "HSK 2",
+   "about": {
+    "ru": "Новые слова HSK 2 с переводом.",
+    "sr": "Нове речи за HSK 2 с преводом.",
+    "en": "New words of HSK 2 with translations."
+   },
+   "cards": 200,
+   "page": "https://github.com/alsrnv/learn-chinese/blob/main/vocabulary/README.md",
+   "file": "https://raw.githubusercontent.com/alsrnv/learn-chinese/e7181236bb3363a0e7dc68fa0ae04d3e7d1a13d6/vocabulary/kitai-hsk2.apkg",
+   "size": 86234,
+   "sha256": "ab17ddf217988d6695a4722064f0d9b0b02525423b354be433161bef4e5bdcdb"
+  },
+  {
+   "id": "zh-ru-alsrnv-hsk3",
+   "learn": "zh",
+   "from": "ru",
+   "title": "КитАй — HSK 3",
+   "author": "alsrnv",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "HSK 3",
+   "about": {
+    "ru": "Новые слова HSK 3 с переводом.",
+    "sr": "Нове речи за HSK 3 с преводом.",
+    "en": "New words of HSK 3 with translations."
+   },
+   "cards": 500,
+   "page": "https://github.com/alsrnv/learn-chinese/blob/main/vocabulary/README.md",
+   "file": "https://raw.githubusercontent.com/alsrnv/learn-chinese/e7181236bb3363a0e7dc68fa0ae04d3e7d1a13d6/vocabulary/kitai-hsk3.apkg",
+   "size": 176346,
+   "sha256": "06e381ba88b1cbc06d638e47b5da4ba52045930690f2ec72207fc865f236f0ba"
+  },
+  {
+   "id": "zh-en-magalilemes-hsk1",
+   "learn": "zh",
+   "from": "en",
+   "title": "HSK 3.0 Band 1",
+   "author": "magalilemes",
+   "licence": null,
+   "kind": "vocabulary",
+   "level": "HSK 1",
+   "about": {
+    "ru": "Слова первой ступени HSK 3.0.",
+    "sr": "Речи првог степена HSK 3.0.",
+    "en": "The words of HSK 3.0 band 1."
+   },
+   "cards": 500,
+   "page": "https://github.com/magalilemes/new-hsk-1",
+   "file": "https://raw.githubusercontent.com/magalilemes/new-hsk-1/b075aff40e6b0fb77041632be3149701cc229973/HSK-1.apkg",
+   "size": 2044799,
+   "sha256": "03bb8eb5c899a16463bb41a0a3b9967f7a4fed8b75c46b5f106f2cdd3b2ee2ee"
+  },
+  {
+   "id": "zh-en-motoba-hsk1",
+   "learn": "zh",
+   "from": "en",
+   "title": "HSK 1 · New HSK 3.0",
+   "author": "Motoba",
+   "licence": "CC BY-NC-SA 4.0",
+   "kind": "vocabulary",
+   "level": "HSK 1",
+   "about": {
+    "ru": "Слова HSK 1 с примером и переводом.",
+    "sr": "Речи за HSK 1 с примером и преводом.",
+    "en": "HSK 1 words with a translated example."
+   },
+   "cards": 300,
+   "page": "https://github.com/motoba-app/hsk-anki-decks",
+   "file": "https://github.com/motoba-app/hsk-anki-decks/releases/download/hsk1-v1.0.0/hsk1-motoba.apkg",
+   "size": 21816690,
+   "sha256": "b8ed05ddddcef5ec4ff154d33f98a4d1a14afdc1f369408987a5e642fd013d46",
+   "fields": {
+    "word": "Hanzi",
+    "meaning": "Meaning",
+    "example": "Sentence",
+    "exampleTranslation": "SentenceMeaning"
+   }
+  },
+  {
+   "id": "ja-en-jamsinclair-n5",
+   "learn": "ja",
+   "from": "en",
+   "title": "Open Anki JLPT N5 Deck",
+   "author": "jamsinclair",
+   "licence": "MIT",
+   "kind": "vocabulary",
+   "level": "JLPT N5",
+   "about": {
+    "ru": "Слова экзамена JLPT, уровень N5.",
+    "sr": "Речи за испит JLPT, ниво N5.",
+    "en": "Words for the JLPT exam, level N5."
+   },
+   "cards": 718,
+   "page": "https://github.com/jamsinclair/open-anki-jlpt-decks",
+   "file": "https://github.com/jamsinclair/open-anki-jlpt-decks/releases/download/v0.3.0/open-anki-jlpt-n5-deck-v0.3.0.apkg",
+   "size": 274650,
+   "sha256": "3bcea76953606905a48d8d4dee35bc72b013e98e0436072cea12f63f79b5fa7d"
+  },
+  {
+   "id": "ja-en-jamsinclair-n4",
+   "learn": "ja",
+   "from": "en",
+   "title": "Open Anki JLPT N4 Deck",
+   "author": "jamsinclair",
+   "licence": "MIT",
+   "kind": "vocabulary",
+   "level": "JLPT N4",
+   "about": {
+    "ru": "Слова экзамена JLPT, уровень N4.",
+    "sr": "Речи за испит JLPT, ниво N4.",
+    "en": "Words for the JLPT exam, level N4."
+   },
+   "cards": 668,
+   "page": "https://github.com/jamsinclair/open-anki-jlpt-decks",
+   "file": "https://github.com/jamsinclair/open-anki-jlpt-decks/releases/download/v0.3.0/open-anki-jlpt-n4-deck-v0.3.0.apkg",
+   "size": 245978,
+   "sha256": "78a14bedf9a7cb195c6138b63b3b9e10442cc25460dcc260614b537c94d88fb4"
+  },
+  {
+   "id": "ja-en-jamsinclair-n3",
+   "learn": "ja",
+   "from": "en",
+   "title": "Open Anki JLPT N3 Deck",
+   "author": "jamsinclair",
+   "licence": "MIT",
+   "kind": "vocabulary",
+   "level": "JLPT N3",
+   "about": {
+    "ru": "Слова экзамена JLPT, уровень N3.",
+    "sr": "Речи за испит JLPT, ниво N3.",
+    "en": "Words for the JLPT exam, level N3."
+   },
+   "cards": 2140,
+   "page": "https://github.com/jamsinclair/open-anki-jlpt-decks",
+   "file": "https://github.com/jamsinclair/open-anki-jlpt-decks/releases/download/v0.3.0/open-anki-jlpt-n3-deck-v0.3.0.apkg",
+   "size": 651482,
+   "sha256": "40e1636e9010c62ada06905dce5d59e9f23a90fcc09de81cbc75a94d66c7540d"
+  },
+  {
+   "id": "ja-en-jamsinclair-n2",
+   "learn": "ja",
+   "from": "en",
+   "title": "Open Anki JLPT N2 Deck",
+   "author": "jamsinclair",
+   "licence": "MIT",
+   "kind": "vocabulary",
+   "level": "JLPT N2",
+   "about": {
+    "ru": "Слова экзамена JLPT, уровень N2.",
+    "sr": "Речи за испит JLPT, ниво N2.",
+    "en": "Words for the JLPT exam, level N2."
+   },
+   "cards": 1906,
+   "page": "https://github.com/jamsinclair/open-anki-jlpt-decks",
+   "file": "https://github.com/jamsinclair/open-anki-jlpt-decks/releases/download/v0.3.0/open-anki-jlpt-n2-deck-v0.3.0.apkg",
+   "size": 577754,
+   "sha256": "8ba77e2091a34fb6693f7e8c5b86392df90d238a6007c25ef40abcaa9dccd6d4"
+  },
+  {
+   "id": "ja-en-jamsinclair-n1",
+   "learn": "ja",
+   "from": "en",
+   "title": "Open Anki JLPT N1 Deck",
+   "author": "jamsinclair",
+   "licence": "MIT",
+   "kind": "vocabulary",
+   "level": "JLPT N1",
+   "about": {
+    "ru": "Слова экзамена JLPT, уровень N1.",
+    "sr": "Речи за испит JLPT, ниво N1.",
+    "en": "Words for the JLPT exam, level N1."
+   },
+   "cards": 2699,
+   "page": "https://github.com/jamsinclair/open-anki-jlpt-decks",
+   "file": "https://github.com/jamsinclair/open-anki-jlpt-decks/releases/download/v0.3.0/open-anki-jlpt-n1-deck-v0.3.0.apkg",
+   "size": 786650,
+   "sha256": "c84a4bf41edbd76a5564f66a25eca77ff6f496f15600ce246da500851482c3d6"
+  },
+  {
+   "id": "ja-en-coolmule0-core",
+   "learn": "ja",
+   "from": "en",
+   "title": "Core Japanese Vocabulary (JLPT N5-N1)",
+   "author": "coolmule0",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "level": "JLPT N5–N1",
+   "about": {
+    "ru": "Слова всех уровней JLPT в одной колоде.",
+    "sr": "Речи свих нивоа испита JLPT у једном шпилу.",
+    "en": "The words of every JLPT level in one deck."
+   },
+   "cards": 7734,
+   "page": "https://github.com/coolmule0/JLPT-N5-N1-Japanese-Vocabulary-Anki",
+   "file": "https://github.com/coolmule0/JLPT-N5-N1-Japanese-Vocabulary-Anki/releases/download/v2.4/Core.Japanese.Vocabulary.apkg",
+   "size": 4329690,
+   "sha256": "a6c6031c619c2e637b00536d057a57e937a723007160f4bb1cb4ee89e6f06aa7"
+  },
+  {
+   "id": "ja-en-soreasan-hiragana",
+   "learn": "ja",
+   "from": "en",
+   "title": "Open Source Hiragana",
+   "author": "Soreasan",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Знаки хираганы и их чтение.",
+    "sr": "Знакови хирагане и њихово читање.",
+    "en": "The hiragana characters and their readings."
+   },
+   "cards": 104,
+   "page": "https://github.com/Soreasan/open-source-kana",
+   "file": "https://raw.githubusercontent.com/Soreasan/open-source-kana/3aeef49302d3c9a20394f45970df17db6aa857c5/releases/v1.1.0/Open-Source-Hiragana.apkg",
+   "size": 7737459,
+   "sha256": "c51b055eea600515cceea42c78dcb3a55ab95de9ac16cd2b7ebb7e997c9c97a1"
+  },
+  {
+   "id": "ko-en-iceninja3-top2000",
+   "learn": "ko",
+   "from": "en",
+   "title": "Korean Top 2000",
+   "author": "iceninja3",
+   "licence": null,
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Частотные слова с примером и переводом.",
+    "sr": "Честе речи с примером и преводом.",
+    "en": "Frequent words with a translated example."
+   },
+   "cards": 2000,
+   "page": "https://github.com/iceninja3/Languages/tree/main/Korean",
+   "file": "https://raw.githubusercontent.com/iceninja3/Languages/5e351a6aab59729e8e71acf0e0b6ed325f3ad858/Korean/Korean_Top_2000.apkg",
+   "size": 24078874,
+   "sha256": "0f0b9aaf45b5c0ff19582aa62de2a5e65fc16b8300922f224834859fc45780a9",
+   "fields": {
+    "word": "Word_Lemma",
+    "meaning": "Word_Definition",
+    "example": "Sentence_Korean",
+    "exampleTranslation": "Sentence_English"
+   }
+  },
+  {
+   "id": "ko-en-iceninja3-hangul",
+   "learn": "ko",
+   "from": "en",
+   "title": "Hangul Reading Mastery",
+   "author": "iceninja3",
+   "licence": null,
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Чтение корейских букв и слогов.",
+    "sr": "Читање корејских слова и слогова.",
+    "en": "Reading Korean letters and syllables."
+   },
+   "cards": 154,
+   "page": "https://github.com/iceninja3/Languages/tree/main/Korean",
+   "file": "https://raw.githubusercontent.com/iceninja3/Languages/5e351a6aab59729e8e71acf0e0b6ed325f3ad858/Korean/Hangul_Mastery.apkg",
+   "size": 1848318,
+   "sha256": "a7e9371e18f337352b7a9605dd2583ee8fbc4aab27d96d2d498a69e8b9747ee7"
+  }
+ ]
+}

@@ -425,9 +425,12 @@ class Releases(unittest.TestCase):
         old = entry["index"]["file"]
         self.commit([card("а", 1, ["a3"]), card("б", 2, ["b"]), card("в", 3, ["c"])], "2026-10-03T20:00:00+01:00", every=True,
                     recall=True, anim=True, was=True, index=True)
+        # Kept by hand, not made here.
+        (bp.OUT / "catalogue.json").write_text("{}")
         bp.write()
         names = sorted(f.name for f in bp.OUT.iterdir())
         self.assertNotIn(old, names)
+        self.assertIn("catalogue.json", names)
         self.assertEqual(len([n for n in names if n.startswith("index-")]), 1)
         self.assertEqual(bp.build(), bp.current())
 

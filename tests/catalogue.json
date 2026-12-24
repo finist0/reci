@@ -1,0 +1,580 @@
+{
+ "comment": "The catalogue of Anki decks: how each platform reads dict/catalogue.json and what it sends. web/v218/catalogue.js, web/tests/catalogue.test.mjs and data/scripts/test_check_catalogue.py run it. In \"bad\" the change is made to the first good entry, null taking the field away.",
+ "good": [
+  {
+   "id": "sr-en-words",
+   "learn": "sr",
+   "from": "en",
+   "title": "Serbian words",
+   "author": "Ana",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Слова",
+    "sr": "Речи",
+    "en": "Words"
+   },
+   "cards": 10,
+   "page": "https://github.com/ana/deck",
+   "file": "https://raw.githubusercontent.com/ana/deck/0123456789abcdef0123456789abcdef01234567/words%201.apkg",
+   "size": 2048,
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+   "fields": {
+    "word": "Serbian",
+    "meaning": "English",
+    "example": "Sentence"
+   }
+  },
+  {
+   "id": "sr-en-release",
+   "learn": "sr",
+   "from": "en",
+   "title": "Serbian words",
+   "author": "Ana",
+   "licence": "CC BY-SA 4.0",
+   "kind": "vocabulary",
+   "level": "A1",
+   "about": {
+    "ru": "Слова",
+    "sr": "Речи",
+    "en": "Words"
+   },
+   "cards": 10,
+   "page": "https://github.com/ana/deck",
+   "file": "https://github.com/ana/deck/releases/download/v1/words.apkg",
+   "size": 2048,
+   "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+   "id": "sr-ru-hand",
+   "learn": "sr",
+   "from": "ru",
+   "title": "Сербский A1",
+   "author": "Борис",
+   "licence": null,
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Слова",
+    "sr": "Речи",
+    "en": "Words"
+   },
+   "page": "https://ankiweb.net/shared/info/1"
+  }
+ ],
+ "bad": [
+  {
+   "name": "an id too long for a counter of the server",
+   "change": {
+    "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+   }
+  },
+  {
+   "name": "an id with other characters",
+   "change": {
+    "id": "sr en"
+   }
+  },
+  {
+   "name": "no title",
+   "change": {
+    "title": null
+   }
+  },
+  {
+   "name": "a language in words",
+   "change": {
+    "learn": "Serbian"
+   }
+  },
+  {
+   "name": "no text in one interface language",
+   "change": {
+    "about": {
+     "ru": "Слова",
+     "sr": "Речи"
+    }
+   }
+  },
+  {
+   "name": "a page without HTTPS",
+   "change": {
+    "page": "http://github.com/ana/deck"
+   }
+  },
+  {
+   "name": "a page with a password",
+   "change": {
+    "page": "https://a:b@github.com/ana/deck"
+   }
+  },
+  {
+   "name": "a file of AnkiWeb",
+   "change": {
+    "file": "https://ankiweb.net/shared/download/1"
+   }
+  },
+  {
+   "name": "a file of another site",
+   "change": {
+    "file": "https://example.com/words.apkg"
+   }
+  },
+  {
+   "name": "a host that only begins like an allowed one",
+   "change": {
+    "file": "https://github.com.example.com/ana/deck/releases/download/v1/words.apkg"
+   }
+  },
+  {
+   "name": "a file with a query",
+   "change": {
+    "file": "https://github.com/ana/deck/releases/download/v1/words.apkg?token=1"
+   }
+  },
+  {
+   "name": "a file without its hash",
+   "change": {
+    "sha256": null
+   }
+  },
+  {
+   "name": "a hash cut short",
+   "change": {
+    "sha256": "abc"
+   }
+  },
+  {
+   "name": "a file without its size",
+   "change": {
+    "size": null
+   }
+  },
+  {
+   "name": "a file over the limit of an import",
+   "change": {
+    "size": 67108865
+   }
+  },
+  {
+   "name": "fields without the meaning",
+   "change": {
+    "fields": {
+     "word": "Serbian"
+    }
+   }
+  },
+  {
+   "name": "an unknown role of a field",
+   "change": {
+    "fields": {
+     "word": "Serbian",
+     "meaning": "English",
+     "sound": "Audio"
+    }
+   }
+  }
+ ],
+ "files": [
+  {
+   "name": "a newer entry field is passed over",
+   "file": {
+    "format": 1,
+    "later": 1,
+    "decks": [
+     {
+      "id": "sr-ru-hand",
+      "learn": "sr",
+      "from": "ru",
+      "title": "Сербский A1",
+      "author": "Борис",
+      "licence": null,
+      "kind": "vocabulary",
+      "about": {
+       "ru": "Слова",
+       "sr": "Речи",
+       "en": "Words"
+      },
+      "page": "https://ankiweb.net/shared/info/1",
+      "rating": 5
+     }
+    ]
+   },
+   "ids": [
+    "sr-ru-hand"
+   ]
+  },
+  {
+   "name": "a bad entry goes alone",
+   "file": {
+    "format": 1,
+    "decks": [
+     {
+      "id": "x"
+     },
+     {
+      "id": "sr-ru-hand",
+      "learn": "sr",
+      "from": "ru",
+      "title": "Сербский A1",
+      "author": "Борис",
+      "licence": null,
+      "kind": "vocabulary",
+      "about": {
+       "ru": "Слова",
+       "sr": "Речи",
+       "en": "Words"
+      },
+      "page": "https://ankiweb.net/shared/info/1"
+     },
+     null
+    ]
+   },
+   "ids": [
+    "sr-ru-hand"
+   ]
+  },
+  {
+   "name": "the second entry with an id goes",
+   "file": {
+    "format": 1,
+    "decks": [
+     {
+      "id": "sr-ru-hand",
+      "learn": "sr",
+      "from": "ru",
+      "title": "Сербский A1",
+      "author": "Борис",
+      "licence": null,
+      "kind": "vocabulary",
+      "about": {
+       "ru": "Слова",
+       "sr": "Речи",
+       "en": "Words"
+      },
+      "page": "https://ankiweb.net/shared/info/1"
+     },
+     {
+      "id": "sr-ru-hand",
+      "learn": "sr",
+      "from": "ru",
+      "title": "Сербский A1",
+      "author": "Борис",
+      "licence": null,
+      "kind": "vocabulary",
+      "about": {
+       "ru": "Слова",
+       "sr": "Речи",
+       "en": "Words"
+      },
+      "page": "https://ankiweb.net/shared/info/1"
+     }
+    ]
+   },
+   "ids": [
+    "sr-ru-hand"
+   ]
+  },
+  {
+   "name": "an unknown kind stays",
+   "file": {
+    "format": 1,
+    "decks": [
+     {
+      "id": "sr-ru-hand",
+      "learn": "sr",
+      "from": "ru",
+      "title": "Сербский A1",
+      "author": "Борис",
+      "licence": null,
+      "kind": "songs",
+      "about": {
+       "ru": "Слова",
+       "sr": "Речи",
+       "en": "Words"
+      },
+      "page": "https://ankiweb.net/shared/info/1"
+     }
+    ]
+   },
+   "ids": [
+    "sr-ru-hand"
+   ]
+  },
+  {
+   "name": "an empty list is a list",
+   "file": {
+    "format": 1,
+    "decks": []
+   },
+   "ids": []
+  },
+  {
+   "name": "a newer format is not read",
+   "file": {
+    "format": 2,
+    "decks": [
+     {
+      "id": "sr-ru-hand",
+      "learn": "sr",
+      "from": "ru",
+      "title": "Сербский A1",
+      "author": "Борис",
+      "licence": null,
+      "kind": "vocabulary",
+      "about": {
+       "ru": "Слова",
+       "sr": "Речи",
+       "en": "Words"
+      },
+      "page": "https://ankiweb.net/shared/info/1"
+     }
+    ]
+   },
+   "ids": null
+  },
+  {
+   "name": "no format",
+   "file": {
+    "decks": [
+     {
+      "id": "sr-ru-hand",
+      "learn": "sr",
+      "from": "ru",
+      "title": "Сербский A1",
+      "author": "Борис",
+      "licence": null,
+      "kind": "vocabulary",
+      "about": {
+       "ru": "Слова",
+       "sr": "Речи",
+       "en": "Words"
+      },
+      "page": "https://ankiweb.net/shared/info/1"
+     }
+    ]
+   },
+   "ids": null
+  },
+  {
+   "name": "not an object",
+   "file": [
+    {
+     "id": "sr-ru-hand",
+     "learn": "sr",
+     "from": "ru",
+     "title": "Сербский A1",
+     "author": "Борис",
+     "licence": null,
+     "kind": "vocabulary",
+     "about": {
+      "ru": "Слова",
+      "sr": "Речи",
+      "en": "Words"
+     },
+     "page": "https://ankiweb.net/shared/info/1"
+    }
+   ],
+   "ids": null
+  },
+  {
+   "name": "no decks",
+   "file": {
+    "format": 1
+   },
+   "ids": null
+  }
+ ],
+ "direct": {
+  "comment": "Whether the app fetches the deck itself; otherwise it opens the page and the user chooses the file.",
+  "web": [
+   "sr-en-words"
+  ],
+  "phone": [
+   "sr-en-words",
+   "sr-en-release"
+  ]
+ },
+ "pairs": [
+  {
+   "learn": "sr",
+   "from": "ru",
+   "pairs": [
+    "de-en",
+    "sr-en",
+    "sr-ru",
+    "sr-en",
+    "de-ru"
+   ],
+   "want": [
+    [
+     "sr",
+     "ru",
+     1
+    ],
+    [
+     "sr",
+     "en",
+     2
+    ],
+    [
+     "de",
+     "en",
+     1
+    ],
+    [
+     "de",
+     "ru",
+     1
+    ]
+   ]
+  },
+  {
+   "learn": "ru",
+   "from": "sr",
+   "pairs": [
+    "sr-en",
+    "en-ru"
+   ],
+   "want": [
+    [
+     "en",
+     "ru",
+     1
+    ],
+    [
+     "sr",
+     "en",
+     1
+    ]
+   ]
+  }
+ ],
+ "mapping": [
+  {
+   "fields": [
+    "Audio",
+    "English",
+    "Serbian",
+    "Sentence"
+   ],
+   "want": {
+    "word": 2,
+    "meaning": 1,
+    "example": 3
+   }
+  },
+  {
+   "fields": [
+    "Serbian",
+    "English"
+   ],
+   "want": {
+    "word": 0,
+    "meaning": 1
+   }
+  },
+  {
+   "fields": [
+    "Serbian",
+    "Sentence"
+   ],
+   "want": null
+  }
+ ],
+ "gone": [
+  {
+   "error": "network",
+   "status": 404,
+   "want": "404"
+  },
+  {
+   "error": "network",
+   "status": 410,
+   "want": "410"
+  },
+  {
+   "error": "changedDeck",
+   "want": "sum"
+  },
+  {
+   "error": "network",
+   "want": null
+  },
+  {
+   "error": "network",
+   "status": 403,
+   "want": null
+  },
+  {
+   "error": "network",
+   "status": 429,
+   "want": null
+  },
+  {
+   "error": "network",
+   "status": 500,
+   "want": null
+  },
+  {
+   "error": "limit",
+   "want": null
+  },
+  {
+   "error": "unsupportedFormat",
+   "want": null
+  }
+ ],
+ "problem": [
+  {
+   "step": "download",
+   "reason": "404",
+   "want": "dead"
+  },
+  {
+   "step": "download",
+   "reason": null,
+   "want": "load"
+  },
+  {
+   "step": "read",
+   "reason": null,
+   "want": "parse"
+  },
+  {
+   "step": "preview",
+   "reason": null,
+   "want": "parse"
+  }
+ ],
+ "flag": [
+  {
+   "deck": "sr-en-words",
+   "problem": "parse",
+   "comment": "  Пустые карточки\nво всех разделах ",
+   "text": "Каталог колод: проблема с колодой\nКолода: sr-en-words, Serbian words\nЧто не так: Не читается\nСсылка: https://raw.githubusercontent.com/ana/deck/0123456789abcdef0123456789abcdef01234567/words%201.apkg\n\nПустые карточки\nво всех разделах"
+  },
+  {
+   "deck": "sr-ru-hand",
+   "problem": "dead",
+   "comment": "",
+   "text": "Каталог колод: проблема с колодой\nКолода: sr-ru-hand, Сербский A1\nЧто не так: Ссылка не работает\nСсылка: https://ankiweb.net/shared/info/1"
+  }
+ ],
+ "offer": [
+  {
+   "link": "https://github.com/me/deck",
+   "learn": "sr",
+   "from": "ru",
+   "comment": "Моя колода",
+   "text": "Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: sr → ru\n\nМоя колода"
+  },
+  {
+   "link": "https://github.com/me/deck",
+   "learn": "de",
+   "from": "sr",
+   "comment": " ",
+   "text": "Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: de → sr"
+  }
+ ]
+}

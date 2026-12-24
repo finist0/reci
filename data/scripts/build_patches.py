@@ -330,7 +330,8 @@ def build():
 def current():
     if not OUT.exists():
         return {}
-    return {p.name: p.read_bytes() for p in [*OUT.glob("*.json"), *OUT.glob("index-*.txt")]}
+    # The other files of dict/ are not made here: the notes and the catalogue of Anki decks.
+    return {p.name: p.read_bytes() for g in ("manifest.json", "patch-*.json", "index-*.txt") for p in OUT.glob(g)}
 
 
 def write():
