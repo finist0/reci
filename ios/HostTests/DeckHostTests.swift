@@ -1,6 +1,7 @@
 import Foundation
 import ReciCore
 import SQLite3
+import SwiftUI
 import XCTest
 @testable import Reci
 
@@ -15,6 +16,22 @@ final class DeckHostTests: XCTestCase {
         try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
         addTeardownBlock { try FileManager.default.removeItem(at:dir) }
         return dir
+    }
+
+    // VoiceOver offers these cards: the links of a text have no element of their own for a UI test.
+    func testTheWordsOfAnImportedTextOfferEachOfTheirCardsOnce() throws {
+        func word(_ cyr: String, _ family: String) throws -> Word {
+            var w = try JSONDecoder().decode(Word.self,from:JSONSerialization.data(withJSONObject:["key":"\(family):\(cyr)","cyr":cyr]))
+            w.importedFamily = family
+            return w
+        }
+        let own = try word("haljina","F")
+        let index = ImportedIndex([own,try word("resica","F"),try word("šljokica","F"),try word("kruh","G")],lang:"sr")
+        func cards(_ text: String, example: Bool) -> [String] {
+            once(ImportedText(w:own,text:text,font:.body,example:example).content(index,accent:.red).1)
+        }
+        XCTAssertEqual(cards("Šljokica i resica, [haljina] i šljokica, kruh.",example:true),["F:šljokica","F:resica"])
+        XCTAssertEqual(cards("resica",example:false),[],"a note opens only its links")
     }
 
     private func waitUntil(_ ready: () -> Bool) async throws {

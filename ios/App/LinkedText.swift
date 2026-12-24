@@ -317,6 +317,7 @@ struct LinkedText: View {
         let found = marks(all, own: own)
         let below = under.map { chunks($0, own: false) }
         let belowFound = below.flatMap { marks($0, own: false) }
+        let keys: [String] = (all + (below ?? [])).flatMap(\.pieces).flatMap { $0.keys ?? [] }
         VStack(alignment: .leading, spacing: 2) {
             flow(all, found, font: font, headFont: headFont, color: model.palette.text, lead: lead, target: target)
             if let below {
@@ -329,7 +330,7 @@ struct LinkedText: View {
         .contentShape(Rectangle())
         .textSelection(.disabled)
         .copyable(copied)
-        .modifier(ReaderActions(on: voiceOver, label: copied, cards: cards(all + (below ?? [])), copied: copied))
+        .modifier(ReaderActions(on: voiceOver, text: Translit.copied(copied), cards: once(keys)))
     }
 
     // The runs of a text laid out as a paragraph, each word that opens cards a word of its own.
@@ -372,13 +373,13 @@ struct LinkedText: View {
         }
         return nil
     }
+}
 
-    // The cards the words of the text open, each once, in their order.
-    private func cards(_ all: [Chunk]) -> [String] {
-        var out: [String] = []
-        for k in all.flatMap({ $0.pieces.flatMap { $0.keys ?? [] } }) where !out.contains(k) { out.append(k) }
-        return out
-    }
+// The cards the words of a text open, each once, in their order.
+func once(_ keys: [String]) -> [String] {
+    var out: [String] = []
+    for k in keys where !out.contains(k) { out.append(k) }
+    return out
 }
 
 // A piece of a text that opens nothing. It takes a tap itself, which does nothing: as a Text with
@@ -398,22 +399,21 @@ private struct ReaderActions: ViewModifier {
     @EnvironmentObject var router: Router
     @Environment(\.shown) private var sh
     let on: Bool
-    let label: String
+    let text: String
     let cards: [String]
-    let copied: String
 
     func body(content: Content) -> some View {
         if on {
             content
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Translit.copied(label))
+                .accessibilityLabel(text)
                 .accessibilityActions {
                     ForEach(cards, id: \.self) { k in
                         if let w = sh.word(model, k) {
                             Button(t("Открыть карточку: %s", sh.prefs(model).headword(w))) { router.go(.detail(k, deck: sh.other?.deck.id)) }
                         }
                     }
-                    Button(t("Скопировать")) { UIPasteboard.general.string = Translit.copied(copied) }
+                    Button(t("Скопировать")) { UIPasteboard.general.string = text }
                 }
         } else {
             content
@@ -746,10 +746,12 @@ enum ImportedLinks {
 // word the deck has no card of is text. In an example a word opens the card of the deck it is the
 // headword of, unmarked, as the words of the built-in examples do, and the studied word is
 // highlighted. Nothing opens while opens is off. A link opens through an address of the text
-// that names the card by its place in keys.
+// that names the card by its place in keys. VoiceOver opens the cards as in LinkedText; the text is
+// told and copied as it is, for an accent may be a part of the word in its language.
 struct ImportedText: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.shown) private var sh
     let w: Word
     let text: String
@@ -762,7 +764,7 @@ struct ImportedText: View {
 
     var body: some View {
         let p = model.palette
-        let (shown, keys) = content()
+        let (shown, keys) = content(index, accent: p.accent)
         Text(shown)
             .font(font)
             .foregroundStyle(color ?? p.text)
@@ -776,9 +778,10 @@ struct ImportedText: View {
             .task(id: opens ? sh.other.map { ObjectIdentifier($0) } ?? ObjectIdentifier(model.repo) : nil) {
                 if opens { index = await model.importedIndex(sh.other) } else { index = nil }
             }
+            .modifier(ReaderActions(on: voiceOver && opens, text: String(shown.characters), cards: once(keys)))
     }
 
-    private func content() -> (AttributedString, [String]) {
+    func content(_ index: ImportedIndex?, accent: Color) -> (AttributedString, [String]) {
         var out = AttributedString(), keys = [String]()
         func opening(_ s: String, _ key: String?) -> AttributedString {
             var a = AttributedString(s)
@@ -800,7 +803,7 @@ struct ImportedText: View {
                 }
                 shown += AttributedString(String(String.UnicodeScalarView(u[at...])))
                 if part.marked {
-                    shown.foregroundColor = model.palette.accent
+                    shown.foregroundColor = accent
                     shown.font = font.weight(.semibold)
                 }
                 out += shown
