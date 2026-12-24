@@ -36,7 +36,7 @@ reci-index 2 sr sr-ru
 они		0ih,0im,0njih,0njima,2a,2e
 како		
 о		
-видети		4,4h,4la,4le,4li,4lo,4o,4smo,4ste,4će,4ćete,4ćeš,4ći,4ću,4še,3i,3im,3imo,3ite,3iš
+видети		4,4h,4la,4le,4li,4o,4smo,4ste,4će,4ćete,4ćeš,4ći,4ću,4še,3i,3im,3imo,3ite,3iš
 ићи		1de,1dem,1demo,1dete,1deš,1di,1dimo,1dite,1du,1šao,1šla,1šle,1šli,1šlo
 ако		
 требати		5,5la,5le,5li,5lo,5o,5će
@@ -117,6 +117,7 @@ reci-index 2 sr sr-ru
 господин		6a,6e,7,8a,8e,8om,8u,6o,6om,6u
 дете		2ca,2ce,2ci,2co,2com,2cu,4ta,4tom,4tu
 пре		
+један		3na,3no,3nog,3nu
 право		4a,4ima,5m,4u
 пут		3a,3em,3eva,3eve,3evi,3evima,3u
 добити		4,4h,4j,4je,4jem,4jemo,4jete,4ješ,4jmo,4jte,4ju,4la,4le,4li,4lo,4o,4smo,4ste,4će,4ćemo,4ćete,4ćeš,4ću,4še
@@ -171,6 +172,7 @@ reci-index 2 sr sr-ru
 рука		2ci,4ma,3e,3om,3u
 момак		5a,3ci,3cima,3ka,3ke,3kom,3ku,3če
 мајка		3aka,3ci,5ma,4e,4i,4o,4om,4u
+два		2e
 долазити		5e,5eći,6,6la,6le,6li,6lo,6m,6mo,6o,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š
 сат		3a,3e,3i,3ima,3om,3u
 њен		4a,4o,4u
@@ -196,6 +198,7 @@ reci-index 2 sr sr-ru
 држати		4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,3e,3eći,3i,3im,3imo,3ite,3iš
 толико		
 нека		
+три		
 изгубити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 веома		
 питање		6a,7m,6ima,6u
@@ -261,7 +264,7 @@ reci-index 2 sr sr-ru
 према		
 одавде		
 последњи		8a,8e,8eg,8ega,8em,8emu,9h,9m,8oj,8om,8u
-носити		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
+носити		3e,3eći,4,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 овамо		
 врло		
 зло		1ala,2a,2ima,3m,2u
@@ -364,6 +367,8 @@ reci-index 2 sr sr-ru
 нестати		5,5de,5doh,5dosmo,5doste,5doše,5h,5la,5le,5li,5lo,5ne,5nem,5nemo,5nete,5neš,5ni,5nimo,5nite,5nu,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še
 рат		3a,3om,3ova,3ove,3ovi,3ovima,3u
 књига		6ma,5e,5om,5u,4zi
+четири		
+пет		
 писати		4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,2še,2šem,2šemo,2šete,2šeš,2ši,2šimo,2šite,2šu,2šući
 проверити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 заправо		
@@ -384,106 +389,128 @@ reci-index 2 sr sr-ru
 нога		4ma,3e,3om,3u,2zi
 побећи		4gao,4gla,4gle,4gli,4glo,4gne,4gnem,4gnemo,4gnete,4gneš,4gni,4gnimo,4gnite,4gnu,4goh,4gosmo,4goste,4goše,4že
 одлично		
+шест		
 долар		5a,5e,5i,5ima,5om,5u
 возити		3e,3eći,4,4la,4le,4li,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 телефон		7a,7e,7i,7ima,7om,7u
 лагати		4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,2že,2žem,2žemo,2žete,2žeš,2ži,2žimo,2žite,2žu,2žući
+седам		
 храна		5ma,4e,4i,4om,4u
 иза		
 мрзети		4,4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ći,4ću,3i,3im,3imo,3ite,3iš
 јавити		3e,4,4h,4la,4le,4li,4lo,4m,4mo,4o,4smo,4ste,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š,4še
+осам		
 скоро		
 порука		4ci,6ma,5e,5om,5u
 оружје		5a,6m,5ima,5u
 излазити		5e,5eći,6,6la,6le,6li,6lo,6m,6mo,6o,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š
 седети		4,4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ći,4ću,3i,3im,3imo,3ite,3iš
+девет		
 шеф		3a,3e,3om,3ova,3ove,3ovi,3ovima,3u
 борити се		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,6,4će,4ćemo,4ćete,4ćeš,4ću,4š
 назад		
 негде		
 крив		4a,4e,4i,4ih,4im,4lje,4lji,4o,4og,4oga,4oj,4om,4ome,4u,0najkrivlji
+десет		
 уништити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 затвор		6a,6e,6i,6ima,6om,6u
 такође		
 жив		0najživlji,3a,3e,3i,3ih,3im,3lje,3lji,3o,3og,3oga,3oj,3om,3ome,3u
 очекивати		7la,7le,7li,7lo,7o,7će,7ćemo,7ćete,7ćeš,7ću,4uj,4uje,4ujem,4ujemo,4ujete,4uješ,4ujmo,4ujte,4uju,4ujući
 тек		
+једанаест		
 одлучити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 кревет		6a,6e,6i,6ima,6om,6u
 затворити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 једноставно		
+дванаест		
 пробати		5h,5j,5jmo,5jte,5ju,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 између		
 уопште		
 пун		0najpuniji,3a,3e,3i,3ih,3ije,3iji,3im,3o,3og,3oga,3oj,3om,3ome,3u
 састанак		8a,6ci,6cima,6ka,6ke,6kom,6ku
 глуп		4a,4e,4i,4ih,4im,4lje,4lji,4o,4og,4oga,4oj,4om,4ome,4u,0najgluplji
+тринаест		
 бацити		3e,4,4h,4la,4le,4li,4lo,4m,4mo,4o,4smo,4ste,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š,4še
 зауставити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 открити		5,5h,5j,5je,5jem,5jemo,5jete,5ješ,5jmo,5jte,5ju,5la,5le,5li,5lo,5o,5smo,5ste,5ćemo,5ćete,5ćeš,5ću,5še
 лак		3a,3e,3i,3ih,3im,3o,3og,3oga,3oj,3om,3ome,3u,3še,3ši,0najlakši
-спасити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še,4u
+спасити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
+четрнаест		
 вест		4i,4ima,2šću
 родитељ		8a,8e,8em,8i,8ima,8u
 мир		3a,3om,3ova,3ove,3ovi,3ovima,3u
 ускоро		
+петнаест		
 убиство		5ava,6a,6ima,7m,6u
 беба		4ma,3e,3i,3o,3om,3u
 готово		
 дама		4ma,3e,3i,3o,3om,3u
 потпуно		
 могућ		5a,5e,5eg,5ega,5em,5emu,5i,5ih,5im,5oj,5om,5u
+шеснаест		
 тада		
-смети		3,3ju,3jući,3la,3le,3li,3lo,3m,3mo,3o,4e,3ćemo,3ćete,3ćeš,3ću,3š
+смети		3,3ju,3jući,3la,3le,3li,3lo,3m,3mo,4e,3ćemo,3ćete,3ćeš,3ću,3š
 смирити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 пиће		3a,4m,3ima,3u
 звучати		5la,5le,5li,5lo,5o,5će,5ćemo,5ćete,5ćeš,5ću,4e,4eći,4i,4im,4imo,4ite,4iš
+седамнаест		
 доказ		5a,5e,5i,5ima,5om,5u
 давати		2je,2jem,2jemo,2jete,2ješ,2ju,2jući,4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću
 ка		1
 стално		
+осамнаест		
 сачекати		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 пасти		2de,2dne,2dnem,2dnemo,2dnete,2dneš,2dni,2dnimo,2dnite,2dnu,2doh,2dosmo,2doste,2doše,2la,2le,2li,2lo,2o,2šće,2šćemo,2šćete,2šćeš,2šću
 пити		2j,2je,2jem,2jemo,2jete,2ješ,2jmo,2jte,2ju,2jući,2la,2li,2lo,2o,2ćemo,2ćete,2ćeš,2ću
 понекад		
 улица		5ma,4e,4i,4om,4u
+деветнаест		
 пиштољ		7a,7e,7em,7i,7ima,7u
 вода		4ma,3e,3i,3om,3u
 ваљда		
 хало		
+двадесет		
 попут		
 плашити се		4e,4eći,5,5la,5le,5li,5lo,5m,5mo,5o,6e,7,5će,5ćemo,5ćete,5ćeš,5ću,5š
 озбиљно		
 помислити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 догађати се		6,6ju,6la,6le,6li,6lo,6o,8,6će
 схватати		6,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š
+тридесет		
 чудно		
 извући		4ci,4cimo,4cite,4kao,4kla,4kle,4kli,4klo,4koh,4kosmo,4koste,4koše,4ku,4če,4čem,4čemo,4čete,4češ
 главни		5a,5e,6h,6m,5o,5og,5oga,5oj,5om,5ome,5u
 чувати		4,4j,4jmo,4jte,4ju,4jući,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 вечера		6ma,5e,5i,5om,5u
+четрдесет		
 претпостављати		13,13j,13jmo,13jte,13ju,13jući,13la,13le,13li,13lo,13m,13mo,13o,14e,13će,13ćemo,13ćete,13ćeš,13ću,13š
 повредити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 прилика		5ci,7ma,6e,6om,6u
 кола		3ima
+педесет		
 избор		5a,5e,5i,5ima,5om,5u
 недостајати		9la,9le,9li,9lo,9o,9će,8e,8eš,8u
 јасно		
 победити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 болница		7ma,6e,6i,6om,6u
+шездесет		
 пуцати		4,4j,4jmo,4jte,4ju,4jući,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 поћи		2đe,2đem,2đemo,2đete,2đeš,2đi,2đimo,2đite,2đoh,2đosmo,2đoste,2đoše,2đu,2šao,2šla,2šle,2šli,2šlo
 напустити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 поред		
+седамдесет		
 никакав		5va,5ve,5vo
 прилично		
 пред		
 бежати		4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,3e,3eći,3i,3im,3imo,3ite,3iš
 врста		5ma,4e,4i,4om,4u
+осамдесет		
 губити		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 решити		3e,4,4h,4la,4le,4li,4lo,4m,4mo,4o,4smo,4ste,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š,4še
 смејати се		4,5la,5le,5li,5lo,5o,7,5će,5ćemo,5ćete,5ćeš,5ću,4e,4em,4emo,4ete,4eš,4mo,4te,4u,4ući
 икада		4
+деведесет		
 стан		4a,4om,4ova,4ove,4ovi,4ovima,4u
 краљ		5a,5em,5eva,5eve,5evi,5evima,5u
 проклет		7a,7e,7i,7ih,7im,7o,7og,7oga,7oj,7om,7ome,7u
@@ -499,6 +526,7 @@ reci-index 2 sr sr-ru
 слагати се		5la,5le,5li,5lo,5o,7,5će,5ćemo,5ćete,5ćeš,5ću,3že,3žem,3žemo,3žete,3žeš,3ži,3žimo,3žite,3žu,3žući
 украсти		4de,4dem,4demo,4dete,4deš,4di,4dimo,4dite,4doh,4dosmo,4doste,4doše,4du,4la,4le,4li,4lo,4o,4šće,4šćemo,4šćete,4šćeš,4šću
 ван		
+двоје		
 забава		6ma,5e,5i,5om,5u
 пара		4ma,3e,3i,3om,3u
 паметан		0najpametniji,5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
@@ -792,6 +820,7 @@ reci-index 2 sr sr-ru
 слати		3la,3le,3li,3lo,3o,3će,3ćemo,3ćete,3ćeš,3ću,0šalje,0šaljem,0šaljemo,0šaljete,0šalješ,0šalji,0šaljimo,0šaljite,0šalju,0šaljući
 сто		3la,3lom,3lova,3love,3lovi,3lovima,3lu
 немогуће		
+сто#2	sto	
 напољу		
 лежати		2ći,4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,3e,3eći,3i,3im,3imo,3ite,3iš
 лик		3a,3om,3ova,3ove,3ovi,3ovima,3u,2če
@@ -801,6 +830,7 @@ reci-index 2 sr sr-ru
 ниједан		5na,5no
 сакрити		5,5h,5j,5je,5jem,5jemo,5jete,5ješ,5jmo,5jte,5ju,5la,5le,5li,5lo,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še
 дело		3a,3ima,4m,3u
+океј		
 лет		3a,3om,3ova,3ove,3ovi,3ovima,3u
 клети се		3la,3le,3li,3lo,3o,5,3će,3ćemo,3ćete,3ćeš,3ću,1une,1unem,1unemo,1unete,1uneš,1uni,1unimo,1unite,1unu,1unući
 љут		4a,4e,4i,4ih,4im,4o,4og,4oga,4oj,4om,4ome,4u,3će,3ći,0najljući
@@ -858,6 +888,7 @@ reci-index 2 sr sr-ru
 пролазити		6e,6eći,7,7la,7le,7li,7lo,7m,7mo,7o,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š
 задовољство		10ava,11a,11ima,12m,11u
 зуб		3a,3e,3i,3ima,3om,3u
+хеј		
 шума		4ma,3e,3i,3om,3u
 вино		3a,3ima,4m,3u
 пакао		3la,3lom,3lu
@@ -905,6 +936,7 @@ reci-index 2 sr sr-ru
 мотор		5a,5e,5i,5ima,5om,5u
 слобода		7ma,6e,6i,6om,6u
 служити		4e,4eći,5,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
+двеста		5o
 изнад		
 чај		3a,3em,3eva,3eve,3evi,3evima,3u
 заслуживати		9la,9le,9li,9lo,9o,9će,9ćemo,9ćete,9ćeš,9ću,6uj,6uje,6ujem,6ujemo,6ujete,6uješ,6ujmo,6ujte,6uju,6ujući
@@ -927,6 +959,7 @@ reci-index 2 sr sr-ru
 савет		5a,5e,5i,5ima,5om,5u
 компанија		9ma,8e,8i,8om,8u
 море		3a,4m,3ima,3u
+триста		5o
 замолити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 историја		8ma,7e,7i,7om,7u
 искрен		6a,6e,6i,6ih,6ije,6iji,6im,6o,6og,6oga,6oj,6om,6ome,6u,0najiskreniji
@@ -950,6 +983,7 @@ reci-index 2 sr sr-ru
 опустити се		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,8,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 брзина		6ma,5e,5i,5om,5u
 птица		5ma,4e,4i,4o,4om,4u
+четиристо		
 адреса		6ma,5e,5i,5om,5u
 затим		
 торба		5ma,4e,4i,4om,4u
@@ -975,6 +1009,7 @@ reci-index 2 sr sr-ru
 прост		0najprostiji,5a,5e,5i,5ih,5ije,5iji,5im,5o,5og,5oga,5oj,5om,5ome,5u
 хаљина		7ma,6e,6i,6om,6u
 близак		3ska,3ske,3ski,3skih,3skim,3sko,3skog,3skoga,3skoj,3skom,3skome,3sku,3že,3ži,0najbliža,0najbliži
+петсто		
 посетити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 воз		3a,3om,3ova,3ove,3ovi,3ovima,3u
 одувек		
@@ -1000,6 +1035,7 @@ reci-index 2 sr sr-ru
 ишта		1čega,1čemu
 ујутру		
 острво		5a,5ima,6m,5u
+шестсто		4o
 контакт		6ata,7a,7e,7i,7ima,7om,7u
 казна		5ma,4e,4i,4om,4u
 апсолутно		
@@ -1023,6 +1059,7 @@ reci-index 2 sr sr-ru
 планина		7ma,6e,6i,6om,6u
 у ствари		1stvari
 кост		4i,4iju,4ima,2šću
+седамсто		
 отпустити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 притисак		8a,6ci,6cima,6ka,6ke,6kom,6ku
 искуство		6ava,7a,7ima,8m,7u
@@ -1045,6 +1082,7 @@ reci-index 2 sr sr-ru
 помало		
 случајно		
 коштати		5,5ju,5la,5le,5li,5lo,5o,5će
+осамсто		
 упалити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 ударац		6a,4ca,4ce,4cem,4ci,4cima,4cu
 машина		6ma,5e,5i,5om,5u
@@ -1066,6 +1104,7 @@ reci-index 2 sr sr-ru
 допадати се		6,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,7e,8,6će,6ćemo,6ćete,6ćeš,6ću,6š
 лажан		3na,3ne,3ni,3nih,3nije,3niji,3nim,3no,3nog,3noga,3noj,3nom,3nome,3nu,0najlažniji
 ионако		
+деветсто		
 простор		7a,7e,7i,7ima,7om,7u
 догађај		7a,7e,7em,7i,7ima,7u
 подићи		4gao,4gla,4gle,4gli,4glo,4gne,4gnem,4gnemo,4gnete,4gneš,4gni,4gnimo,4gnite,4gnu,4goh,4gosmo,4goste,4goše,4že
@@ -1099,6 +1138,7 @@ reci-index 2 sr sr-ru
 вера		4ma,3e,3i,3om,3u
 скроз		
 палити		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
+троје		
 празан		0najprazniji,4na,4ne,4ni,4nih,4nije,4niji,4nim,4no,4nog,4noga,4noj,4nom,4nome,4nu
 пушити		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 вожња		6ma,5e,5i,5om,5u
@@ -1554,6 +1594,7 @@ reci-index 2 sr sr-ru
 одлазак		4sci,4scima,4ska,4ske,4skom,4sku,7a
 узорак		6a,4ci,4cima,4ka,4ke,4kom,4ku
 прегледати		8,8h,8j,8jmo,8jte,8ju,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
+момче		3aka,3ci,3cima,3ke,5ta,5tom,5tu
 оптужба		7ma,6e,6i,6om,6u
 забаван		0najzabavniji,5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 предност		8i,8ima,6šću
@@ -1773,6 +1814,7 @@ reci-index 2 sr sr-ru
 двапут		
 дневни		5a,5e,6h,6m,5o,5og,5oga,5oj,5om,5ome,5u
 побогу		
+седми		4a,4o,4om
 запалити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 синко		
 околност		8i,8ima,6šću
@@ -1793,14 +1835,17 @@ reci-index 2 sr sr-ru
 шампањац		9a,7ca,7ce,7cem,7ci,7cima,7cu
 сахрана		7ma,6e,6i,6om,6u
 богатство		7ava,8a,8ima,9m,8u
+десетак		
 претпоставити		10e,11,11h,11la,11le,11li,11lo,11m,11mo,11o,11smo,11ste,12e,11će,11ćemo,11ćete,11ćeš,11ću,11š,11še
 огледало		7a,7ima,8m,7u
 прелепо		
 свашта		3čega
 лето		3a,3ima,4m,3u
 плоча		5ma,4e,4i,4om,4u
+доиста		
 будући		5a,5e,5eg,5ega,5em,5emu,6h,6m,5oj,5om,5u
 вид		3a,3om,3ova,3ove,3ovi,3ovima,3u
+осумњичити		8e,9,9h,9la,9le,9li,9lo,9m,9mo,9o,9smo,9ste,10e,9će,9ćemo,9ćete,9ćeš,9ću,9š,9še
 пацов		5a,5e,5i,5ima,5om,5u
 гума		4ma,3e,3i,3om,3u
 отров		5a,5e,5i,5ima,5om,5u
@@ -1811,6 +1856,7 @@ reci-index 2 sr sr-ru
 хаос		4a,4om,4u
 исток		5a,5om,5u
 опција		6ma,5e,5i,5om,5u
+једанаести		9a,9o,9og,9om
 самоубиство		9ava,10a,10ima,11m,10u
 биће		3a,4m,3ima,3u
 успорити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
@@ -1830,6 +1876,7 @@ reci-index 2 sr sr-ru
 трошити		4e,4eći,5,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
 матор		5a,5e,5i,5ih,5iji,5im,5o,5og,5oga,5oj,5om,5ome,5u,0najmatoriji
 половина		8ma,7e,7i,7om,7u
+дванаести		8a,8o,8u
 степен		6a,6e,6i,6ima,6om,6u
 управљати		8,8j,8jmo,8jte,8ju,8jući,8la,8le,8li,8lo,8m,8mo,8o,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š
 кинески		6a,6e,7h,7m,6o,6og,6oga,6oj,6om,6ome,6u
@@ -1849,6 +1896,7 @@ reci-index 2 sr sr-ru
 стварност		9i,7šću
 такмичење		9a,10m,9ima,9u
 муштерија		9ma,8e,8i,8o,8om,8u
+тринаести		8a,8e,8o
 обезбеђење		10a,11m,10u
 поноћ		5i,5ima,5u
 став		4a,4om,4ova,4ove,4ovi,4ovima,4u
@@ -1868,6 +1916,7 @@ reci-index 2 sr sr-ru
 северни		6a,6e,7h,7m,6o,6og,6oga,6oj,6om,6ome,6u
 легенда		7ma,6e,6i,6o,6om,6u
 међувреме		9na,9nima,9nom,9nu
+четрнаести		9a,9o,9og
 изузетно		
 грло		3a,3ima,4m,3u
 снимање		7a,8m,7u
@@ -1886,6 +1935,7 @@ reci-index 2 sr sr-ru
 уторак		6a,4ci,4cima,4ka,4ke,4kom,4ku
 организација		12ma,11e,11i,11om,11u
 реакција		8ma,7e,7i,7om,7u
+петнаести		8a,8o,8og
 градски		6a,6e,7h,7m,6o,6og,6oga,6oj,6om,6ome,6u
 измислити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 министар		8a,6ra,6re,6ri,6rima,6rom,6ru
@@ -1905,6 +1955,7 @@ reci-index 2 sr sr-ru
 обраћати		6,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š
 икакав		4va,4vo,4vog,4vu
 тужно		
+шеснаести		8a,8o,8og,8om
 хлеб		4a,4om,4ova,4ove,4ovi,4ovima,4u
 разни		4a,4e,5h,5m,4o,4og,4oga,4oj,4om,4ome,4u
 смер		4a,4om,4ova,4ove,4ovi,4ovima,4u
@@ -1924,6 +1975,7 @@ reci-index 2 sr sr-ru
 подне		5va,5vima,5vom,5vu
 седиште		6a,7m,6ima,6u
 потрудити се		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,9,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
+седамнаести		10a,10o,10og
 слуга		5ma,4e,4i,4o,4om,4u,3zi
 чврсто		
 развод		6a,6e,6i,6ima,6om,6u
@@ -1942,6 +1994,7 @@ reci-index 2 sr sr-ru
 упутити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 роман		5a,5e,5i,5ima,5om,5u
 вештина		7ma,6e,6i,6om,6u
+осамнаести		9a,9o,9og
 потпуност		9i,7šću
 крађа		5ma,4e,4i,4om,4u
 љубавник		8ci,8cima,9a,9e,9om,9u,8če
@@ -1960,6 +2013,7 @@ reci-index 2 sr sr-ru
 удар		4a,4e,4i,4ima,4om,4u
 пакет		5a,5e,5i,5ima,5om,5u
 кривити		4e,4eći,5,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
+деветнаести		10a,10o,10og
 жица		4ma,3e,3i,3om,3u
 нимало		
 гласина		7ma,6e,6i,6om,6u
@@ -2147,6 +2201,7 @@ reci-index 2 sr sr-ru
 тета		4ma,3e,3i,3o,3om,3u
 љубавни		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 оловка		4aka,4ci,6ma,5e,5om,5u
+удаљити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 указивати		7la,7le,7li,7lo,7o,7će,7ćemo,7ćete,7ćeš,7ću,4uj,4uje,4ujem,4ujemo,4ujete,4uješ,4ujmo,4ujte,4uju,4ujući
 ивица		5ma,4e,4i,4om,4u
 природно		
@@ -2231,6 +2286,7 @@ reci-index 2 sr sr-ru
 раскинути		6e,6em,6emo,6ete,6eš,6i,6imo,6ite,7,7h,7la,7le,7li,7lo,7o,7smo,7ste,7će,7ćemo,7ćete,7ćeš,7ću,7še
 избећи		4gao,4gla,4gle,4gli,4glo,4gne,4gnem,4gnemo,4gnete,4gneš,4gni,4gnimo,4gnite,4gnu,4goh,4gosmo,4goste,4goše,4že
 конференција		12ma,11e,11i,11om,11u
+пенис		5a,5e,5i,5ima,5om,5u
 унутрашњи		9a,9e,9eg,9ega,9em,9emu,10h,10m,9oj,9om,9u
 рањен		6a,6e,6i,6ih,6im,6o,6og,6oga,6oj,6om,6ome,6u
 појас		5a,5eva,5eve,5evi,5evima,5om,5u
@@ -2424,6 +2480,7 @@ reci-index 2 sr sr-ru
 проба		5ma,4e,4i,4om,4u
 дићи		2gao,2gla,2gle,2gli,2glo,2gne,2gnem,2gnemo,2gnete,2gneš,2gni,2gnimo,2gnite,2gnu,2gnuti,2goh,2gosmo,2goste,2goše,2že
 дубина		6ma,5e,5i,5om,5u
+помоћу		
 смртан		4na,4ne,4ni,4nih,4nim,4no,4nog,4noga,4noj,4nom,4nome,4nu
 удобно		5ije
 подносити		6e,6eći,7,7la,7le,7li,7lo,7m,7mo,7o,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š
@@ -2488,6 +2545,7 @@ reci-index 2 sr sr-ru
 краљевски		9a,9e,10h,10m,9o,9og,9oga,9oj,9om,9ome,9u
 испоставити се		9,9la,9le,9li,9lo,9o,11,9će
 садржати		6la,6le,6li,6lo,6o,6će,6ćemo,6ćete,6ćeš,6ću,5e,5eći,5i,5im,5imo,5ite,5iš
+запитати		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 стока		3ci,5ma,4e,4o,4om,4u
 градити		4e,4eći,5,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
 студија		7ma,6e,6i,6om,6u
@@ -2582,6 +2640,7 @@ reci-index 2 sr sr-ru
 одобрење		8a,9m,8ima,8u
 заборављати		10,10j,10jmo,10jte,10ju,10jući,10la,10le,10li,10lo,10m,10mo,10o,11e,10će,10ćemo,10ćete,10ćeš,10ću,10š
 наопако		
+приликом		
 наговорити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 јефтино		6ije
 дадиља		7ma,6e,6i,6o,6om,6u
@@ -2599,6 +2658,7 @@ reci-index 2 sr sr-ru
 тон		3a,3om,3ova,3ove,3ovi,3ovima,3u
 позорница		9ma,8e,8i,8om,8u
 потом		
+узроковати		8,8h,8la,8le,8li,8lo,8o,8smo,8ste,8će,8ćemo,8ćete,8ćeš,8ću,8še,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
 опис		4a,4e,4i,4ima,4om,4u
 записати		6,6h,6la,6le,6li,6lo,6no,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še,4še,4šem,4šemo,4šete,4šeš,4ši,4šimo,4šite,4šu
 годишњица		10ma,9e,9i,9om,9u
@@ -2643,6 +2703,7 @@ reci-index 2 sr sr-ru
 репутација		10ma,9e,9i,9om,9u
 налетети		6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še,5i,5im,5imo,5ite,5iš
 ефекат		6a,4ta,4te,4ti,4tima,4tom,4tu
+решавати		6,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š
 незгода		7ma,6e,6i,6om,6u
 дужан		3na,3ne,3ni,3nih,3nim,3no,3nog,3noga,3noj,3nom,3nome,3nu
 крвни		4a,4e,5h,5m,4o,4og,4oga,4oj,4om,4ome,4u
@@ -2659,7 +2720,9 @@ reci-index 2 sr sr-ru
 штаб		4a,4om,4ova,4ove,4ovi,4ovima,4u
 задужен		0najzaduženiji,7a,7e,7i,7ih,7iji,7im,7o,7og,7oga,7oj,7om,7ome,7u
 образовање		10a,11m,10u
+испустити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 пепео		4la,4lom,4lu
+међународни		10a,10e,11h,11m,10o,10og,10oga,10oj,10om,10ome,10u
 чудити се		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,6,4će,4ćemo,4ćete,4ćeš,4ću,4š
 сандук		5ci,5cima,6a,6e,6om,6u
 међусобно		
@@ -2671,6 +2734,7 @@ reci-index 2 sr sr-ru
 привући		5ci,5cimo,5cite,5kao,5kla,5kle,5kli,5klo,5koh,5kosmo,5koste,5koše,5ku,5če,5čem,5čemo,5čete,5češ
 себичан		0najsebičniji,5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 ген		3a,3e,3ima,3om,3ova,3ove,3ovi,3ovima,3u
+испразнити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 отварање		8a,9m,8u
 близанац		8a,6ca,6ce,6cem,6ci,6cima,6cu,6če
 ознака		4ci,6ma,5e,5om,5u
@@ -2695,9 +2759,11 @@ reci-index 2 sr sr-ru
 уобичајено		
 сценарио		7ja,7je,7ji,7jima,7ju,8m
 гадити се		3e,4,4la,4le,4li,4lo,4o,6,4će
+нацртати		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 узбуђење		8a,9m,8u
 побуна		6ma,5e,5i,5om,5u
 трпети		4,4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ći,4ću,3i,3im,3imo,3ite,3iš
+уселити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 љубавница		10ma,9e,9i,9om,9u
 издаја		6ma,5e,5i,5om,5u
 загрлити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
@@ -2718,6 +2784,7 @@ reci-index 2 sr sr-ru
 јетра		5ma,4e,4i,4om,4u
 опера		5ma,4e,4i,4om,4u
 кисеоник		8a,8om,8u
+одлетети		6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še,5i,5im,5imo,5ite,5iš
 електричан		8na,8ne,8ni,8nih,8nim,8no,8nog,8noga,8noj,8nom,8nome,8nu
 предак		3ci,3cima,6a,3tka,3tke,3tkom,3tku
 одан		0najodaniji,4a,4e,4i,4ih,4ije,4iji,4im,4o,4og,4oga,4oj,4om,4ome,4u
@@ -2759,6 +2826,7 @@ reci-index 2 sr sr-ru
 пријати		5,5ju,5la,5le,5li,5lo,5o,5će
 слон		4a,4e,4om,4ova,4ove,4ovi,4ovima,4u
 асистент		7ata,8a,8e,8i,8ima,8om,8u
+летећи		5a,5e,5eg,5ega,5em,5emu,6h,6m,5oj,5om,5u
 необичан		1ajneobičniji,6na,6ne,6ni,6nih,6nije,6niji,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu
 појачање		8a,9m,8ima,8u
 пушење		6a,7m,6u
@@ -2773,6 +2841,7 @@ reci-index 2 sr sr-ru
 стрпљив		0najstrpljiviji,8a,8e,8i,8ih,8ije,8iji,8im,8o,8og,8oga,8oj,8om,8ome,8u
 удовица		7ma,6e,6i,6om,6u
 крст		4a,4om,4ova,4ove,4ovi,4ovima,4u
+надгледати		8,8j,8jmo,8jte,8ju,8jući,8la,8le,8li,8lo,8m,8mo,8o,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š
 кила		4ma,3e,3i,3om,3u
 конобар		7a,7e,7i,7ima,7om,7u
 карактер		8a,8e,8i,8ima,8om,8u
@@ -2785,6 +2854,7 @@ reci-index 2 sr sr-ru
 петља		6ma,5e,5i,5om,5u
 пролеће		6a,7m,6ima,6u
 докторка		8ma,7e,7i,7o,7om,7u
+пластичан		7na,7ne,7ni,7nih,7nim,7no,7nog,7noga,7noj,7nom,7nome,7nu
 отрован		0najotrovniji,5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 хероин		6a,6om,6u
 цивил		5a,5e,5i,5ima,5om,5u
@@ -2795,7 +2865,7 @@ reci-index 2 sr sr-ru
 покрити		5,5h,5j,5je,5jem,5jemo,5jete,5ješ,5jmo,5jte,5ju,5la,5le,5li,5lo,5o,5smo,5ste,5ćemo,5ćete,5ćeš,5ću,5še
 душица		6ma,5e,5i,5om,5u
 кафић		5a,5e,5em,5i,5ima,5u
-летети		4,4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ći,4ću,3im,3imo,3ite,3iš
+летети		4,4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,3im,3imo,3ite,3iš
 невиност		8i,6šću
 канта		5ma,4e,4i,4om,4u
 лечење		6a,7m,6u
@@ -2823,6 +2893,7 @@ reci-index 2 sr sr-ru
 мудар		3ra,3re,3ri,3rih,3rije,3riji,3rim,3ro,3rog,3roga,3roj,3rom,3rome,3ru,0najmudriji
 смрад		5a,5om,5ova,5ove,5ovi,5ovima,5u
 купац		5a,3ca,3ce,3cem,3ci,3cima,3cu,3če
+извлачити		6e,6eći,7,7la,7le,7li,7lo,7m,7mo,7o,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š
 фармер		6a,6e,6i,6ima,6om,6u
 језиво		
 задржавати		8,8j,8jmo,8jte,8ju,8jući,8la,8le,8li,8lo,8m,8mo,8o,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š
@@ -2847,6 +2918,7 @@ reci-index 2 sr sr-ru
 кромпир		7a,7e,7i,7ima,7om,7u
 подморница		10ma,9e,9i,9om,9u
 брисати		5la,5le,5li,5lo,5o,5će,5ćemo,5ćete,5ćeš,5ću,3še,3šem,3šemo,3šete,3šeš,3šimo,3šite,3šu,3šući
+стоти		4a,4o,4u
 даска		3aka,3ci,5ma,4e,4om,4u
 помирити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 пењати се		5la,5le,5li,5lo,5o,7,5će,5ćemo,5ćete,5ćeš,5ću,4e,4em,4emo,4ete,4eš,4i,4imo,4ite,4u,4ući
@@ -2865,7 +2937,9 @@ reci-index 2 sr sr-ru
 наместити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 церемонија		10ma,9e,9i,9om,9u
 пртљаг		7a,7e,7om,7u,6zi,6zima
+двадесетак		
 ружно		
+совјетски		8a,8e,9h,9m,8o,8og,8oga,8oj,8om,8ome,8u
 упутство		6ava,7a,7ima,8m,7u
 мина		4ma,3e,3i,3om,3u
 сусед		5a,5e,5i,5ima,5om,5u
@@ -2877,13 +2951,16 @@ reci-index 2 sr sr-ru
 промашити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 прескочити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 уобичајен		0najuobičajeniji,9a,9e,9i,9ih,9ije,9iji,9im,9o,9og,9oga,9oj,9om,9ome,9u
+циљати		5,5j,5jmo,5jte,5ju,5jući,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
 белешка		5ci,7ma,6e,6om,6u,4žaka
+римски		5a,5e,6h,6m,5o,5og,5oga,5oj,5om,5ome,5u
 честица		7ma,6e,6i,6om,6u
 чаробњак		8ci,8cima,9a,9e,9om,9u,8če
 оданост		7i,5šću
 изневерити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 опседнут		0najopsednutiji,8a,8e,8i,8ih,8ije,8iji,8im,8o,8og,8oga,8oj,8om,8ome,8u
 експлозив		9a,9e,9i,9ima,9om,9u
+петнаестак		
 серијски		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 алат		4a,4e,4i,4ima,4om,4u
 стећи		3kao,3kla,3kle,3kli,3klo,3kne,3knem,3knemo,3knete,3kneš,3kni,3knimo,3knite,3knu,3koh,3kosmo,3koste,3koše,3če
@@ -2900,8 +2977,10 @@ reci-index 2 sr sr-ru
 престајати		7,8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,7e,7em,7emo,7ete,7eš,7mo,7te,7u,7ući
 жедан		0najžedniji,3na,3ne,3ni,3nih,3nije,3niji,3nim,3no,3nog,3noga,3noj,3nom,3nome,3nu
 лудница		7ma,6e,6i,6om,6u
+тридесетак		
 саобраћај		9a,9em,9u
 судница		7ma,6e,6i,6om,6u
+владин		6a,6e,6i,6ih,6im,6o,6og,6oga,6oj,6om,6ome,6u
 унука		3ci,5ma,4e,4i,4o,4om,4u
 саслушање		9a,10m,9ima,9u
 засигурно		
@@ -2917,9 +2996,11 @@ reci-index 2 sr sr-ru
 филмски		6a,6e,7h,7m,6o,6og,6oga,6oj,6om,6ome,6u
 мрачно		
 ћошак		3ka,3kom,3kova,3kove,3kovi,3kovima,3ku
+тридесети		8a,8o
 јапански		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 облачити		5e,5eći,6,6la,6le,6li,6lo,6m,6mo,6o,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š
 нафта		4e,4i,4om,4u
+племенит		0najplemenitiji,8a,8e,8i,8ih,8ije,8iji,8im,8o,8og,8oga,8oj,8om,8ome,8u
 јастук		5ci,5cima,6a,6e,6om,6u
 љубазно		
 мед		3a,3om,3ova,3ove,3ovi,3ovima,3u
@@ -2928,14 +3009,17 @@ reci-index 2 sr sr-ru
 структура		9ma,8e,8i,8om,8u
 рекорд		6a,6e,6i,6ima,6om,6u
 водич		5a,5e,5em,5i,5ima,5u
+очев		4a,4e,4i,4ih,4im,4o,4og,4oga,4oj,4om,4ome,4u
 савезник		7ci,7cima,8a,8e,8om,8u,7če
 ајкула		6ma,5e,5i,5o,5om,5u
+олакшати		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 пребити		5,5h,5j,5je,5jem,5jemo,5jete,5ješ,5jmo,5jte,5ju,5la,5le,5li,5lo,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še
 искушење		8a,9m,8ima,8u
 политичар		9a,9e,9i,9ima,9om,9u
 исувише		
 стратегија		10ma,9e,9i,9om,9u
 развити		5,5h,5j,5je,5jem,5jemo,5jete,5ješ,5jmo,5jte,5ju,5la,5le,5li,5lo,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še
+четрдесети		9a,9o,9oj,9u
 срам		4a,4om,4ova,4ove,4ovi,4ovima,4u
 морнар		6a,6e,6i,6ima,6om,6u
 препорука		7ci,9ma,8e,8om,8u
@@ -2947,30 +3031,39 @@ reci-index 2 sr sr-ru
 одсек		4ci,4cima,5a,5e,5om,5u
 рог		3a,3om,3ova,3ove,3ovi,3ovima,3u
 окупљање		9a,10m,9ima,9u
+поступити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 буба		4ma,3e,3i,3o,3om,3u
+прецизан		0najprecizniji,6na,6ne,6ni,6nih,6nije,6niji,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu
 заболети		6,6la,6le,6li,6lo,6o,6će,6še,5i
 кредитни		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 узалуд		
 тужити		3e,3eći,4,4h,4la,4le,4li,4lo,4m,4mo,4o,4smo,4ste,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š,4še
+бескућник		8ci,8cima,9a,9e,9om,9u,8če
 прљаво		
 процена		7ma,6e,6i,6om,6u
 одржавање		9a,10m,9u
 звоно		4a,4ima,5m,4u
+седамдесети		10a,11h,10o
 болно		
+гађати		4,4j,4jmo,4jte,4ju,4jući,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 прекрасно		
 замисао		5li,5lima,4šlju
 празно		
+сакупити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 фестивал		8a,8e,8i,8ima,8om,8u
+комуницирати		10,10j,10jmo,10jte,10ju,10jući,10la,10le,10li,10lo,10m,10mo,10o,11e,10će,10ćemo,10ćete,10ćeš,10ću,10š
 светац		3ca,3ce,3cem,3ci,3cima,3cu,6a,3če
 претерати		7,7h,7j,7jmo,7jte,7ju,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 испадати		6,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š
 проститутка		11ma,10e,10i,10o,10om,10u
 претходно		
 везан		0najvezaniji,5a,5e,5i,5ih,5ije,5iji,5im,5o,5og,5oga,5oj,5om,5ome,5u
+делић		5a,5e,5em,5i,5ima,5u
 наређивати		8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
 статус		6a,6e,6i,6ima,6om,6u
 ронити		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 паљба		6ma,5e,5i,5om,5u
+деведесети		9a,10h,9o,9om
 удахнути		5e,5em,5emo,5ete,5eš,5i,5imo,5ite,6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še
 симптом		7a,7e,7i,7ima,7om,7u
 службеник		8ci,8cima,9a,9e,9om,9u,8če
@@ -2988,6 +3081,7 @@ reci-index 2 sr sr-ru
 мува		4ma,3e,3i,3o,3om,3u
 наоколо		
 разликовати		9la,9le,9li,9lo,9o,9će,9ćemo,9ćete,9ćeš,9ću,6uj,6uje,6ujem,6ujemo,6ujete,6uješ,6ujmo,6ujte,6uju,6ujući
+избавити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 стидети се		5,5la,5le,5li,5lo,5o,7,5će,5ćemo,5ćete,5ćeš,5ći,5ću,4i,4im,4imo,4ite,4iš
 бал		3a,3om,3ova,3ove,3ovi,3ovima,3u
 откривати		7,7j,7jmo,7jte,7ju,7jući,7la,7le,7li,7lo,7m,7mo,7o,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š
@@ -3012,6 +3106,7 @@ reci-index 2 sr sr-ru
 одред		5a,5e,5i,5ima,5om,5u
 ритам		3ma,3mom,3mova,3move,3movi,3movima,3mu
 оштећење		8a,9m,8ima,8u
+навратити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 празнина		8ma,7e,7i,7om,7u
 третман		7a,7e,7i,7ima,7om,7u
 пораз		5a,5e,5i,5ima,5om,5u
@@ -3033,12 +3128,14 @@ reci-index 2 sr sr-ru
 сумњиво		
 увући		3ci,3cimo,3cite,3kao,3kla,3kle,3kli,3klo,3koh,3kosmo,3koste,3koše,3ku,3če,3čem,3čemo,3čete,3češ
 онакав		4va,4vo,4vu
+развијати		7,7j,7jmo,7jte,7ju,7jući,7la,7le,7li,7lo,7m,7mo,7o,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š
 сарадник		7ci,7cima,8a,8e,8om,8u,7če
 метода		5,6ma,5e,5i,5om,5u
 сулудо		
 плавуша		7ma,6e,6i,6o,6om,6u
 скок		4a,4om,4ova,4ove,4ovi,4ovima,4u
 богиња		7ma,6e,6i,6o,6om,6u
+сперма		5e,5i,5om,5u
 орбита		6ma,5e,5i,5om,5u
 обрисати		6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še,4še,4šem,4šemo,4šete,4šeš,4ši,4šimo,4šite,4šu
 трудноћа		8ma,7e,7i,7om,7u
@@ -3048,10 +3145,13 @@ reci-index 2 sr sr-ru
 тоталан		5na,5ne,5ni,5nih,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 склад		5a,5om,5u
 интелигенција		13ma,12e,12i,12om,12u
+делом		
 повезивати		8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
 намештај		8a,8em,8u
+пољски		6a,6e,7h,7m,6o,6og,6oga,6oj,6om,6ome,6u
 слетети		5,5h,5la,5le,5li,5lo,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še,4i,4im,4imo,4ite,4iš
 опроштај		8a,8e,8em,8i,8ima,8u
+хотелски		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 приоритет		9a,9e,9i,9ima,9om,9u
 комплетан		7na,7ne,7ni,7nih,7nije,7niji,7nim,7no,7nog,7noga,7noj,7nom,7nome,7nu,0najkompletniji
 чудак		4ci,4cima,5a,5e,5om,5u,4če
@@ -3062,11 +3162,14 @@ reci-index 2 sr sr-ru
 тећи		2ci,2cimo,2cite,2kao,2kla,2kle,2kli,2klo,2ku,2če,2čem,2čemo,2čete,2češ
 течност		7i,7ima,5šću
 ранч		4a,4em,4eva,4eve,4evi,4evima,4u
+двострук		8a,8e,8i,8ih,8im,8o,8og,8oga,8oj,8om,8ome,8u
 застрашујући		11a,11e,11eg,11ega,11em,11emu,12h,12m,11oj,11om,11u
 сателит		7a,7e,7i,7ima,7om,7u
+дивљина		7e,7i,7om,7u
 играње		6a,7m,6u
 пчела		5ma,4e,4i,4o,4om,4u
 назив		5a,5e,5i,5ima,5om,5u
+слој		4a,4em,4eva,4eve,4evi,4evima,4u
 праг		4a,4om,4ova,4ove,4ovi,4ovima,4u
 врхунац		7a,5ca,5ce,5cem,5ci,5cima,5cu
 онолико		
@@ -3077,6 +3180,7 @@ reci-index 2 sr sr-ru
 поносити се		5e,5eći,6,6la,6le,6li,6lo,6m,6mo,6o,7e,8,6će,6ćemo,6ćete,6ćeš,6ću,6š
 заповест		8i,8ima,6šću
 домаћин		7a,7e,7i,7ima,7om,7u
+вечерашњи		9a,9e,9eg,9ega,9em,9emu,10h,10m,9oj,9om,9u
 онесвестити се		8e,9,9h,9la,9le,9li,9lo,9m,9mo,9o,9smo,9ste,10e,11,9će,9ćemo,9ćete,9ćeš,9ću,9š,9še
 закључити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 тањир		6a,6e,6i,6ima,6om,6u
@@ -3089,24 +3193,30 @@ reci-index 2 sr sr-ru
 шпански		6a,6e,7h,7m,6o,6og,6oga,6oj,6om,6ome,6u
 завеса		6ma,5e,5i,5om,5u
 напротив		
+ступити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 разумевање		10a,11m,10u
 бег		3a,3om,3ova,3ove,3ovi,3ovima,3u
 опрез		5a,5om,5u
 кула		4ma,3e,3i,3om,3u
+наследити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 специјално		
 изванредно		
 пећи		2ci,2cimo,2cite,2kao,2kla,2kle,2kli,2klo,2ku,2kući,2če,2čem,2čemo,2čete,2češ
 модрица		7ma,6e,6i,6om,6u
 клан		4a,4om,4ova,4ove,4ovi,4ovima,4u
+шкотски		6a,6e,7h,7m,6o,6og,6oga,6oj,6om,6ome,6u
 напет		2jnapetiji,5a,5e,5i,5ih,5ije,5iji,5im,5o,5og,5oga,5oj,5om,5ome,5u
 покрај		
+недужан		5na,5ne,5ni,5nih,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 изврстан		5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu,0najizvrsniji
 развести се		5de,5dem,5demo,5dete,5deš,5di,5dimo,5dite,5doh,5dosmo,5doste,5doše,5du,5la,5le,5li,5lo,5o,8,5šće,5šćemo,5šćete,5šćeš,5šću
 пријатељски		11a,11e,12h,12m,11o,11og,11oga,11oj,11om,11ome,11u
 доспети		5,5h,5j,5jmo,5jte,5ju,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 клима		5ma,4e,4i,4om,4u
+бод		3a,3om,3ova,3ove,3ovi,3ovima,3u
 колонија		8ma,7e,7i,7om,7u
 пасуљ		6a,6em,6u
+криминалан		8na,8ne,8ni,8nih,8nim,8no,8nog,8noga,8noj,8nom,8nome,8nu
 медо		3a,3ama,3e,3i,4m,3u
 зубар		5a,5e,5i,5ima,5om,5u
 дворана		7ma,6e,6i,6om,6u
@@ -3122,6 +3232,7 @@ reci-index 2 sr sr-ru
 издајник		7ci,7cima,8a,8e,8om,8u,7če
 птичица		7ma,6e,6i,6om,6u
 врхунски		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
+бедан		3na,3ne,3ni,3nih,3nije,3niji,3nim,3no,3nog,3noga,3noj,3nom,3nome,3nu,0najbedniji
 веран		0najverniji,3na,3ne,3ni,3nih,3nije,3niji,3nim,3no,3nog,3noga,3noj,3nom,3nome,3nu
 јун		3a,3e,3i,3ima,3om,3u
 значај		6a,6e,6em,6i,6ima,6u
@@ -3130,16 +3241,21 @@ reci-index 2 sr sr-ru
 дочекати		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 посетилац		9a,6oca,6oce,6ocem,6oci,6ocima,6ocu,6oče
 дуж		
+дохватити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
+небески		6a,6e,7h,7m,6o,6og,6oga,6oj,6om,6ome,6u
 траума		6ma,5e,5i,5om,5u
 романтичан		0najromantičniji,8na,8ne,8ni,8nih,8nije,8niji,8nim,8no,8nog,8noga,8noj,8nom,8nome,8nu
 радознао		0najradoznaliji,7la,7le,7li,7lih,7lije,7liji,7lim,7lo,7log,7loga,7loj,7lom,7lome,7lu
 загрљај		8a,8e,8em,8i,8ima,8u
+старица		7ma,6e,6i,6om,6u
 заузврат		
+саобраћајни		10a,10e,11h,11m,10o,10og,10oga,10oj,10om,10ome,10u
 фотограф		8a,8e,8i,8ima,8om,8u
 унутрашњост		12i,10šću
 лист		4a,4om,4ova,4ove,4ovi,4ovima,4u
 подизати		6la,6le,6li,6lo,6o,6će,6ćemo,6ćete,6ćeš,6ću,4že,4žem,4žemo,4žete,4žeš,4ži,4žimo,4žite,4žu,4žući
 надимак		7a,5ci,5cima,5ka,5ke,5kom,5ku
+приступити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 поздрављати		10,10j,10jmo,10jte,10ju,10jući,10la,10le,10li,10lo,10m,10mo,10o,11e,10će,10ćemo,10ćete,10ćeš,10ću,10š
 цвет		4a,4om,4ova,4ove,4ovi,4ovima,4u
 зезнути		4e,4em,4emo,4ete,4eš,4i,4imo,4ite,5,5h,5la,5le,5li,5lo,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še
@@ -3155,13 +3271,16 @@ reci-index 2 sr sr-ru
 заробљеник		10ci,10cima,11a,11e,11om,11u,10če
 сив		0najsivlji,3a,3e,3i,3ih,3im,3lje,3lji,3o,3og,3oga,3oj,3om,3ome,3u
 научни		5a,5e,6h,6m,5o,5og,5oga,5oj,5om,5ome,5u
+укрцати		5,5h,5jmo,5jte,5ju,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 потенцијал		10a,10e,10i,10ima,10om,10u
 доушник		6ci,6cima,7a,7e,7om,7u,6če
 активан		5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu,0najaktivniji
+приредити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 тумор		5a,5e,5i,5ima,5om,5u
 титула		6ma,5e,5i,5om,5u
 важност		7i,5šću
 илузија		7ma,6e,6i,6om,6u
+чудесан		0najčudesniji,5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 економија		8e,8i,8om,8u
 китити		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 прање		5a,6m,5u
@@ -3170,6 +3289,7 @@ reci-index 2 sr sr-ru
 страдати		6,6h,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 оставка		5ci,7ma,6e,6i,6om,6u
 наставник		8ci,8cima,9a,9e,9om,9u,8če
+дрвен		5a,5e,5i,5ih,5im,5o,5og,5oga,5oj,5om,5ome,5u
 мокар		3ra,3re,3ri,3rih,3rije,3riji,3rim,3ro,3rog,3roga,3roj,3rom,3rome,3ru,0najmokriji
 трг		3a,3om,3ova,3ove,3ovi,3ovima,3u
 разнети		5,5h,5la,5le,5li,5lo,5o,5se,5sem,5semo,5sete,5seš,5si,5simo,5site,5smo,5soh,5sosmo,5soste,5soše,5ste,5su,5će,5ćemo,5ćete,5ćeš,5ću,5še
@@ -3192,7 +3312,10 @@ reci-index 2 sr sr-ru
 позадина		8ma,7e,7i,7om,7u
 преносити		6e,6eći,7,7la,7le,7li,7lo,7m,7mo,7o,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š
 нежан		1ajnežniji,3na,3ne,3ni,3nih,3nije,3niji,3nim,3no,3nog,3noga,3noj,3nom,3nome,3nu
+пројектил		9a,9e,9i,9ima,9om,9u
 координата		10ma,9e,9i,9om,9u
+примећивати		9la,9le,9li,9lo,9o,9će,9ćemo,9ćete,9ćeš,9ću,6uj,6uje,6ujem,6ujemo,6ujete,6uješ,6ujmo,6ujte,6uju,6ujući
+изградња		8e,8i,8om,8u
 гаћице		5a,5ama
 олакшање		8a,9m,8u
 идући		4a,4e,4eg,4ega,4em,4emu,5h,5m,4oj,4om,4u
@@ -3217,6 +3340,7 @@ reci-index 2 sr sr-ru
 кукуруз		7a,7e,7i,7ima,7om,7u
 утврдити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 снажно		
+суседство		7ava,8a,8ima,9m,8u
 формула		7ma,6e,6i,6om,6u
 волан		5a,5e,5i,5ima,5om,5u
 легално		
@@ -3225,6 +3349,7 @@ reci-index 2 sr sr-ru
 скакати		5la,5le,5li,5lo,5o,5će,5ćemo,5ćete,5ćeš,5ću,3če,3čem,3čemo,3čete,3češ,3či,3čimo,3čite,3ču,3čući
 топлота		6e,6i,6om,6u
 орао		2la,2le,2lom,2lova,2love,2lovi,2lovima,2lu
+бич		3a,3em,3eva,3eve,3evi,3evima,3u
 полазак		4sci,4scima,4ska,4ske,4skom,4sku,7a
 живац		5a,3ca,3ce,3cem,3ci,3cima,3cu
 клетва		4ava,6ma,5e,5i,5om,5u
@@ -3233,18 +3358,21 @@ reci-index 2 sr sr-ru
 добровољно		
 опак		0najopakiji,4a,4e,4i,4ih,4ije,4iji,4im,4o,4og,4oga,4oj,4om,4ome,4u
 погон		5a,5e,5i,5ima,5om,5u
+духован		5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu,0najduhovniji
 прах		4a,4om,4u
 чистити		4e,4eći,5,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
 додир		5a,5e,5i,5ima,5om,5u
 исцрпљен		9a,9e,9i,9ih,9ije,9iji,9im,9o,9og,9oga,9oj,9om,9ome,9u,0najiscrpljeniji
 искреност		9i,7šću
 вотка		5ma,4e,4i,4om,4u
+узбуђивати		8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
 бесмислено		
 протекли		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 непрестано		
 комплимент		9ata,10a,10e,10i,10ima,10om,10u
 комадић		7a,7e,7em,7i,7ima,7u
 нападач		7a,7e,7em,7i,7ima,7u
+окончати		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 пецање		6a,7m,6u
 фазон		5a,5e,5i,5ima,5om,5u
 мртвац		6a,6e,6em,6i,6ima,6u,5če
@@ -3252,12 +3380,14 @@ reci-index 2 sr sr-ru
 наследник		8ci,8cima,9a,9e,9om,9u,8če
 финале		5a,6m,5ima,5u
 килограм		8a,8e,8i,8ima,8om,8u
+ресурс		6a,6e,6i,6ima,6om,6u
 неваљао		1ajnevaljaliji,7la,7le,7li,7lih,7lije,7liji,7lim,7lo,7log,7loga,7loj,7lom,7lome,7lu
 профит		6a,6e,6i,6ima,6om,6u
 проширити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 чип		3a,3om,3ova,3ove,3ovi,3ovima,3u
 ватрогасац		10a,8ca,8ce,8cem,8ci,8cima,8cu,7šče
 дословно		
+избити		4,4h,4j,4je,4jem,4jemo,4jete,4ješ,4jmo,4jte,4ju,4la,4le,4li,4lo,4o,4smo,4ste,4će,4ćemo,4ćete,4ćeš,4ću,4še
 тура		4ma,3e,3i,3om,3u
 преварант		8ata,9a,9e,9i,9ima,9om,9u
 уистину		
@@ -3267,6 +3397,7 @@ reci-index 2 sr sr-ru
 изузетан		6na,6ne,6ni,6nih,6nije,6niji,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu,0najizuzetniji
 синдикат		8a,8e,8i,8ima,8om,8u
 дисање		6a,7m,6u
+индијски		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 изванредан		8na,8ne,8ni,8nih,8nije,8niji,8nim,8no,8nog,8noga,8noj,8nom,8nome,8nu,0najizvanredniji
 женка		3aka,5ma,4e,4i,4o,4om,4u
 одвојити		5,5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še,5mo,5te
@@ -3278,17 +3409,22 @@ reci-index 2 sr sr-ru
 студије		6a,6ama
 диплома		7ma,6e,6i,6om,6u
 инвазија		8ma,7e,7i,7om,7u
+капсула		7ma,6e,6i,6om,6u
+чувен		0najčuveniji,5a,5e,5i,5ih,5ije,5iji,5im,5o,5og,5oga,5oj,5om,5ome,5u
 унаоколо		
 унук		3ci,3cima,4a,4e,4om,4u,3če
 тајност		7i,5šću
 инстинкт		7ata,8a,8e,8i,8ima,8om,8u
 галерија		8ma,7e,7i,7om,7u
+савладати		7,7h,7j,7jmo,7jte,7ju,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 саветовати		8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
 реалност		8i,6šću
 лишће		4a,5m,4u
 куп		3a,3om,3ova,3ove,3ovi,3ovima,3u
 величанствен		0najveličanstveniji,12a,12e,12i,12ih,12ije,12iji,12im,12o,12og,12oga,12oj,12om,12ome,12u
 мочвара		7ma,6e,6i,6om,6u
+гонити		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
+бегунац		7a,5ca,5ce,5cem,5ci,5cima,5cu,5če
 кабинет		7a,7e,7i,7ima,7om,7u
 шармантан		0najšarmantniji,7na,7ne,7ni,7nih,7nije,7niji,7nim,7no,7nog,7noga,7noj,7nom,7nome,7nu
 јул		3a,3e,3i,3ima,3om,3u
@@ -3300,28 +3436,42 @@ reci-index 2 sr sr-ru
 сведочење		9a,10m,9ima,9u
 досадити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 повлачење		9a,10m,9u
+презирати		7la,7le,7li,7lo,7o,7će,7ćemo,7ćete,7ćeš,7ću,6e,6em,6emo,6ete,6eš,6i,6imo,6ite,6u,6ući
 секретар		8a,8e,8i,8ima,8om,8u
+ујести		3de,3dem,3demo,3dete,3deš,3di,3dimo,3dite,3doh,3dosmo,3doste,3doše,3du,3la,3le,3li,3lo,3o,3šće,3šćemo,3šćete,3šćeš,3šću
+крупан		4na,4ne,4ni,4nih,4nije,4niji,4nim,4no,4nog,4noga,4noj,4nom,4nome,4nu,0najkrupniji
 матура		6ma,5e,5i,5om,5u
 дуга		4ma,3e,3om,3u,2zi
 одмарати		6,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š
+указати		5,5h,5la,5le,5li,5lo,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še,3že,3žem,3žemo,3žete,3žeš,3ži,3žimo,3žite,3žu
 кајати се		3,4la,4le,4li,4lo,4o,6,4će,4ćemo,4ćete,4ćeš,4ću,3e,3em,3emo,3ete,3eš,3mo,3te,3u,3ući
 поп		3a,3e,3om,3ova,3ove,3ovi,3ovima,3u
+путања		7ma,6e,6i,6om,6u
+радијација		9e,9i,9om,9u
 јужно		
 зет		3a,3e,3om,3ova,3ove,3ovi,3ovima,3u
 скала		5ma,4e,4i,4om,4u
 затражити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 присилити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
+ручни		4a,4e,5h,5m,4o,4og,4oga,4oj,4om,4ome,4u
 духовит		7a,7e,7i,7ih,7ije,7iji,7im,7o,7og,7oga,7oj,7om,7ome,7u,0najduhovitiji
 излуђивати		8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
+набити		4,4h,4j,4je,4jem,4jemo,4jete,4ješ,4jmo,4jte,4ju,4la,4le,4li,4lo,4o,4smo,4ste,4će,4ćemo,4ćete,4ćeš,4ću,4še
 угодан		0najugodniji,4na,4ne,4ni,4nih,4nije,4niji,4nim,4no,4nog,4noga,4noj,4nom,4nome,4nu
 пракса		6ma,5e,5i,5om,5u
 оптуживати		8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
+сенат		5a,5e,5i,5ima,5om,5u
+делфин		6a,6e,6i,6ima,6om,6u
 талентован		0najtalentovaniji,10a,10e,10i,10ih,10ije,10iji,10im,10o,10og,10oga,10oj,10om,10ome,10u
+мексички		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
+посећивати		8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
 сведочити		6e,6eći,7,7la,7le,7li,7lo,7m,7mo,7o,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š
 истицати		6la,6le,6li,6lo,6o,6će,6ćemo,6ćete,6ćeš,6ću,4če,4čem,4čemo,4čete,4češ,4či,4čimo,4čite,4ču,4čući
 излет		5a,5e,5i,5ima,5om,5u
+платформа		9ma,8e,8i,8om,8u
 чета		4ma,3e,3i,3om,3u
 буљити		4e,4eći,5,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
+болничар		8a,8e,8i,8ima,8om,8u
 раширити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 двоструко		
 кум		3a,3e,3om,3ova,3ove,3ovi,3ovima,3u
@@ -3330,8 +3480,10 @@ reci-index 2 sr sr-ru
 роштиљ		7a,7e,7em,7i,7ima,7u
 масажа		6ma,5e,5i,5om,5u
 доброта		6e,6i,6om,6u
+значајан		0najznačajniji,6na,6ne,6ni,6nih,6nije,6niji,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu
 одавати		3je,3jem,3jemo,3jete,3ješ,3ju,3jući,5la,5le,5li,5lo,5o,5će,5ćemo,5ćete,5ćeš,5ću
 вереник		6ci,6cima,7a,7e,7om,7u,6če
+доживотан		7na,7ne,7ni,7nih,7nim,7no,7nog,7noga,7noj,7nom,7nome,7nu
 оштетити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še,4ćen
 ташна		5ma,4e,4i,4om,4u
 обавезно		
@@ -3339,14 +3491,21 @@ reci-index 2 sr sr-ru
 десерт		5ata,6a,6e,6i,6ima,6om,6u
 кристал		7a,7e,7i,7ima,7om,7u
 преплашити		7e,7eno,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
+љубитељ		9a,9e,9em,9i,9ima,9u
 чика		4ma,3e,3i,3o,3om,3u
 небитно		
 пук		3a,3om,3ova,3ove,3ovi,3ovima,3u
+дисциплина		10ma,9e,9i,9om,9u
+мистериозан		9na,9ne,9ni,9nih,9nije,9niji,9nim,9no,9nog,9noga,9noj,9nom,9nome,9nu,0najmisteriozniji
 браон		
 термин		6a,6e,6i,6ima,6om,6u
+известан		5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu,0najizvesniji
 корпорација		11ma,10e,10i,10om,10u
+надзорник		8ci,8cima,9a,9e,9om,9u,8če
 утеха		5ma,4e,4om,4u,3si
+пират		5a,5e,5i,5ima,5om,5u
 представник		10ci,10cima,11a,11e,11om,11u,10če
+категорија		10ma,9e,9i,9om,9u
 опуштено		
 командир		8a,8e,8i,8ima,8om,8u
 жртвовати		7,7h,7la,7le,7li,7lo,7o,7smo,7ste,7će,7ćemo,7ćete,7ćeš,7ću,7še,4uj,4uje,4ujem,4ujemo,4ujete,4uješ,4ujmo,4ujte,4uju,4ujući
@@ -3502,6 +3661,7 @@ reci-index 2 sr sr-ru
 понестајати		9la,9le,9li,9lo,9o,9će,8e
 истражитељ		11a,11e,11em,11i,11ima,11u
 отвор		5a,5e,5i,5ima,5om,5u
+већином		
 окидач		6a,6e,6em,6i,6ima,6u
 вукодлак		7ci,7cima,8a,8e,8om,8u,7če
 преостати		7,7de,7la,7le,7lo,7ne,7o,7će
@@ -3529,6 +3689,7 @@ reci-index 2 sr sr-ru
 сијати		4,4j,4jmo,4jte,4ju,4jući,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 наздравити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 сједињен		9a,9e,9i,9ih,9im,9o,9og,9oga,9oj,9om,9ome,9u
+допуштење		9a,10m,9ima,9u
 упорно		
 комисија		8ma,7e,7i,7om,7u
 праћење		7a,8m,7u
@@ -3598,6 +3759,8 @@ reci-index 2 sr sr-ru
 бесмислица		10ma,9e,9i,9om,9u
 скроман		0najskromniji,5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 приколица		9ma,8e,8i,8om,8u
+силом		
+путем		
 увалити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 борбен		6a,6e,6i,6ih,6ije,6iji,6im,6o,6og,6oga,6oj,6om,6ome,6u,0najborbeniji
 позитивно		
@@ -3642,6 +3805,7 @@ reci-index 2 sr sr-ru
 манастир		8a,8e,8i,8ima,8om,8u
 новембар		8a,6ra,6re,6ri,6rima,6rom,6ru
 гепек		4ci,4cima,5a,5e,5om,5u
+ујединити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 кеј		3a,3eva,3eve,3evi,3evima,3om,3u
 роса		4ma,3e,3i,3om,3u
 скитница		8ma,7e,7i,7om,7u
@@ -3705,6 +3869,7 @@ reci-index 2 sr sr-ru
 вређати		5,5j,5jmo,5jte,5ju,5jući,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
 маршал		6a,6e,6i,6ima,6om,6u
 копље		3alja,5a,6m,5ima,5u
+сирот		5a,5e,5i,5ih,5im,5o,5og,5oga,5oj,5om,5ome,5u
 аутопсија		9ma,8e,8i,8om,8u
 објекат		7a,5ta,5te,5ti,5tima,5tom,5tu
 лаптоп		6a,6e,6i,6ima,6om,6u
@@ -3745,6 +3910,7 @@ reci-index 2 sr sr-ru
 илегално		
 фасцинантно		
 јадник		5ci,5cima,6a,6e,6om,6u,5če
+стуб		4a,4om,4ova,4ove,4ovi,4ovima,4u
 тренутан		6na,6ne,6ni,6nih,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu
 посуда		6ma,5e,5i,5om,5u
 тестамент		8ata,9a,9e,9i,9ima,9om,9u
@@ -3968,6 +4134,7 @@ reci-index 2 sr sr-ru
 имунитет		8a,8e,8i,8ima,8om,8u
 трофеј		6a,6e,6i,6ima,6om,6u
 федерални		8a,8e,9h,9m,8o,8og,8oga,8oj,8om,8ome,8u
+грешком		
 филозофија		9e,9i,9om,9u
 камоли		
 довући		4ci,4cimo,4cite,4kao,4kla,4kle,4kli,4klo,4koh,4kosmo,4koste,4koše,4ku,4če,4čem,4čemo,4čete,4češ
@@ -4008,6 +4175,7 @@ reci-index 2 sr sr-ru
 помолити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 бандит		6a,6e,6i,6ima,6om,6u
 рута		4ma,3e,3i,3om,3u
+наменити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 заседа		6ma,5e,5i,5om,5u
 осми		3a,3e,4h,4m,3o,3og,3oga,3oj,3om,3ome,3u
 посумњати		8,8h,8j,8jmo,8jte,8ju,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
@@ -4113,6 +4281,7 @@ reci-index 2 sr sr-ru
 помоћница		9ma,8e,8i,8om,8u
 трбух		5a,5e,5om,5u,4si,4sima
 извиђач		7a,7e,7em,7i,7ima,7u
+сретати		5la,5le,5li,5lo,5o,5će,5ćemo,5ćete,5ćeš,5ću,3će,3ćem,3ćemo,3ćete,3ćeš,3ći,3ćimo,3ćite,3ću,3ćući
 ослонити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 испуњавати		9,9j,9jmo,9jte,9ju,9jući,9la,9le,9li,9lo,9m,9mo,9o,10e,9će,9ćemo,9ćete,9ćeš,9ću,9š
 дојава		6ma,5e,5i,5om,5u
@@ -4121,6 +4290,8 @@ reci-index 2 sr sr-ru
 глобалан		6na,6ne,6ni,6nih,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu
 јеврејски		8a,8e,9h,9m,8o,8og,8oga,8oj,8om,8ome,8u
 шема		4ma,3e,3i,3om,3u
+висост		6i,6ima,4šću
+лисице		5a,5ama
 сликање		7a,8m,7u
 парламент		8ata,9a,9e,9i,9ima,9om,9u
 обожавалац		10a,7oca,7oce,7ocem,7oci,7ocima,7ocu,7oče
@@ -4157,6 +4328,7 @@ reci-index 2 sr sr-ru
 уједињен		9a,9e,9i,9ih,9im,9o,9og,9oga,9oj,9om,9ome,9u
 кување		6a,7m,6u
 трагач		6a,6e,6em,6i,6ima,6u
+почетком		
 цитирати		6,6h,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 стих		4a,4om,4ova,4ove,4ovi,4ovima,4u
 осуда		5ma,4e,4i,4om,4u
@@ -4217,6 +4389,7 @@ reci-index 2 sr sr-ru
 понестати		7,7de,7la,7le,7li,7lo,7ne,7o,7će
 отмичар		7a,7e,7i,7ima,7om,7u
 земаљски		8a,8e,9h,9m,8o,8og,8oga,8oj,8om,8ome,8u
+водени		5a,5e,6h,6m,5o,5og,5oga,5oj,5om,5ome,5u
 кршење		6a,7m,6ima,6u
 хомосексуалац		13a,11ca,11ce,11cem,11ci,11cima,11cu,11če
 нанети		4,4h,4la,4le,4li,4lo,4o,4se,4sem,4semo,4sete,4seš,4si,4simo,4site,4smo,4soh,4sosmo,4soste,4soše,4ste,4su,4će,4ćemo,4ćete,4ćeš,4ću,4še
@@ -4255,6 +4428,7 @@ reci-index 2 sr sr-ru
 нагодити се		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,8,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 изум		4a,4e,4i,4ima,4om,4u
 соларни		6a,6e,7h,7m,6o,6og,6oga,6oj,6om,6ome,6u
+окуп		4a,4om,4u
 порадити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 текила		6ma,5e,5i,5om,5u
 аспирин		7a,7e,7i,7ima,7om,7u
@@ -4328,6 +4502,7 @@ reci-index 2 sr sr-ru
 мајчин		6a,6e,6i,6ih,6im,6o,6og,6oga,6oj,6om,6ome,6u
 плашити		4e,4eći,5,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
 нота		4ma,3e,3i,3om,3u
+перо		3a,3ima,4m,3u
 наоружање		9a,10m,9u
 лоцирати		6,6h,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 пристаниште		10a,11m,10ima,10u
@@ -4355,6 +4530,7 @@ reci-index 2 sr sr-ru
 портал		6a,6e,6i,6ima,6om,6u
 узимање		7a,8m,7u
 сода		4ma,3e,3i,3om,3u
+друкчији		7a,7e,7eg,7ega,7em,7emu,8h,8m,7oj,7om,7u
 почетан		5na,5ne,5ni,5nih,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 седло		3ala,4a,4ima,5m,4u
 телохранитељ		13a,13e,13em,13i,13ima,13u
@@ -4422,12 +4598,14 @@ reci-index 2 sr sr-ru
 сакупљати		8,8j,8jmo,8jte,8ju,8jući,8la,8le,8li,8lo,8m,8mo,8o,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š
 пребацивати		9la,9le,9li,9lo,9o,9će,9ćemo,9ćete,9ćeš,9ću,6uj,6uje,6ujem,6ujemo,6ujete,6uješ,6ujmo,6ujte,6uju,6ujući
 рецепција		9ma,8e,8i,8om,8u
+самрт		5i,4ću
 халуцинација		12ma,11e,11i,11om,11u
 струпати		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 стриптиз		8a,8e,8i,8ima,8om,8u
 црвоточина		10ma,9e,9i,9om,9u
 сонда		5ma,4e,4i,4om,4u
 обогатити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
+шесторо		4ero
 пуњење		7a,8m,7u
 опсесија		8ma,7e,7i,7om,7u
 бројка		4aka,4ci,6ma,5e,5om,5u
@@ -4669,6 +4847,7 @@ reci-index 2 sr sr-ru
 гај		3a,3em,3eva,3eve,3evi,3evima,3u
 отрчати		5,5h,5la,5le,5li,5lo,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še,4e,4i,4im,4imo,4ite,4iš
 ров		3a,3om,3ova,3ove,3ovi,3ovima,3u
+присмотра		8e,8i,8om,8u
 амбар		5a,5e,5i,5ima,5om,5u
 незнање		7a,8m,7u
 паљење		7a,8m,7u
@@ -4709,6 +4888,7 @@ reci-index 2 sr sr-ru
 сервер		6a,6e,6i,6ima,6om,6u
 енергетски		9a,9e,10h,10m,9o,9og,9oga,9oj,9om,9ome,9u
 труо		0najtruliji,3la,3le,3li,3lih,3lije,3liji,3lim,3lo,3log,3loga,3loj,3lom,3lome,3lu
+лезбијка		8ma,7e,7i,7o,7om,7u
 туширање		8a,9m,8u
 архитекта		9ma,8e,8i,8o,8om,8u
 окруживати		8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
@@ -4726,6 +4906,7 @@ reci-index 2 sr sr-ru
 споредан		0najsporedniji,6na,6ne,6ni,6nih,6nije,6niji,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu
 посматрач		9a,9e,9em,9i,9ima,9u
 ишчупати		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
+продавач		8a,8e,8em,8i,8ima,8u
 бармен		6a,6e,6i,6ima,6om,6u
 боксер		6a,6e,6i,6ima,6om,6u
 ревија		6ma,5e,5i,5om,5u
@@ -4783,6 +4964,7 @@ reci-index 2 sr sr-ru
 ђаволји		6a,6e,6eg,6ega,6em,6emu,7h,7m,6oj,6om,6u
 псећи		4a,4e,4eg,4ega,4em,4emu,5h,5m,4oj,4om,4u
 губица		6ma,5e,5i,5om,5u
+купе		4a,4e,4i,4ima,4om,4u
 грађевина		9ma,8e,8i,8om,8u
 краљев		7a,7e,7i,7ih,7im,7o,7og,7oga,7oj,7om,7ome,7u
 обузети		5,5h,5la,5le,5li,5lo,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še,4me,4mem,4memo,4mete,4meš,4mi,4mimo,4mite,4mu
@@ -4988,6 +5170,9 @@ reci-index 2 sr sr-ru
 улагање		7a,8m,7ima,7u
 густ		4a,4e,4i,4ih,4im,4o,4og,4oga,4oj,4om,4ome,4u,2šće,2šći,0najgušći
 детектор		8a,8e,8i,8ima,8om,8u
+носила		5ima
+ручка		5ma,4e,4i,4om,4u
+смео		0najsmeliji,3la,3le,3li,3lih,3lije,3liji,3lim,3lo,3log,3loga,3loj,3lom,3lome,3lu
 конвој		6a,6e,6em,6i,6ima,6u
 карантин		8a,8e,8i,8ima,8om,8u
 нагласити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
@@ -5074,6 +5259,7 @@ reci-index 2 sr sr-ru
 лажљив		7a,7e,7i,7ih,7ije,7iji,7im,7o,7og,7oga,7oj,7om,7ome,7u,0najlažljiviji
 искра		5ma,4e,4i,4om,4u
 безбедносни		10a,10e,11h,11m,10o,10og,10oga,10oj,10om,10ome,10u
+разведен		8a,8e,8i,8ih,8im,8o,8og,8oga,8oj,8om,8ome,8u
 хладнокрвно		
 ђаволски		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 погубити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
@@ -5254,6 +5440,7 @@ reci-index 2 sr sr-ru
 новчан		6a,6e,6i,6ih,6im,6o,6og,6oga,6oj,6om,6ome,6u
 психијатријски		13a,13e,14h,14m,13o,13og,13oga,13oj,13om,13ome,13u
 густо		
+наврат		6a,6e,6i,6ima,6om,6u
 смртно		
 нациста		7ma,6e,6i,6o,6om,6u
 причање		7a,8m,7u
@@ -5440,6 +5627,7 @@ reci-index 2 sr sr-ru
 грал		4a,4om,4ova,4ove,4ovi,4ovima,4u
 пропаганда		10ma,9e,9i,9om,9u
 заручити		5e,5ena,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
+добротворни		10a,10e,11h,11m,10o,10og,10oga,10oj,10om,10ome,10u
 проблематичан		0najproblematičniji,11na,11ne,11ni,11nih,11nije,11niji,11nim,11no,11nog,11noga,11noj,11nom,11nome,11nu
 домине		5a,5ama,5o
 обликовати		8,8h,8la,8le,8li,8lo,8o,8smo,8ste,8će,8ćemo,8ćete,8ćeš,8ću,8še,5uj,5uje,5ujem,5ujemo,5ujete,5uješ,5ujmo,5ujte,5uju,5ujući
@@ -5485,11 +5673,14 @@ reci-index 2 sr sr-ru
 анонимно		
 раздвајање		10a,11m,10u
 дигитални		8a,8e,9h,9m,8o,8og,8oga,8oj,8om,8ome,8u
+здравствени		10a,10e,11h,11m,10o,10og,10oga,10oj,10om,10ome,10u
 матурски		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 утврђење		8a,9m,8ima,8u
 трансформација		14ma,13e,13i,13om,13u
 присталица		10ma,9e,9i,9o,9om,9u
 богаљ		6a,6e,6em,6i,6ima,6u
+противан		6na,6ne,6ni,6nih,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu
+санта		5ma,4e,4i,4om,4u
 опијум		6a,6om,6u
 максималан		8na,8ne,8ni,8nih,8nim,8no,8nog,8noga,8noj,8nom,8nome,8nu
 уверљиво		
@@ -5679,6 +5870,7 @@ reci-index 2 sr sr-ru
 посланик		7ci,7cima,8a,8e,8om,8u,7če
 недођија		8ma,7e,7i,7om,7u
 ранити		3e,3eći,4,4h,4la,4le,4li,4lo,4m,4mo,4o,4smo,4ste,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š,4še
+слупати		5,5h,5j,5jmo,5jte,5ju,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 разарање		8a,9m,8u
 сесија		6ma,5e,5i,5om,5u
 паша		4ma,3e,3i,3o,3om,3u
@@ -5702,6 +5894,7 @@ reci-index 2 sr sr-ru
 милостиња		10ma,9e,9i,9om,9u
 неспособност		12i,10šću
 трепнути		5e,5em,5emo,5ete,5eš,5i,5imo,5ite,6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še
+одјава		6ma,5e,5i,5om,5u
 урнебесно		
 грах		4a,4om,4ova,4ove,4ovi,4ovima,4u
 тесно		
@@ -5785,12 +5978,14 @@ reci-index 2 sr sr-ru
 спасилачки		9a,9e,10h,10m,9o,9og,9oga,9oj,9om,9ome,9u
 руковање		8a,9m,8u
 бифтек		5ci,5cima,6a,6e,6om,6u
+видело		5a,6m,5u
 плашт		5a,5eva,5eve,5evi,5evima,5om,5u
 мученик		6ci,6cima,7a,7e,7om,7u,6če
 Ирац		4a,2ca,2ce,2cem,2ci,2cima,2cu,2če
 примамљив		0najprimamljiviji,10a,10e,10i,10ih,10ije,10iji,10im,10o,10og,10oga,10oj,10om,10ome,10u
 откровење		9a,10m,9ima,9u
 свачији		6a,6e
+нагнути		4e,4em,4emo,4ete,4eš,4i,4imo,4ite,5,5h,5la,5le,5li,5lo,5o,5smo,5ste,5će,5ćemo,5ćete,5ćeš,5ću,5še
 омести		3la,3le,3li,3lo,3o,3te,3tem,3temo,3tete,3teš,3ti,3timo,3tite,3toh,3tosmo,3toste,3toše,3tu,3šće,3šćemo,3šćete,3šćeš,3šću
 банкрот		7a,7e,7i,7ima,7om,7u
 револвераш		10a,10e,10em,10i,10ima,10u
@@ -5821,6 +6016,7 @@ reci-index 2 sr sr-ru
 дискретно		
 сажаљевати		9,9j,9jmo,9jte,9ju,9jući,9la,9le,9li,9lo,9m,9mo,9o,10e,9će,9ćemo,9ćete,9ćeš,9ću,9š
 кодекс		6a,6e,6i,6ima,6om,6u
+размера		7ma,6e,6i,6om,6u
 непоштено		
 законит		7a,7e,7i,7ih,7im,7o,7og,7oga,7oj,7om,7ome,7u
 занети		4,4h,4la,4le,4li,4lo,4o,4se,4sem,4semo,4sete,4seš,4si,4simo,4site,4smo,4soh,4sosmo,4soste,4soše,4ste,4su,4će,4ćemo,4ćete,4ćeš,4ću,4še
@@ -5864,12 +6060,14 @@ reci-index 2 sr sr-ru
 замах		5a,5e,5om,5u,4si,4sima
 послушност		10i,8šću
 демократски		10a,10e,11h,11m,10o,10og,10oga,10oj,10om,10ome,10u
+раф		3a,3om,3ova,3ove,3ovi,3ovima,3u
 немоћан		1ajnemoćniji,5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 стајање		7a,8m,7u
 орден		5a,5e,5i,5ima,5om,5u
 портир		6a,6e,6i,6ima,6om,6u
 пристизати		8la,8le,8li,8lo,8o,8će,8ćemo,8ćete,8ćeš,8ću,6že,6žem,6žemo,6žete,6žeš,6ži,6žimo,6žite,6žu,6žući
 свечан		0najsvečaniji,6a,6e,6i,6ih,6ije,6iji,6im,6o,6og,6oga,6oj,6om,6ome,6u
+вешала		5ima
 одбацивање		10a,11m,10u
 кабриолет		9a,9e,9i,9ima,9om,9u
 хектар		6a,6e,6i,6ima,6om,6u
@@ -5897,6 +6095,7 @@ reci-index 2 sr sr-ru
 клинка		6ma,5e,5i,5o,5om,5u
 традиционално		
 комунизам		7ma,7mom,7mu
+суђе		3a,4m,3u
 групни		5a,5e,6h,6m,5o,5og,5oga,5oj,5om,5ome,5u
 театар		6a,4ra,4re,4ri,4rima,4rom,4ru
 изрећи		4kao,4kla,4kle,4kli,4klo,4kne,4knem,4knemo,4knete,4kneš,4kni,4knimo,4knite,4knu,4koh,4kosmo,4koste,4koše,4če
@@ -5950,6 +6149,7 @@ reci-index 2 sr sr-ru
 предах		6a,6e,6om,6u,5si,5sima
 прелив		6a,6e,6i,6ima,6om,6u
 кријумчар		9a,9e,9i,9ima,9om,9u
+резиме		6a,6e,6i,6ima,6om,6u
 квадрант		7ata,8a,8e,8i,8ima,8om,8u
 достојанствено		
 строј		5a,5em,5eva,5eve,5evi,5evima,5u
@@ -5982,6 +6182,7 @@ reci-index 2 sr sr-ru
 безобразно		
 биопсија		8ma,7e,7i,7om,7u
 соја		3e,3i,3om,3u
+корице		5a,5ama
 светица		7ma,6e,6i,6om,6u
 занимљиво		
 астроном		8a,8e,8i,8ima,8om,8u
@@ -6001,6 +6202,7 @@ reci-index 2 sr sr-ru
 резати		4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,2že,2žem,2žemo,2žete,2žeš,2ži,2žimo,2žite,2žu,2žući
 бакица		6ma,5e,5i,5om,5u
 спектакл		8a,8e,8i,8ima,8om,8u
+враџбина		9ma,8e,8i,8om,8u
 тајмер		6a,6e,6i,6ima,6om,6u
 бизарно		
 побунити се		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,8,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
@@ -6113,6 +6315,7 @@ reci-index 2 sr sr-ru
 сунашце		6a,7m,6ima,6u
 проклети		6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še,5inji,4une,4unem,4unemo,4unete,4uneš,4uni,4unimo,4unite,4unu
 скрити		4,4h,4j,4je,4jem,4jemo,4jete,4ješ,4jmo,4jte,4ju,4la,4le,4li,4lo,4o,4smo,4ste,4će,4ćemo,4ćete,4ćeš,4ću,4še
+одсто		
 предозирање		11a,12m,11ima,11u
 Францускиња		12ma,11e,11i,11o,11om,11u
 првобитно		
@@ -6146,6 +6349,7 @@ reci-index 2 sr sr-ru
 потресати		7,7la,7le,7li,7lo,7o,7će,7ćemo,7ćete,7ćeš,7ću,6e,6em,6emo,6ete,6eš,6i,6imo,6ite,6la,6u,6ući
 непослушност		12i,10šću
 робље		5a,6m,5ima,5u
+осморо		3ero
 својство		6ava,7a,7ima,8m,7u
 експрес		7a,7e,7i,7ima,7om,7u
 интимно		
@@ -6206,6 +6410,7 @@ reci-index 2 sr sr-ru
 лансирати		7,7h,7j,7jmo,7jte,7ju,7jući,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
 мушица		6ma,5e,5i,5om,5u
 ошамарити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
+дабогда		
 ослонац		7a,5ca,5ce,5cem,5ci,5cima,5cu
 неодговорно		
 специфичан		0najspecifičniji,8na,8ne,8ni,8nih,8nije,8niji,8nim,8no,8nog,8noga,8noj,8nom,8nome,8nu
@@ -6219,6 +6424,7 @@ reci-index 2 sr sr-ru
 злоупотреба		11ma,10e,10i,10om,10u
 легло		3ala,4a,4ima,5m,4u
 зашутети		6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še,5i,5im,5imo,5ite,5iš
+неудата		6om
 опазити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 радијус		7a,7e,7i,7ima,7om,7u
 шкрипац		7a,5ca,5ce,5cem,5ci,5cima,5cu
@@ -6229,6 +6435,7 @@ reci-index 2 sr sr-ru
 превисок		8a,8e,8i,8ih,8im,8o,8og,8oga,8oj,8om,8ome,8u
 укочити		4e,5,5h,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 рањеник		7ci,7cima,8a,8e,8om,8u,7če
+фрустриран		10a,10e,10i,10ih,10ije,10iji,10im,10o,10og,10oga,10oj,10om,10ome,10u,0najfrustriraniji
 напредовање		11a,12m,11u
 изиграти		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 ломача		6ma,5e,5i,5om,5u
@@ -6236,6 +6443,7 @@ reci-index 2 sr sr-ru
 прељуба		8ma,7e,7i,7om,7u
 карика		4ci,6ma,5e,5om,5u
 поуздано		
+ђус		3a,3eva,3eve,3evi,3evima,3om,3u
 пензионисати		10,10h,10la,10le,10li,10lo,10n,10o,10smo,10ste,10će,10ćemo,10ćete,10ćeš,10ću,10še,8še,8šem,8šemo,8šete,8šeš,8ši,8šimo,8šite,8šu
 дежуран		5na,5ne,5ni,5nih,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 блед		4a,4e,4i,4ih,4im,4o,4og,4oga,4oj,4om,4ome,4u,3đe,3đi,0najbleđi
@@ -6626,7 +6834,7 @@ reci-index 2 sr sr-ru
 иностранство		11a,12m,11u
 застрашивање		12a,13m,12u
 психолог		8a,8e,8om,8u,7zi,7zima,7že
-вешати		4,4j,4jmo,4jte,4ju,4jući,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
+вешати		4,4j,4jmo,4jte,4ju,4jući,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 заштитнички		10a,10e,11h,11m,10o,10og,10oga,10oj,10om,10ome,10u
 ласерски		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 херојски		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
@@ -6862,6 +7070,7 @@ reci-index 2 sr sr-ru
 серум		5a,5e,5i,5ima,5om,5u
 задавати		4je,4jem,4jemo,4jete,4ješ,4ju,4jući,6la,6le,6li,6lo,6o,6će,6ćemo,6ćete,6ćeš,6ću
 изговарати		8,8j,8jmo,8jte,8ju,8jući,8la,8le,8li,8lo,8m,8mo,8o,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š
+орати		3la,3le,3li,3lo,3će,3ćemo,3ćete,3ćeš,3ću,2e,2em,2emo,2ete,2eš,2i,2imo,2ite,2u,2ući
 превазилазити		10e,10eći,11,11la,11le,11li,11lo,11m,11mo,11o,12e,11će,11ćemo,11ćete,11ćeš,11ću,11š
 титл		4a,4om,4ova,4ove,4ovi,4ovima,4u
 одмаралиште		10a,11m,10ima,10u
@@ -7369,6 +7578,7 @@ reci-index 2 sr sr-ru
 паметњаковић		13a,13e,13em,13i,13ima,13u
 чизбургер		9a,9e,9i,9ima,9om,9u
 стид		4a,4om,4u
+цењен		6a,6e,6i,6ih,6ije,6iji,6im,6o,6og,6oga,6oj,6om,6ome,6u,0najcenjeniji
 сладити		4e,4eći,5,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
 обиље		5a,6m,5ima,5u
 падобран		8a,8e,8i,8ima,8om,8u
@@ -7439,6 +7649,7 @@ reci-index 2 sr sr-ru
 старомодан		0najstaromodniji,8na,8ne,8ni,8nih,8nije,8niji,8nim,8no,8nog,8noga,8noj,8nom,8nome,8nu
 датирати		6,6h,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 гладак		3tka,3tke,3tki,3tkih,3tkim,3tko,3tkog,3tkoga,3tkoj,3tkom,3tkome,3tku,3đe,3đi,0najglađi
+деветоро		5ero
 закачити		5e,6,6h,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 грдно		
 купус		5a,5om,5u
@@ -7456,6 +7667,7 @@ reci-index 2 sr sr-ru
 полагање		8a,9m,8u
 кокошка		5aka,7ma,6e,6i,6o,6om,6u
 штедети		5,5la,5le,5li,5lo,5o,5će,5ćemo,5ćete,5ćeš,5ći,5ću,4i,4im,4imo,4ite,4iš
+месташце		7a,8m,7ima,7u
 останак		7a,5ci,5cima,5ka,5ke,5kom,5ku
 стручно		
 бедро		3ara,4a,4ima,5m,4u
@@ -7466,6 +7678,7 @@ reci-index 2 sr sr-ru
 касетофон		9a,9e,9i,9ima,9om,9u
 јарбол		6a,6e,6i,6ima,6om,6u
 инстинктивно		
+ловина		5e,5i,5om,5u
 убеђење		7a,8m,7ima,7u
 фарса		5ma,4e,4i,4om,4u
 дезодоранс		10a,10e,10i,10ima,10om,10u
@@ -7583,6 +7796,7 @@ reci-index 2 sr sr-ru
 ћелав		0najćelaviji,5a,5e,5i,5ih,5iji,5im,5o,5og,5oga,5oj,5om,5ome,5u
 пањ		4a,4em,4eva,4eve,4evi,4evima,4u
 зарђати		5,5h,5j,5jmo,5jte,5ju,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
+обвезник		7ci,7cima,8a,8e,8om,8u,7če
 пролазан		0najprolazniji,6na,6ne,6ni,6nih,6nije,6niji,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu
 спасилац		8a,5oca,5oce,5ocem,5oci,5ocima,5ocu,5oče
 хемија		5e,5i,5om,5u
@@ -7989,6 +8203,7 @@ reci-index 2 sr sr-ru
 прилећи		5gao,5gla,5gle,5gli,5glo,5gne,5gnem,5gnemo,5gnete,5gneš,5gni,5gnimo,5gnite,5gnu,5goh,5gosmo,5goste,5goše,5zi,5zimo,5zite,5že
 кампер		6a,6e,6i,6ima,6om,6u
 нагиб		5a,5e,5i,5ima,5om,5u
+прогнати		6,6h,6j,6jmo,6jte,6ju,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
 увоз		4a,4e,4i,4ima,4om,4u
 кошаркашки		9a,9e,10h,10m,9o,9og,9oga,9oj,9om,9ome,9u
 крсташки		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
@@ -8061,6 +8276,7 @@ reci-index 2 sr sr-ru
 домак		4ci,4cima,5a,5e,5om,5u
 педијатар		9a,7ra,7re,7ri,7rima,7rom,7ru
 стони		4a,4e,5h,5m,4o,4og,4oj,4om,4ome,4u
+певац		5a,3ca,3ce,3cem,3ci,3cima,3cu,3če
 пећински		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
 инспирисан		10a,10e,10i,10ih,10ije,10iji,10im,10o,10og,10oga,10oj,10om,10ome,10u,0najinspirisaniji
 активиста		9ma,8e,8i,8o,8om,8u
@@ -8125,7 +8341,9 @@ reci-index 2 sr sr-ru
 заташкавање		11a,12m,11u
 албино		6si
 убилачки		7a,7e,8h,8m,7o,7og,7oga,7oj,7om,7ome,7u
+вриснути		5e,5em,5emo,5ete,5eš,5i,5imo,5ite,6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še
 семенка		5aka,5ci,7ma,6e,6i,6om,6u
+сито		3a,3ima,4m,3u
 исписати		6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še,4še,4šem,4šemo,4šete,4šeš,4ši,4šimo,4šite,4šu
 шупљи		5a,5e,5eg,5ega,5em,5emu,6h,6m,5oj,5om,5u
 незаборавно		
@@ -8176,6 +8394,7 @@ reci-index 2 sr sr-ru
 пијано		
 испарење		8a,9m,8ima,8u
 киборг		6a,6e,6om,6u,5zi,5zima,5že
+киднапер		8a,8e,8i,8ima,8om,8u
 сценариста		10ma,9e,9i,9o,9om,9u
 дигитално		
 немар		5a,5om,5u
@@ -8719,6 +8938,7 @@ reci-index 2 sr sr-ru
 остављање		10a,11m,10u
 одгурнути		6e,6em,6emo,6ete,6eš,6i,6imo,6ite,7,7h,7la,7le,7li,7lo,7o,7smo,7ste,7će,7ćemo,7ćete,7ćeš,7ću,7še
 подметнути		7e,7em,7emo,7ete,7eš,7i,7imo,7ite,8,8h,8la,8le,8li,8lo,8o,8smo,8ste,8će,8ćemo,8ćete,8ćeš,8ću,8še
+тајити		3e,3eći,4,4la,4le,4li,4lo,4m,4mo,4o,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š
 џубокс		7a,7e,7i,7ima,7om,7u
 елиминација		11ma,10e,10i,10om,10u
 рекордер		8a,8e,8i,8ima,8om,8u
@@ -9412,6 +9632,19 @@ reci-index 2 sr sr-ru
 очувати		5,5h,5j,5jmo,5jte,5ju,5la,5le,5li,5lo,5m,5mo,5o,5smo,5ste,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š,5še
 хула		4ma,3e,3i,3om,3u
 понизност		9i,7šću
+деветорица		9e,9u
+десеторица		9e,9om
+дрогирати се		7,7j,7jmo,7jte,7ju,7jući,7la,7le,7li,7lo,7m,7mo,7o,8e,9,7će,7ćemo,7ćete,7ćeš,7ću,7š
+искрасти се		5de,5dem,5demo,5dete,5deš,5di,5dimo,5dite,5doh,5dosmo,5doste,5doše,5du,5la,5le,5li,5lo,5o,8,5šće,5šćemo,5šćete,5šćeš,5šću
+исцрпети		6,6h,6la,6le,6li,6lo,6o,6smo,6ste,6će,6ćemo,6ćete,6ćeš,6ću,6še,5i,5im,5imo,5ite,5iš
+метропола		9ma,8e,8i,8om,8u
+осморица		7e,7u
+педесетак		
+подстаћи		6kao,6kla,6kle,6kli,6klo,6kne,6knem,6knemo,6knete,6kneš,6kni,6knimo,6knite,6knu,6koh,6kosmo,6koste,6koše,6če
+распасти се		5de,5dne,5dnem,5dnemo,5dnete,5dneš,5dni,5dnimo,5dnite,5dnu,5doh,5dosmo,5doste,5doše,5la,5le,5li,5lo,5o,8,5šće,5šćemo,5šćete,5šćeš,5šću
+састајати се		6,7la,7le,7li,7lo,7o,9,7će,7ćemo,7ćete,7ćeš,7ću,6e,6em,6emo,6ete,6eš,6mo,6te,6u,6ući
+седморица		8e,8u
+хиљадити		8a,8o,8og
 Јапанац		7a,5ca,5ce,5cem,5ci,5cima,5cu,5če
 Американац		10a,8ca,8ce,8cem,8ci,8cima,8cu,8če
 Васкрс		6a,6e,6i,6ima,6om,6u
@@ -11702,7 +11935,7 @@ reci-index 2 sr sr-ru
 руменило		7a,7ima,8m,7u
 рутер		5a,5e,5i,5ima,5om,5u
 ручати		4,4h,4j,4jmo,4jte,4ju,4jući,4la,4le,4li,4lo,4m,4mo,4o,4smo,4ste,5e,4će,4ćemo,4ćete,4ćeš,4ću,4š,4še
-ручкати		5,5j,5jmo,5jte,5ju,5jući,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
+ручкати		5j,5jmo,5jte,5ju,5jući,5la,5le,5li,5lo,5m,5mo,5o,6e,5će,5ćemo,5ćete,5ćeš,5ću,5š
 ручна кочница		
 сабирати		6,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š
 сабирање		8a,9m,8u
@@ -15278,6 +15511,7 @@ phr:ићи по хлеб	ići po hleb
 =лежати		4la,4le,4li,4lo,4o,4će,4ćemo,4ćete,4ćeš,4ću,3e,3eći,3i,3im,3imo,3ite,3iš
 =дрвеће		0collective,5a,6m,5u
 =камење		0collective,6a,7m,6u
+=неудата		6om,0only
 =перје		0collective,0only,4a,5m,4u
 =обзиран		0najobzirniji,0neobziran,5na,5ne,5ni,5nih,5nije,5niji,5nim,5no,5nog,5noga,5noj,5nom,5nome,5nu
 =телад		0collective,5i,4đu
