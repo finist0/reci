@@ -5,9 +5,9 @@ import {readFileSync,readdirSync,writeFileSync} from "node:fs";
 import {fileURLToPath} from "node:url";
 
 const root = new URL("./",import.meta.url);
-const graph = new URL("v217/",root);
+const graph = new URL("v218/",root);
 const files = readdirSync(fileURLToPath(graph),{recursive:true})
-    .filter(name => /\.(?:m?js|wasm)$/.test(name)).sort().map(name => "v217/"+name);
+    .filter(name => /\.(?:m?js|wasm)$/.test(name)).sort().map(name => "v218/"+name);
 files.push("index.html","style.css");
 const hash = input => createHash("sha256").update(input).digest("base64");
 const integrity = Object.fromEntries(files.map(path => [path,"sha256-"+hash(readFileSync(new URL(path,root)))]));

@@ -1,6 +1,6 @@
 // The line tests/forms-deck.json keeps for a paradigm of a noun or the forms of an adjective or a verb;
 // FormsTest.kt and ReciCore's FormsTests make the same. Run as a script, it writes the file from
-// what web/v217/forms.js gives every noun, adjective and verb of the Serbian deck; do so after a change of
+// what web/v218/forms.js gives every noun, adjective and verb of the Serbian deck; do so after a change of
 // the rules or of assets/forms.json and read the diff:
 //   node web/tests/forms-deck.mjs
 
@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 globalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document ??= { addEventListener() {}, visibilityState: "visible" };
 
-const { nounForms, adjForms, verbForms, CASES } = await import("../v217/forms.js");
+const { nounForms, adjForms, verbForms, CASES } = await import("../v218/forms.js");
 
 const row = r => CASES.map(c => r[c].join("/") || "-").join(" ");
 

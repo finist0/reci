@@ -22,7 +22,7 @@ async function app(t, prefs) {
 }
 
 // The headword on screen without its stress marks.
-const HEADWORD = "import('./v217/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? ''))";
+const HEADWORD = "import('./v218/data.js').then(D => D.copied(document.querySelector('.headword')?.textContent ?? ''))";
 const headword = page => page.eval(HEADWORD);
 const spoken = page => page.eval("window.spoken");
 
@@ -39,7 +39,7 @@ async function card(page, word, shown = word) {
 // The card of a word opened from the list of starred cards, not from the search: the search
 // keeps the deck of the other language loaded for itself.
 async function starredCard(page, word) {
-    await page.eval(`import('./v217/repo.js').then(R => R.toggleFav(R.word(${JSON.stringify(word)})))`);
+    await page.eval(`import('./v218/repo.js').then(R => R.toggleFav(R.word(${JSON.stringify(word)})))`);
     await page.longPress(".star");
     await page.waitFor("/Избранное · 1(?!\\d)/.test(document.body.innerText)");
     await page.tap(".row-word");
@@ -120,7 +120,7 @@ test("a word with several cards offers them under it, the most frequent first", 
     await card(page, "време");
     await tapWord(page, ".example .sr-text", "Немам");
     await page.waitFor("document.querySelector('.card-choice')");
-    const items = await page.eval("import('./v217/data.js').then(D => [...document.querySelectorAll('.card-choice [role=menuitem] b')].map(e => D.copied(e.textContent)))");
+    const items = await page.eval("import('./v218/data.js').then(D => [...document.querySelectorAll('.card-choice [role=menuitem] b')].map(e => D.copied(e.textContent)))");
     assert.deepEqual(items, ["имати", "немати"]);
     assert.equal(await headword(page), "време");
     await page.tap(".card-choice [role=menuitem]:nth-child(2)");
@@ -222,9 +222,9 @@ test("a Serbian word of a note opens its card, a Russian one its card in the Rus
 });
 
 // The cards of ru-sr: whether it is held, and how many times they were fetched.
-const held = page => page.eval("import('./v217/repo.js').then(R => !!R.heldDeck('ru-sr') || R.loadingDeck('ru-sr'))");
+const held = page => page.eval("import('./v218/repo.js').then(R => !!R.heldDeck('ru-sr') || R.loadingDeck('ru-sr'))");
 // Nothing a tap that opens nothing could bring: the deck of ru-sr held or on its way, a choice.
-const NOTHING_COMES = "import('./v217/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr') && !document.querySelector('.card-choice'))";
+const NOTHING_COMES = "import('./v218/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr') && !document.querySelector('.card-choice'))";
 
 const fetches = (page, file = "words-ru-sr.json") => page.eval(`performance.getEntriesByType('resource').filter(r => r.name.endsWith('/${file}')).length`);
 
@@ -250,7 +250,7 @@ test("a Russian word of a note opens its card in the Russian deck for a look, an
 test("a Russian word without a card does nothing, and no deck is loaded", async t => {
     const page = await app(t);
     await starredCard(page, "велики");
-    await page.waitFor("Promise.all([import('./v217/repo.js'),import('./v217/decks.js')]).then(([R,D]) => !!R.wordIndex(D.all.find(d => d.id === 'ru-sr')))", 60000);
+    await page.waitFor("Promise.all([import('./v218/repo.js'),import('./v218/decks.js')]).then(([R,D]) => !!R.wordIndex(D.all.find(d => d.id === 'ru-sr')))", 60000);
     await tapWord(page, ".useful", "выделенном");
     assert.ok(await page.stays(`Promise.all([${NOTHING_COMES}, ${HEADWORD}]).then(([none, h]) => none && h === "велики")`, 1000), "something came of the tap");
     assert.equal(await fetches(page), 0, "the deck was fetched");
@@ -263,14 +263,14 @@ test("a Russian form of two cards offers both, and the one picked opens for a lo
     await starredCard(page, "велики");
     await tapWord(page, ".useful", "стоит");
     await page.waitFor("document.querySelector('.card-choice')");
-    const offered = await page.eval("import('./v217/data.js').then(D => [...document.querySelectorAll('.card-choice [role=menuitem] b')].map(b => D.copied(b.textContent)))");
+    const offered = await page.eval("import('./v218/data.js').then(D => [...document.querySelectorAll('.card-choice [role=menuitem] b')].map(b => D.copied(b.textContent)))");
     assert.deepEqual(offered, ["стоить", "стоять"]);
     assert.equal(await headword(page), "велики");
     assert.equal(await held(page), true, "the deck is let go while its cards are offered");
     // Closed by a tap elsewhere, the choice lets the deck go; offered again, it holds it again.
     await tapWord(page, ".label", "Примеры");
     assert.equal(await page.eval("document.querySelector('.card-choice')"), null);
-    await page.waitFor("import('./v217/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr'))");
+    await page.waitFor("import('./v218/repo.js').then(R => !R.heldDeck('ru-sr') && !R.loadingDeck('ru-sr'))");
     await tapWord(page, ".useful", "стоит");
     await page.waitFor("document.querySelector('.card-choice')");
     await page.tap(".card-choice [role=menuitem]:nth-child(2)");
@@ -300,7 +300,7 @@ test("of two quick taps on Russian words the last decides, and a second tap keep
     await starredCard(page, "велики");
     // The card is drawn again once the words of the deck learned are looked up, which takes an
     // offered choice and its deck away: that comes first.
-    await page.waitFor("import('./v217/repo.js').then(R => !!R.lemmaLookup())", 60000);
+    await page.waitFor("import('./v218/repo.js').then(R => !!R.lemmaLookup())", 60000);
     // Clicks on the words where they are: a scroll closes the choice, as it should. The words are
     // brought into view once, first, and the choice comes under them on the screen.
     const fw = w => `[...document.querySelectorAll('.useful .fw')].find(e => e.textContent === ${JSON.stringify(w)})`;
@@ -342,7 +342,7 @@ test("an article opens the cards of the words it compares", async t => {
     await card(page, "уговор");
     await page.tap(".link.cmp");
     await page.waitFor("document.querySelector('.article-title') && document.querySelector('.example .lw')");
-    const word = await page.eval("import('./v217/data.js').then(D => [...document.querySelectorAll('.example .hl')].find(e => e.closest('.lw') && D.copied(e.textContent) === 'уговор')?.textContent ?? null)");
+    const word = await page.eval("import('./v218/data.js').then(D => [...document.querySelectorAll('.example .hl')].find(e => e.closest('.lw') && D.copied(e.textContent) === 'уговор')?.textContent ?? null)");
     assert.ok(word, "the word compared is no link");
     await tapWord(page, ".example .hl", word);
     await onCard(page, "уговор");
@@ -409,7 +409,7 @@ test("the translation of a related word opens its card in the Russian deck, the 
 test("a word of a translation without a card does nothing, and no deck is loaded", async t => {
     const page = await app(t);
     await starredCard(page, "прљав");
-    await page.waitFor("Promise.all([import('./v217/repo.js'),import('./v217/decks.js')]).then(([R,D]) => !!R.wordIndex(D.all.find(d => d.id === 'ru-sr')))", 60000);
+    await page.waitFor("Promise.all([import('./v218/repo.js'),import('./v218/decks.js')]).then(([R,D]) => !!R.wordIndex(D.all.find(d => d.id === 'ru-sr')))", 60000);
     await tapWord(page, ".related", "испачкать");
     assert.ok(await page.stays(`Promise.all([${NOTHING_COMES}, ${HEADWORD}]).then(([none, h]) => none && h === "прљав")`, 1000), "something came of the tap");
     assert.equal(await fetches(page), 0, "the deck was fetched");
@@ -486,7 +486,7 @@ test("on a card only looked at a word of two cards offers those of its deck", as
     await page.waitFor("document.querySelector('.example .lw')");
     await tapWord(page, ".example .sr-text", "стоит");
     await page.waitFor("document.querySelector('.card-choice')");
-    const offered = await page.eval("import('./v217/data.js').then(D => [...document.querySelectorAll('.card-choice b')].map(b => D.copied(b.textContent)))");
+    const offered = await page.eval("import('./v218/data.js').then(D => [...document.querySelectorAll('.card-choice b')].map(b => D.copied(b.textContent)))");
     assert.ok(offered.includes("стоить") && offered.includes("стоять"), offered.join());
     await page.tap(".card-choice button", "стоя");
     await onCard(page, "стоять");

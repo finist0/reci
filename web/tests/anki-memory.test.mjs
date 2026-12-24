@@ -19,10 +19,10 @@ function back(i) {
 
 async function child() {
     const asset = path => readFileSync(new URL(path,import.meta.url));
-    const sqlite = {wasmBinary:asset("../v217/vendor/anki/sql-wasm-browser.wasm")};
-    const {default: init} = await import("../v217/vendor/anki/sql-wasm.mjs");
-    const {zipSync} = await import("../v217/vendor/anki/fflate.mjs");
-    const {describe,review} = await import("../v217/import-worker.js");
+    const sqlite = {wasmBinary:asset("../v218/vendor/anki/sql-wasm-browser.wasm")};
+    const {default: init} = await import("../v218/vendor/anki/sql-wasm.mjs");
+    const {zipSync} = await import("../v218/vendor/anki/fflate.mjs");
+    const {describe,review} = await import("../v218/import-worker.js");
     const db = new (await init(sqlite)).Database();
     db.run("CREATE TABLE col (id INTEGER PRIMARY KEY, ver INTEGER, decks TEXT, models TEXT)");
     db.run("CREATE TABLE notes (id INTEGER PRIMARY KEY, guid TEXT, mid INTEGER, flds TEXT)");

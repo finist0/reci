@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const { showAccents, strip, copied, toLatin, formsWithAccents } = await import("../v217/data.js");
+const { showAccents, strip, copied, toLatin, formsWithAccents } = await import("../v218/data.js");
 const { readFileSync } = await import("node:fs");
 
 const ex = "Имамо малу [ку̏ћу] на [сѐлу].";
