@@ -5,11 +5,11 @@
  "Пропущены записи с пустыми полями: %d": {"en": "Notes with empty fields skipped: %d", "sr": "Прескочени записи са празним пољима: %d"},
  "Пропущены записи с очень длинным полем: %d": {"en": "Notes with an oversized field skipped: %d", "sr": "Прескочени записи са предугачким пољем: %d"},
  "Подготовка предпросмотра…": {"en": "Preparing preview…", "sr": "Припрема прегледа…"},
- "На iPhone или iPad выберите файл в «Мои колоды» или откройте его из приложения Файлы. Для ссылки используйте поле загрузки.": {"en": "On iPhone or iPad, choose the file in “My decks” or open it from Files. For a link, use the download field.", "sr": "На iPhone или iPad уређају изаберите датотеку у одељку „Моји шпилови” или је отворите из апликације Датотеке. За везу користите поље за преузимање."},
+ "На iPhone или iPad выберите файл в «Мои колоды» или откройте его из приложения Файлы. Для ссылки используйте поле загрузки.": {"en": "On iPhone or iPad, choose the file in “My decks” or open it from Files. For a link, use the download field.", "sr": "На iPhone или iPad уређају изаберите датотеку у одељку „Моји шпилови” или је отворите из апликације Датотеке. За линк користите поље за преузимање."},
  "Импорт колод Anki": {"en": "Import Anki decks", "sr": "Увоз Anki шпилова"},
  "Как добавить свою колоду?": {"en": "How do I add a deck?", "sr": "Како да додам свој шпил?"},
- "Откройте «Мои колоды» в настройках или в «Что учим». Выберите файл .apkg или текстовую таблицу (.csv, .tsv, .txt) со словом и переводом. Можно также передать файл или ссылку через меню «Поделиться».": {"en": "Open “My decks” from Settings or “What to learn”. Choose an .apkg file or a UTF-8 table (.csv, .tsv, .txt) with a word and a translation. You can also send a file or link from the “Share” menu.", "sr": "Отворите „Моји шпилови” из подешавања или из одељка „Шта учимо”. Изаберите .apkg датотеку или UTF-8 табелу (.csv, .tsv, .txt) са речима и преводима. Датотеку или везу можете послати и преко менија „Подели”."},
- "Для загрузки вставьте прямую HTTPS-ссылку и подтвердите скачивание. Если сайт запрещает загрузку в браузере или перенаправляет ссылку, сохраните файл и выберите его вручную.": {"en": "To download a deck, paste a direct HTTPS link and confirm. If the site blocks browser downloads or redirects the link, save the file and choose it yourself.", "sr": "За преузимање налепите директну HTTPS везу и потврдите. Ако сајт блокира преузимање у прегледачу или преусмерава везу, сачувајте датотеку и изаберите је ручно."},
+ "Откройте «Мои колоды» в настройках или в «Что учим». Выберите файл .apkg или текстовую таблицу (.csv, .tsv, .txt) со словом и переводом. Можно также передать файл или ссылку через меню «Поделиться».": {"en": "Open “My decks” from Settings or “What to learn”. Choose an .apkg file or a UTF-8 table (.csv, .tsv, .txt) with a word and a translation. You can also send a file or link from the “Share” menu.", "sr": "Отворите „Моји шпилови” из подешавања или из одељка „Шта учимо”. Изаберите .apkg датотеку или UTF-8 табелу (.csv, .tsv, .txt) са речима и преводима. Датотеку или линк можете послати и преко менија „Подели”."},
+ "Для загрузки вставьте прямую HTTPS-ссылку и подтвердите скачивание. Если сайт запрещает загрузку в браузере или перенаправляет ссылку, сохраните файл и выберите его вручную.": {"en": "To download a deck, paste a direct HTTPS link and confirm. If the site blocks browser downloads or redirects the link, save the file and choose it yourself.", "sr": "За преузимање налепите директан HTTPS линк и потврдите. Ако сајт блокира преузимање у прегледачу или преусмерава линк, сачувајте датотеку и изаберите је ручно."},
  "Размер файла — до шестидесяти четырёх МиБ; если колода слишком велика, экспортируйте из Anki один раздел без медиафайлов.": {"en": "Files can be up to sixty-four MiB. If a deck is too large, export one section from Anki without media.", "sr": "Датотека може имати до шездесет четири MiB. Ако је шпил превелик, извезите један одељак из Anki-ја без медијских датотека."},
  "Что проверить перед сохранением?": {"en": "What should I check before saving?", "sr": "Шта да проверим пре чувања?"},
  "Выберите разделы и поля слова, перевода и примера. В предпросмотре проверьте обе стороны карточки, название колоды и оба языка. Любую подсказку языка можно исправить.": {"en": "Choose the sections and the word, translation and example fields. In the preview, check both sides of the card, the deck name and both languages. You can change either language suggestion.", "sr": "Изаберите одељке и поља за реч, превод и пример. У прегледу проверите обе стране картице, назив шпила и оба језика. Оба предложена језика можете променити."},
@@ -21,8 +21,8 @@
  "В разделе «Мои колоды» можно исправить название и языки, загрузить обновление или удалить колоду. При обновлении знакомые карточки сохраняют звёзды и прогресс. Удаление колоды удаляет и её прогресс.": {"en": "In “My decks” you can change the name or languages, load an update, or delete a deck. Matched cards keep their stars and progress on update. Deleting a deck also deletes its progress.", "sr": "У „Моји шпилови” можете променити назив или језике, учитати нову верзију или обрисати шпил. Препознате картице при ажурирању задржавају звездице и напредак. Брисањем шпила брише се и његов напредак."},
  "Как перенести мои колоды?": {"en": "How do I transfer my decks?", "sr": "Како да пренесем своје шпилове?"},
  "В настройках откройте «Данные и прогресс» и сохраните всю библиотеку в файл .recibackup. В нём будут тексты колод, избранное и прогресс. Восстановление заменит библиотеку после подтверждения. Совместимый файл прогресса содержит только прогресс встроенного словаря выбранного языка.": {"en": "Open “Data and progress” in Settings and export the full library to a .recibackup file. It includes deck text, favourites and progress. Restoring replaces the library after confirmation. A compatible progress file covers only the built-in dictionary for the selected language.", "sr": "У подешавањима отворите „Подаци и напредак” и сачувајте целу библиотеку у датотеку .recibackup. Она садржи текст, омиљене картице и напредак. Враћање копије замењује библиотеку након потврде. Компатибилна датотека напретка обухвата само уграђени речник изабраног језика."},
- "Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.": {"en": "Choose an Anki package (.apkg), CSV, TSV or TXT file, or paste a direct HTTPS link to the deck file.", "sr": "Изаберите Anki шпил (.apkg), CSV, TSV или TXT датотеку или налепите директну HTTPS везу до шпила."},
- "Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.": {"en": "Download incomplete. Check the link and choose Download and review again.", "sr": "Преузимање није завршено. Проверите везу и поново изаберите преузимање."},
+ "Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.": {"en": "Choose an Anki package (.apkg), CSV, TSV or TXT file, or paste a direct HTTPS link to the deck file.", "sr": "Изаберите Anki шпил (.apkg), CSV, TSV или TXT датотеку или налепите директан HTTPS линк до шпила."},
+ "Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.": {"en": "Download incomplete. Check the link and choose Download and review again.", "sr": "Преузимање није завршено. Проверите линк и поново изаберите преузимање."},
  "Заменить": {"en": "Replace", "sr": "Замени"},
  "Только встроенные слова выбранного языка": {"en": "Built-in words in the selected language only", "sr": "Само уграђене речи изабраног језика"},
  "Сохранить всю библиотеку": {"en": "Export full library", "sr": "Сачувај целу библиотеку"},
@@ -53,7 +53,7 @@
  "Мои колоды": {"en": "My decks", "sr": "Моји шпилови"},
  "Изменения сохранены": {"en": "Changes saved", "sr": "Промене су сачуване"},
  "Колода слишком велика. Экспортируйте меньший раздел.": {"en": "Deck too large. Export a smaller section.", "sr": "Шпил је превелик. Извезите мањи одељак."},
- "Введите прямую ссылку HTTPS без имени пользователя и пароля": {"en": "Enter a direct HTTPS link without a username or password", "sr": "Унесите директну HTTPS везу без корисничког имена и лозинке"},
+ "Введите прямую ссылку HTTPS без имени пользователя и пароля": {"en": "Enter a direct HTTPS link without a username or password", "sr": "Унесите директан HTTPS линк без корисничког имена и лозинке"},
  "Не удалось скачать колоду. Повторите загрузку или выберите файл.": {"en": "Could not download the deck. Retry or choose a file.", "sr": "Преузимање шпила није успело. Покушајте поново или изаберите датотеку."},
  "Резервная копия Anki не поддерживается. Экспортируйте колоду.": {"en": "Anki collection backups are unsupported. Export a deck.", "sr": "Резервне копије Anki збирки нису подржане. Извезите шпил."},
  "Выберите файл APKG, CSV, TSV или TXT": {"en": "Choose an APKG, CSV, TSV or TXT file", "sr": "Изаберите APKG, CSV, TSV или TXT датотеку"},
@@ -85,7 +85,7 @@
  "Удалить колоду": {"en": "Delete deck", "sr": "Обриши шпил"},
  "Обновить эту колоду": {"en": "Update this deck", "sr": "Ажурирај овај шпил"},
  "Выбрать файл": {"en": "Choose file", "sr": "Изабери датотеку"},
- "Ссылка HTTPS": {"en": "HTTPS link", "sr": "HTTPS веза"},
+ "Ссылка HTTPS": {"en": "HTTPS link", "sr": "HTTPS линк"},
  "Скачать и проверить": {"en": "Download and preview", "sr": "Преузми и прегледај"},
  "Удалить колоду вместе с её прогрессом и избранным?": {"en": "Delete the deck, its progress and its favourites?", "sr": "Обрисати шпил, напредак и омиљене речи из њега?"},
  "Вероятно": {"en": "Likely", "sr": "Вероватно"},
@@ -750,7 +750,7 @@
  },
  "Нет приложения, чтобы открыть ссылку": {
   "en": "No app to open the link",
-  "sr": "Нема апликације која може да отвори везу"
+  "sr": "Нема апликације која може да отвори линк"
  },
  "Нет русского голоса": {
   "en": "No Russian voice",
@@ -1890,7 +1890,7 @@
  },
  "Лицензии и источники собраны на отдельной странице, в настройках осталась одна ссылка.": {
   "en": "Licences and sources are on a page of their own, linked from the settings.",
-  "sr": "Лиценце и извори су на посебној страници, у подешавањима је остала једна веза."
+  "sr": "Лиценце и извори су на посебној страници, у подешавањима је остао један линк."
  },
  "НЕРодная речь — сербские слова для тех, кто говорит по-английски: карточки с ударениями и примерами. Бесплатно.": {
   "en": "NERodnaya rech: Serbian words for English speakers, cards with stress marks and examples. Free.",
@@ -2210,7 +2210,7 @@
  },
  "Выученные слова в списках отмечены галочкой. Слова, у которых есть своя карточка, видны как ссылки.": {
   "en": "Learnt words are ticked in the lists. Words that have a card of their own read as links.",
-  "sr": "Научене речи су у списковима означене квачицом. Речи које имају своју картицу виде се као везе."
+  "sr": "Научене речи су у списковима означене квачицом. Речи које имају своју картицу виде се као линкови."
  },
  "В поиске есть кнопки с сербскими буквами, которых нет на клавиатуре, а в справочнике появился список выражений.": {
   "en": "Search offers the Serbian letters your keyboard lacks, and the reference now lists the phrases.",
@@ -3206,7 +3206,7 @@
  },
  "Да: ответ на карточке из поиска, списка или по ссылке тоже меняет прогресс.": {
   "en": "Yes: an answer on a card opened from the search, a list or a link changes the progress too.",
-  "sr": "Да: одговор на картици отвореној из претраге, списка или преко везе такође мења напредак."
+  "sr": "Да: одговор на картици отвореној из претраге, списка или преко линка такође мења напредак."
  },
  "Как работают туры?": {
   "en": "How do the tours work?",
@@ -3390,11 +3390,11 @@
  },
  "QR-код и ссылки на Android, iPhone и компьютер": {
   "en": "QR codes and links for Android, iPhone and computer",
-  "sr": "QR кодови и везе за Android, iPhone и рачунар"
+  "sr": "QR кодови и линкови за Android, iPhone и рачунар"
  },
  "Покажите QR-код другу: камера его телефона откроет ссылку.": {
   "en": "Show the QR code to a friend: their phone's camera opens the link.",
-  "sr": "Покажите QR код пријатељу: камера његовог телефона отвориће везу."
+  "sr": "Покажите QR код пријатељу: камера његовог телефона отвориће линк."
  },
  "iPhone и iPad": {
   "en": "iPhone and iPad",
@@ -3438,7 +3438,7 @@
  },
  "Ссылка скопирована": {
   "en": "Link copied",
-  "sr": "Веза је копирана"
+  "sr": "Линк је копиран"
  },
  "Ползунок «Размер шрифта» в настройках теперь увеличивает весь текст карточки: значения, примеры, заметки и грамматику.": {
   "en": "The “Font size” slider in Settings now enlarges all the text of a card: meanings, examples, notes and grammar.",
@@ -3450,7 +3450,7 @@
  },
  "Поделитесь приложением с другом: Настройки → «Поделиться». Там QR-код и ссылки для Android, iPhone и компьютера.": {
   "en": "Share the app with a friend: Settings → “Share”. There are QR codes and links for Android, iPhone and a computer.",
-  "sr": "Поделите апликацију са пријатељем: Подешавања → „Подели”. Ту су QR кодови и везе за Android, iPhone и рачунар."
+  "sr": "Поделите апликацију са пријатељем: Подешавања → „Подели”. Ту су QR кодови и линкови за Android, iPhone и рачунар."
  },
  "Матовость стекла": {
   "en": "Glass frosting",
@@ -3514,7 +3514,7 @@
  },
  "Нужна прямая ссылка HTTPS. Сайт должен разрешать CORS. Если ссылка не открывается, скачайте файл и выберите его здесь.": {
   "en": "Use a direct HTTPS link. The site must allow cross-origin requests (CORS). If the link fails, download the file and choose it here.",
-  "sr": "Унесите директну HTTPS везу. Сајт мора да дозвољава захтеве са другог порекла (CORS). Ако веза не ради, преузмите датотеку па је изаберите овде."
+  "sr": "Унесите директан HTTPS линк. Сајт мора да дозвољава захтеве са другог порекла (CORS). Ако линк не ради, преузмите датотеку па је изаберите овде."
  },
  "Тип записи": {
   "en": "Note type",
@@ -3602,7 +3602,7 @@
  },
  "Можно добавить свою колоду Anki: файл .apkg, текстовую таблицу или ссылку на них. Откройте «Мои колоды» в настройках или в «Что учим», разделы колоды появятся в «Что учим».": {
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
-  "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или везу до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
+  "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или линк до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
  },
  "Отвечать можно по-новому: собрать слово из букв на экране или провести змейкой по полю букв. Откройте Настройки → Карточки и обучение → «Как отвечать», ввод с клавиатуры теперь там же.": {
   "en": "There are new ways to answer: build the word from letters on the screen, or draw a line through a field of letters. Open Settings → Cards and learning → “How to answer”; typing the word is there now, too.",
