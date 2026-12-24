@@ -58,7 +58,7 @@ internal fun CatalogueFormView(s: ImportSession, form: CatalogueForm) {
     val ctx = LocalContext.current
     val toast = sentToast()
     val comment = rememberTextFieldState()
-    var email by rememberSaveable { mutableStateOf(Telemetry.email) }
+    val email = rememberTextFieldState(Telemetry.email)
     var error by rememberSaveable { mutableStateOf("") }
     // The message, or null with the reason in `error`.
     val text: () -> String?
@@ -80,19 +80,19 @@ internal fun CatalogueFormView(s: ImportSession, form: CatalogueForm) {
             }
         }
         is CatalogueForm.Offer -> {
-            var link by rememberSaveable { mutableStateOf(form.link.take(Catalogue.LONGEST)) }
+            val link = rememberTextFieldState(form.link.take(Catalogue.LONGEST))
             var learned by rememberSaveable { mutableStateOf(form.learned) }
             var translation by rememberSaveable { mutableStateOf(form.translation) }
             Text(t("Предложить колоду"),style=MaterialTheme.typography.titleMedium)
             Text(t("Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию."))
-            OutlinedTextField(link,{ link = it.take(Catalogue.LONGEST) },modifier=Modifier.fillMaxWidth().testTag("offerLink"),singleLine=true,
+            OutlinedTextField(link,inputTransformation=remember { MessageLimit(Catalogue.LONGEST) },modifier=Modifier.fillMaxWidth().testTag("offerLink"),lineLimits=TextFieldLineLimits.SingleLine,
                 label={ Text(t("Ссылка HTTPS")) })
             Language(t("Учу"),learned) { learned = it }
             Language(t("Перевод на"),translation) { translation = it }
             label = t("Коротко о колоде")
             goes = t("ссылка и языки колоды, версия приложения, устройство и настройки")
             text = {
-                val address = runCatching { s.coordinator.address(link.trim()).toASCIIString() }.getOrNull()
+                val address = runCatching { s.coordinator.address(link.text.trim().toString()).toASCIIString() }.getOrNull()
                 if (address == null) error = s.errorText("invalidURL")
                 address?.let { Catalogue.offerText(it,learned,translation,comment.text.toString()) }
             }
@@ -100,12 +100,12 @@ internal fun CatalogueFormView(s: ImportSession, form: CatalogueForm) {
     }
     OutlinedTextField(comment,inputTransformation=remember { MessageLimit(Catalogue.LONGEST) },label={ Text(label) },
         lineLimits=TextFieldLineLimits.MultiLine(3,8),modifier=Modifier.fillMaxWidth().testTag("comment"))
-    EmailField(email) { email = it }
+    EmailField(email)
     Text(t("Вместе с сообщением уйдёт: %s.",goes),style=MaterialTheme.typography.bodySmall)
     if (error.isNotEmpty()) Text(error,color=MarkDontKnow)
     Button(onClick={
         error = ""
-        val mail = email.trim()
+        val mail = email.text.trim().toString()
         val message = text()
         if (message != null && mail.isNotEmpty() && !Telemetry.isEmail(mail)) error = t("Проверьте адрес почты")
         else if (message != null) {

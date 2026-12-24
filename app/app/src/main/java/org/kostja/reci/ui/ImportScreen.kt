@@ -8,12 +8,16 @@ import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -23,6 +27,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.kostja.reci.data.*
 import java.util.Locale
+import kotlinx.coroutines.flow.dropWhile
 
 @Composable
 internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, close: () -> Unit, study: () -> Unit, columns: (String) -> Unit) {
@@ -193,7 +198,7 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                         }
                         Panel {
                             Button(onClick={ pick(null) },modifier=Modifier.fillMaxWidth()) { Text(t("Выбрать файл")) }
-                            OutlinedTextField(s.url,{ s.url = it },modifier=Modifier.fillMaxWidth(),singleLine=true,label={ Text(t("Ссылка HTTPS")) })
+                            OutlinedTextField(s.urlField,modifier=Modifier.fillMaxWidth(),lineLimits=TextFieldLineLimits.SingleLine,label={ Text(t("Ссылка HTTPS")) })
                             val host = remember(s.url) { runCatching { s.coordinator.address(s.url).host }.getOrNull() }
                             if (host != null) Text(host)
                             TextButton(onClick={ s.take(DeckInput.Link(s.url)) },enabled=s.url.isNotBlank()) { Text(t("Скачать и проверить")) }
@@ -239,9 +244,9 @@ private fun ListDraftView(s: ImportSession, d: ListDraft) {
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Text(t("Новый список"),style=MaterialTheme.typography.titleMedium)
                 Text(d.pair.learned + " → " + d.pair.translation)
-                OutlinedTextField(d.name,{ d.name = it.take(256) },modifier=Modifier.fillMaxWidth(),singleLine=true,label={ Text(t("Название списка")) })
+                OutlinedTextField(d.nameField,inputTransformation=remember { MessageLimit(256) },modifier=Modifier.fillMaxWidth(),lineLimits=TextFieldLineLimits.SingleLine,label={ Text(t("Название списка")) })
                 Text(t("По слову в строке или через запятую. Перевод можно дать после тире."))
-                OutlinedTextField(d.text,{ d.text = it },modifier=Modifier.fillMaxWidth(),minLines=5,label={ Text(t("Слова")) })
+                OutlinedTextField(d.textField,modifier=Modifier.fillMaxWidth(),lineLimits=TextFieldLineLimits.MultiLine(5),label={ Text(t("Слова")) })
                 Button(onClick=s::addWords) { Text(t("Добавить слова")) }
                 TextButton(onClick=s::addFavourites) { Text(t("Добавить избранное")) }
                 if (wiki != null && missing > 0) {
@@ -270,9 +275,29 @@ private fun ListDraftView(s: ImportSession, d: ListDraft) {
 private fun DraftRow(d: ListDraft, row: SchoolList.Row) = Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
     // The text as typed: the row keeps it parted into senses, so a field showing the row would
     // drop a separator or a space the moment it is typed. Senses it did not give are shown instead.
-    var typed by rememberSaveable { mutableStateOf("") }
-    val text = if (SchoolList.retyped(row,typed).meanings == row.meanings) typed else row.meanings.joinToString("; ")
-    OutlinedTextField(text,{ typed = it; d.retype(row.word,it) },
+    val field = rememberTextFieldState(row.meanings.joinToString("; "))
+    val opened = remember { field.text.toString() }
+    // The senses the field last agreed on with the row. The row is asked as it is now, not as it was
+    // composed: the field may have been typed into since.
+    var agreed by remember { mutableStateOf<List<String>?>(null) }
+    fun senses() = d.rows.firstOrNull { it.word == row.word }?.meanings
+    fun take(typed: String) {
+        val now = senses()
+        val own = SchoolList.retyped(row,typed).meanings
+        val given = own != now && typed != now?.joinToString("; ")
+        agreed = if (given) own else now
+        if (given) d.retype(row.word,typed)
+    }
+    // The row takes an edit at once, as the list may be saved right after it. An undo passes this by.
+    val taking = remember { InputTransformation { if (!asCharSequence().contentEquals(originalText)) take(toString()) } }
+    LaunchedEffect(Unit) {
+        snapshotFlow { field.text.toString() }.dropWhile { it == opened }.collect { take(it) }
+    }
+    LaunchedEffect(row.meanings) {
+        val now = senses() ?: return@LaunchedEffect
+        if (now != agreed && now != SchoolList.retyped(row,field.text.toString()).meanings) field.setTextAndPlaceCursorAtEnd(now.joinToString("; "))
+    }
+    OutlinedTextField(field,inputTransformation=taking,
         modifier=Modifier.fillMaxWidth().testTag("translation-" + row.word),label={ Text(row.word) },
         supportingText=if (row.meanings.isEmpty()) ({ Text(t("Нужен перевод")) }) else null)
     Row(verticalAlignment=Alignment.CenterVertically) {
@@ -313,7 +338,7 @@ private fun guess(g: AnkiLanguages.Guess) = listOfNotNull(g.tag?.let(::languageN
 
 @Composable
 private fun Name(s: ImportSession) {
-    OutlinedTextField(s.name,{ s.name = it },modifier=Modifier.testTag("deckName"),singleLine=true,label={ Text(t("Название колоды")) })
+    OutlinedTextField(s.nameField,modifier=Modifier.testTag("deckName"),lineLimits=TextFieldLineLimits.SingleLine,label={ Text(t("Название колоды")) })
 }
 
 @Composable
@@ -336,7 +361,8 @@ internal fun Language(label: String, value: String, change: (String) -> Unit) {
     val locale = I18n.locale
     TextButton(onClick={ open=true },modifier=Modifier.testTag("language-" + label)) { Text(label + " · " + if (value.isEmpty()) "—" else languageName(value)) }
     if (!open) return
-    var query by remember { mutableStateOf("") }
+    val field = remember { TextFieldState() }
+    val query by field
     val choices = remember(locale,value) {
         val preferred = listOf(value,"sr","ru","en","es","zh","de","fr","it","ja").filter { it.isNotEmpty() }.distinct()
         (preferred + Locale.getISOLanguages().toList() + Locale.getAvailableLocales().map { it.toLanguageTag() })
@@ -346,7 +372,7 @@ internal fun Language(label: String, value: String, change: (String) -> Unit) {
     val custom = runCatching { inputLanguageTag(query.trim()) }.getOrNull()
     AlertDialog(onDismissRequest={ open=false },title={ Text(label) }, text={
         Column {
-            OutlinedTextField(query,{ query=it },modifier=Modifier.testTag("languageQuery"),singleLine=true,label={ Text(t("Язык или код BCP 47")) })
+            OutlinedTextField(field,modifier=Modifier.testTag("languageQuery"),lineLimits=TextFieldLineLimits.SingleLine,label={ Text(t("Язык или код BCP 47")) })
             LazyColumn(Modifier.height(240.dp)) {
                 items(choices.filter { it.first.contains(query,true) || it.second.contains(query,true) }) { (tag,name) ->
                     TextButton(onClick={ change(tag); open=false }) { Text(name + " · " + tag) }

@@ -301,11 +301,11 @@ internal fun sentToast(): (Boolean) -> Unit {
 }
 
 @Composable
-internal fun EmailField(value: String, onChange: (String) -> Unit) {
+internal fun EmailField(state: TextFieldState) {
     OutlinedTextField(
-        value, onChange,
+        state,
         placeholder = { Text(t("Почта для ответа, если нужен ответ")) },
-        singleLine = true,
+        lineLimits = TextFieldLineLimits.SingleLine,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
         modifier = Modifier.fillMaxWidth().testTag("email"),
     )
@@ -443,7 +443,7 @@ fun ReportDialog(w: Word, deck: String = Decks.current.id, onDismiss: () -> Unit
     // Not saveable: some screens close the form when recreated, and the text would come back in the
     // next form opened there, maybe on another card.
     val text = remember { TextFieldState() }
-    var email by remember { mutableStateOf(Telemetry.email) }
+    val email = remember { TextFieldState(Telemetry.email) }
     val picture = remember { PictureState() }
     var error by remember { mutableStateOf("") }
     var form by remember { mutableStateOf<ImportedForm?>(null) }
@@ -471,13 +471,13 @@ fun ReportDialog(w: Word, deck: String = Decks.current.id, onDismiss: () -> Unit
                 }
                 MessageField(text, 2000, t("Что именно не так"), 4, 10, "comment", picture)
                 if (w.imported) ImportedFields(form, picture)
-                EmailField(email) { email = it }
+                EmailField(email)
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
             }
         },
         confirmButton = {
             TextButton(enabled = problem != null && !picture.busy && (!w.imported || form != null), onClick = {
-                val mail = email.trim()
+                val mail = email.text.trim().toString()
                 error = when {
                     // The parts sent along say what is wrong with an imported card.
                     text.text.isBlank() && !w.imported -> t("Напишите, что не так")
@@ -504,7 +504,7 @@ fun WriteDialog(onDismiss: () -> Unit) {
     // Not saveable: some screens close the form when recreated, and the text would come back in the
     // next form opened there, maybe on another card.
     val text = remember { TextFieldState() }
-    var email by remember { mutableStateOf(Telemetry.email) }
+    val email = remember { TextFieldState(Telemetry.email) }
     val picture = remember { PictureState() }
     var error by remember { mutableStateOf("") }
     AlertDialog(
@@ -515,13 +515,13 @@ fun WriteDialog(onDismiss: () -> Unit) {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(t("Идея, ошибка, вопрос — что угодно."), color = LocalPalette.current.secondary)
                 MessageField(text, 4000, t("Сообщение"), 6, 12, "message", picture)
-                EmailField(email) { email = it }
+                EmailField(email)
                 if (error.isNotEmpty()) Text(error, color = MarkDontKnow, fontSize = 14.sp)
             }
         },
         confirmButton = {
             TextButton(enabled = !picture.busy, onClick = {
-                val mail = email.trim()
+                val mail = email.text.trim().toString()
                 error = when {
                     text.text.isBlank() -> t("Напишите сообщение")
                     mail.isNotEmpty() && !Telemetry.isEmail(mail) -> t("Проверьте адрес почты")

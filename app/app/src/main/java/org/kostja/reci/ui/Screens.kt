@@ -1348,7 +1348,9 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, h
     Prefs.version.intValue
     TicksOpened()
     val p = LocalPalette.current
-    var query by rememberSaveable { mutableStateOf("") }
+    val field = rememberTextFieldState()
+    // The text alone: a move of the cursor changes nothing below.
+    val query by remember { derivedStateOf { field.text.toString() } }
     val focus = remember { FocusRequester() }
     val refocus = rememberFocusLater(focus)
     val favs = category == "M:fav"
@@ -1385,9 +1387,8 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, h
             Box(Modifier.weight(1f)) {
                 if (query.isEmpty()) Text(t("найти в списке"), color = p.faint, fontSize = 15.sp)
                 BasicTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    singleLine = true,
+                    state = field,
+                    lineLimits = TextFieldLineLimits.SingleLine,
                     textStyle = TextStyle(fontSize = 15.sp, color = p.text),
                     cursorBrush = SolidColor(p.accent),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
@@ -1395,7 +1396,7 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, h
             }
             if (query.isNotEmpty()) {
                 ClearButton {
-                    query = ""
+                    field.clearText()
                     refocus()
                 }
             }

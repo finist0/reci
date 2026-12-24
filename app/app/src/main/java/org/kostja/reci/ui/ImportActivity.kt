@@ -6,6 +6,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
@@ -31,7 +32,8 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var busy by mutableStateOf(false)
     var saving by mutableStateOf(false)
     var message by mutableStateOf("")
-    var url by mutableStateOf("")
+    val urlField = TextFieldState()
+    var url by urlField
     // The draft of a mail about the import that failed.
     var mail by mutableStateOf<String?>(null)
         private set
@@ -90,7 +92,8 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var review by mutableStateOf<ImportReview?>(null)
     var mappings by mutableStateOf(emptyMap<String,AnkiMapping?>())
     private var suggestedName = ""
-    var name by mutableStateOf("")
+    val nameField = TextFieldState()
+    var name by nameField
     var learned by mutableStateOf("")
     var translation by mutableStateOf("")
     var changes by mutableStateOf(Triple(0,0,0))

@@ -11,16 +11,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,16 +69,16 @@ fun turnedTo(showing: String?): Boolean {
 @Composable
 fun TypingField(w: Word, focused: Boolean, onCheck: (String) -> Unit) {
     val p = LocalPalette.current
-    var text by rememberSaveable { mutableStateOf("") }
+    val typed = rememberTextFieldState()
+    val text by typed
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (focused) focus.requestFocus() }
     val style = TextStyle(fontFamily = Serif, fontSize = 22.sp.card(), fontWeight = FontWeight.SemiBold, color = p.text)
     Column(Modifier.fillMaxWidth().padding(end = 40.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box(Modifier.fillMaxWidth().border(1.dp, p.accent, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
             BasicTextField(
-                value = text,
-                onValueChange = { text = it },
-                singleLine = true,
+                state = typed,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 textStyle = style,
                 cursorBrush = SolidColor(p.accent),
                 keyboardOptions = KeyboardOptions(
@@ -89,10 +87,10 @@ fun TypingField(w: Word, focused: Boolean, onCheck: (String) -> Unit) {
                     imeAction = ImeAction.Done,
                     hintLocales = LocaleList(Locale(w.learnedTag)),
                 ),
-                keyboardActions = KeyboardActions(onDone = { onCheck(text) }),
+                onKeyboardAction = { onCheck(text) },
                 modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("typedWord"),
                 // Inside the field, so that TalkBack names an empty one by it and reads what is typed after.
-                decorationBox = { field ->
+                decorator = { field ->
                     if (text.isEmpty()) Text(t("Напишите слово"), style = style.copy(color = p.faint))
                     field()
                 },

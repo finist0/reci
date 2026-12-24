@@ -1,11 +1,14 @@
 package org.kostja.reci.ui
 
 import android.content.Context
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.reflect.KProperty
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -14,10 +17,18 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 
+// The text of a field as a property. The field and the app edit the one state: a field of a String
+// keeps a copy of the text for the keyboard, which gets a pasted text only at the next frame, so an
+// edit of a keyboard that attaches to the field before it takes the text away.
+internal operator fun TextFieldState.getValue(owner: Any?, property: KProperty<*>): String = text.toString()
+internal operator fun TextFieldState.setValue(owner: Any?, property: KProperty<*>, value: String) = setTextAndPlaceCursorAtEnd(value)
+
 // A word list being made in My decks for one pair of languages.
 internal class ListDraft(val pair: LanguagePair) {
-    var name by mutableStateOf("")
-    var text by mutableStateOf("")
+    val nameField = TextFieldState()
+    var name by nameField
+    val textField = TextFieldState()
+    var text by textField
     var rows by mutableStateOf(emptyList<SchoolList.Row>())
 
     fun retype(word: String, text: String) {

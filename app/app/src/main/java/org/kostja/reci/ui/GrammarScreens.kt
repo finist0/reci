@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -108,7 +111,9 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
     // reference is parsed, so the index does not open on another tab and jump.
     val withGrammar = Grammar.available()
     var chosen by rememberSaveable { mutableIntStateOf(-1) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val field = rememberTextFieldState()
+    // The text alone: a move of the cursor changes nothing below.
+    val query by remember { derivedStateOf { field.text.toString() } }
     val focus = remember { FocusRequester() }
     val refocus = rememberFocusLater(focus)
     val q = query.trim().lowercase()
@@ -134,7 +139,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
         Row(Modifier.edgeFade(tabs).horizontalScroll(tabs).padding(horizontal = 14.dp).testTag("refTabs")) {
             Row(Modifier.tourAnchor("ref.tabs", bring = false), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(t("Грамматика"), t("Похожие"), t("Заметки"), t("Выражения")).forEachIndexed { i, name ->
-                    if (shown(i)) SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i, role = Role.Tab) { chosen = i; query = "" }
+                    if (shown(i)) SelectChip(if (i == 0) name else "$name · ${counts[i]}", tab == i, role = Role.Tab) { chosen = i; field.clearText() }
                 }
             }
         }
@@ -150,9 +155,8 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
                 Box(Modifier.weight(1f)) {
                     if (query.isEmpty()) Text(t("найти по слову или названию"), color = p.faint, fontSize = 15.sp)
                     BasicTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        singleLine = true,
+                        state = field,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         textStyle = TextStyle(fontSize = 15.sp, color = p.text),
                         cursorBrush = SolidColor(p.accent),
                         modifier = Modifier.fillMaxWidth().focusRequester(focus),
@@ -160,7 +164,7 @@ fun GrammarIndexScreen(open: (String) -> Unit, openCard: (String) -> Unit, back:
                 }
                 if (query.isNotEmpty()) {
                     ClearButton {
-                        query = ""
+                        field.clearText()
                         refocus()
                     }
                 }
