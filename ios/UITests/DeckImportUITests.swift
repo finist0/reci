@@ -315,10 +315,10 @@ final class DeckImportUITests: XCTestCase {
         row.tap(.hides(field))
         XCTAssertTrue(app.staticTexts["a sequin"].appears(within: uiWait))
         XCTAssertFalse(app.buttons["Знаю"].exists, "no answers on a card only looked at")
-        let word = app.links["resica"].firstMatch
-        XCTAssertTrue(word.appears(within: uiWait), app.debugDescription)
-        word.tap()
-        XCTAssertTrue(app.staticTexts["a tassel"].appears(within: uiWait))
+        // The text is one element, its links in none of their own: the tap goes to the last word.
+        let example = app.staticTexts.matching(identifier: "imported-links").matching(NSPredicate(format: "label == %@", "Haljina i resica.")).firstMatch
+        XCTAssertTrue(example.appears(within: uiWait), app.debugDescription)
+        example.tap(at: CGVector(dx: 0.8, dy: 0.5), .shows(app.staticTexts["a tassel"]))
         XCTAssertTrue(app.staticTexts["sr → en"].exists, "the header names the direction")
     }
 

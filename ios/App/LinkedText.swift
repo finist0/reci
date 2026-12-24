@@ -767,6 +767,8 @@ struct ImportedText: View {
             .font(font)
             .foregroundStyle(color ?? p.text)
             .tint(example ? color ?? p.text : p.link)
+            // The UI tests see the links by it: the text is one element with none of them in it.
+            .accessibilityIdentifier(keys.isEmpty ? "" : "imported-links")
             .environment(\.openURL, OpenURLAction { url in
                 if let n = Int(url.absoluteString.dropFirst(Self.scheme.count)), keys.indices.contains(n) { router.go(.detail(keys[n], deck: sh.other?.deck.id)) }
                 return .handled
