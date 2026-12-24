@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,7 +59,7 @@ private val samples = mapOf("sr" to "ку́ћа · kuća", "ru" to "доро́г
 // phone's language.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PairScreen(onStart: (deck: String) -> Unit) {
+fun PairScreen(onImport: () -> Unit, onStart: (deck: String) -> Unit) {
     val p = LocalPalette.current
     val deck = Decks.current
     var target by rememberSaveable { mutableStateOf(deck.target) }
@@ -87,6 +89,22 @@ fun PairScreen(onStart: (deck: String) -> Unit) {
                     }
                 }
             }
+            Spacer(Modifier.height(14.dp))
+            Text(t("Хотите учить другой язык? Можно импортировать колоду Anki для любого языка."), fontSize = 14.sp, color = p.secondary, lineHeight = 19.sp)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                t("Импортировать колоду"),
+                fontSize = 16.sp,
+                color = p.accent,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .testTag("pairImport")
+                    .clip(RoundedCornerShape(50))
+                    .background(p.card)
+                    .clickable(enabled = !loading, role = Role.Button, onClick = onImport)
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            )
             Spacer(Modifier.height(28.dp))
             Text(t("Перевод на"), fontFamily = Serif, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = p.word)
             Spacer(Modifier.height(12.dp))

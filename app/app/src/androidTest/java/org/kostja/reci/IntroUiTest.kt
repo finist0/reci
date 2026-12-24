@@ -4,13 +4,17 @@ import android.Manifest
 import android.os.Build
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,12 +23,16 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.ImportLibrary
 import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.WhatsNew
 import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.AppActivity
+import org.kostja.reci.ui.DeckInput
+import org.kostja.reci.ui.ImportActivity
+import org.kostja.reci.ui.ImportSession
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -139,6 +147,73 @@ class IntroUiTest {
         activity!!.recreate()
         compose.waitForIdle()
         assertFalse(has("pair") || has("lockOffer"))
+    }
+
+    private fun awaitText(text: String) = compose.waitUntil(60_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun importScreen(use: (ImportActivity) -> Unit) = inst.runOnMainSync {
+        use(ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).filterIsInstance<ImportActivity>().single())
+    }
+
+    @Test
+    fun theWayToTheImportAndBackLeavesTheChoiceOpen() {
+        start(Intro.begin(fresh = true))
+        assertTrue(hasText("Можно импортировать колоду Anki для любого языка"))
+        tap("target:ru")
+        tap("pairImport")
+        awaitText("Открыть каталог")
+        assertFalse("a list would be of a pair nobody chose", hasText("Создать список"))
+        importScreen { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(60_000) { has("pair") }
+        assertFalse(Prefs.intro.pairAsked)
+        assertTrue("the choice begun stays", has("native:sr"))
+        click("Начать")
+        compose.waitUntil(30_000) { Prefs.deck.startsWith("ru-") && Repo.current() != null }
+    }
+
+    @Test
+    fun aDeckOfALanguageTheAppDoesNotHaveIsStudiedAtOnce() {
+        val file = File(ctx.cacheDir, "route-fixtures/modern.apkg")
+        file.parentFile!!.mkdirs()
+        inst.context.assets.open("anki/modern.apkg").use { from -> file.outputStream().use { from.copyTo(it) } }
+        try {
+            start(Intro.begin(fresh = true))
+            tap("pairImport")
+            awaitText("Открыть каталог")
+            importScreen {
+                val session = it.onRetainCustomNonConfigurationInstance() as ImportSession
+                session.take(DeckInput.Document(FileProvider.getUriForFile(ctx, ctx.packageName + ".route-fixtures", file)))
+            }
+            awaitText("Предпросмотр")
+            click("Предпросмотр")
+            awaitText("Сохранить и учить")
+            assertFalse(hasText("Сохранить колоду"))
+            importScreen {
+                val session = it.onRetainCustomNonConfigurationInstance() as ImportSession
+                session.name = "First start"
+                session.learned = "fi"
+                session.translation = "ru"
+            }
+            compose.waitForIdle()
+            click("Сохранить и учить")
+            compose.waitUntil(60_000) { Prefs.deck == "pair.fi.ru" && Prefs.intro.pairAsked && Repo.current()?.imported == true }
+            compose.waitUntil(60_000) {
+                var back = false
+                inst.runOnMainSync {
+                    back = ActivityLifecycleMonitorRegistry.getInstance().getActivitiesInStage(Stage.RESUMED).any { it is AppActivity }
+                }
+                back && !has("pair")
+            }
+            activity!!.recreate()
+            compose.waitForIdle()
+            assertFalse(has("pair"))
+        } finally {
+            file.delete()
+            freshPrefs()
+            ImportLibrary(ctx).use { db -> db.families().filter { it.name == "First start" }.forEach { db.delete(it.id, db.revision) } }
+            Repo.refreshLibrary()
+            waitIo()
+        }
     }
 
     @Test

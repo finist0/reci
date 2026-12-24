@@ -71,6 +71,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     private var loadingJob: Job? = null
     // The deck of the catalogue whose file the system picker was opened for.
     var picking: CatalogueDeck? = null
+    // The first start still asks for the languages: no deck is learned yet, so nothing here goes by
+    // its languages, and an import is studied at once.
+    val first get() = !Prefs.intro.pairAsked
     private var delivered: DeckInput? = null
     var pendingDocument: String? = null
     var pendingMime: String? = null
@@ -471,7 +474,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         val map = mappings
         previewCount = "0"
         val f = editing
-        val course = listOf(Decks.current.target, Decks.current.native)
+        val course = if (first) emptyList() else listOf(Decks.current.target, Decks.current.native)
         val result = runInterruptible(Dispatchers.Default) {
             coordinator.review(parsed,map,selected,f?.id,course) { done,total -> previewCount = "$done/$total" }
         }

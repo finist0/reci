@@ -113,8 +113,11 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                         if (s.changingPair)
                             s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
                         val valid = (!s.changingPair || s.affected != null) && p.count > 0 && s.name.isNotBlank() && s.learned.isNotBlank() && s.translation.isNotBlank()
-                        Button(onClick = { s.commit() }, enabled = valid) { Text(t("Сохранить колоду")) }
-                        TextButton(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
+                        if (s.first) Button(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
+                        else {
+                            Button(onClick = { s.commit() }, enabled = valid) { Text(t("Сохранить колоду")) }
+                            TextButton(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
+                        }
                         TextButton(onClick = { s.review = null }) { Text(t("Выбор полей")) }
                     } else if (source != null) {
                         if (s.branches.size > 1) {
@@ -175,7 +178,7 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                             Text(family.name)
                             s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
                             // The columns read the cards the app has loaded, which are of the pair learned.
-                            if (Decks.current.pair == LanguagePair(family.learned,family.translation)) StudyColumns { leave { columns(family.id) } }
+                            if (!s.first && Decks.current.pair == LanguagePair(family.learned,family.translation)) StudyColumns { leave { columns(family.id) } }
                             Name(s)
                             Button(onClick=s::rename,enabled=s.name.isNotBlank()) { Text(t("Переименовать")) }
                             Language(t("Учу"),s.learned) { s.learnedChosen = true; s.learned = it }
@@ -199,7 +202,7 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                             s.families.forEach {
                                 TextButton(onClick={ s.openFamily(it) }) { Text(it.name + " · " + it.learned + " → " + it.translation) }
                             }
-                            if (s.job == null) TextButton(onClick=s::openList) { Text(t("Создать список")) }
+                            if (s.job == null && !s.first) TextButton(onClick=s::openList) { Text(t("Создать список")) }
                             if (s.job == null) Panel {
                                 Text(t("Каталог колод"),style=MaterialTheme.typography.titleMedium)
                                 Text(t("Готовые колоды Anki, которые сделали другие люди."))

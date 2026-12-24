@@ -223,7 +223,7 @@ class AppActivity : ComponentActivity() {
                     return@ReciTheme
                 }
                 if (Intro.showing.value == Intro.Show.PAIR) {
-                    PairScreen { Intro.choose(applicationContext, it) }
+                    PairScreen({ startActivity(Intent(this, ImportActivity::class.java)) }) { Intro.choose(applicationContext, it) }
                     return@ReciTheme
                 }
                 // Each screen in the stack keeps its saveable state (tab, query, scroll)
