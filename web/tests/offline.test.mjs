@@ -192,7 +192,7 @@ test("the pages alive at activation keep the earlier shells until a navigation f
     assert.deepEqual([...stored[current].keys()],[new URL("./",location).href]);
 });
 
-test("data-only publications refresh the installed dictionary, UI and build metadata",async () => {
+test("data-only publications refresh the installed dictionary and UI",async () => {
     const handlers = {}, location = new URL("https://example.org/web/sw.js");
     const self = {location,addEventListener:(name,fn) => handlers[name] = fn};
     const records = new Map();
@@ -208,7 +208,7 @@ test("data-only publications refresh the installed dictionary, UI and build meta
         await update;
         return text;
     }
-    for (const path of ["src/main/assets/words.json","src/main/assets/ui.json","build.gradle.kts"]) {
+    for (const path of ["src/main/assets/words.json","src/main/assets/ui.json"]) {
         const url = new URL("../app/app/"+path,location).href;
         records.set(url,"installed");
         online = true;

@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, pick, compare, BEFORE } from "../v218/whatsnew.js";
+import { VERSION } from "../v218/version.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -46,4 +47,9 @@ test("the shared file has news for the web", () => {
     const web = parse(all, "web");
     assert.ok(web.length > 0);
     for (const e of web) assert.ok(compare(e.version, BEFORE) > 0, e.version);
+});
+
+test("the modules carry the version of the release", () => {
+    const gradle = readFileSync(resolve(ROOT, "app/app/build.gradle.kts"), "utf-8");
+    assert.equal(VERSION, gradle.match(/versionName\s*=\s*"([^"]+)"/)[1]);
 });

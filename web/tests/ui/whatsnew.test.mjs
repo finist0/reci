@@ -5,14 +5,18 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
 
+// 9.10 was published after the page was installed: its worker brings the new files of the site to the
+// old modules.
 const NEWS = [
+    { version: "9.10", items: [{ text: "Новое в 9.10" }] },
     { version: "9.9", items: [{ text: "Новое в 9.9" }, { text: "Только для iPhone", only: ["ios"] }] },
     { version: "9.8", items: [{ text: "Новое в 9.8", only: ["web", "android"] }] },
 ];
 
 let server;
 before(async () => (server = await serve({ files: {
-    "/app/app/build.gradle.kts": 'versionName = "9.9"\n',
+    "/web/v218/version.js": 'export const VERSION = "9.9";\n',
+    "/app/app/build.gradle.kts": 'versionName = "9.10"\n',
     "/app/app/src/main/assets/whatsnew.json": JSON.stringify(NEWS),
 } })));
 after(() => server.close());
@@ -34,7 +38,7 @@ test("an update shows its news once", async t => {
     const text = await news(page);
     assert.match(text, /Что нового в версии 9\.9/);
     assert.match(text, /Новое в 9\.9/);
-    assert.doesNotMatch(text, /Только для iPhone|Новое в 9\.8/);
+    assert.doesNotMatch(text, /Только для iPhone|Новое в 9\.8|Новое в 9\.10/);
     await page.tap(".news button", "Понятно");
     assert.equal(await news(page), null);
     await page.reload();
@@ -47,6 +51,7 @@ test("an update from before the window shows every version since, under its numb
     const text = await news(page);
     assert.match(text, /^Что нового\n/);
     assert.match(text, /Версия 9\.9[\s\S]*Новое в 9\.9[\s\S]*Версия 9\.8[\s\S]*Новое в 9\.8/);
+    assert.doesNotMatch(text, /9\.10/);
 });
 
 test("a first visit is not told about changes", async t => {

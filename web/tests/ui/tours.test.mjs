@@ -11,11 +11,11 @@ import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openSettings } from "./settings-navigation.mjs";
 import { serve, launch } from "./chrome.mjs";
+// The news of this version are seen, so that they do not come before a tour.
+import { VERSION } from "../../v218/version.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const content = JSON.parse(readFileSync(resolve(ROOT, "app/app/src/main/assets/tours.json"), "utf-8"));
-// The version of the app: its news are seen, so that they do not come before a tour.
-const VERSION = readFileSync(resolve(ROOT, "app/app/build.gradle.kts"), "utf-8").match(/versionName\s*=\s*"([^"]+)"/)[1];
 
 let server;
 before(async () => (server = await serve()));
@@ -379,7 +379,7 @@ test("the strip on the statistics waits for the card tour", async t => {
 
 test("the card tour waits for the news of an update", async t => {
     const srv = await serve({ files: {
-        "/app/app/build.gradle.kts": 'versionName = "9.9"\n',
+        "/web/v218/version.js": 'export const VERSION = "9.9";\n',
         "/app/app/src/main/assets/whatsnew.json": JSON.stringify([{ version: "9.9", items: [{ text: "Новое в 9.9" }] }]),
     } });
     t.after(() => srv.close());

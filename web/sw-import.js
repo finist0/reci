@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-4d3bce96c539aa0d";
+const CACHE = "reci-shell-216-5d15d9829004a41c";
 const integrity = {
     "v218/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v218/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -47,7 +47,7 @@ const integrity = {
     "v218/tours.js": "sha256-Q8Xr0zJ7ZsXQNyTJ2BetvwqiqJKZtrKuWTEm7VBHn1o=",
     "v218/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
     "v218/typed-answer.js": "sha256-Zul6Ro2zhYG95qubq/4jBrIR5KKN+tEUrRuFQp61y54=",
-    "v218/ui.js": "sha256-EOjYGNhg4xMlHn9Fqh75tREUfGY4CajbzZE2JI1F0iY=",
+    "v218/ui.js": "sha256-iCrZO15cmYtlQXWJDyj9tHPFe3C3IK+gAKVjQAWKnZY=",
     "v218/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v218/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v218/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
@@ -65,6 +65,7 @@ const integrity = {
     "v218/vendor/snowball/spanish-stemmer.js": "sha256-2BPm3c3D1gqOZjmJzoiYwIpToXcTrB/GYLpRAp/X0CE=",
     "v218/vendor/snowball/swedish-stemmer.js": "sha256-+IheHPFOpJsOW+3IN90S5atauoIH1ILhDXeyMCnDdS8=",
     "v218/vendor/snowball/turkish-stemmer.js": "sha256-R1HzH1eAVysi2ImVO81iZolUX2gS5wccA4fgWzsgUFk=",
+    "v218/version.js": "sha256-nr0xLCr5BmqlCqDVkEeKLIFIvqOxrwnyQgoP8oKQLDs=",
     "v218/voices.js": "sha256-p+gKZvdzQa+TgegqF33PR4YtQ9BT0anC5pXqdahN0gU=",
     "v218/whatsnew.js": "sha256-8AOxL305wL4xBAt4zSpClsNBVsZY1h28CXirihMElHY=",
     "v218/wiktionary.js": "sha256-q/i3dKUKWEE9QIhl5rVkQ4E/KUn19oEvMAq1UmJV5k8=",
@@ -81,12 +82,11 @@ const CORE = [
     "v218/anki/library-backup.js", "v218/anki/anki-reader.js", "v218/anki/anki-schema.js", "v218/anki/anki-error.js", "v218/anki/anki-html.js",
     "v218/anki/anki-text.js", "v218/anki/anki-language.js", "v218/anki/anki-entities.js", "v218/anki/anki-zstd.js",
     "v218/vendor/anki/fflate.mjs", "v218/vendor/anki/fzstd.mjs", "v218/vendor/anki/sql-wasm.mjs", "v218/vendor/anki/sql-wasm-browser.wasm",
-    ASSETS + "assets/anki-languages.json", "v218/import-library.js", "v218/app.js", "v218/data.js", "v218/decks.js", "v218/repo.js", "v218/schedule.js", "v218/search.js", "v218/speech.js", "v218/store.js", "v218/telemetry.js", "v218/ui.js", "v218/whatsnew.js", "v218/picture.js", "v218/theme.js", "v218/forms.js", "v218/grammar.js", "v218/tutorial.js", "v218/lemmas.js", "v218/word-index.js", "v218/tours.js", "v218/tour.js", "v218/tour-layout.js", "v218/season.js", "v218/share.js", "v218/qrcodegen.js",
+    ASSETS + "assets/anki-languages.json", "v218/import-library.js", "v218/app.js", "v218/data.js", "v218/decks.js", "v218/repo.js", "v218/schedule.js", "v218/search.js", "v218/speech.js", "v218/store.js", "v218/telemetry.js", "v218/ui.js", "v218/whatsnew.js", "v218/version.js", "v218/picture.js", "v218/theme.js", "v218/forms.js", "v218/grammar.js", "v218/tutorial.js", "v218/lemmas.js", "v218/word-index.js", "v218/tours.js", "v218/tour.js", "v218/tour-layout.js", "v218/season.js", "v218/share.js", "v218/qrcodegen.js",
     ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json", ASSETS + "assets/grammar-ru-sr.json",
     ASSETS + "assets/whatsnew.json", ASSETS + "assets/forms.json", ASSETS + "assets/tutorial.json", ASSETS + "assets/tours.json",
     ASSETS + "assets/index-sr.txt", ASSETS + "assets/index-ru.txt",
     ASSETS + "res/font/literata.ttf", ASSETS + "res/font/ruslan_display.ttf",
-    "../app/app/build.gradle.kts",
     "v218/vendor/snowball/base-stemmer.js", "v218/vendor/snowball/danish-stemmer.js", "v218/vendor/snowball/dutch-stemmer.js", "v218/vendor/snowball/english-stemmer.js", "v218/vendor/snowball/french-stemmer.js", "v218/vendor/snowball/german-stemmer.js", "v218/vendor/snowball/italian-stemmer.js", "v218/vendor/snowball/norwegian-stemmer.js", "v218/vendor/snowball/portuguese-stemmer.js", "v218/vendor/snowball/russian-stemmer.js", "v218/vendor/snowball/spanish-stemmer.js", "v218/vendor/snowball/swedish-stemmer.js", "v218/vendor/snowball/turkish-stemmer.js",
     "v218/school-list.js",
     "v218/wiktionary.js",

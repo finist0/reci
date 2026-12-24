@@ -11,6 +11,7 @@ import { prefs, setPref, setPrefs, keepPref, onChange, unsavedBackup, hasProgres
 import { speak, voiceName, noVoice, onVoices, canSpeak, importedVoice, sayImported } from "./speech.js";
 import * as T from "./telemetry.js";
 import * as W from "./whatsnew.js";
+import { VERSION } from "./version.js";
 import * as Th from "./theme.js";
 import * as G from "./grammar.js";
 import * as SC from "./search.js";
@@ -2038,8 +2039,6 @@ const menu = (title, values, value, label, name) => `
 
 const standalone = () => matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 
-let appVersion = "";
-
 const settingsPages = { root: "Настройки", learning: "Карточки и обучение", themes: "Тема",
         data: "Данные и прогресс", feedback: "Обратная связь", about: "О приложении" };
 
@@ -2144,7 +2143,7 @@ function aboutSettings() {
     const serbian = Decks.current().target === "sr";
     return panel(`<div class="about">
         <div class="app-title"><span>НЕ</span>РОДНАЯ РЕЧЬ</div>
-        <div>${esc(t("Версия %s", appVersion))} · ${t("веб-версия")}</div>
+        <div>${esc(t("Версия %s", VERSION))} · ${t("веб-версия")}</div>
         <div>${t("Автор: Константин Хоренко")}</div>
         <a data-row="Лицензии и источники" class="policy" href="licenses.html" target="_blank" rel="noopener">${t("Лицензии и источники")}</a></div>` + (serbian ? navRow(t("Куда пойти учиться?"), t("Школы сербского языка"), "schools") : ""));
 }
@@ -2785,7 +2784,7 @@ async function openImport() {
                 home();
             }
         },{deck:Decks.current,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))},
-            () => appVersion || "unknown");
+            () => VERSION);
         if (columns) go("columns", columns);
     } catch { alert(t("Не удалось прочитать или сохранить колоду")); }
     finally {
@@ -3693,14 +3692,14 @@ function checkEmail(f) {
 
 async function send(message, email) {
     schedule();
-    const sent = await T.sendFeedback(message, email, appVersion);
+    const sent = await T.sendFeedback(message, email, VERSION);
     showSentToast(sent ? t("Спасибо! Сообщение отправлено") : t("Сообщение уйдёт, когда появится интернет"));
 }
 
 const learnedCount = () => R.words.reduce((n, w) => n + (!w.family && R.progress(w).state === KNOWN ? 1 : 0), 0);
 
 function sendStats() {
-    T.sendPing(appVersion, learnedCount()).then(sent => sent && top().name === "settings" && schedule());
+    T.sendPing(VERSION, learnedCount()).then(sent => sent && top().name === "settings" && schedule());
     T.flush().then(() => top().name === "settings" && schedule());
 }
 
@@ -3722,16 +3721,14 @@ export async function start() {
     crashOffer = T.pendingCrash();
     // Showing the first card already counts as progress.
     const fresh = !hasProgress();
-    // Messages need no app version, so they do not wait for it.
+    // Messages do not wait for the news, as the statistics do.
     T.flush();
-    const told = fetch("../app/app/build.gradle.kts").then(r => r.text()).then(t => {
-        appVersion = t.match(/versionName\s*=\s*"([^"]+)"/)?.[1] ?? "";
-        sendStats();
-        return appVersion && fetch(R.ASSETS + "whatsnew.json").then(r => r.json()).then(all => {
-            news = W.check(all, appVersion, fresh);
-            if (news.length) schedule();
-        });
+    const told = fetch(R.ASSETS + "whatsnew.json").then(r => r.json()).then(all => {
+        news = W.check(all, VERSION, fresh);
+        if (news.length) schedule();
     }).catch(() => {});
+    // Once the first card is drawn: the ping waits for its notice and counts the card.
+    told.then(sendStats);
     Tours.start();
     Tour.init({
         root,
