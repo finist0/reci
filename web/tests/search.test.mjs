@@ -196,6 +196,26 @@ test("the search cases over the cards of imported decks, Serbian by our forms, o
     }
 });
 
+test("an Ijekavian spelling finds the Ekavian card after what is as typed", async () => {
+    const { ijekavian } = await import("../v218/ijekavian.js");
+    const ij = json("../tests/ijekavian.json");
+    const find = ijekavian(ij.list.join("\n"));
+    const [sr, ruDeck] = ["sr-ru", "ru-sr"].map(id => fx.decks.find(d => d.id === id));
+    const of = { "sr-ru": S.index(sr, ij.words.map(x => parse(x, sr))), "ru-sr": S.index(ruDeck, ij.mirror.map(x => parse(x, ruDeck))) };
+    assert.ok(ij.cases.length > 20);
+    for (const c of ij.cases) {
+        const got = S.run([of[c.deck ?? "sr-ru"]], { ...c.settings, ijekavian: find }, c.query).map(s => [s.lang, s.type, s.total, s.hits]);
+        assert.deepEqual(got, c.expect, c.name);
+    }
+    // The lines of the fixture are those of the list the app carries.
+    const shipped = new Set(readFileSync(new URL("../../app/app/src/main/assets/ijekavian.txt", import.meta.url), "utf-8").split("\n"));
+    for (const line of ij.list) assert.ok(shipped.has(line), line);
+    // Words paired with another word, or spelled the same in Ijekavian, are not in it.
+    const all = ijekavian([...shipped].join("\n"));
+    for (const [query, word] of [["riječi", "reći"], ["vidio", "video igra"], ["sijedjeti", "sedeti"], ["vjedro", "vedro"], ["svijeta", "sveta trojica"]])
+        assert.ok(!all(query, false)?.has(word), `${query}: ${word}`);
+});
+
 test("a key of an imported card loosens to what a keyboard without its marks types", () => {
     const { loosen } = json("../tests/search-imported.json");
     assert.ok(loosen.length > 10);

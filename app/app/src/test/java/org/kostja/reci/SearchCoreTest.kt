@@ -12,6 +12,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Deck
 import org.kostja.reci.data.Example
 import org.kostja.reci.data.Grammar
+import org.kostja.reci.data.Ijekavian
 import org.kostja.reci.data.SearchCore
 import org.kostja.reci.data.Stem
 import org.kostja.reci.data.Word
@@ -250,6 +251,27 @@ class SearchCoreTest {
         for (r in ruRows("marks")) {
             val spans = SearchCore.marks(r.getString(0), r.getString(1), strings(r.getJSONArray(2)), r.getBoolean(4), r.getString(3), r.getString(5))
             assertEquals(r.toString(), r.getString(6), marked(r.getString(0).replace(Regex("""\{([^}]*)\}"""), "$1"), spans))
+        }
+    }
+
+    @Test
+    fun anIjekavianSpellingFindsTheEkavianCardAfterWhatIsAsTyped() {
+        val ij = JSONObject(File("../../tests/ijekavian.json").readText())
+        val list = Ijekavian(strings(ij.getJSONArray("list")).joinToString("\n"))
+        val of = mapOf("sr-ru" to "words", "ru-sr" to "mirror").mapValues { (id, name) ->
+            decks.first { it.id == id }.let { d -> SearchCore.index(d, words(d, ij.getJSONArray(name))) }
+        }
+        val cases = ij.getJSONArray("cases")
+        assertTrue(cases.length() > 20)
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val s = c.getJSONObject("settings")
+            val settings = SearchCore.Settings(s.getString("learn"), s.getString("dir"), strings(s.getJSONArray("off")).toSet(), s.getBoolean("inText"), ijekavian = list)
+            val got = SearchCore.run(listOf(of.getValue(c.optString("deck", "sr-ru"))), settings, c.getString("query")).map { listOf(it.lang, it.type, it.total, it.hits) }
+            val expect = c.getJSONArray("expect").let { a ->
+                List(a.length()) { a.getJSONArray(it) }.map { listOf(it.getString(0), it.getString(1), it.getInt(2), strings(it.getJSONArray(3))) }
+            }
+            assertEquals(c.getString("name"), expect, got)
         }
     }
 

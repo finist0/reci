@@ -61,6 +61,9 @@ targets:
         buildPhase: resources
       - path: ../app/app/src/main/assets/index-ru.txt
         buildPhase: resources
+      # The Ijekavian spellings the search knows (data/scripts/build_ijekavian.py).
+      - path: ../app/app/src/main/assets/ijekavian.txt
+        buildPhase: resources
       - path: ../app/app/src/main/res/font/literata.ttf
         buildPhase: resources
       - path: ../app/app/src/main/res/font/ruslan_display.ttf

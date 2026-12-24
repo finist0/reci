@@ -111,6 +111,13 @@ final class SearchBothUITests: XCTestCase {
         XCTAssertTrue(row("помоћ").appears(within: uiWait))
     }
 
+    // With the list the app carries, not that of the unit tests.
+    func testAnIjekavianSpellingFindsTheEkavianCard() {
+        openSearch()
+        type("vrijeme")
+        XCTAssertTrue(row("време").appears(within: uiWait))
+    }
+
     func testAnotherPairOfLanguagesIsSearchedWithoutChangingTheDeckLearned() {
         openSearch()
         let pair = app.descendants(matching: .any)["searchPair"].firstMatch

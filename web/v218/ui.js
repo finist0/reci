@@ -15,6 +15,7 @@ import { VERSION } from "./version.js";
 import * as Th from "./theme.js";
 import * as G from "./grammar.js";
 import * as SC from "./search.js";
+import { ijekavian as makeIjekavian } from "./ijekavian.js";
 import * as Typed from "./typed-answer.js";
 import * as Tut from "./tutorial.js";
 import * as Lm from "./lemmas.js";
@@ -1274,9 +1275,24 @@ const { norm } = D;
 let searchIndex = null;
 const searchIx = () => (searchIndex?.words === R.words && searchIndex?.topics === R.topics ? searchIndex.ix : null);
 
+// The Ijekavian spellings the search knows, read by the first search and kept: null until then,
+// a function of ijekavian.js after.
+let ijekavian = null;
+function readIjekavian() {
+    ijekavian ??= fetch(R.ASSETS + "ijekavian.txt").then(r => (r.ok ? r.text() : Promise.reject())).then(text => {
+        ijekavian = makeIjekavian(text);
+    }).catch(() => {
+        ijekavian = null;
+    }).then(() => {
+        // The search may have been left and opened again meanwhile: another screen.
+        if (top().name === "search") searchAgain(top());
+    });
+}
+
 // Makes the index once the search screen is drawn, not on the first letter typed, and then
 // searches what was typed meanwhile.
 function makeIndex(e) {
+    readIjekavian();
     if (searchIx()) return;
     // The forms of our Serbian deck and a stemmer, whose file loads on demand, serve only the
     // cards of an imported deck.
@@ -1339,6 +1355,7 @@ function searchSettings() {
         dir: SC.effectiveDir(prefs.searchDir, prefs.searchByMeaning, d.target, d.native),
         off: SC.offTypes(prefs.searchOff),
         inText: prefs.searchInText,
+        ijekavian: typeof ijekavian === "function" ? ijekavian : null,
     };
 }
 
@@ -1364,7 +1381,7 @@ function runSearch(e) {
     e.sections = q && all.length ? SC.run(all, { ...settings, skipText: true }, q) : [];
     // Nothing is told while an index, the cards of a deck or the text are still on their way: a
     // word of that deck would come after "nothing found".
-    const waiting = () => decks.some(onItsWay);
+    const waiting = () => decks.some(onItsWay) || ijekavian instanceof Promise;
     e.pending = !!q && (settings.inText && all.length > 0 || waiting());
     if (!q || !all.length || !settings.inText) return;
     let search = null;

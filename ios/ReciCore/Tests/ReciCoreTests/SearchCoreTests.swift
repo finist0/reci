@@ -211,6 +211,27 @@ final class SearchCoreTests: XCTestCase {
         }
     }
 
+    func testAnIjekavianSpellingFindsTheEkavianCardAfterWhatIsAsTyped() {
+        let ij = Fixtures.json("tests/ijekavian.json") as! [String: Any]
+        let list = Ijekavian((ij["list"] as! [String]).joined(separator: "\n"))
+        func index(_ id: String, _ name: String) -> SearchCore.Index {
+            let d = decks.first { $0.id == id }!
+            return SearchCore.index(d, try! Word.decode(data(ij[name]!), deck: d))
+        }
+        let of = ["sr-ru": index("sr-ru", "words"), "ru-sr": index("ru-sr", "mirror")]
+        let cases = ij["cases"] as! [[String: Any]]
+        XCTAssertGreaterThan(cases.count, 20)
+        for c in cases {
+            let s = c["settings"] as! [String: Any]
+            let settings = SearchCore.Settings(learn: s["learn"] as! String, dir: s["dir"] as! String,
+                                               off: Set(s["off"] as! [String]), inText: s["inText"] as! Bool, ijekavian: list)
+            let got = SearchCore.run([of[c["deck"] as? String ?? "sr-ru"]!], settings, c["query"] as! String)
+                .map { "\($0.lang) \($0.type) \($0.total) \($0.hits)" }
+            let expect = (c["expect"] as! [[Any]]).map { "\($0[0] as! String) \($0[1] as! String) \($0[2] as! Int) \($0[3] as! [String])" }
+            XCTAssertEqual(got, expect, c["name"] as! String)
+        }
+    }
+
     func testTheSearchCasesOverTheCardsOfImportedDecksSerbianByOurFormsOthersByStemsOrAsWritten() {
         let im = Fixtures.json("tests/search-imported.json") as! [String: Any]
         func deck(_ o: [String: String]) -> Deck { Deck(id: o["id"]!, target: o["target"]!, native: o["native"]!, words: "", grammar: "") }

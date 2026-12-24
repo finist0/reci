@@ -5,6 +5,7 @@
 
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { serve, launch } from "./chrome.mjs";
 
 let server;
@@ -63,6 +64,30 @@ test("both ways, a Russian word finds the card of the Russian deck, which opens 
     await page.tap('[data-act="back"]');
     await page.waitFor("document.querySelector('.screen.card')");
     assert.match(await page.eval("document.querySelector('.screen.card .headword')?.textContent ?? ''"), /\p{Script=Cyrillic}/u);
+    assert.deepEqual(page.errors, []);
+});
+
+test("an Ijekavian spelling finds the Ekavian card, also in a search opened again before the list is in", async t => {
+    let release;
+    const list = new Promise(ok => (release = ok));
+    const slow = await serve({ intercept(req, res) {
+        if (!req.url.endsWith("/ijekavian.txt")) return false;
+        list.then(() => res.writeHead(200, { "content-type": "text/plain" }).end(readFileSync(new URL("../../../app/app/src/main/assets/ijekavian.txt", import.meta.url))));
+        return true;
+    } });
+    t.after(() => (release(), slow.close()));
+    const page = await launch();
+    t.after(() => page.close());
+    await page.open(slow.url);
+    await openSearch(page);
+    await page.tap('[data-act="back"]');
+    await page.waitFor("document.querySelector('.screen.card')");
+    await openSearch(page);
+    await page.type("vrijeme");
+    assert.equal(await page.eval("document.querySelectorAll('.hits .row').length"), 0, "the list is not in");
+    release();
+    await page.waitFor("[...document.querySelectorAll('.row-word')].some(w => w.textContent === 'време')");
+    assert.equal((await sections(page))[0][1][0][0], "време");
     assert.deepEqual(page.errors, []);
 });
 

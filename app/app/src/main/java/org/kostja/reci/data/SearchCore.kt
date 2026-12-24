@@ -163,6 +163,9 @@ object SearchCore {
         return sb.toString().replace("dj", "d")
     }
 
+    // The same with its dj left.
+    fun markless(key: String) = String(CharArray(key.length) { looseOf(key[it]) })
+
     // A folded key of an imported card in a language other than Serbian without what a keyboard
     // of another language lacks: the marks of Latin letters (é ü ñ å as e u n a) and the Latin
     // letters NFD leaves whole (ß ø ł æ œ ı đ ð þ). Other scripts keep their marks: a vowel sign
@@ -310,7 +313,7 @@ object SearchCore {
     }
 
     // The keys of a query in one language.
-    private class Queries(val keys: List<Query>) {
+    private class Queries(val keys: List<Query>, val twins: Map<String, Int>? = null) {
         private val rough = keys.last().takeIf { it.mode == Mode.ROUGH }?.q
         private val soft = keys.last().soft > 0 && keys[0].q.all { it in '\u0400'..'\u04ff' || it == ' ' }
 
@@ -553,6 +556,7 @@ object SearchCore {
     // What a search asks: learn, the language learned, whose sections come first; dir, the
     // language of the query ("" for any); off, the types left out; inText, «Перевод»: whether
     // the translations and the text of the cards are searched too, not only their headwords;
+    // ijekavian, by which an Ijekavian spelling finds the Ekavian headword;
     // skipText, the text left out even so, for a first pass at once while the text is folded.
     data class Settings(
         val learn: String = "",
@@ -560,6 +564,7 @@ object SearchCore {
         val off: Set<String> = emptySet(),
         val inText: Boolean = false,
         val skipText: Boolean = false,
+        val ijekavian: Ijekavian? = null,
     )
 
     private class Hit(val lang: String, val type: String, val score: Int, val di: Int, val order: Int, val rank: Int, val key: String, val id: String)
@@ -579,7 +584,7 @@ object SearchCore {
         val qs = HashMap<String, Queries>()
         for (l in langs) {
             val keys = queryKeys(query, l, plain, settings.learn)
-            if (keys.isNotEmpty()) qs[l] = Queries(keys)
+            if (keys.isNotEmpty()) qs[l] = Queries(keys, if (serbian(l)) settings.ijekavian?.find(fold(query, l), plain) else null)
         }
         val literal = literalKey(query)
         val privateQueries = if (literal.isEmpty()) emptyMap() else langs.associateWith { Queries(listOf(Query(literal, Mode.STRICT))) }
@@ -607,18 +612,22 @@ object SearchCore {
                     val score = (tier * 2 + then) * 2 + soft
                     if (tier >= 0 && (best[lang]?.let { score < it } != false)) best[lang] = score
                 }
-                fun look(fields: List<Field>, then: Int, tierOf: (String, String, String) -> Int) {
+                fun look(fields: List<Field>, then: Int, head: Boolean) {
                     for (f in fields) {
                         val query = queries[f.lang] ?: continue
-                        if (query.mayFind(f)) for (q in query.keys) take(f.lang, tierOf(f.key(q.mode), q.q, q.sq), then, q.soft)
+                        // An Ijekavian spelling of the headword comes after what is as typed.
+                        if (head) query.twins?.get(f.strict)?.let { take(f.lang, it, then, 1) }
+                        if (query.mayFind(f)) for (q in query.keys) {
+                            take(f.lang, if (head) titleTier(f.key(q.mode), q.q, q.sq) else textTier(f.key(q.mode), q.q, q.sq), then, q.soft)
+                        }
                     }
                 }
-                look(doc.titles, 0, SearchCore::titleTier)
+                look(doc.titles, 0, head = true)
                 if (i in formed) take(own, 0, 1)
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if (i in stemmed) take(own, 2, 1)
-                if (settings.inText && typed >= TEXT_MIN) look(doc.trans, 1, SearchCore::titleTier)
-                if (all != null && typed >= TEXT_MIN) look(all[i], 0, SearchCore::textTier)
+                if (settings.inText && typed >= TEXT_MIN) look(doc.trans, 1, head = true)
+                if (all != null && typed >= TEXT_MIN) look(all[i], 0, head = false)
                 for ((lang, score) in best) hits += Hit(lang, doc.type, score, di, doc.order, doc.rank, doc.key, "${ix.deck.id}:${doc.key}")
             }
         }

@@ -187,6 +187,14 @@ class SearchBothTest {
         compose.waitUntil(30_000) { "помощь" in words() && "помоћ" in words() }
     }
 
+    // With the list the app carries, not that of the unit tests.
+    @Test
+    fun anIjekavianSpellingFindsTheEkavianCard() {
+        openSearch()
+        type("vrijeme")
+        compose.waitUntil(30_000) { "време" in words() }
+    }
+
     @Test
     fun anotherPairOfLanguagesIsSearchedWithoutChangingTheDeckLearned() {
         openSearch()

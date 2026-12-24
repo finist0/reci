@@ -312,6 +312,7 @@ struct CategoriesScreen: View {
 private enum SearchCache {
     // The repo itself, not its address: a freed one's address may be taken by the next.
     static var last: (repo: Repo, index: SearchCore.Index)?
+    static var ijekavian: Ijekavian?
 }
 
 // The rows a section shows before "More", and how many more each press shows.
@@ -331,6 +332,8 @@ struct SearchScreen: View {
     // The index of the deck learned; that of another deck is of its cards only and stays with
     // them (OtherDecks.index), which ReciApp holds.
     @State private var index: SearchCore.Index?
+    // The Ijekavian spellings, read by the first search and kept.
+    @State private var ijekavian = SearchCache.ijekavian
     // The hits with the text, for the query and settings they were found for.
     @State private var texts: (key: String, sections: [SearchCore.Section])?
     @State private var more: [String: Int] = [:]
@@ -352,7 +355,7 @@ struct SearchScreen: View {
     }
 
     private var settings: SearchCore.Settings {
-        SearchCore.Settings(learn: model.searched.target, dir: dir, off: Set(SearchCore.offTypes(model.prefs.searchOff)))
+        SearchCore.Settings(learn: model.searched.target, dir: dir, off: Set(SearchCore.offTypes(model.prefs.searchOff)), ijekavian: ijekavian)
     }
 
     private var typed: String { q.trimmingCharacters(in: .whitespaces) }
@@ -377,7 +380,7 @@ struct SearchScreen: View {
 
     private var textKey: String {
         let ids = indexes.map { String(ObjectIdentifier($0).hashValue) }.joined(separator: ",")
-        return "\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)|\(ids)"
+        return "\(typed)|\(dir)|\(model.prefs.searchOff)|\(model.prefs.searchInText)|\(ids)|\(ijekavian != nil)"
     }
 
     // The headwords and, with «Перевод», the translations are searched at once; the text, after
@@ -543,6 +546,13 @@ struct SearchScreen: View {
             if Task.isCancelled { return }
             SearchCache.last = (repo, built)
             index = built
+        }
+        .task {
+            guard ijekavian == nil else { return }
+            ijekavian = await Task.detached(priority: .userInitiated) {
+                Bundle.main.url(forResource: "ijekavian", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map { Ijekavian($0) }
+            }.value
+            SearchCache.ijekavian = ijekavian
         }
         // The indexes of the decks not learned, once their cards are in; made once for them.
         .task(id: held.map { ObjectIdentifier($0) }) { for h in held { _ = await others.index(h) } }

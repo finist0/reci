@@ -116,7 +116,8 @@ const LOOSE = { "č": "c", "ć": "c", "š": "s", "ž": "z", "đ": "d" };
 
 // A folded Serbian key without the letters a keyboard without Serbian lacks: kuća as kuca, đak
 // and djak as dak, džep as dzep. Other languages have none: their loose key is the strict one.
-export const loose = key => key.replace(/[čćšžđ]/g, ch => LOOSE[ch]).replaceAll("dj", "d");
+export const loose = key => markless(key).replaceAll("dj", "d");
+export const markless = key => key.replace(/[čćšžđ]/g, ch => LOOSE[ch]);
 
 const LOOSENED = { "ß": "ss", "ø": "o", "ł": "l", "æ": "ae", "œ": "oe", "ı": "i", "đ": "d", "ð": "d", "þ": "th" };
 const isLatin = c => (c >= 0x61 && c <= 0x7a) || (c >= 0xc0 && c <= 0x24f) || (c >= 0x1e00 && c <= 0x1eff);
@@ -446,7 +447,8 @@ const byUtf16 = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 // language of the field matched and by type. settings: learn, the language learned, whose
 // sections come first; dir, the language of the query ("" for any); off, the types left out;
 // inText, «Перевод»: whether the translations and the text of the cards are searched too, not
-// only their headwords; skipText, the text left out even so, for a first pass at once while the
+// only their headwords; ijekavian, find() of ijekavian.js, by which an Ijekavian spelling finds the
+// Ekavian headword; skipText, the text left out even so, for a first pass at once while the
 // text is still folded. A section: {lang, type, total, hits}, the hits as "deck:key", all of
 // them.
 export function run(indexes, settings, query) {
@@ -459,7 +461,7 @@ export function run(indexes, settings, query) {
 // the cards for about ms milliseconds and tells whether it is through; sections() gives the hits
 // once it is. The text must be folded already (prepareText) if it is searched.
 export function start(indexes, settings, query) {
-    const { learn = "", dir = "", off = [], inText = false, skipText = false } = settings;
+    const { learn = "", dir = "", off = [], inText = false, skipText = false, ijekavian = null } = settings;
     const present = [...new Set(indexes.flatMap(ix => [ix.deck.target, ix.deck.native]))];
     let langs = [...new Set([learn, ...present])].filter(l => present.includes(l));
     if (dir) langs = langs.filter(l => l === dir);
@@ -469,7 +471,7 @@ export function start(indexes, settings, query) {
     const qs = new Map();
     for (const l of langs) {
         const keys = queryKeys(query, l, plain, learn);
-        if (keys.length) qs.set(l, { finder: finderOf(...keys), keys: keys.map(([q, mode, soft = 0]) => [q, " " + q, mode, soft]) });
+        if (keys.length) qs.set(l, { finder: finderOf(...keys), twins: serbian(l) && ijekavian?.(fold(query, l), plain), keys: keys.map(([q, mode, soft = 0]) => [q, " " + q, mode, soft]) });
     }
     const literal = literalKey(query);
     const privateQueries = new Map(literal ? langs.map(l => [l,{ finder: null, keys: [[literal," " + literal,"strict",0]] }]) : []);
@@ -505,6 +507,8 @@ export function start(indexes, settings, query) {
                 const look = (fields, tierOf, then) => {
                     for (const f of fields) {
                         const query = queries.get(f.lang);
+                        // An Ijekavian spelling of the headword comes after what is as typed.
+                        if (query?.twins && tierOf === titleTier) take(f, query.twins.get(f.strict) ?? -1, then, 1);
                         if (!query || (query.finder && !query.finder.test(f.loose))) continue;
                         for (const q of query.keys) take(f, tierOf(fieldKey(f, q[2]), q[0], q[1]), then, q[3]);
                     }

@@ -81,9 +81,11 @@ public enum SearchCore {
         public var off: Set<String>
         public var inText: Bool
         public var skipText: Bool
+        // By which an Ijekavian spelling finds the Ekavian headword.
+        public var ijekavian: Ijekavian?
 
-        public init(learn: String = "", dir: String = "", off: Set<String> = [], inText: Bool = false, skipText: Bool = false) {
-            (self.learn, self.dir, self.off, self.inText, self.skipText) = (learn, dir, off, inText, skipText)
+        public init(learn: String = "", dir: String = "", off: Set<String> = [], inText: Bool = false, skipText: Bool = false, ijekavian: Ijekavian? = nil) {
+            (self.learn, self.dir, self.off, self.inText, self.skipText, self.ijekavian) = (learn, dir, off, inText, skipText, ijekavian)
         }
     }
 
@@ -203,6 +205,13 @@ public enum SearchCore {
         var out = String.UnicodeScalarView()
         for u in key.unicodeScalars { out.append(Unicode.Scalar(looseOf(u.value)) ?? u) }
         return String(out).replacingOccurrences(of: "dj", with: "d", options: .literal)
+    }
+
+    // The same with its dj left.
+    static func markless(_ key: String) -> String {
+        var out = String.UnicodeScalarView()
+        for u in key.unicodeScalars { out.append(Unicode.Scalar(looseOf(u.value)) ?? u) }
+        return String(out)
     }
 
     // A letter of a folded Serbian key as a keyboard without Serbian types it.
@@ -389,9 +398,10 @@ public enum SearchCore {
         let keys: [Query]
         private let rough: String?
         private let soft: Bool
+        let twins: [String: Int]?
 
-        init(_ keys: [Query]) {
-            self.keys = keys
+        init(_ keys: [Query], twins: [String: Int]? = nil) {
+            (self.keys, self.twins) = (keys, twins)
             if let last = keys.last, last.mode == .rough { rough = last.q } else { rough = nil }
             soft = (keys.last?.soft ?? 0) > 0 && keys[0].q.unicodeScalars.allSatisfy { (0x400...0x4ff).contains($0.value) || $0 == " " }
         }
@@ -664,7 +674,10 @@ public enum SearchCore {
         // The text needs two letters typed: љ is one letter, though lj in a Serbian key.
         let typed = fold(query, "").unicodeScalars.count
         var qs: [String: Queries] = [:]
-        for l in langs { qs[l] = Queries(queryKeys(query, l, plain, settings.learn)) }
+        for l in langs {
+            let keys = queryKeys(query, l, plain, settings.learn)
+            if !keys.isEmpty { qs[l] = Queries(keys, twins: serbian(l) ? settings.ijekavian?.find(fold(query, l), plain) : nil) }
+        }
         let literal = literalKey(query)
         let privateQueries = Dictionary(uniqueKeysWithValues: langs.filter { _ in !literal.isEmpty }.map { ($0,Queries([Query(literal,.strict)])) })
         var hits: [Hit] = []
@@ -693,18 +706,24 @@ public enum SearchCore {
                     let score = (tier * 2 + then) * 2 + soft
                     if tier >= 0 && score < (best[lang] ?? Int.max) { best[lang] = score }
                 }
-                func look(_ fields: [Field], _ then: Int, _ tierOf: (String, String, String?) -> Int) {
+                func look(_ fields: [Field], _ then: Int, head: Bool) {
                     for f in fields {
-                        guard let query = queries[f.lang], query.mayFind(f) else { continue }
-                        for q in query.keys { take(f.lang, tierOf(key(f, q.mode), q.q, q.sq), then, q.soft) }
+                        guard let query = queries[f.lang] else { continue }
+                        // An Ijekavian spelling of the headword comes after what is as typed.
+                        if head, let tier = query.twins?[f.strict] { take(f.lang, tier, then, 1) }
+                        guard query.mayFind(f) else { continue }
+                        for q in query.keys {
+                            let k = key(f, q.mode)
+                            take(f.lang, head ? titleTier(k, q.q, q.sq) : textTier(k, q.q, q.sq), then, q.soft)
+                        }
                     }
                 }
-                look(doc.titles, 0, titleTier)
+                look(doc.titles, 0, head: true)
                 if formed.contains(i) { take(own, 0, 1) }
                 // A stem may be another word's: such a hit comes after a headword with a word the query starts.
                 if stemmed.contains(i) { take(own, 2, 1) }
-                if settings.inText && typed >= textMin { look(doc.trans, 1, titleTier) }
-                if let all, typed >= textMin { look(all[i], 0, textTier) }
+                if settings.inText && typed >= textMin { look(doc.trans, 1, head: true) }
+                if let all, typed >= textMin { look(all[i], 0, head: false) }
                 for (lang, score) in best {
                     hits.append(Hit(lang: lang, type: doc.type, score: score, di: di, order: doc.order, rank: doc.rank,
                                     key: doc.key, id: ix.deck.id + ":" + doc.key))

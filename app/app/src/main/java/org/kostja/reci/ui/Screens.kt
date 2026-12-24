@@ -144,6 +144,7 @@ import org.kostja.reci.data.Deck
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Grammar
 import org.kostja.reci.data.GrammarTopic
+import org.kostja.reci.data.Ijekavian
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.LemmaCache
 import org.kostja.reci.data.Order
@@ -564,10 +565,11 @@ fun SearchScreen(open: (key: String, deck: String?, query: String) -> Unit, open
     val indexOf = { s: Deck -> if (s.id == own.id) ix else OtherDecks.held(s.id)?.let { made[it] ?: it.searchIndex } }
     val onItsWay = { s: Deck -> indexOf(s) == null && (s.id == own.id || OtherDecks.loading(s.id) || OtherDecks.held(s.id) != null) }
     val indexes = if (onItsWay(d)) emptyList() else searched.mapNotNull(indexOf)
+    val ijekavian by produceState(Ijekavian.shipped) { value = withContext(Dispatchers.Default) { Ijekavian.load() } }
     // The headwords and, with «Перевод», the translations are searched at once; the text, after
     // a pause and off the main thread, its hits replacing these when they come. A newer query or
     // setting cancels an older search.
-    val settings = SearchCore.Settings(learn = d.target, dir = dir, off = off.toSet())
+    val settings = SearchCore.Settings(learn = d.target, dir = dir, off = off.toSet(), ijekavian = ijekavian)
     val heads = remember(indexes, typed, settings, inText) {
         if (indexes.isEmpty() || typed.isEmpty()) emptyList() else SearchCore.run(indexes, settings.copy(inText = inText, skipText = true), typed)
     }

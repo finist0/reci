@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-45a5d4dea122b06a";
+const CACHE = "reci-shell-216-f08ebb26713000e5";
 const integrity = {
     "v218/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v218/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -18,6 +18,7 @@ const integrity = {
     "v218/example-notes.js": "sha256-ytqUz2FhNSf4H+NRoF3ez8q99YXp+hpyZCHSb4p/vdQ=",
     "v218/forms.js": "sha256-YShnX3j/b256E2xqhYY1a/cJAX6zewSdzVXiUY4rD18=",
     "v218/grammar.js": "sha256-t9NU1HSLB4mU3XQgJcQ0mCWfhr7u76FfagiTihIfPWc=",
+    "v218/ijekavian.js": "sha256-Ix69LsvNhfMdNbSl0R7ZQ+7OhZW/yywCZ6PnvvBoQRA=",
     "v218/import-inbox.js": "sha256-KQyyq+c/NQhuvn6Z9iLKFXzYZShTgEBfhgjUdFc6iPQ=",
     "v218/import-library.js": "sha256-4edn0cOxKF2p+bZDUs+m1vjtqKXUwhJ92rrndplJa0U=",
     "v218/import-mail.js": "sha256-tR++7L0m+ZWPIsiw6MUMi2h+QrMS9K5dpvwNllpWzNM=",
@@ -35,7 +36,7 @@ const integrity = {
     "v218/schedule.js": "sha256-a4qcGu8gaYHzICHQV1pfdd4F7z7btJWrth8DCOh9rQU=",
     "v218/school-exercises.js": "sha256-+Eh6eOs05iZ7GHakaJwqkgHMnZ9S8V8lI3j7Hb1nEtE=",
     "v218/school-list.js": "sha256-av23SD2mAzW2hO4Ki4OI40n8qdA6Dn3hYl6iZBRseHc=",
-    "v218/search.js": "sha256-aEPKWxPDSJ8vUTx2IS1PT2rY42lNFYx9DRkgpjIoH2k=",
+    "v218/search.js": "sha256-9EOGBR8eYIEqbTDnSIwC50G25oQY7GN7QhQrtsKw7AY=",
     "v218/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
     "v218/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
     "v218/speech.js": "sha256-wG7JOQNLcbDz+qds8rGTmWORCT889279AWohXQELBiw=",
@@ -47,7 +48,7 @@ const integrity = {
     "v218/tours.js": "sha256-Q8Xr0zJ7ZsXQNyTJ2BetvwqiqJKZtrKuWTEm7VBHn1o=",
     "v218/tutorial.js": "sha256-/3UdBfeVjDX/z4xFBQqNbZJr0peAuVcA5UsrcgOOIOA=",
     "v218/typed-answer.js": "sha256-Zul6Ro2zhYG95qubq/4jBrIR5KKN+tEUrRuFQp61y54=",
-    "v218/ui.js": "sha256-F11pmAnj7W0jHtEsT8rYJXqO0wuF7quyxSb31DI3lHE=",
+    "v218/ui.js": "sha256-mEZzld1CNYijND5Z0BDGAnsKNx8PuiiADdzt4LZc7Zc=",
     "v218/vendor/anki/fflate.mjs": "sha256-W0gc/eMs4Dreb4jovjVh/6y1aWKuRFHaRQaw7TpsN4w=",
     "v218/vendor/anki/fzstd.mjs": "sha256-GpAfxaWMNJu9tPKqHmiGN+9WiR7FgkOp8M2GMWaw0qQ=",
     "v218/vendor/anki/sql-wasm-browser.wasm": "sha256-aRj9VMEZIBG4WvA2WoGUEShbtVebmuanMId4oXUKJ2U=",
@@ -82,10 +83,10 @@ const CORE = [
     "v218/anki/library-backup.js", "v218/anki/anki-reader.js", "v218/anki/anki-schema.js", "v218/anki/anki-error.js", "v218/anki/anki-html.js",
     "v218/anki/anki-text.js", "v218/anki/anki-language.js", "v218/anki/anki-entities.js", "v218/anki/anki-zstd.js",
     "v218/vendor/anki/fflate.mjs", "v218/vendor/anki/fzstd.mjs", "v218/vendor/anki/sql-wasm.mjs", "v218/vendor/anki/sql-wasm-browser.wasm",
-    ASSETS + "assets/anki-languages.json", "v218/import-library.js", "v218/app.js", "v218/data.js", "v218/decks.js", "v218/repo.js", "v218/schedule.js", "v218/search.js", "v218/speech.js", "v218/store.js", "v218/telemetry.js", "v218/ui.js", "v218/whatsnew.js", "v218/version.js", "v218/picture.js", "v218/theme.js", "v218/forms.js", "v218/grammar.js", "v218/tutorial.js", "v218/lemmas.js", "v218/word-index.js", "v218/tours.js", "v218/tour.js", "v218/tour-layout.js", "v218/season.js", "v218/share.js", "v218/qrcodegen.js",
+    ASSETS + "assets/anki-languages.json", "v218/import-library.js", "v218/app.js", "v218/data.js", "v218/decks.js", "v218/repo.js", "v218/schedule.js", "v218/search.js", "v218/ijekavian.js", "v218/speech.js", "v218/store.js", "v218/telemetry.js", "v218/ui.js", "v218/whatsnew.js", "v218/version.js", "v218/picture.js", "v218/theme.js", "v218/forms.js", "v218/grammar.js", "v218/tutorial.js", "v218/lemmas.js", "v218/word-index.js", "v218/tours.js", "v218/tour.js", "v218/tour-layout.js", "v218/season.js", "v218/share.js", "v218/qrcodegen.js",
     ASSETS + "assets/decks.json", ASSETS + "assets/ui.json", ASSETS + "assets/words.json", ASSETS + "assets/grammar.json", ASSETS + "assets/grammar-sr-en.json", ASSETS + "assets/grammar-ru-sr.json",
     ASSETS + "assets/whatsnew.json", ASSETS + "assets/forms.json", ASSETS + "assets/tutorial.json", ASSETS + "assets/tours.json",
-    ASSETS + "assets/index-sr.txt", ASSETS + "assets/index-ru.txt",
+    ASSETS + "assets/index-sr.txt", ASSETS + "assets/index-ru.txt", ASSETS + "assets/ijekavian.txt",
     ASSETS + "res/font/literata.ttf", ASSETS + "res/font/ruslan_display.ttf",
     "v218/vendor/snowball/base-stemmer.js", "v218/vendor/snowball/danish-stemmer.js", "v218/vendor/snowball/dutch-stemmer.js", "v218/vendor/snowball/english-stemmer.js", "v218/vendor/snowball/french-stemmer.js", "v218/vendor/snowball/german-stemmer.js", "v218/vendor/snowball/italian-stemmer.js", "v218/vendor/snowball/norwegian-stemmer.js", "v218/vendor/snowball/portuguese-stemmer.js", "v218/vendor/snowball/russian-stemmer.js", "v218/vendor/snowball/spanish-stemmer.js", "v218/vendor/snowball/swedish-stemmer.js", "v218/vendor/snowball/turkish-stemmer.js",
     "v218/school-list.js",
