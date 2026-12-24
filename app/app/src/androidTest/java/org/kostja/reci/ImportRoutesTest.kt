@@ -83,6 +83,12 @@ class ImportRoutesTest {
         still(node)
         node.performClick()
     }
+    // Text put in while the keyboard still attaches to the field can be wiped.
+    private fun type(node: SemanticsNodeInteraction, text: String) {
+        node.requestFocus()
+        settleKeyboard(up = true)
+        node.performTextInput(text)
+    }
     // The keyboard opened by a text input slides in over several frames and the
     // screen shrinks with it, so a button scrolled into view can leave it before
     // the click lands. Wait until the node keeps its place over two frames.
@@ -114,13 +120,13 @@ class ImportRoutesTest {
     }
     // The list shrinks as the keyboard comes up and goes back to the field edited: a row scrolled
     // to before that is gone again. After a dialog the keyboard may stay away from a field edited.
-    private fun settleKeyboard() {
+    private fun settleKeyboard(up: Boolean = false) {
         val end = android.os.SystemClock.elapsedRealtime() + 5000
         var before = keyboard()
         compose.waitUntil(60000) {
             twoFrames()
             val after = keyboard()
-            (after == before && (after != null || android.os.SystemClock.elapsedRealtime() > end)).also { before = after }
+            (after == before && (after != null && (after > 0 || !up) || android.os.SystemClock.elapsedRealtime() > end)).also { before = after }
         }
     }
     // The draft of a word list is a lazy list: a node below the screen exists once scrolled to.
@@ -458,7 +464,7 @@ class ImportRoutesTest {
     private fun preparePaste(fresh: Boolean = true) {
         if (fresh) launch()
         waitText("Ссылка HTTPS")
-        compose.onNodeWithText("Ссылка HTTPS").performTextInput("https://example.org/pair.tsv")
+        type(compose.onNodeWithText("Ссылка HTTPS"),"https://example.org/pair.tsv")
         tap("Скачать и проверить")
         if (fresh) preview() else {
             tap("Предпросмотр")
@@ -466,7 +472,7 @@ class ImportRoutesTest {
         }
         for ((label,tag) in listOf("Учу" to "fr","Перевод на" to "en")) {
             compose.onNodeWithTag("language-" + label).performScrollTo().performClick()
-            compose.onNodeWithTag("languageQuery").performTextInput(tag)
+            type(compose.onNodeWithTag("languageQuery"),tag)
             compose.onNodeWithTag("languageCode").performClick()
         }
         compose.onNodeWithTag("deckName").performScrollTo().performTextReplacement("Routes fixture")
@@ -551,7 +557,7 @@ class ImportRoutesTest {
             Assert.assertEquals("zh",session.translation)
             for ((label,tag) in listOf("Учу" to "zh","Перевод на" to "ja")) {
                 compose.onNodeWithTag("language-" + label).performScrollTo().performClick()
-                compose.onNodeWithTag("languageQuery").performTextInput(tag)
+                type(compose.onNodeWithTag("languageQuery"),tag)
                 compose.onNodeWithTag("languageCode").performClick()
             }
             inst.runOnMainSync {
@@ -967,8 +973,8 @@ class ImportRoutesTest {
         try {
             launch()
             tap("Создать список")
-            compose.onNodeWithText("Название списка").performTextInput("К пятнице")
-            compose.onNodeWithText("Слова").performTextInput("kuća, molim\nnepoznato – neznano\nnepoznato drugo")
+            type(compose.onNodeWithText("Название списка"),"К пятнице")
+            type(compose.onNodeWithText("Слова"),"kuća, molim\nnepoznato – neznano\nnepoznato drugo")
             tap("Добавить слова")
             reach(hasText("Слов: 4"))
             Assert.assertEquals("",typed(reach(hasText("Слова"))))
@@ -1047,8 +1053,8 @@ class ImportRoutesTest {
         try {
             launch()
             tap("Создать список")
-            compose.onNodeWithText("Название списка").performTextInput("Вики")
-            compose.onNodeWithText("Слова").performTextInput("кућа, pospanko, nepoznato")
+            type(compose.onNodeWithText("Название списка"),"Вики")
+            type(compose.onNodeWithText("Слова"),"кућа, pospanko, nepoznato")
             tap("Добавить слова")
             reach(hasText("Слов: 3"))
             reach(hasText("Найти в Викисловаре: 2"))
@@ -1092,13 +1098,13 @@ class ImportRoutesTest {
         tap("Создать список")
         saveList()
         waitText("Введите название списка")
-        reach(hasText("Название списка")).performTextInput("Пусто")
+        type(reach(hasText("Название списка")),"Пусто")
         saveList()
         waitText("Добавьте в список хотя бы одно слово")
         reach(hasText("Добавить избранное"))
         tap("Добавить избранное")
         waitText("В избранном нет слов для этой пары языков")
-        reach(hasText("Слова")).performTextInput("ђак")
+        type(reach(hasText("Слова")),"ђак")
         tap("Добавить слова")
         reach(hasText("Слов: 1"))
         toDecks()
@@ -1125,8 +1131,8 @@ class ImportRoutesTest {
         waitIo()
         launch()
         tap("Создать список")
-        compose.onNodeWithText("Название списка").performTextInput("Черновик")
-        compose.onNodeWithText("Слова").performTextInput("pospanko – соня")
+        type(compose.onNodeWithText("Название списка"),"Черновик")
+        type(compose.onNodeWithText("Слова"),"pospanko – соня")
         tap("Добавить слова")
         reach(hasText("Слов: 1"))
         toDecks()
@@ -1155,11 +1161,11 @@ class ImportRoutesTest {
         waitIo()
         launch()
         tap("Создать список")
-        compose.onNodeWithText("Название списка").performTextInput("Черновик")
-        compose.onNodeWithText("Слова").performTextInput("кућа, pospanko")
+        type(compose.onNodeWithText("Название списка"),"Черновик")
+        type(compose.onNodeWithText("Слова"),"кућа, pospanko")
         tap("Добавить слова")
-        translation("pospanko").performTextInput("соня")
-        reach(hasText("Слова")).performTextInput("ђак")
+        type(translation("pospanko"),"соня")
+        type(reach(hasText("Слова")),"ђак")
         // As the launcher icon does: the screen is finished without a question.
         scenario!!.close()
         launch()
@@ -1211,8 +1217,8 @@ class ImportRoutesTest {
         waitIo()
         launch()
         tap("Создать список")
-        compose.onNodeWithText("Название списка").performTextInput("Сохраняемый")
-        compose.onNodeWithText("Слова").performTextInput("кућа")
+        type(compose.onNodeWithText("Название списка"),"Сохраняемый")
+        type(compose.onNodeWithText("Слова"),"кућа")
         reach(hasText("Сохранить список"))
         // The save waits for the dictionary behind this.
         val dictionary = java.util.concurrent.CountDownLatch(1)
@@ -1257,8 +1263,8 @@ class ImportRoutesTest {
         } }
         launch()
         tap("Создать список")
-        compose.onNodeWithText("Название списка").performTextInput("Закрытый")
-        compose.onNodeWithText("Слова").performTextInput("кућа")
+        type(compose.onNodeWithText("Название списка"),"Закрытый")
+        type(compose.onNodeWithText("Слова"),"кућа")
         try {
             saveList()
             Assert.assertTrue(committing.await(60,java.util.concurrent.TimeUnit.SECONDS))
@@ -1285,11 +1291,11 @@ class ImportRoutesTest {
         waitIo()
         launch()
         tap("Создать список")
-        compose.onNodeWithText("Название списка").performTextInput("Черновик")
-        compose.onNodeWithText("Слова").performTextInput("кућа")
+        type(compose.onNodeWithText("Название списка"),"Черновик")
+        type(compose.onNodeWithText("Слова"),"кућа")
         tap("Добавить слова")
         reach(hasText("Слов: 1"))
-        reach(hasText("Слова")).performTextInput("pospanko – соня")
+        type(reach(hasText("Слова")),"pospanko – соня")
         val question = "Список не сохранён. Закрыть и потерять его?"
         for (back in listOf({ compose.onNodeWithContentDescription("Назад").performClick(); Unit },
             { scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() } })) {
@@ -1329,8 +1335,8 @@ class ImportRoutesTest {
         } }
         launch()
         tap("Создать список")
-        compose.onNodeWithText("Название списка").performTextInput("Сохранён")
-        compose.onNodeWithText("Слова").performTextInput("кућа")
+        type(compose.onNodeWithText("Название списка"),"Сохранён")
+        type(compose.onNodeWithText("Слова"),"кућа")
         try {
             saveList()
             waitText("Изменения сохранены. Не удалось прочитать или сохранить колоду")
