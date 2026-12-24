@@ -1326,4 +1326,5 @@ a.setting { color: inherit; text-decoration: none; }
     background: var(--panel); color: var(--text); border: 1px solid var(--divider); border-radius: .6rem; padding: .5rem .6rem;
 }
 .import-dialog .list-row { display: grid; gap: .3rem; padding-block: .4rem; border-top: 1px solid var(--divider); }
+.import-dialog .list-row h4 { margin: .3rem 0 0; }
 .import-dialog .list-row small { color: var(--secondary); }

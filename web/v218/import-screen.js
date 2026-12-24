@@ -1,4 +1,4 @@
-import { t, locale, current } from "./decks.js";
+import { t, tOf, locale, current } from "./decks.js";
 import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, linkName, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import * as review from "./import-review.js";
@@ -6,7 +6,8 @@ import * as List from "./school-list.js";
 import * as Drafts from "./list-drafts.js";
 import * as Wiki from "./wiktionary.js";
 import * as Mail from "./import-mail.js";
-import { browser, osName, platform } from "./telemetry.js";
+import * as T from "./telemetry.js";
+import * as Catalogue from "./catalogue.js";
 
 const {separate,impact} = review;
 const {residentIdentity} = review;
@@ -22,6 +23,10 @@ const errors = {
     unsupportedFormat:"Выберите файл APKG, CSV, TSV или TXT",
     listName:"Введите название списка", listEmpty:"Добавьте в список хотя бы одно слово",
     listMissing:"Впишите перевод или уберите слова без перевода",
+    catalogueNetwork:"Не удалось скачать колоду. Проверьте интернет и попробуйте ещё раз.",
+    catalogueList:"Каталог не загрузился. Проверьте интернет или обновите приложение.",
+    deadLink:"Файла этой колоды по ссылке больше нет",
+    changedDeck:"Файл колоды изменился после нашей проверки, поэтому он не загружен. Новый файл можно взять на странице колоды.",
     wikiNetwork:"Викисловарь не ответил. Проверьте интернет и повторите или впишите перевод сами.",
     wikiBusy:"Викисловарь просит подождать. Повторите позже или впишите перевод сами."
 };
@@ -90,10 +95,13 @@ async function screen(initial,initialError,changed,school,app) {
     let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
     let draft = null, dictionary, listing = false, columns;
+    // The catalogue on screen: {decks, kept, origins, pair}. Null on the other views.
+    let browsing = null;
     // Columns read the deck from the study projection, which holds the pair learned.
     const ownPair = f => f.learned === school.deck().target && f.translation === school.deck().native;
     const studyColumns = id => button(t("Учить столбиком"),() => leave(id));
-    // The file of this import, and the step an action takes with it: null for any other action.
+    // The file of this import, with its deck of the catalogue if it came from there, and the step
+    // an action takes with it: null for any other action.
     let tried = {}, step = null;
     async function catalogue(id) {
         library ??= await ImportLibrary.open(indexedDB,false);
@@ -146,12 +154,14 @@ async function screen(initial,initialError,changed,school,app) {
         catch (error) {
             let failure = error;
             try {
-                if (controller.signal.aborted) { step = null; await retire(); if (listing) listView(); else libraryView(); return; }
+                if (controller.signal.aborted) { step = null; await retire(); firstView(); return; }
                 if (error.message === "staleRevision" && !publication) {
                     await catalogue(job?.target ?? family?.id);
                     if (doc) { result = null; mappingView(); } else libraryView();
                 } else if (listing) {
                     listView();
+                } else if (browsing && !doc) {
+                    catalogueView();
                 } else if (!doc && !publication) {
                     libraryView();
                     if (!job) body.append(button(t("Мои колоды"),() => run(async () => { await catalogue(); libraryView(); })));
@@ -170,7 +180,14 @@ async function screen(initial,initialError,changed,school,app) {
     }
     async function offerMail(error) {
         if (!step || !Mail.offered(step,error)) return;
-        const text = Mail.draft({...tried,step,error,app:app(),system:[platform(),await osName(),browser()].join(", ")});
+        if (tried.deck) {
+            const {deck,reason} = tried, problem = Catalogue.problemOf(step,reason);
+            if (reason && T.deadDeck(deck.id,reason,deck.file))
+                report.append(node("p",t("Мы узнаем об этом: номер колоды в каталоге и код ошибки уйдут с анонимной статистикой.")));
+            report.append(button(t("Сообщить о проблеме"),() => flagView(deck,problem)));
+            return;
+        }
+        const text = Mail.draft({...tried,step,error,app:app(),system:[T.platform(),await T.osName(),T.browser()].join(", ")});
         const mail = node("a",t("Написать нам письмо")), copied = node("p");
         mail.href = Mail.mailto(text); mail.className = "import-mail";
         copied.setAttribute("role","status");
@@ -214,19 +231,24 @@ async function screen(initial,initialError,changed,school,app) {
     async function parse() {
         controller.signal.throwIfAborted();
         doc = null; result = null;
-        tried = {name:job.name,size:job.file.size,link:tried.link ?? job.origin}; step = "read";
+        tried = {name:job.name,size:job.file.size,link:tried.link ?? job.origin,deck:tried.deck}; step = "read";
         doc = await ask({file:job.file,name:job.name || "",options,history:family?.mapping});
         if (!job.opened) { await replace({...job,opened:true}); job.opened = true; }
         controller.signal.throwIfAborted();
-        mappings = Object.assign(Object.create(null),Object.fromEntries(doc.types.map(v => [v.id,{...v.mapping}])));
+        const {deck} = tried;
+        mappings = Object.assign(Object.create(null),Object.fromEntries(doc.types.map(v =>
+            [v.id,{...(deck && Catalogue.mapping(deck,v.fields) || v.mapping)}])));
+        if (deck) correction = {name:deck.title,learned:deck.learn,translation:deck.from};
         editingType = doc.types[0]?.id;
         selected = new Set(doc.sections.map(([id]) => id));
         mappingView();
     }
-    async function accept(file) {
+    async function accept(file,deck) {
         if (!file) return;
-        tried = {name:file.name,size:file.size}; step = "open";
+        tried = {name:file.name,size:file.size,deck}; step = "open";
         if (file.size > limit) throw Error("limit");
+        // Another file of the same page: its name, languages and fields are its own.
+        if (deck?.sha256 && await Catalogue.sha256(file) !== deck.sha256) tried.deck = undefined;
         if (pickerMarker) await pickerMarker;
         if (job && !job.file && !job.link) {
             const received = {...job,file,name:file.name};
@@ -306,8 +328,13 @@ async function screen(initial,initialError,changed,school,app) {
         family = null; families = []; libraryView();
         await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
     }
+    function firstView() {
+        if (listing) listView(); else if (browsing) catalogueView(); else libraryView();
+    }
     function libraryView() {
-        listing = false;
+        listing = false; browsing = null;
+        // The message is at the top, and the header would cover what a kept position shows first.
+        dialog.scrollTop = 0;
         body.replaceChildren();
         if (publication) {
             body.append(node("p",t("Изменения сохранены")));
@@ -332,9 +359,21 @@ async function screen(initial,initialError,changed,school,app) {
         body.append(node("h3",t(family ? "Обновить эту колоду" : "Импортировать")));
         if (!family && !families.length) body.append(node("p",t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.")));
         if (job?.link && job.attempted) body.append(node("p",t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")));
-        const file = node("input");
+        body.append(picker());
+        const [linkLabel,link] = field(t("Ссылка HTTPS"),job?.link);
+        link.type = "url"; body.append(linkLabel,node("p",t(cors)),button(t("Скачать и проверить"),() => run(() => fetchLink(address(link.value)),true)));
+        if (job?.file) {
+            body.append(node("p",t("Незавершённый импорт")));
+            textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)),button(t("Отмена"),() => run(async () => { await retire(); libraryView(); })));
+        }
+        if (!family && !job) body.append(node("h3",t("Каталог колод")),node("p",t("Готовые колоды Anki, которые сделали другие люди.")),
+            button(t("Открыть каталог"),() => run(openCatalogue)));
+    }
+    // The field that takes a file from the device, of the deck of the catalogue if one is given.
+    function picker(title = t("Выбрать файл"),deck) {
+        const file = node("input"), label = node("label",title);
         file.type = "file"; file.accept = ".apkg,.colpkg,.txt,.csv,.tsv,text/plain,text/csv,text/tab-separated-values,application/octet-stream,application/zip";
-        const label = node("label",t("Выбрать файл")); label.append(file); body.append(label);
+        label.append(file);
         file.onclick = () => {
             pickerMarker = (async () => {
                 await retire();
@@ -343,32 +382,127 @@ async function screen(initial,initialError,changed,school,app) {
             pickerMarker = pickerMarker.catch(e => { message.textContent = t(e.name === "QuotaExceededError" ? errors.quota : errors.busy); });
         };
         file.oncancel = () => run(async () => { await pickerMarker; await retire(); });
-        file.onchange = () => run(() => accept(file.files[0]),true);
-        const [linkLabel,link] = field(t("Ссылка HTTPS"),job?.link);
-        link.type = "url"; body.append(linkLabel,node("p",t(cors)),button(t("Скачать и проверить"),() => run(async () => {
-            const url = address(link.value);
-            tried = {name:linkName(url),link:url}; step = "download";
-            if (!job?.link || url !== job.link) {
-                await pickerMarker; await retire();
-                // Keep ownership even if Cancel arrives during the IndexedDB write.
-                job = await stage({link:url,target:family?.id});
-            }
-            controller.signal.throwIfAborted();
-            if (!job.attempted) { await replace({...job,attempted:true}); job.attempted = true; }
-            controller.signal.throwIfAborted();
-            const transfer = new AbortController();
-            const abort = () => transfer.abort();
-            controller.signal.addEventListener("abort",abort,{once:true});
-            const deadline = setTimeout(abort,120000);
-            try { await download(job,transfer.signal); }
-            catch (e) { if (e.name === "QuotaExceededError" || ["limit","unsupportedFormat","busy"].includes(e.message)) throw e; throw Error("network"); }
-            finally { clearTimeout(deadline); controller.signal.removeEventListener("abort",abort); }
-            options = {}; correction = null; await parse();
-        },true)));
-        if (job?.file) {
-            body.append(node("p",t("Незавершённый импорт")));
-            textOptions(); body.append(button(t("Продолжить"),() => run(parse,true)),button(t("Отмена"),() => run(async () => { await retire(); libraryView(); })));
+        file.onchange = () => run(() => accept(file.files[0],deck),true);
+        return label;
+    }
+    async function fetchLink(url,deck) {
+        tried = {name:linkName(url),link:url,deck}; step = "download";
+        // The list is long: without it the message and «Отмена» are both in sight.
+        if (deck) { body.replaceChildren(node("h3",deck.title)); message.textContent = t("Загрузка колоды…"); }
+        if (!job?.link || url !== job.link) {
+            await pickerMarker; await retire();
+            // Keep ownership even if Cancel arrives during the IndexedDB write.
+            job = await stage({link:url,target:family?.id});
         }
+        controller.signal.throwIfAborted();
+        if (!job.attempted) { await replace({...job,attempted:true}); job.attempted = true; }
+        controller.signal.throwIfAborted();
+        const transfer = new AbortController();
+        const abort = () => transfer.abort();
+        controller.signal.addEventListener("abort",abort,{once:true});
+        const deadline = setTimeout(abort,120000);
+        try {
+            await download(job,transfer.signal);
+            if (deck && await Catalogue.sha256(job.file) !== deck.sha256) throw Error("changedDeck");
+        } catch (e) {
+            controller.signal.throwIfAborted();
+            const kept = e.name === "QuotaExceededError" || ["limit","unsupportedFormat","busy","changedDeck"].includes(e.message);
+            if (!deck) throw kept ? e : Error("network");
+            await retire();
+            tried.reason = Catalogue.gone(kept ? e.message : "network",e.status);
+            throw kept ? e : Error(tried.reason ? "deadLink" : "catalogueNetwork");
+        } finally { clearTimeout(deadline); controller.signal.removeEventListener("abort",abort); }
+        message.textContent = ""; options = {}; correction = null; await parse();
+    }
+    async function openCatalogue() {
+        message.textContent = t("Загрузка каталога…");
+        const list = await Catalogue.load();
+        message.textContent = "";
+        if (!list) throw Error("catalogueList");
+        const {target,native} = current();
+        const [first] = Catalogue.pairs(list.decks,target,native);
+        browsing = {...list,origins:await library?.origins() ?? [],pair:first && first[0] + "-" + first[1]};
+        catalogueView();
+        if (list.kept) message.textContent = t("Каталог не обновился. Показан тот, что загрузился раньше.");
+    }
+    function pageLink(address,title) {
+        const el = node("a",title);
+        el.href = address; el.target = "_blank"; el.rel = "noopener noreferrer"; el.className = "import-mail";
+        return el;
+    }
+    function catalogueView() {
+        dialog.scrollTop = 0;
+        body.replaceChildren(node("h3",t("Каталог колод")));
+        const {decks,origins,pair} = browsing, {target,native} = current();
+        const options = Catalogue.pairs(decks,target,native).map(([learn,from,n]) =>
+            [learn + "-" + from,languageName(learn) + " → " + languageName(from) + " (" + n + ")"]);
+        body.append(select(t("Языки"),options,pair,v => { browsing.pair = v; catalogueView(); }));
+        for (const deck of decks.filter(d => d.learn + "-" + d.from === pair)) {
+            const item = node("div"), direct = Catalogue.direct(deck);
+            item.className = "list-row"; item.dataset.deck = deck.id;
+            const size = deck.size && Math.max(deck.size / 1048576,.1).toLocaleString(locale(),{minimumFractionDigits:1,maximumFractionDigits:1});
+            const about = [Catalogue.KINDS[deck.kind] && t(Catalogue.KINDS[deck.kind]),deck.level,deck.cards && t("Карточек: %d",deck.cards),
+                size && t("%s МБ",size)].filter(Boolean).join(" · ");
+            item.append(node("h4",deck.title),node("p",tOf(deck.about)));
+            if (about) item.append(node("small",about));
+            item.append(node("small",t("Автор: %s",deck.author) + " · " + t("Лицензия: %s",deck.licence ?? t("не указана"))));
+            if (origins.includes(deck.file && new URL(deck.file).href)) item.append(node("small",t("Эта колода уже есть в «Моих колодах»")));
+            if (direct) item.append(button(t("Скачать и добавить"),() => run(() => fetchLink(new URL(deck.file).href,deck),true)),
+                pageLink(deck.page,t("Страница колоды")));
+            else if (deck.file) item.append(node("p",t("Скачайте файл и выберите его здесь.")),pageLink(deck.file,t("Скачать файл")),
+                picker(t("Выбрать скачанный файл"),deck),pageLink(deck.page,t("Страница колоды")));
+            else item.append(node("p",t("Откройте страницу колоды, скачайте с неё файл и выберите его здесь.")),
+                pageLink(deck.page,t("Открыть страницу колоды")),picker(t("Выбрать скачанный файл"),deck));
+            item.append(button(t("Сообщить о проблеме"),() => flagView(deck)));
+            body.append(item);
+        }
+        body.append(node("p",t("Знаете хорошую колоду или сделали свою? Расскажите нам.")),button(t("Предложить колоду"),offerView),
+            button(t("Мои колоды"),libraryView));
+    }
+    // The end of a form for a message: the comment, the email and the buttons. text() gives the
+    // message, or null with the reason on screen.
+    function messageForm(comment,goes,text) {
+        const label = node("label",comment), input = node("textarea");
+        input.rows = 4; input.dir = "auto"; input.maxLength = Catalogue.LONGEST; label.append(input);
+        const [mailLabel,mail] = field(t("Почта для ответа, если нужен ответ"),T.state.email);
+        mail.type = "email"; mail.autocomplete = "email";
+        body.append(label,mailLabel,node("p",t("Вместе с сообщением уйдёт: %s.",goes)),
+            button(t("Отправить"),() => {
+                const email = mail.value.trim(), words = text(input.value);
+                if (words === null) return;
+                if (email && !T.isEmail(email)) { message.textContent = t("Проверьте адрес почты"); return; }
+                run(async () => {
+                    const sent = await T.sendFeedback({kind:"app",text:words},email,app());
+                    catalogueView();
+                    message.textContent = t(sent ? "Спасибо! Сообщение отправлено" : "Сообщение уйдёт, когда появится интернет");
+                });
+            }),button(t("Назад к каталогу"),() => { message.textContent = ""; catalogueView(); }));
+    }
+    function flagView(deck,problem = "") {
+        message.textContent = ""; report.replaceChildren(); dialog.scrollTop = 0;
+        body.replaceChildren(node("h3",t("Проблема с колодой")),node("p",deck.title));
+        const choice = select(t("Что не так?"),[["","—"],...Object.entries(Catalogue.PROBLEMS).map(([k,v]) => [k,t(v)])],problem,v => { problem = v; });
+        body.append(choice);
+        messageForm(t("Подробнее, если нужно"),t("название и ссылка колоды, версия приложения, устройство и настройки"),comment => {
+            if (problem) return Catalogue.flagText(deck,problem,comment);
+            message.textContent = t("Выберите, что не так");
+            return null;
+        });
+    }
+    function offerView() {
+        message.textContent = ""; report.replaceChildren(); dialog.scrollTop = 0;
+        body.replaceChildren(node("h3",t("Предложить колоду")),node("p",t("Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию.")));
+        const [label,link] = field(t("Ссылка HTTPS"));
+        link.type = "url"; link.maxLength = Catalogue.LONGEST; body.append(label);
+        languages(current().target,current().native);
+        messageForm(t("Коротко о колоде"),t("ссылка и языки колоды, версия приложения, устройство и настройки"),comment => {
+            try {
+                return Catalogue.offerText({link:address(link.value),learn:canonicalTag(readLanguage(learned)),from:canonicalTag(readLanguage(translation)),comment});
+            } catch (error) {
+                message.textContent = t(errors[error.message] ?? errors.invalidLanguage);
+                return null;
+            }
+        });
     }
     function listView() {
         listing = true;
