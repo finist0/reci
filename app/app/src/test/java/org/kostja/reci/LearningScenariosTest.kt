@@ -113,7 +113,7 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
             // The answer saved as a version before the schedule of each word saved it.
             "pendingFromOldVersion" -> {
                 val o = JSONObject(Prefs.pendingAnswer)
-                for (k in listOf("ivl", "ease", "lapses")) o.getJSONObject("before").remove(k)
+                for (k in listOf("ivl", "ease", "lapses", "learnedAt")) o.getJSONObject("before").remove(k)
                 Prefs.pendingAnswer = o.toString()
             }
             "showArticlesAgain" -> Repo.showArticlesAgain(step.getString("pos"))
@@ -170,6 +170,7 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
         "word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses", "current",
         "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots", "articlesAlternate",
         "kindsAt", "keyAt", "notSeen", "sameAs", "answered", "categories", "favSaved", "order", "exhausted",
+        "learnedDaysAgo", "stats",
     )
 
     private fun expect(e: JSONObject) {
@@ -190,6 +191,10 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
                 if (e.isNull("dueInDays")) assertEquals("no check for ${w.key}", 0L, p.due)
                 else assertEquals("days to check of ${w.key}", e.getLong("dueInDays"), ((p.due - clock) / DAY.toDouble()).roundToLong())
             }
+            if (e.has("learnedDaysAgo")) {
+                if (e.isNull("learnedDaysAgo")) assertEquals("${w.key} has no day", 0L, p.learnedAt)
+                else assertEquals("days since ${w.key} was learned", e.getLong("learnedDaysAgo"), ((clock - p.learnedAt) / DAY.toDouble()).roundToLong())
+            }
             if (e.has("sameAs")) {
                 val k = kept[e.getString("sameAs")] ?: error("nothing kept as ${e.getString("sameAs")}")
                 assertEquals("record of ${w.key}", k, p to Repo.answerOf(w))
@@ -197,6 +202,12 @@ class LearningScenariosTest(private val name: String, private val index: Int) {
             if (e.has("answered")) {
                 assertEquals("answer of ${w.key}", if (e.isNull("answered")) null else answers.getValue(e.getString("answered")), Repo.answerOf(w))
             }
+        }
+        if (e.has("stats")) {
+            val s = Repo.progressStats()
+            val got = mapOf("known" to s.known, "recent" to s.recent, "earlier" to s.earlier, "undated" to s.undated, "unknown" to s.unknown)
+            val want = e.getJSONObject("stats")
+            for (k in want.keys()) assertEquals("$k words", want.getInt(k), got.getValue(k))
         }
         if (e.has("current")) assertEquals(vars[e.getString("current")]?.key, current().key)
         if (e.has("currentNot")) {

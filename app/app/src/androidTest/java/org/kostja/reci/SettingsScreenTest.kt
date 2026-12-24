@@ -42,6 +42,7 @@ import org.kostja.reci.data.Accents
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Order
 import org.kostja.reci.data.Prefs
+import org.kostja.reci.data.Progress
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.State
@@ -141,6 +142,31 @@ class SettingsScreenTest {
             if (section != null) back()
         }
         back()
+    }
+
+    @Test
+    fun myProgressTellsTheNumbersInWordsAndOpensAHardWord() {
+        val day = 24 * 60 * 60 * 1000L
+        val now = System.currentTimeMillis()
+        Repo.replaceProgress(
+            mapOf(
+                "вода" to Progress(State.KNOWN, phase = Repo.LEARNED, ivl = 7, due = now + 7 * day),
+                "кућа" to Progress(State.KNOWN, phase = Repo.LEARNED, ivl = 65, step = 2, due = now - day),
+                "да" to Progress(State.DONT_KNOW, phase = Repo.RECALL, ivl = 7, lapses = 4),
+            ),
+        )
+        waitIo()
+        compose.openSettings("Мой прогресс")
+        // A row is one element for a screen reader: its name, its hint and its number.
+        fun row(title: String, value: String) = compose.onNode(hasText(title) and hasText(value)).assertExists()
+        row("Выучено", "2")
+        row("Из них знаю прочно", "1")
+        row("За последние 5 дней", "1")
+        row("Дата неизвестна", "1")
+        click("не вспомнили: 4", substring = true)
+        compose.onNodeWithText("Мой прогресс").assertDoesNotExist()
+        back()
+        compose.onNodeWithText("Мой прогресс").assertExists()
     }
 
     @Test

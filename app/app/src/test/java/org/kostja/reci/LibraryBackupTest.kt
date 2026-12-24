@@ -153,6 +153,23 @@ class LibraryBackupTest {
         assertTrue(early > 0 && early < rows.getJSONObject("later").getLong("showAt"))
     }
 
+    @Test fun theDaysWordsWereLearnedSurviveAFullBackup() {
+        image("sample.recibackup").use { LibraryBackup.restore(ctx,it) }
+        val learned = Progress(org.kostja.reci.data.State.KNOWN, phase = 3, ivl = 7, due = 1767830000000, learnedAt = 1767225200000)
+        ProgressDb(ctx).use { it.put("кућа",learned) }
+        ImportLibrary(ctx).use { db ->
+            val card = db.cards("fr").single { it.id == "I:1" }
+            db.update(card.id,requireNotNull(card.progress),learned.copy(learnedAt = 1766000000000))
+        }
+        val bytes = ByteArrayOutputStream().also { LibraryBackup.export(ctx,it) }
+        ProgressDb(ctx).use { it.clear() }
+        LibraryBackup.read(ctx,bytes.toByteArray().inputStream()).use { LibraryBackup.restore(ctx,it) }
+        assertEquals(learned,ProgressDb(ctx).use { it.loadAll()["кућа"] })
+        ImportLibrary(ctx).use { db ->
+            assertEquals(1766000000000,db.cards("fr").single { it.id == "I:1" }.progress?.learnedAt)
+        }
+    }
+
     @Test fun theStarOfEachTranslationSurvivesAFullBackup() {
         image("max-clock.recibackup").use { LibraryBackup.restore(ctx,it) }
         val star = Progress(fav = true, favs = mapOf("ru" to false, "en" to true))

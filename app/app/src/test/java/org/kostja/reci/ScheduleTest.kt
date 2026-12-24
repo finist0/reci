@@ -27,6 +27,7 @@ class ScheduleTest {
                 "ivl" -> p.copy(ivl = o.getInt(k))
                 "ease" -> p.copy(ease = o.getInt(k))
                 "lapses" -> p.copy(lapses = o.getInt(k))
+                "learnedAt" -> p.copy(learnedAt = o.getLong(k))
                 else -> error("unknown field $k")
             }
         }
@@ -39,6 +40,7 @@ class ScheduleTest {
         "ivl" -> p.ivl.toLong()
         "ease" -> p.ease.toLong()
         "lapses" -> p.lapses.toLong()
+        "learnedAt" -> p.learnedAt
         else -> error("unknown field $k")
     }
 

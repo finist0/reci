@@ -324,6 +324,8 @@ class ImportLibraryTest {
             Repo.setCategories(setOf(pair.getString("builtIn"),travel))
             val eligible = Repo.words.filter { w -> Repo.categories.any { Repo.inCategory(w,it) } }
             assertTrue(eligible.any { !it.imported })
+            val stats = Repo.progressStats()
+            assertEquals(Repo.words.count { !Repo.isArticle(it) },stats.known + stats.working + stats.fresh)
             assertEquals(cards.map { it.word },eligible.filter { it.imported }.map { it.cyr })
             Prefs.order = Order.SEQ
             Repo.setCategories(setOf(pair.getString("builtIn"),travel,"X:phrase"))

@@ -38,6 +38,7 @@ class RenamedTest {
         o.getLong("due"), o.getInt("step"), o.getInt("phase"), o.getInt("streak"), o.getLong("showAt"),
         o.optInt("ivl"), o.optInt("ease"), o.optInt("lapses"),
         o.optJSONObject("favs")?.let(Backup::decodeFavs) ?: emptyMap(),
+        o.optLong("learnedAt"),
     )
 
     private fun progressMap(o: JSONObject) = o.keys().asSequence().associateWith { progress(o.getJSONObject(it)) }

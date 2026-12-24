@@ -40,6 +40,7 @@ class BackupTest {
                 State.entries[p.getInt("state")], p.getBoolean("fav"), p.getInt("seen"), p.getLong("last"),
                 p.getLong("due"), p.getInt("step"), p.getInt("phase"), p.getInt("streak"), p.getLong("showAt"),
                 p.optInt("ivl"), p.optInt("ease"), p.optInt("lapses"),
+                learnedAt = p.optLong("learnedAt"),
             )
         }
     }
@@ -124,6 +125,7 @@ class BackupTest {
             val p = all.getValue(key)
             val w = want.getJSONObject(key)
             assertEquals(key, listOf(w.getInt("ivl"), w.getInt("ease"), w.getInt("lapses")), listOf(p.ivl, p.ease, p.lapses))
+            assertEquals(key, w.getLong("learnedAt"), p.learnedAt)
             assertEquals(key, broken.getJSONObject("progress").getJSONObject(key).getLong("due"), p.due)
         }
     }
