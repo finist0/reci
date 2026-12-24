@@ -191,9 +191,10 @@ private struct ChoiceLine: View {
             if let text {
                 ZStack(alignment: .leading) {
                     VStack(alignment: .leading, spacing: 0) {
-                        ForEach(widths.indices, id: \.self) { Text(widths[$0]).lineLimit(1) }
+                        // Each of no height: a row of a form grows by all that stands above its first baseline.
+                        ForEach(widths.indices, id: \.self) { Text(widths[$0]).lineLimit(1).frame(height: 0) }
                     }
-                    .frame(height: 0).hidden()
+                    .hidden()
                     Text(arrowed(text, size: 16, weight: .semibold)).foregroundStyle(palette.link)
                         .fixedSize(horizontal: false, vertical: true)
                 }
