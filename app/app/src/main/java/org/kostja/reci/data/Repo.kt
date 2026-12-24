@@ -152,10 +152,17 @@ object Repo {
             }
             if (published) Prefs.saveShippedCategories(d, categories)
         }
-        return builtin + library.cards(d.target).mapNotNull { r ->
-            val state = r.progress
-            if (r.translation != d.native) return@mapNotNull null
-            if (state != null) progress[r.id] = state
+        return builtin + importedCards(library, d) { r -> r.progress?.let { progress[r.id] = it } }
+    }
+
+    // The cards imported for the pair of a deck not learned (OtherDecks), without their progress; a
+    // library of its own, as they are read on another thread. None if they cannot be read.
+    internal fun importedCards(d: Deck): List<Word> =
+        if (!hasLibrary()) emptyList() else runCatching { ImportLibrary(ctx).use { importedCards(it, d) {} } }.getOrDefault(emptyList())
+
+    private fun importedCards(from: ImportLibrary, d: Deck, each: (LibraryCard) -> Unit) =
+        from.cards(d.target).filter { it.translation == d.native }.map { r ->
+            each(r)
             val senses = importedSenses(r.meaning)
             // Search, the lists and the lock screen read the plain text; only the card shows the marks.
             Word(key = r.id, cyr = r.word, acc = "", pos = "imported", gram = "", ruGram = "",
@@ -164,7 +171,6 @@ object Repo {
                 note = AnkiMarkup.plain(r.note), richNote = r.note, importedFamily = r.family,
                 importedLearned = d.target, importedTranslation = r.translation, importedSections = r.sections)
         }
-    }
     private lateinit var db: ProgressDb
     private val io = Executors.newSingleThreadExecutor()
     private val progress = ConcurrentHashMap<String, Progress>()

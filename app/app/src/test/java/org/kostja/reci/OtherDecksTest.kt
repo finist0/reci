@@ -2,6 +2,8 @@ package org.kostja.reci
 
 import android.os.Looper
 import android.speech.tts.TextToSpeech
+import androidx.test.core.app.ApplicationProvider
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,11 +14,16 @@ import org.junit.Assert.fail
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.AnkiMapping
+import org.kostja.reci.data.AnkiReader
+import org.kostja.reci.data.AnkiText
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.DictUpdate
+import org.kostja.reci.data.ImportLibrary
 import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.SearchCore
 import org.kostja.reci.data.Speaker
 import org.kostja.reci.data.WordIndex
 import org.kostja.reci.ui.Shown
@@ -24,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowTextToSpeech
+import java.io.File
 import java.util.Locale
 
 // The cards of the deck searched along, held only while something needs them, and a card of it
@@ -66,6 +74,36 @@ class OtherDecksTest {
         assertNotNull("one holder is left", OtherDecks.held("ru-sr"))
         OtherDecks.release("ru-sr", "b")
         assertNull(OtherDecks.held("ru-sr"))
+    }
+
+    @Test
+    fun aDeckHeldIsSearchedWithTheCardsImportedForItsPairAndNoneOfAnother() {
+        val f = JSONObject(File("../../tests/other-imports.json").readText())
+        val list = f.getJSONArray("families").let { a -> List(a.length()) { a.getJSONObject(it) } }
+        val families = ImportLibrary(ApplicationProvider.getApplicationContext()).use { lib ->
+            list.mapIndexed { i, x ->
+                val rows = x.getJSONArray("cards").let { a -> List(a.length()) { a.getJSONArray(it) } }.joinToString("") { "${it.getString(0)}\t${it.getString(1)}\n" }
+                val preview = AnkiReader.map(AnkiText.read("#columns:Word\tMeaning\n$rows".toByteArray()), mapOf("Text" to AnkiMapping(0, 1)))
+                lib.commit("D$i", x.getString("learned"), x.getString("translation"), preview)
+            }
+        }
+        try {
+            val cases = f.getJSONArray("cases")
+            for (i in 0 until cases.length()) {
+                val c = cases.getJSONObject(i)
+                val id = c.getString("deck")
+                OtherDecks.hold(id, "search")
+                val h = waitHeld(id)
+                val settings = SearchCore.Settings(h.deck.target, "", emptySet(), c.getBoolean("inText"))
+                val hits = SearchCore.run(listOf(h.index()), settings, c.getString("query")).flatMap { it.hits }
+                val found = hits.mapNotNull { h.byKey[it.removePrefix("$id:")] }.filter { it.importedFamily != null }.map { it.cyr }
+                assertEquals("$id: ${c.getString("query")}", c.getJSONArray("words").let { a -> List(a.length()) { a.getString(it) } }, found)
+                // Loaded once for the cases of a deck, which stand together.
+                if (cases.optJSONObject(i + 1)?.getString("deck") != id) OtherDecks.release(id, "search")
+            }
+        } finally {
+            ImportLibrary(ApplicationProvider.getApplicationContext()).use { lib -> for (id in families) lib.delete(id, lib.revision) }
+        }
     }
 
     @Test

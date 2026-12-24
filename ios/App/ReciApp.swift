@@ -224,7 +224,7 @@ struct AppRoot: View {
         // The decks not learned are held while something on the stack needs them, and let go once
         // the user leaves it.
         .onChange(of: heldDecks, initial: true) { old, now in
-            for id in now { OtherDecks.shared.hold(id, "search") { [dict = model.dict] in dict.stored($0) } }
+            for id in now { OtherDecks.shared.hold(id, "search", dir: model.repo.store.dir) { [dict = model.dict] in dict.stored($0) } }
             for id in old.subtracting(now) { OtherDecks.shared.release(id, "search") }
         }
         .alert(t("Приложение закрылось с ошибкой"), isPresented: .constant(model.crashOffer != nil)) {

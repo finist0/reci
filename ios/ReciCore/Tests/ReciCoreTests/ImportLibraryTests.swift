@@ -341,4 +341,33 @@ final class ImportLibraryTests: XCTestCase {
         XCTAssertEqual(migrated.deck.id,"ru-sr")
         XCTAssertTrue(Decks.all.allSatisfy { !$0.words.isEmpty })
     }
+
+    // tests/other-imports.json, shared with OtherDecksTest and web other-imports.test.mjs. The cards
+    // as OtherDecks of the app puts them after those of a deck held.
+    func testADeckHeldIsSearchedWithTheCardsImportedForItsPairAndNoneOfAnother() throws {
+        Fixtures.loadTables()
+        let f = Fixtures.json("tests/other-imports.json") as! [String: Any]
+        let store = Fixtures.tempStore()
+        defer { try? FileManager.default.removeItem(at: store.dir) }
+        let sr = Decks.deck("sr-ru")
+        XCTAssertEqual(Repo.importedCards(store.dir, sr).count, 0, "no library yet")
+        let lib = try ImportLibrary(dir: store.dir)
+        for (i, x) in (f["families"] as! [[String: Any]]).enumerated() {
+            var preview = AnkiPreview()
+            preview.cards = (x["cards"] as! [[String]]).enumerated().map { n, c in
+                AnkiCard(noteId: "\(n)", notetypeId: "1", guid: c[0], sections: [AnkiSection(id: "1", name: "D\(i)")], word: c[0], meaning: c[1])
+            }
+            try lib.commit(name: "D\(i)", learned: x["learned"] as! String, translation: x["translation"] as! String,
+                           preview: preview, expected: lib.revision())
+        }
+        let finder = try XCTUnwrap(WordIndex.finder(String(contentsOf: Fixtures.assets.appendingPathComponent("index-sr.txt"), encoding: .utf8), deck: sr))
+        for c in f["cases"] as! [[String: Any]] {
+            let deck = Decks.deck(c["deck"] as? String), words = Repo.importedCards(store.dir, deck)
+            let index = SearchCore.index(deck, words, forms: { finder.forms($0) }, stemmer: Stem.of(deck.target))
+            let settings = SearchCore.Settings(learn: deck.target, dir: "", off: [], inText: c["inText"] as! Bool)
+            let hits = SearchCore.run([index], settings, c["query"] as! String).flatMap { $0.hits }
+            let found = hits.compactMap { h in words.first { deck.id + ":" + $0.key == h }?.cyr }
+            XCTAssertEqual(found, c["words"] as! [String], "\(deck.id): \(c["query"]!)")
+        }
+    }
 }

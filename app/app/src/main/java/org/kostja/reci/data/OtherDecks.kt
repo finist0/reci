@@ -22,7 +22,8 @@ object OtherDecks {
         var searchIndex: SearchCore.Index? = null
             private set
 
-        fun index(): SearchCore.Index = searchIndex ?: SearchCore.index(deck, words).also { searchIndex = it }
+        fun index(): SearchCore.Index = searchIndex
+            ?: SearchCore.index(deck, words, forms = LemmaCache.searchForms(deck), stemmer = Stem.of(deck.target)).also { searchIndex = it }
 
         // The comparisons that discuss a word, as Repo.comparesFor.
         val compares: Map<String, List<Word>> by lazy {
@@ -47,8 +48,9 @@ object OtherDecks {
     val version = mutableIntStateOf(0)
 
     // Holds the cards of deck id for holder, and loads them unless they are held already: its
-    // cards as shipped, with the patch of that deck. A load that fails leaves the deck out; one
-    // that ends after the last holder let go is dropped. Called on the main thread.
+    // cards as shipped, with the patch of that deck, and those imported for its pair. A load that
+    // fails leaves the deck out; one that ends after the last holder let go is dropped. Called on
+    // the main thread.
     fun hold(id: String, holder: String) {
         val d = Decks.all.firstOrNull { it.id == id } ?: return
         val e = entries.getOrPut(id) {
@@ -57,7 +59,7 @@ object OtherDecks {
             Entry(d).also { e ->
                 io.execute {
                     val words = runCatching {
-                        Repo.builtIn(d).let { b -> DictUpdate.stored(d)?.let { DictUpdate.apply(b, it) } ?: b }
+                        Repo.builtIn(d).let { b -> DictUpdate.stored(d)?.let { DictUpdate.apply(b, it) } ?: b } + Repo.importedCards(d)
                     }.getOrNull()
                     main.post {
                         if (words != null && entries[id] === e) {

@@ -150,6 +150,40 @@ test("another pair of languages is searched without changing the deck learned, a
     assert.deepEqual(page.errors, []);
 });
 
+test("a card imported for the pair picked is found and opened for a look only", async t => {
+    const page = await app(t);
+    await page.eval(`(async () => {
+        const { ImportLibrary } = await import("./v218/import-library.js");
+        const db = await ImportLibrary.open();
+        const sections = [{ id: "s", name: "Mine" }];
+        const cards = [{ guid: "s", word: "šljokica", meaning: "a sequin", example: "Haljina i resica.", sections }, { guid: "r", word: "resica", meaning: "a tassel", sections }];
+        for (const translation of ["en", "de"]) await db.commit({ name: "Mine", learned: "sr", translation }, { cards }, await db.revision());
+        db.channel?.close();
+        db.db.close();
+    })()`);
+    await page.reload();
+    await openSearch(page);
+    await page.eval(`(s => { s.value = "sr-en"; s.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector('[data-menu=searchpair]'))`);
+    await page.waitFor("document.querySelector('.pair-chip.on')");
+    await page.tap('[data-input="search"]');
+    await type(page, "шљокица");
+    await page.waitFor("[...document.querySelectorAll('.row-word')].some(w => w.textContent === 'šljokica')");
+    const rows = (await sections(page)).flatMap(([, r]) => r).filter(([w]) => w === "šljokica");
+    assert.deepEqual(rows, [["šljokica", "sr → en"]], "the card of the pair picked alone");
+    await page.tap(".row", "šljokica");
+    await page.waitFor("document.querySelector('.screen.detail .headword')");
+    assert.equal(await page.eval("document.querySelector('.head h1').textContent"), "sr → en");
+    assert.match(await page.eval("document.querySelector('.screen.detail .meanings').textContent"), /a sequin/);
+    assert.equal(await page.eval("!!document.querySelector('.marks, .star')"), false, "no answers and no star");
+    // A word of its example opens the card of its own deck, for a look too.
+    await page.waitFor("document.querySelector('.example .lw')");
+    await page.tap(".example .lw", "resica");
+    await page.waitFor("document.querySelector('.screen.detail .headword')?.textContent === 'resica'");
+    assert.equal(await page.eval("document.querySelector('.head h1').textContent"), "sr → en");
+    assert.equal(await page.eval("JSON.parse(localStorage.getItem('reci.prefs')).deck"), "sr-ru", "the deck learned stays");
+    assert.deepEqual(page.errors, []);
+});
+
 test("a card of the other deck is reported as a card of that deck", async t => {
     server.posts.length = 0;
     const page = await app(t);

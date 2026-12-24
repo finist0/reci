@@ -11,7 +11,7 @@ import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
 import { importedSenses } from "./anki/anki-text.js";
 import { plainText, ImportedIndex } from "./anki/anki-markup.js";
-import { fold } from "./search.js";
+import { fold, stemmer } from "./search.js";
 import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, starOf, withStar, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
 // A blocked browser database must not hold the dictionary on its loading screen.
@@ -58,10 +58,7 @@ export function importedExamples(text, tr) {
     return texts.length > 1 && texts.length === trs.length ? texts.map((t,i) => ({text:t, tr:trs[i]})) : [{text, tr}];
 }
 
-export function sectionFamilies() {
-    const d = Decks.current();
-    return (snapshot?.families ?? []).filter(f => f.learned === d.target && f.translation === d.native);
-}
+export const sectionFamilies = () => familiesOf(Decks.current(), snapshot);
 const pairKey = d => JSON.stringify([d.target, d.native]);
 const ownSelection = d => !!library && !!snapshot?.selections.has(pairKey(d));
 
@@ -78,12 +75,17 @@ export function categories() {
     return pairCategories(d) ?? (d.words || !ownSelection(d) ? prefs.categories : importedSections.map(([id]) => id));
 }
 
+const familiesOf = (d, state) => (state?.families ?? []).filter(f => f.learned === d.target && f.translation === d.native);
+
 function projectImports(d) {
-    importedSections = [];
+    const families = familiesOf(d, snapshot);
+    importedSections = families.flatMap(f => f.sections.map(s => [s.id, f.name === s.name ? s.name : f.name + " · " + s.name]));
+    return importedCards(d, families);
+}
+
+function importedCards(d, families) {
     const extra = [];
-    for (const f of snapshot?.families ?? []) {
-        if (f.learned !== d.target || f.translation !== d.native) continue;
-        importedSections.push(...f.sections.map(s => [s.id, f.name === s.name ? s.name : f.name + " · " + s.name]));
+    for (const f of families) {
         for (const c of f.cards) {
             const [word, meaning, example, gloss, note] = c.fields;
             const senses = importedSenses(meaning);
@@ -289,7 +291,7 @@ async function loadSnapshot(chooseTarget) {
 }
 
 async function migratePair(d,state = snapshot) {
-    const imported = state?.families.filter(f => f.learned === d.target && f.translation === d.native);
+    const imported = familiesOf(d, state);
     if (!state?.families.length) return;
     const saved = state.selections.get(pairKey(d));
     if (saved) {
@@ -362,7 +364,8 @@ async function activateDeck(id) {
 
 // The cards of other decks, loaded only while something holds them: the search holds the deck
 // searched along with the current one (search.js pairedDeck) and lets it go when it is left, so
-// that a second deck is not kept for good. id -> { deck, words, byKey, topics, holders, ready }.
+// that a second deck is not kept for good. id -> { deck, words, forms, stemmer, byKey, topics,
+// holders, ready }; forms and stemmer: what the search index takes for its imported cards.
 const others = new Map();
 
 // Holds the cards of deck id for `holder` and loads them, unless held already; `then` runs once
@@ -373,13 +376,14 @@ export function holdDeck(id, holder, then) {
     if (!d?.words) return;
     let o = others.get(id);
     if (!o) {
-        o = { deck: d, words: [], byKey: new Map(), topics: [], byCyr: null, compareIndex: null, lem: null, lemThens: null, holders: new Set(), ready: false, thens: [] };
+        o = { deck: d, words: [], forms: undefined, stemmer: null, byKey: new Map(), topics: [], byCyr: null, compareIndex: null, lem: null, lemThens: null, holders: new Set(), ready: false, thens: [] };
         others.set(id, o);
-        // Its cards only: a card of the deck opens no topic of its reference.
-        fetch(ASSETS + d.words).then(r => r.json()).then(list => {
+        // Its cards only, with those imported for its pair of languages: a card of the deck opens no
+        // topic of its reference.
+        Promise.all([fetch(ASSETS + d.words).then(r => r.json()), heldImports(d)]).then(([list, imports]) => {
             if (others.get(id) !== o) return;
-            const w = list.map(x => parse(x, d));
-            o.words = w;
+            const w = list.map(x => parse(x, d)).concat(imports.cards);
+            Object.assign(o, { words: w, forms: imports.forms, stemmer: imports.stemmer });
             o.byKey = new Map(w.map(x => [x.key, x]));
             o.ready = true;
             for (const f of o.thens) f();
@@ -394,6 +398,20 @@ export function holdDeck(id, holder, then) {
     if (then) {
         if (o.ready) then();
         else o.thens.push(then);
+    }
+}
+
+// The cards imported for the pair of a deck held, and what the search index takes for them: the
+// forms and the stemmer. The library holds the cards of the language learned only, so those of
+// another are read now. None if they cannot be read: the deck is of use without them.
+async function heldImports(d) {
+    if (!familiesOf(d, snapshot).length) return { cards: [] };
+    try {
+        const cards = importedCards(d, familiesOf(d, await library.snapshot(() => d.target)));
+        const forms = await new Promise(resolve => searchForms(d, cards, resolve));
+        return { cards, forms, stemmer: await stemmer(d.target) };
+    } catch {
+        return { cards: [] };
     }
 }
 

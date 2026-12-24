@@ -7,6 +7,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -23,8 +24,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -34,11 +38,16 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.AnkiMapping
+import org.kostja.reci.data.AnkiReader
+import org.kostja.reci.data.AnkiText
+import org.kostja.reci.data.ImportLibrary
 import org.kostja.reci.data.OtherDecks
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.FOUND
 import org.kostja.reci.ui.KeyboardLanguage
+import org.kostja.reci.ui.WordCards
 import org.kostja.reci.ui.AppActivity
 
 // The search over the deck learned and the deck of the two languages the other way round, the
@@ -193,6 +202,39 @@ class SearchBothTest {
         openSearch()
         type("vrijeme")
         compose.waitUntil(30_000) { "време" in words() }
+    }
+
+    @Test
+    fun aCardImportedForThePairPickedIsFoundAndOpenedForALookOnly() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val rows = "#columns:Word\tMeaning\tExample\nšljokica\ta sequin\tHaljina i resica.\nresica\ta tassel\t\n"
+        val cards = AnkiReader.map(AnkiText.read(rows.toByteArray()), mapOf("Text" to AnkiMapping(0, 1, 2)))
+        val families = ImportLibrary(ctx).use { lib -> listOf("en", "de").map { lib.commit("Mine", "sr", it, cards) } }
+        try {
+            openSearch()
+            openPairs()
+            compose.onNodeWithTag("searchPair:sr-en").performClick()
+            compose.waitUntil(10_000) { Prefs.searchPair == "sr-en" }
+            compose.waitForIdle()
+            type("шљокица")
+            compose.waitUntil(30_000) { "šljokica" in words() }
+            assertEquals("the card of the pair picked alone", listOf("šljokica"), words().filter { it == "šljokica" })
+            openRow("šljokica")
+            compose.waitUntil(30_000) { exists("a sequin") && words().isEmpty() }
+            assertTrue("no answers on a card only looked at", !exists("Знаю"))
+            // A word of its example opens the card of its own deck, for a look too.
+            val example = compose.onNodeWithText("Haljina i resica.", useUnmergedTree = true)
+            compose.waitUntil(10_000) { example.fetchSemanticsNode().config.getOrNull(WordCards).orEmpty().isNotEmpty() }
+            val at = ArrayList<TextLayoutResult>().also { example.fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(it) }[0]
+                .getBoundingBox("Haljina i res".length).center
+            example.performTouchInput { click(at) }
+            compose.waitUntil(10_000) { exists("a tassel") }
+            assertTrue(exists("sr → en"))
+            assertTrue("no answers on a card only looked at", !exists("Знаю"))
+            assertEquals("the deck learned stays", "sr-ru", Prefs.deck)
+        } finally {
+            ImportLibrary(ctx).use { lib -> for (f in families) lib.delete(f, lib.revision) }
+        }
     }
 
     @Test

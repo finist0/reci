@@ -1342,7 +1342,7 @@ const heldIx = id => {
     const o = R.heldDeck(id);
     if (!o) return null;
     const h = held.get(id);
-    if (h.words !== o.words) Object.assign(h, { words: o.words, ix: SC.index(o.deck, o.words) });
+    if (h.words !== o.words) Object.assign(h, { words: o.words, ix: SC.index(o.deck, o.words, [], o.forms, o.stemmer) });
     return h.ix;
 };
 

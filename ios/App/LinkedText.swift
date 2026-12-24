@@ -131,8 +131,15 @@ extension AppModel {
     }
 
     // The cards of the imported decks by their headwords (ImportedIndex), made off the main thread
-    // once per dictionary.
-    func importedIndex() async -> ImportedIndex {
+    // once per dictionary; for a card of another deck, only looked at (h), those of that deck.
+    func importedIndex(_ h: OtherDecks.Held?) async -> ImportedIndex {
+        if let h {
+            if let made = h.imported { return made }
+            let (words, lang) = (h.words, h.deck.target)
+            let index = await Task.detached(priority: .userInitiated) { ImportedIndex(words, lang: lang) }.value
+            h.imported = index
+            return index
+        }
         let repo = self.repo
         if let last = ImportedLinks.last, last.repo === repo { return last.index }
         let (words, lang) = (repo.words, deck.target)
@@ -572,7 +579,7 @@ private struct ForeignWord: View {
         let mine = "tap:" + UUID().uuidString
         var kept = false
         let stored: (Deck) -> DictPatch? = { [dict = model.dict] in dict.stored($0) }
-        others.hold(deck, mine, patch: stored)
+        others.hold(deck, mine, dir: model.repo.store.dir, patch: stored)
         defer { if !kept { others.releaseSoon(deck, mine) } }
         // The cards found are read alone, and the deck comes after them; without an index, the
         // deck first.
@@ -743,6 +750,7 @@ enum ImportedLinks {
 struct ImportedText: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var router: Router
+    @Environment(\.shown) private var sh
     let w: Word
     let text: String
     let font: Font
@@ -760,11 +768,11 @@ struct ImportedText: View {
             .foregroundStyle(color ?? p.text)
             .tint(example ? color ?? p.text : p.link)
             .environment(\.openURL, OpenURLAction { url in
-                if let n = Int(url.absoluteString.dropFirst(Self.scheme.count)), keys.indices.contains(n) { router.go(.detail(keys[n])) }
+                if let n = Int(url.absoluteString.dropFirst(Self.scheme.count)), keys.indices.contains(n) { router.go(.detail(keys[n], deck: sh.other?.deck.id)) }
                 return .handled
             })
-            .task(id: opens ? ObjectIdentifier(model.repo) : nil) {
-                if opens { index = await model.importedIndex() } else { index = nil }
+            .task(id: opens ? sh.other.map { ObjectIdentifier($0) } ?? ObjectIdentifier(model.repo) : nil) {
+                if opens { index = await model.importedIndex(sh.other) } else { index = nil }
             }
     }
 

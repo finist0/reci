@@ -900,11 +900,12 @@ private var wordTaps = 0
 private var holdingTap = 0
 
 // The cards of the imported decks by their headwords (ImportedIndex), made off the main thread;
-// null until then and where nothing opens cards.
+// null until then and where nothing opens cards. A card only looked at has them in its own deck.
 @Composable
 private fun importedIndex(on: Boolean): ImportedIndex? {
-    val words = Repo.words
-    val lang = LocalShown.current.deck.target
+    val sh = LocalShown.current
+    val words = sh.other?.words ?: Repo.words
+    val lang = sh.deck.target
     val found by produceState<ImportedIndex?>(null, words, lang, on) {
         value = if (on && words.isNotEmpty()) withContext(Dispatchers.Default) { ImportedIndex.of(words, lang) } else null
     }

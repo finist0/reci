@@ -101,6 +101,13 @@ public final class Repo {
         }
     }
 
+    // The cards imported for the pair of a deck not learned, without their progress; a library of
+    // its own, as they are read on another thread. None if there is no library or it cannot be read.
+    public static func importedCards(_ dir: URL, _ deck: Deck) -> [Word] {
+        guard let cards = try? ImportLibrary(dir: dir, create: false).cards(deck.target) else { return [] }
+        return cards.filter { $0.translation == deck.native }.map { Word(card: $0, pair: deck.pair) }
+    }
+
     public init(store: Store, words: [Word], topics: [GrammarTopic] = [], includeImports: Bool = true, selection: [String]? = nil) {
         self.attachLibrary = includeImports
         self.pairCategories = selection

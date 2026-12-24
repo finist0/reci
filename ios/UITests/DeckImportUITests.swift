@@ -292,6 +292,36 @@ final class DeckImportUITests: XCTestCase {
         }
     }
 
+    // Saved for a pair not learned, found once that pair is picked in the search. Its cards are
+    // only looked at, and a word of an example opens the card of the same deck.
+    func testACardImportedForThePairPickedIsFoundAndOpensTheCardsOfItsDeck() throws {
+        try launch("file", contents: "#columns:Word\tMeaning\tExample\nšljokica\ta sequin\tHaljina i resica.\nresica\ta tassel\t\n")
+        openMyDecks()
+        preview(learned: "sr")
+        tap("saveImport")
+        XCTAssertTrue(app.buttons["importFamily"].firstMatch.appears(within: uiWait))
+        relaunchKeepingTheImport()
+        XCTAssertTrue(app.firstScreen())
+        let field = app.textFields["searchField"]
+        app.buttons["Поиск"].tap(.shows(field))
+        let pair = app.descendants(matching: .any)["searchPair"].firstMatch
+        let english = app.buttons["Сербский → Английский"].firstMatch
+        pair.tap(.shows(english))
+        english.tap(.value(pair, in: ["Сербский → Английский"]))
+        field.takeFocus()
+        field.typeText("шљокица")
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "šljokica")).firstMatch
+        XCTAssertTrue(row.appears(within: uiWait))
+        row.tap(.hides(field))
+        XCTAssertTrue(app.staticTexts["a sequin"].appears(within: uiWait))
+        XCTAssertFalse(app.buttons["Знаю"].exists, "no answers on a card only looked at")
+        let word = app.links["resica"].firstMatch
+        XCTAssertTrue(word.appears(within: uiWait), app.debugDescription)
+        word.tap()
+        XCTAssertTrue(app.staticTexts["a tassel"].appears(within: uiWait))
+        XCTAssertTrue(app.staticTexts["sr → en"].exists, "the header names the direction")
+    }
+
     // RECI_VOICES stands for the voices of the device: the speaker of an imported card comes only
     // with one for the language of its deck, and the settings name it or say there is none.
     func testAnImportedCardHasASpeakerOnlyWithAVoiceOfTheDevice() throws {

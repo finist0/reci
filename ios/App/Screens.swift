@@ -555,7 +555,7 @@ struct SearchScreen: View {
             SearchCache.ijekavian = ijekavian
         }
         // The indexes of the decks not learned, once their cards are in; made once for them.
-        .task(id: held.map { ObjectIdentifier($0) }) { for h in held { _ = await others.index(h) } }
+        .task(id: held.map { ObjectIdentifier($0) }) { for h in held { _ = await others.index(h, dict: model.dict) } }
         // The text: after a pause, off the main thread; a newer query or setting cancels it.
         .task(id: textKey) {
             more = [:]

@@ -1,0 +1,23 @@
+{
+ "_comment": "The search in a deck not learned with the cards imported for its pair of languages, while sr-ru is learned: run by Android OtherDecksTest, web other-imports.test.mjs and iOS ImportLibraryTests. families: what is in the library. cases: a query in the deck with those cards, and the words of the imported cards it finds; a card of another pair is never among them.",
+ "learned": "sr-ru",
+ "families": [
+  {"learned": "sr", "translation": "en", "cards": [["kuća", "a house of mine"], ["šljokica", "a sequin"]]},
+  {"learned": "ru", "translation": "en", "cards": [["пайетка", "a sequin"]]},
+  {"learned": "sr", "translation": "ru", "cards": [["šljokica", "пайетка"]]},
+  {"learned": "de", "translation": "en", "cards": [["Paillette", "a sequin"]]}
+ ],
+ "cases": [
+  {"deck": "sr-en", "query": "šljokica", "inText": false, "words": ["šljokica"]},
+  {"deck": "sr-en", "query": "шљокица", "inText": false, "words": ["šljokica"]},
+  {"deck": "sr-en", "query": "sljok", "inText": false, "words": ["šljokica"]},
+  {"deck": "sr-en", "query": "kućom", "inText": false, "words": ["kuća"]},
+  {"deck": "sr-en", "query": "sequin", "inText": true, "words": ["šljokica"]},
+  {"deck": "sr-en", "query": "пайетка", "inText": true, "words": []},
+  {"deck": "sr-en", "query": "Paillette", "inText": true, "words": []},
+  {"deck": "ru-en", "query": "пайетка", "inText": false, "words": ["пайетка"]},
+  {"deck": "ru-en", "query": "пайетками", "inText": false, "words": ["пайетка"]},
+  {"deck": "ru-en", "query": "sequin", "inText": true, "words": ["пайетка"]},
+  {"deck": "ru-en", "query": "šljokica", "inText": true, "words": []}
+ ]
+}

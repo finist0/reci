@@ -23,6 +23,9 @@ final class OtherDecks: ObservableObject {
         // The lookup of the words of its cards (Lemmas.prepare), made once, off the main thread,
         // by a tap on a word of the user's language on a card of the current deck.
         var lemmas: Lemmas.Prepared?
+        // Its imported cards by their headwords, made once, off the main thread, by the first of
+        // them shown.
+        var imported: ImportedIndex?
 
         init(deck: Deck, words: [Word]) {
             self.deck = deck
@@ -70,9 +73,9 @@ final class OtherDecks: ObservableObject {
     @Published private(set) var version = 0
 
     // Holds the cards of deck id for holder, and loads them unless they are held already: its
-    // cards as shipped, with the patch kept for that deck. A load that ends after the last holder
-    // let go is dropped.
-    func hold(_ id: String, _ holder: String, patch: @escaping (Deck) -> DictPatch?) {
+    // cards as shipped, with the patch kept for that deck, and those imported for its pair into the
+    // library in dir. A load that ends after the last holder let go is dropped.
+    func hold(_ id: String, _ holder: String, dir: URL, patch: @escaping (Deck) -> DictPatch?) {
         guard let d = Decks.all.first(where: { $0.id == id }) else { return }
         if let e = entries[id] {
             e.holders.insert(holder)
@@ -85,7 +88,7 @@ final class OtherDecks: ObservableObject {
         if Self.decksWait { return }
         let kept = patch(d)
         Task {
-            let words = await Task.detached(priority: .userInitiated) { Dict.load(deck: d, patch: kept).words }.value
+            let words = await Task.detached(priority: .userInitiated) { Dict.load(deck: d, patch: kept).words + Repo.importedCards(dir, d) }.value
             #if DEBUG
             if Self.decksOnTouch {
                 TouchLog.note("deck \(id) is read")
@@ -197,10 +200,13 @@ final class OtherDecks: ObservableObject {
     }
 
     // The search index of a deck held, made off the main thread on the first call.
-    func index(_ h: Held) async -> SearchCore.Index {
+    func index(_ h: Held, dict: DictUpdate) async -> SearchCore.Index {
         if let ix = h.index { return ix }
         let (deck, words) = (h.deck, h.words)
-        let ix = await Task.detached(priority: .userInitiated) { SearchCore.index(deck, words) }.value
+        let finder = await LemmaCache.searchForms(deck, words, dict: dict)
+        let ix = await Task.detached(priority: .userInitiated) {
+            SearchCore.index(deck, words, forms: { finder?.forms($0) ?? [] }, stemmer: Stem.of(deck.target))
+        }.value
         h.index = ix
         version += 1
         return ix
