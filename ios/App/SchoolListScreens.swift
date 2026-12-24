@@ -196,15 +196,18 @@ struct DrillScreen: View {
     var body: some View {
         VStack(spacing: 0) {
             Header(title: kind.title, trailing: count)
-            ScrollView {
-                VStack(spacing: 14) {
-                    if let run {
-                        if let question = run.question { ask(question, run) } else { result(run) }
-                    } else {
-                        ProgressView()
+            GeometryReader { screen in
+                ScrollView {
+                    VStack(spacing: 14) {
+                        if let run {
+                            if let question = run.question { ask(question, run, screen.size) } else { result(run) }
+                        } else {
+                            ProgressView()
+                        }
                     }
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 26).padding(.top, 12).padding(.bottom, 24)
                 }
-                .padding(.horizontal, 26).padding(.top, 12).padding(.bottom, 24)
             }
         }
         .background(model.palette.bg.ignoresSafeArea())
@@ -226,7 +229,7 @@ struct DrillScreen: View {
         run = SchoolExercises.Run(deck, kind, seed: .random(in: 0...UInt32.max), only: only)
     }
 
-    @ViewBuilder private func ask(_ q: SchoolExercises.Question, _ run: SchoolExercises.Run) -> some View {
+    @ViewBuilder private func ask(_ q: SchoolExercises.Question, _ run: SchoolExercises.Run, _ size: CGSize) -> some View {
         let p = model.palette, learned = kind == .meaning || kind == .blank
         let prompt = kind == .blank && run.verdict != nil ? q.sentence : q.prompt
         Text(verbatim: learned ? model.prefs.primary(prompt) : model.prefs.native(prompt))
@@ -235,10 +238,10 @@ struct DrillScreen: View {
         if kind == .blank { hint(model.prefs.native(q.translation)).accessibilityIdentifier("drillTranslation") }
         if let snake = q.snake {
             hint(t("Найдите слово: начните с выделенной буквы и идите по соседним клеткам"))
-            grid(snake, run)
-            if !run.chosen.isEmpty && run.verdict == nil {
-                Button(t("Убрать букву")) { self.run?.undo() }.font(.ui(16)).foregroundStyle(p.link)
+            DrillSnake(snake: snake, lang: model.deck.target, prefs: model.prefs, room: CGSize(width: size.width - 52, height: size.height - 150)) {
+                self.run?.drawn(ok: $0)
             }
+            .id(run.number)
         } else {
             ForEach(q.options.indices, id: \.self) { option($0, q, run) }
         }
@@ -274,32 +277,23 @@ struct DrillScreen: View {
         .accessibilityIdentifier("drillOption")
     }
 
-    private func grid(_ snake: SchoolExercises.Snake, _ run: SchoolExercises.Run) -> some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: snake.size), spacing: 6) {
-            ForEach(snake.cells.indices, id: \.self) { cell($0, snake, run) }
-        }
-        .frame(maxWidth: CGFloat(snake.size) * 64)
-    }
-
-    private func cell(_ i: Int, _ snake: SchoolExercises.Snake, _ run: SchoolExercises.Run) -> some View {
-        let p = model.palette, on = run.chosen.contains(i), miss = run.miss == i, start = i == snake.start
-        return Button { self.run?.tap(i) } label: {
-            Text(verbatim: model.prefs.primary(snake.cells[i])).font(.serif(20, .semibold)).minimumScaleFactor(0.5).lineLimit(1)
-                .foregroundStyle(on || miss ? .white : p.word)
-                .frame(maxWidth: .infinity, maxHeight: .infinity).aspectRatio(1, contentMode: .fit)
-                .background(RoundedRectangle(cornerRadius: 10).fill(on ? p.known : miss ? p.titleRed : p.card))
-                .overlay(RoundedRectangle(cornerRadius: 10).stroke(start ? p.buttonFill : p.divider, lineWidth: start ? 3 : 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityValue(miss ? verdict(false) : start ? t("Начало слова") : "")
-        .accessibilityIdentifier("snakeCell")
-    }
-
     @ViewBuilder private func result(_ run: SchoolExercises.Run) -> some View {
         Text(t("Правильно: %d из %d", run.right, run.total)).font(.ui(19)).foregroundStyle(model.palette.text)
             .accessibilityIdentifier("drillResult")
         if !run.mistakes.isEmpty { PrimaryButton(title: t("Повторить ошибки")) { start(only: run.mistakes) } }
         PrimaryButton(title: t("Ещё раз")) { start() }
     }
+}
+
+// The field of a question «Змейка из букв», as that of a card.
+private struct DrillSnake: View {
+    @StateObject private var board: SnakeBoard
+    private let room: CGSize
+
+    init(snake: SchoolExercises.Snake, lang: String, prefs: Prefs, room: CGSize, done: @escaping (Bool) -> Void) {
+        _board = StateObject(wrappedValue: SnakeBoard(LetterSnake.fromField(snake, lang: lang), lang: lang, letter: { prefs.primary($0) }) { done($0.slips == 0) })
+        self.room = room
+    }
+
+    var body: some View { SnakeField(board: board, room: room) }
 }

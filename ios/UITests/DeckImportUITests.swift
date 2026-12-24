@@ -571,9 +571,9 @@ final class DeckImportUITests: XCTestCase {
         openDrill("Змейка из букв")
         let word = try XCTUnwrap(words[app.staticTexts["drillPrompt"].label])
         let letters = word.map { String($0) }
-        let cells = app.buttons.matching(identifier:"snakeCell"), grid = cells.allElementsBoundByIndex.map(\.label)
+        let field = SnakeOnScreen(app), names = field.cells().map(\.name), grid = names.map { String($0.prefix { $0 != "," }) }
         let size = Int(Double(grid.count).squareRoot())
-        let start = try XCTUnwrap(cells.allElementsBoundByIndex.firstIndex { $0.value as? String == "Начало слова" })
+        let start = try XCTUnwrap(names.firstIndex { $0.contains("Начало слова") })
         func walk(_ path: [Int]) -> [Int]? {
             if path.count == letters.count { return path }
             let last = path[path.count - 1]
@@ -584,8 +584,13 @@ final class DeckImportUITests: XCTestCase {
         }
         XCTAssertEqual(grid[start],letters[0])
         let path = try XCTUnwrap(walk([start]),"\(word): \(grid)"), verdict = app.staticTexts["drillVerdict"]
-        for i in path.dropLast() { app.shown(cells.element(boundBy:i)).tap(.selected(cells.element(boundBy:i))) }
-        app.shown(cells.element(boundBy:path[path.count - 1])).tap(.shows(verdict))
+        // The first two letters by taps, the rest by a drag, as on the card.
+        for i in path.prefix(2) {
+            field.tap(i)
+            XCTAssertTrue(eventually { field.cells()[i].on },"cell \(i) of \(grid)")
+        }
+        field.draw(Array(path.dropFirst()))
+        XCTAssertTrue(verdict.appears(within:uiWait))
         XCTAssertEqual(verdict.label,"Верно: " + word)
     }
 

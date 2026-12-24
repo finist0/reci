@@ -28,6 +28,8 @@ public struct Prefs: Codable, Equatable {
     public var typeAnswer = false
     // There, tiles with letters to put the word together; typeAnswer wins over it.
     public var letterTiles = false
+    // Or a field of letters to draw it through; it wins over letterTiles.
+    public var letterSnake = false
     public var reviewKnown = true
     // 0: full accentuation (ку̏ћа), 1: stressed syllable only (ку́ћа), 2: none.
     public var accentMode = 1
@@ -79,7 +81,7 @@ public struct Prefs: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case deckId = "deck"
-        case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, typeAnswer, letterTiles, reviewKnown, accentMode, accentKey
+        case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, typeAnswer, letterTiles, letterSnake, reviewKnown, accentMode, accentKey
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount
         case lockMode, lastShown, pendingAnswer
         case themeMode
@@ -101,6 +103,7 @@ public struct Prefs: Codable, Equatable {
         useMarks = try c.decodeIfPresent(Bool.self, forKey: .useMarks) ?? d.useMarks
         typeAnswer = try c.decodeIfPresent(Bool.self, forKey: .typeAnswer) ?? d.typeAnswer
         letterTiles = try c.decodeIfPresent(Bool.self, forKey: .letterTiles) ?? d.letterTiles
+        letterSnake = try c.decodeIfPresent(Bool.self, forKey: .letterSnake) ?? d.letterSnake
         reviewKnown = try c.decodeIfPresent(Bool.self, forKey: .reviewKnown) ?? d.reviewKnown
         accentMode = try c.decodeIfPresent(Int.self, forKey: .accentMode) ?? d.accentMode
         accentKey = try c.decodeIfPresent(Bool.self, forKey: .accentKey) ?? d.accentKey

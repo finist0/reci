@@ -510,19 +510,10 @@ public enum SchoolExercises {
             }
             self.init(size: size, cells: cells.compactMap { $0 }, start: path[0], path: path, letters: units)
         }
-
-        // Whether a tap on cell continues the word after the cells already chosen: the next letter,
-        // a neighbour of the last cell (the marked cell first), not taken before. Any such path is
-        // right.
-        public func takes(_ cell: Int, after chosen: [Int]) -> Bool {
-            guard chosen.count < letters.count, !chosen.contains(cell), cells[cell] == letters[chosen.count] else { return false }
-            guard let last = chosen.last else { return cell == start }
-            return neighbours(last, cell, size)
-        }
     }
 
     // One pass over an exercise in an order of the seed. An answer counts once: a second tap on an
-    // option or a cell does nothing. A snake with a wrong cell on the way counts as a mistake.
+    // option does nothing.
     public struct Run: Sendable {
         public let total: Int
         // The number of the question from 0, and the question; nil after the last one.
@@ -534,10 +525,6 @@ public enum SchoolExercises {
         // Whether the answer was right; nil before it.
         public private(set) var verdict: Bool?
         public private(set) var picked: Int?
-        // The cells of the snake chosen so far, and the wrong cell tapped last.
-        public private(set) var chosen = [Int]()
-        public private(set) var miss: Int?
-        private var missed = false
         private let deck: Deck
         private let kind: Kind
         private let rows: [Int]
@@ -558,7 +545,7 @@ public enum SchoolExercises {
         public mutating func next() {
             number += 1
             question = number < total ? deck.question(kind, deck.items[rows[number]], &numbers) : nil
-            (verdict, picked, chosen, miss, missed) = (nil, nil, [], nil, false)
+            (verdict, picked) = (nil, nil)
         }
 
         public mutating func pick(_ option: Int) {
@@ -567,20 +554,9 @@ public enum SchoolExercises {
             settle(option == question.answer)
         }
 
-        public mutating func tap(_ cell: Int) {
-            guard verdict == nil, let snake = question?.snake else { return }
-            guard snake.takes(cell, after: chosen) else {
-                missed = true
-                miss = cell
-                return
-            }
-            chosen.append(cell)
-            miss = nil
-            if chosen.count == snake.letters.count { settle(!missed) }
-        }
-
-        public mutating func undo() {
-            if verdict == nil && !chosen.isEmpty { chosen.removeLast() }
+        // The word of the snake is drawn, ok without a wrong letter on the way.
+        public mutating func drawn(ok: Bool) {
+            if verdict == nil && question?.snake != nil { settle(ok) }
         }
 
         private mutating func settle(_ ok: Bool) {

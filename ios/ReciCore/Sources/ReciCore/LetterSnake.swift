@@ -21,6 +21,7 @@ public enum LetterSnake {
 
         public var done: Bool { word.done }
         public var slips: Int { word.slips }
+        public var begun: Bool { word.begun }
         // The cells that were a mistake where the word stands now.
         public var tried: Set<Int> { word.tried }
     }
@@ -186,7 +187,6 @@ public enum LetterSnake {
         } else {
             trail = [cell]
         }
-        // Lifted at once from the last cell, the finger takes it off.
         return Line(trail: trail, x: x, y: y, again: cell == s.trail.last)
     }
 
@@ -238,13 +238,15 @@ public enum LetterSnake {
     // Whether the line is the whole word already, before the finger is lifted.
     public static func complete(_ s: State, _ trail: [Int]) -> Bool { begins(s, trail).at == s.word.card.word.units.count }
 
+    // What the finger leaves of its line: lifted at once from the last cell, it takes that one off.
+    public static func lifted(_ line: Line) -> [Int] { line.again ? Array(line.trail.dropLast()) : line.trail }
+
     // The finger lifted: the state after it and how. A right beginning of the word stays, and the
     // word goes on from there: .right. The first letter that is not is a mistake, .wrong, and goes
     // off with all after it; .again is one made before at the same place, or no mistake: another
     // right answer of the card, and any letter after a right beginning that leads nowhere, where
     // none could be right. A line that starts beside the marked cell takes nothing: .elsewhere.
-    public static func lift(_ s: State, _ line: Line) -> (State, Lift) {
-        let trail = line.again ? Array(line.trail.dropLast()) : line.trail
+    public static func lift(_ s: State, _ trail: [Int]) -> (State, Lift) {
         if let start = trail.first, start != s.first { return (s, .elsewhere) }
         let (cells, at) = begins(s, trail)
         var kept = s

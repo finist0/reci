@@ -856,32 +856,36 @@ struct SettingsScreen: View {
 
     // «Как отвечать»: what asks for the hidden word. Its names take two lines on a phone, which a
     // segmented control has no room for.
-    @ViewBuilder private var answering: some View {
+    private var answering: some View {
         let p = model.palette
         let prefs = model.prefs
         let title = t("Как отвечать")
-        let options = [t("Кнопками"), t("Буквами на экране"), t("С клавиатуры")]
-        let selected = prefs.typeAnswer ? 2 : prefs.letterTiles ? 1 : 0
-        let notes = [t("Вспомните слово и откройте его кнопкой."), t("Соберите слово из букв и слогов: среди них есть лишние."), t("Напишите слово в поле.")]
-        VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.ui(16)).foregroundStyle(p.text)
-            HStack(spacing: 0) {
-                ForEach(options.indices, id: \.self) { i in
-                    Button {
-                        model.set {
-                            $0.letterTiles = i == 1
-                            $0.typeAnswer = i == 2
-                        }
-                    } label: {
-                        Text(options[i]).font(.ui(14, i == selected ? .semibold : .regular)).foregroundStyle(i == selected ? p.accent : p.secondary)
-                            .multilineTextAlignment(.center).padding(.horizontal, 6).padding(.vertical, 8)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .background(RoundedRectangle(cornerRadius: 14).fill(i == selected ? p.card : .clear))
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(i == selected ? .isSelected : [])
+        let options = [t("Кнопками"), t("Буквами на экране"), t("Змейкой из букв"), t("С клавиатуры")]
+        let selected = prefs.typeAnswer ? 3 : prefs.letterSnake ? 2 : prefs.letterTiles ? 1 : 0
+        let notes = [t("Вспомните слово и откройте его кнопкой."), t("Соберите слово из букв и слогов: среди них есть лишние."),
+                     t("Проведите по буквам слова: следующая всегда рядом, сбоку, сверху или снизу."), t("Напишите слово в поле.")]
+        func value(_ i: Int) -> some View {
+            Button {
+                model.set {
+                    $0.letterTiles = i == 1
+                    $0.letterSnake = i == 2
+                    $0.typeAnswer = i == 3
                 }
+            } label: {
+                Text(options[i]).font(.ui(14, i == selected ? .semibold : .regular)).foregroundStyle(i == selected ? p.accent : p.secondary)
+                    .multilineTextAlignment(.center).padding(.horizontal, 6).padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(i == selected ? p.card : .clear))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(i == selected ? .isSelected : [])
+        }
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.ui(16)).foregroundStyle(p.text)
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow { value(0); value(1) }
+                GridRow { value(2); value(3) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(3).background(RoundedRectangle(cornerRadius: 17).fill(p.panel))

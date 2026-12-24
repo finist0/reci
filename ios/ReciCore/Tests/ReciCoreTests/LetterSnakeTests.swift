@@ -29,7 +29,8 @@ final class LetterSnakeTests: XCTestCase {
         try drag(s, cells.map { (Double($0 % s.columns) + 0.5, Double($0 / s.columns) + 0.5) })
     }
 
-    private func tap(_ s: S.State, _ cell: Int) -> (S.State, S.Lift) { S.lift(s, S.pressCell(s, cell)) }
+    private func lift(_ s: S.State, _ line: S.Line) -> (S.State, S.Lift) { S.lift(s, S.lifted(line)) }
+    private func tap(_ s: S.State, _ cell: Int) -> (S.State, S.Lift) { lift(s, S.pressCell(s, cell)) }
 
     // A field given by hand.
     private func field(_ word: String, _ cells: String, start: Int = 0) -> S.State {
@@ -49,7 +50,7 @@ final class LetterSnakeTests: XCTestCase {
             XCTAssertEqual(s.laid, c["laid"] as! [Int], what)
             for t in c["strokes"] as! [[Any]] {
                 let points = (t[0] as! [[Any]]).map { (($0[0] as! NSNumber).doubleValue, ($0[1] as! NSNumber).doubleValue) }
-                let line = try drag(s, points), (next, how) = S.lift(s, line)
+                let line = try drag(s, points), (next, how) = lift(s, line)
                 XCTAssertEqual(line.trail, t[1] as! [Int], what)
                 XCTAssertEqual(how.rawValue, t[2] as! String, what)
                 XCTAssertEqual(next.trail, t[3] as! [Int], what)
@@ -85,7 +86,7 @@ final class LetterSnakeTests: XCTestCase {
                 XCTAssertEqual(s.first, s.laid[0], answer)
                 let line = try through(s, s.laid)
                 XCTAssertEqual(line.trail, s.laid, answer)
-                let (done, _) = S.lift(s, line)
+                let (done, _) = lift(s, line)
                 XCTAssertTrue(done.done && S.verdict(done).kind == .right, answer)
                 XCTAssertEqual(TypedAnswer.check(S.built(done), answer, lang: lang).kind, .right, answer)
             }
@@ -106,7 +107,7 @@ final class LetterSnakeTests: XCTestCase {
 
     func testTheRightBeginningStaysAndTheFirstWrongLetterGoesWithAllAfterIt() throws {
         let base = field("кућа", "хкеоучећа", start: 1)
-        let (one, wrong) = S.lift(base, try through(base, [1, 4, 3]))
+        let (one, wrong) = lift(base, try through(base, [1, 4, 3]))
         XCTAssertEqual(wrong, .wrong)
         XCTAssertEqual(one.trail, [1, 4])
         XCTAssertEqual(S.built(one), "ку")
@@ -131,14 +132,14 @@ final class LetterSnakeTests: XCTestCase {
         let base = field("кућа", "куоаћчеха")
         XCTAssertEqual(try through(base, [0, 1, 2, 1]).trail, [0, 1])
         XCTAssertEqual(try through(base, [0, 1, 0]).trail, [0])
-        let s = S.lift(base, try through(base, [0, 1])).0
+        let s = lift(base, try through(base, [0, 1])).0
         XCTAssertEqual(tap(s, 1).0.trail, [0])
         XCTAssertEqual(tap(tap(s, 1).0, 0).0.trail, [])
         // On an earlier cell it cuts the line there.
         XCTAssertEqual(tap(s, 0).0.trail, [0])
         XCTAssertEqual(tap(s, 0).0.slips, 0)
         // Down on the last cell and on: no cell is lost.
-        XCTAssertEqual(S.lift(s, try through(s, [1, 2])).1, .wrong)
+        XCTAssertEqual(lift(s, try through(s, [1, 2])).1, .wrong)
     }
 
     func testAFingerTakesTheCellsItGoesThroughNotThoseItOnlyTouches() throws {
@@ -161,7 +162,7 @@ final class LetterSnakeTests: XCTestCase {
     func testARightBeginningThatLeadsNowhereIsNoTrap() throws {
         // м, а and the wrong м: no а beside it is left, so no letter there can be a mistake.
         let base = field("мама", "имаатмсми", start: 1)
-        let (s, how) = S.lift(base, try through(base, [1, 2, 5, 8]))
+        let (s, how) = lift(base, try through(base, [1, 2, 5, 8]))
         XCTAssertEqual(how, .again)
         XCTAssertEqual(s.trail, [1, 2, 5])
         XCTAssertEqual(s.slips, 0)
@@ -172,8 +173,8 @@ final class LetterSnakeTests: XCTestCase {
 
     func testAnyWayThroughTheRightLettersIsTheWord() throws {
         let s = field("око", "окоокохха", start: 3)
-        XCTAssertFalse(S.lift(s, try through(s, [3, 4, 1])).0.done)
-        XCTAssertTrue(S.lift(s, try through(s, [3, 4, 5])).0.done)
+        XCTAssertFalse(lift(s, try through(s, [3, 4, 1])).0.done)
+        XCTAssertTrue(lift(s, try through(s, [3, 4, 5])).0.done)
         // The word is there before the finger is lifted.
         XCTAssertTrue(S.complete(s, [3, 4, 5]))
         XCTAssertFalse(S.complete(s, [3, 4]))
@@ -182,7 +183,7 @@ final class LetterSnakeTests: XCTestCase {
     func testAMarkedStartIsTheOnlyOne() throws {
         let s = field("око", "окоокхххх")
         for line in [S.pressCell(s, 2), try through(s, [2, 1, 0])] {
-            let (after, how) = S.lift(s, line)
+            let (after, how) = lift(s, line)
             XCTAssertEqual(how, .elsewhere)
             XCTAssertEqual(after.trail, [])
             XCTAssertEqual(after.slips, 0)
@@ -197,7 +198,7 @@ final class LetterSnakeTests: XCTestCase {
             lang: card.lang, latin: card.latin, word: card.word, alphabet: card.alphabet, known: card.known, pool: card.pool, rules: card.rules,
             marks: card.marks, also: [other], sisters: card.sisters, line: card.line)
         let s = S.State(word: LetterTiles.State(card: also, seed: 0, tiles: []), columns: 3, rows: 3, cells: base.cells, laid: base.laid, first: base.first)
-        let (after, how) = S.lift(s, try through(s, [0, 3, 4]))
+        let (after, how) = lift(s, try through(s, [0, 3, 4]))
         XCTAssertEqual(how, .again)
         XCTAssertEqual(after.trail, [])
         XCTAssertEqual(after.slips, 0)

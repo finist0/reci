@@ -79,6 +79,7 @@ public enum LetterTiles {
         var misses = [(at: Int, text: String)]()
 
         public var slips: Int { misses.count }
+        public var begun: Bool { at > 0 || slips > 0 }
         public var done: Bool { at == card.word.units.count }
     }
 

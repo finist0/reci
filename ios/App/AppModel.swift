@@ -18,9 +18,11 @@ struct Showing {
     var mode: Int
     // Counted as shown: not while the card tour shows its own card over it.
     var counted = false
-    // The word as it is built from tiles, with the alphabet it is asked in.
+    // The word as it is built from tiles or drawn through a field, with the way and the alphabet it
+    // is asked in.
     var tiles: LetterTiles.State? = nil
-    var tilesLatin = false
+    var snake: SnakeBoard? = nil
+    var lettersAsked = [Bool]()
     // What was typed or built for the word, once it is checked.
     var verdict: TypedAnswer.Verdict? = nil
 }
@@ -114,11 +116,13 @@ final class AppModel: ObservableObject {
             p.wordSize = n
             repo.prefs = p
         }
-        // UI tests: "-uitest-tiles" asks for the words by «Буквами на экране».
-        if args.contains("-uitest-tiles") {
+        // UI tests: "-uitest-tiles" asks for the words by «Буквами на экране», "-uitest-snake" by
+        // «Змейкой из букв».
+        if args.contains("-uitest-tiles") || args.contains("-uitest-snake") {
             var p = repo.prefs
             p.cardMode = 1
-            p.letterTiles = true
+            p.letterTiles = args.contains("-uitest-tiles")
+            p.letterSnake = args.contains("-uitest-snake")
             repo.prefs = p
         }
         // UI tests: "-uitest-current KEY" puts that word on the card screen as the card of the
@@ -627,7 +631,7 @@ final class AppModel: ObservableObject {
             s.stage = stageLabel(w)
             showing = s
         }
-        layTiles()
+        layLetters()
         // Counted once it is seen: the card tour shows its own card over it.
         if showing?.counted == false && !TourEngine.shared.holdsCard {
             if w.imported {
@@ -670,32 +674,44 @@ final class AppModel: ObservableObject {
 
     private func isTypeable(_ w: Word) -> Bool { TypedAnswer.typeable(w.cyr, pos: w.pos, lang: w.importedLearned ?? deck.target) }
 
-    // «Буквами на экране»: whether the card on screen waits for its word to be put together. Not
-    // so where there is nothing to choose from (LetterTiles.start).
-    var asksTiles: Bool { showing?.tiles != nil && showing?.revealed == false }
+    // «Буквами на экране» and «Змейкой из букв»: whether the card on screen waits for its word to be
+    // put together. Not so where there is nothing to choose from (LetterTiles.start).
+    var asksLetters: Bool { showing?.revealed == false && (showing?.tiles != nil || showing?.snake != nil) }
 
-    // What the card screen has room for, told by the screen. A word begun keeps its tiles.
-    func makeRoom(_ room: TileRoom) {
-        tileRoom = room
-        layTiles()
+    // What the card screen has room for, told by the screen, which may still be too low as the app
+    // starts. A word begun keeps its letters.
+    func makeRoom(_ room: LetterRoom) {
+        if room != letterRoom, let s = showing, !(s.tiles?.begun ?? s.snake?.state.begun ?? true) { showing?.lettersAsked = [] }
+        letterRoom = room
+        layLetters()
     }
 
-    private var tileRoom: TileRoom?
+    private var letterRoom: LetterRoom?
 
-    // The tiles of the card on screen follow from its showing, so they are the same after a restart.
-    private func layTiles() {
-        guard let room = tileRoom, var s = showing, !s.revealed, let w = repo.word(s.key) else { return }
-        guard prefs.letterTiles, !prefs.typeAnswer, typeable else {
-            if s.tiles != nil { showing?.tiles = nil }
+    // The letters of the card on screen follow from its showing, so they are the same after a restart.
+    private func layLetters() {
+        guard let room = letterRoom, var s = showing, !s.revealed, let w = repo.word(s.key) else { return }
+        guard prefs.letterTiles || prefs.letterSnake, !prefs.typeAnswer, typeable else {
+            guard s.tiles != nil || s.snake != nil else { return }
+            s.tiles = nil
+            s.snake = nil
+            showing = s
             return
         }
         let latin = !w.imported && deck.target == "sr" && prefs.latinFirst
-        if s.tiles != nil && s.tilesLatin == latin { return }
-        s.tilesLatin = latin
-        s.tiles = LetterTiles.start(
-            w.cyr, lang: w.importedLearned ?? deck.target, seed: LetterTiles.seedOf(s.id), meanings: w.meanings,
-            native: w.importedTranslation ?? deck.native, latin: latin,
-            others: TypedAnswer.synonyms(w, repo.words), pool: poolOfTiles(), count: room.count, longest: room.longest)
+        let asked = [prefs.letterSnake, latin]
+        if (s.tiles != nil || s.snake != nil) && s.lettersAsked == asked { return }
+        s.lettersAsked = asked
+        let lang = w.importedLearned ?? deck.target, seed = LetterTiles.seedOf(s.id), native = w.importedTranslation ?? deck.native
+        let others = TypedAnswer.synonyms(w, repo.words), id = s.id
+        // A word the snake has no field for gets the tiles.
+        let field = !prefs.letterSnake ? nil : LetterSnake.start(
+            w.cyr, lang: lang, seed: seed, meanings: w.meanings, native: native, latin: latin,
+            others: others, pool: poolOfTiles(), rows: room.rows, longest: room.longestInCell)
+        s.snake = field.map { SnakeBoard($0, lang: lang) { [weak self] in self?.settle(id, LetterSnake.verdict($0), slips: $0.slips) } }
+        s.tiles = field != nil ? nil : LetterTiles.start(
+            w.cyr, lang: lang, seed: seed, meanings: w.meanings, native: native, latin: latin,
+            others: others, pool: poolOfTiles(), count: room.tiles, longest: room.longest)
         showing = s
     }
 
@@ -719,15 +735,19 @@ final class AppModel: ObservableObject {
         guard now.done else { return how }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(flyTime * 1e9))
-            guard showing?.id == s.id, showing?.revealed == false, showing?.tiles?.done == true else { return }
-            let v = LetterTiles.verdict(now)
-            judge(v)
-            if let said = verdictText(v, slips: now.slips) { UIAccessibility.post(notification: .announcement, argument: said) }
+            if showing?.tiles?.done == true { settle(s.id, LetterTiles.verdict(now), slips: now.slips) }
         }
         return how
     }
 
-    // «Не помню» at the tiles.
+    // The word of a showing is put together: the card opens, if it still waits.
+    private func settle(_ id: String, _ v: TypedAnswer.Verdict, slips: Int) {
+        guard showing?.id == id, asksLetters else { return }
+        judge(v)
+        if let said = verdictText(v, slips: slips) { UIAccessibility.post(notification: .announcement, argument: said) }
+    }
+
+    // «Не помню» at the letters.
     func giveUp() {
         reveal()
         answer(Mark.dontKnow, learned: false)

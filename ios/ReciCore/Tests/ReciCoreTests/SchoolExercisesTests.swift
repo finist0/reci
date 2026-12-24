@@ -104,12 +104,10 @@ final class SchoolExercisesTests: XCTestCase {
                     for q in questions(deck, kind, seed) {
                         let name = "\(set.lang) \(seed) \(kind) \(q.key)", row = set.rows.first { $0.key == q.key }!
                         if let s = q.snake {
-                            var chosen = [Int]()
-                            for cell in s.path {
-                                XCTAssertTrue(s.takes(cell, after: chosen), name)
-                                chosen.append(cell)
-                            }
-                            XCTAssertEqual(chosen.count, s.letters.count, name)
+                            XCTAssertEqual(s.path.map { s.cells[$0] }, s.letters, name)
+                            XCTAssertEqual(s.path.first, s.start, name)
+                            XCTAssertTrue(zip(s.path, s.path.dropFirst()).allSatisfy { E.neighbours($0, $1, s.size) }, name)
+                            XCTAssertEqual(Set(s.path).count, s.path.count, "a cell is taken once: \(name)")
                             XCTAssertEqual(s.cells.count, s.size * s.size, name)
                             continue
                         }
@@ -187,37 +185,14 @@ final class SchoolExercisesTests: XCTestCase {
         XCTAssertEqual(questions(deck, .meaning, 6, only: run.mistakes).map(\.key), [first.key])
     }
 
-    func testASnakeWithAWrongCellOnTheWayCountsAsAMistake() throws {
-        let deck = sets[0].deck
-        for slip in [false, true] {
-            var run = E.Run(deck, .snake, seed: 5)
-            let snake = try XCTUnwrap(run.question?.snake)
-            run.undo()
-            run.tap(snake.path[0])
-            run.undo()
-            XCTAssertEqual(run.chosen, [], "a letter taken back is no mistake")
-            if slip {
-                run.tap(snake.path[1])
-                XCTAssertEqual(run.miss, snake.path[1])
-                XCTAssertNil(run.verdict)
-            }
-            for cell in snake.path { run.tap(cell) }
-            XCTAssertNil(run.miss)
-            XCTAssertEqual(run.verdict, !slip)
-            XCTAssertEqual(run.right, slip ? 0 : 1)
-            run.undo()
-            XCTAssertEqual(run.chosen, snake.path, "an answered snake stays")
+    func testASnakeWithAMistakeOnTheWayCountsAsOne() {
+        for ok in [true, false] {
+            var run = E.Run(sets[0].deck, .snake, seed: 5)
+            run.drawn(ok: ok)
+            XCTAssertEqual(run.verdict, ok)
+            XCTAssertEqual(run.right, ok ? 1 : 0)
+            run.drawn(ok: !ok)
+            XCTAssertEqual(run.verdict, ok, "an answer counts once")
         }
-    }
-
-    func testASnakeTakesAnyPathThroughTheRightLetters() {
-        let s = E.Snake(size: 3, cells: ["a", "n", "a", "n", "a", "x", "x", "x", "x"], start: 0, path: [0, 1, 2], letters: ["a", "n", "a"])
-        for path in [[0, 1, 2], [0, 1, 4], [0, 3, 4]] {
-            for (i, cell) in path.enumerated() { XCTAssertTrue(s.takes(cell, after: Array(path[..<i])), "\(path)") }
-        }
-        XCTAssertFalse(s.takes(4, after: []), "the marked cell comes first")
-        XCTAssertFalse(s.takes(0, after: [0, 1]), "a cell is taken once")
-        XCTAssertFalse(s.takes(3, after: [0, 1]), "a diagonal is no neighbour")
-        XCTAssertFalse(s.takes(5, after: [0, 1]), "a wrong letter")
     }
 }

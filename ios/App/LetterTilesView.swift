@@ -1,22 +1,29 @@
 import ReciCore
 import SwiftUI
 
-// «Буквами на экране» on the card: the word is put together from the tiles of LetterTiles.
+// «Буквами на экране» on the card: the word is put together from the tiles of LetterTiles. With what
+// it shares with the snake of LetterSnakeView.swift.
 
 // How long a tile that has come lets no tap through, and how long a taken one flies.
 private let freshTime = 0.3
 let flyTime = 0.22
 
-// How many tiles the screen has room for and the most letters on one: large letters and a small
-// screen take fewer tiles and shorter pieces, not smaller buttons.
-struct TileRoom: Equatable {
-    let count: Int
+// What the screen has room for: how many tiles and the most letters on one, rows of the snake and
+// the most letters in its cell. Large letters and a small screen take fewer and shorter ones, not
+// smaller buttons. A screen is small by its whole height, as on the web, with the bars and a keyboard.
+struct LetterRoom: Equatable {
+    let tiles: Int
     let longest: Int
+    let rows: Int
+    let longestInCell: Int
 
-    init(_ screen: CGSize, wordSize: Int) {
+    init(_ screen: GeometryProxy, wordSize: Int) {
         let scale = FontSize.scale(wordSize)
-        count = scale > 1.25 || screen.height < 700 ? 6 : screen.width < 480 ? 9 : 8
+        let small = scale > 1.25 || screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom < 700
+        tiles = small ? 6 : screen.size.width < 480 ? 9 : 8
         longest = scale > 1.25 ? 2 : scale > 1.1 ? 3 : 4
+        rows = small ? 4 : 5
+        longestInCell = scale > 1.1 ? 2 : 3
     }
 }
 
@@ -48,7 +55,7 @@ private extension View {
     }
 }
 
-private extension Prefs {
+extension Prefs {
     var tileScale: CGFloat { min(CGFloat(FontSize.scale(wordSize)), 1.35) }
 }
 
@@ -58,28 +65,50 @@ struct BuiltWord: View {
     @EnvironmentObject var moves: TileMoves
 
     var body: some View {
-        let p = model.palette
-        let k = model.prefs.tileScale
-        let state = model.showing?.tiles
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .bottom, spacing: 2) {
-                Text(verbatim: state.map(LetterTiles.built) ?? "").font(.serif(28 * k, .semibold)).foregroundStyle(p.word)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("built")
-                if state?.done != true {
-                    p.accent.frame(width: 31 * k, height: 2).padding(.bottom, 8 * k)
-                        .accessibilityHidden(true)
-                        .placed { moves.slot = $0 }
-                }
+            if let board = model.showing?.snake {
+                DrawnWord(board: board)
+            } else {
+                let state = model.showing?.tiles
+                BuiltLine(text: state.map(LetterTiles.built) ?? "", done: state?.done == true) { Slot().placed { moves.slot = $0 } }
             }
-            .frame(minHeight: 38 * k, alignment: .bottom)
             Button { model.giveUp() } label: {
-                Text(t("Не помню")).font(.ui(15 * k)).foregroundStyle(p.accent).padding(.vertical, 10).contentShape(Rectangle())
+                Text(t("Не помню")).font(.ui(15 * model.prefs.tileScale)).foregroundStyle(model.palette.accent).padding(.vertical, 10)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("giveUp")
         }
         .padding(.trailing, 40)
+    }
+}
+
+// The letters so far, and what stands after them while there are more to come.
+struct BuiltLine<Next: View>: View {
+    @EnvironmentObject var model: AppModel
+    let text: String
+    let done: Bool
+    @ViewBuilder let next: Next
+
+    var body: some View {
+        let k = model.prefs.tileScale
+        HStack(alignment: .bottom, spacing: 2) {
+            Text(verbatim: text).font(.serif(28 * k, .semibold)).foregroundStyle(model.palette.word)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("built")
+            if !done { next }
+        }
+        .frame(minHeight: 38 * k, alignment: .bottom)
+    }
+}
+
+// The place of the next letter.
+struct Slot: View {
+    @EnvironmentObject var model: AppModel
+
+    var body: some View {
+        let k = model.prefs.tileScale
+        model.palette.accent.frame(width: 31 * k, height: 2).padding(.bottom, 8 * k).accessibilityHidden(true)
     }
 }
 
@@ -191,7 +220,7 @@ private struct TileStyle: ButtonStyle {
     }
 }
 
-private struct Shake: GeometryEffect {
+struct Shake: GeometryEffect {
     var animatableData: CGFloat
     func effectValue(size: CGSize) -> ProjectionTransform {
         ProjectionTransform(CGAffineTransform(translationX: -5 * sin(animatableData * .pi * 4), y: 0))
@@ -230,7 +259,7 @@ struct FlyingTile: View {
 }
 
 // The letters a voice may say alike are told apart.
-private func tileName(_ text: String, _ lang: String) -> String {
+func tileName(_ text: String, _ lang: String) -> String {
     let soft = ["ћ", "ђ", "љ", "њ", "ć", "đ", "lj", "nj"], hard = ["ч", "џ", "č", "dž"]
     let notes: [String]
     switch lang.lowercased().prefix(while: { $0 != "-" }) {

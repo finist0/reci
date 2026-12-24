@@ -18,7 +18,7 @@ struct CardScreen: View {
         let demo = engine.running?.id == Tours.card ? model.tourDemo : nil
         let shown = demo ?? model.showing.flatMap { model.repo.word($0.key) }
         let typing = demo == nil && model.asksTyping
-        let building = demo == nil && model.asksTiles
+        let building = demo == nil && model.asksLetters
         let verdict = demo == nil && model.showing?.revealed == true ? model.showing?.verdict : nil
         // On a short screen the bars around the card get tighter, so the card keeps room for its text.
         GeometryReader { screen in
@@ -39,7 +39,7 @@ struct CardScreen: View {
                         CardText(w: w, top: short ? 16 : 22, onReport: { reporting = w }) {
                             VStack(alignment: .leading, spacing: 6) {
                                 if let stage = s.stage { StageLabel(text: stage) }
-                                if let verdict { VerdictBox(verdict: verdict, slips: s.tiles?.slips ?? 0) }
+                                if let verdict { VerdictBox(verdict: verdict, slips: s.tiles?.slips ?? s.snake?.state.slips ?? 0) }
                                 WordBody(w: w, covered: s.covered, hideWord: s.recall && !s.revealed, typing: typing, building: building,
                                          onUncover: { model.uncover() }, onReveal: { model.reveal() })
                             }
@@ -59,8 +59,15 @@ struct CardScreen: View {
                 .overlay { SeasonIcons() }
                 // The strip on the statistics moves the card: it waits until the card tour is over.
                 if model.showing != nil && model.telemetry.state.enabled && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice() }
-                if building, let s = model.showing, let tiles = s.tiles, let w = shown {
-                    TileRows(state: tiles, lang: w.importedLearned ?? model.deck.target).id(s.id)
+                if building, let s = model.showing, let w = shown {
+                    if let board = s.snake {
+                        // The card keeps room for the word so far and the translation, and the field
+                        // stays clear of the swipe back.
+                        SnakeField(board: board, room: CGSize(width: screen.size.width - 52, height: screen.size.height - 345))
+                            .padding(.vertical, 2).id(s.id)
+                    } else if let tiles = s.tiles {
+                        TileRows(state: tiles, lang: w.importedLearned ?? model.deck.target).id(s.id)
+                    }
                 }
                 // Once the word is checked, the buttons are there whatever the setting: a near
                 // miss is graded by them.
@@ -85,7 +92,7 @@ struct CardScreen: View {
             .overlay { FlyingTile() }
             .environmentObject(moves)
             .coordinateSpace(name: WinterBackdrop.space)
-            .onChange(of: TileRoom(screen.size, wordSize: model.prefs.wordSize), initial: true) { _, room in model.makeRoom(room) }
+            .onChange(of: LetterRoom(screen, wordSize: model.prefs.wordSize), initial: true) { _, room in model.makeRoom(room) }
             .environment(\.winterBackdrop, winter.map { theme -> WinterBackdrop in
                 let inset = screen.safeAreaInsets
                 return WinterBackdrop(
