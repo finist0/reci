@@ -74,7 +74,10 @@ class ImportRoutesTest {
     private fun tap(text: String) {
         waitText(text)
         compose.waitUntil(60000) { compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-        val node = compose.onNodeWithText(text)
+        press(compose.onNodeWithText(text))
+    }
+    private fun press(node: SemanticsNodeInteraction) {
+        settleKeyboard()
         still(node)
         node.performScrollTo()
         still(node)
@@ -99,7 +102,9 @@ class ImportRoutesTest {
     // How far the keyboard reaches up the screen; null while a field is edited and it is not up.
     private fun keyboard(): Int? {
         var height: Int? = 0
-        scenario!!.onActivity { activity ->
+        inst.runOnMainSync {
+            val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
+                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull() ?: return@runOnMainSync
             val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
             val insets = androidx.core.view.ViewCompat.getRootWindowInsets(activity.window.decorView)
             val editing = activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).isAcceptingText
@@ -126,9 +131,7 @@ class ImportRoutesTest {
     }
     private fun translation(word: String) = reach(hasTestTag("translation-$word"))
     private fun remove(word: String) {
-        val button = reach(hasContentDescription("Убрать: $word"))
-        still(button)
-        button.performClick()
+        press(reach(hasContentDescription("Убрать: $word")))
     }
     private fun saveList() {
         reach(hasText("Сохранить список"))
