@@ -438,6 +438,14 @@ enum Reuse {
     fileprivate static var lastTest = ""
     // What the app kept right after a new start, by its arguments.
     fileprivate static var cold: [[String]: [String: String]] = [:]
+    // The day those starts were made on. The app keeps the date of its counts and of its
+    // statistics, so after midnight even a new start keeps something else.
+    private static var day = Date.distantPast
+    fileprivate static func forgetAnotherDay() {
+        guard !Calendar.current.isDateInToday(day) else { return }
+        cold = [:]
+        day = Date()
+    }
     // The items two new starts with the same arguments keep different, such as a time or a
     // random id: they say nothing of what a test left behind. Those seen so far are known
     // (the ids and times of the statistics, the time of the last check for a dictionary
@@ -532,6 +540,7 @@ extension XCUIApplication {
     // in a new process or made anew in place (Reuse).
     func startFresh(file: StaticString = #filePath, line: UInt = #line) -> Bool {
         Reuse.observe()
+        Reuse.forgetAnotherDay()
         defer { Reuse.launchesInTest += 1 }
         let args = launchArguments
         let fresh = args.contains("-uitest-reset")
