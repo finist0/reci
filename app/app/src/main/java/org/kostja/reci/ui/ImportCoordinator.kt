@@ -195,6 +195,19 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         return uri
     }
 
+    // Where a server sends the download on to: another public site, as the hosts of real decks do, or
+    // the host of the link itself. An address by number or a name of the local network was not chosen
+    // by the user, so nothing is asked there.
+    fun redirect(text: String, link: URI): URI {
+        val uri = address(text)
+        val host = uri.host.lowercase(Locale.ROOT).removeSuffix(".")
+        val public = publicName.matches(host) && localNames.none(host::endsWith)
+        if (!public && !uri.host.equals(link.host,true)) throw AnkiError("network")
+        return uri
+    }
+    private val publicName = Regex("""[a-z0-9_-]+(\.[a-z0-9_-]+)*\.[a-z][a-z0-9-]*""")
+    private val localNames = listOf(".local",".localhost",".internal",".home.arpa",".lan")
+
     fun download(text: String, dir: File): File {
         val initial = address(text)
         var uri = initial
@@ -228,7 +241,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
                 when (connection.responseCode) {
                     in listOf(301,302,303,307,308) -> {
                         val target = connection.getHeaderField("Location") ?: throw AnkiError("network")
-                        uri = address(uri.resolve(target).toString())
+                        uri = redirect(uri.resolve(target).toString(),initial)
                     }
                     416 -> {
                         if (offset == 0L) throw network()

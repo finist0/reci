@@ -54,7 +54,7 @@ public enum DeckDownload {
             switch result {
             case .complete: return
             case .restart: url = initial
-            case .redirect(let target): url = target
+            case .redirect(let target): url = try DeckJob.redirect(target.absoluteString,from:initial)
             }
         }
         throw IntakeFailure.network
@@ -78,7 +78,7 @@ public enum DeckDownload {
         if [301,302,303,307,308].contains(http.statusCode) {
             guard let location = http.value(forHTTPHeaderField:"Location"),
                   let target = URL(string:location,relativeTo:url)?.absoluteURL else { throw IntakeFailure.network }
-            return .redirect(try DeckJob.address(target.absoluteString))
+            return .redirect(target)
         }
         let tag = http.value(forHTTPHeaderField:"ETag")
         let identity = (http.value(forHTTPHeaderField:"Content-Encoding") ?? "identity").lowercased() == "identity"

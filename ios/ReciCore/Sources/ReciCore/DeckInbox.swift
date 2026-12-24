@@ -91,6 +91,17 @@ public final class DeckJob {
         if c.fragment != nil { var clean = c; clean.fragment = nil; if let stripped = clean.url { url = stripped } }
         return url
     }
+    // Where a server sends the download on to: another public site, as the hosts of real decks do, or
+    // the host of the link itself. An address by number or a name of the local network was not chosen
+    // by the user, so nothing is asked there.
+    static func redirect(_ value: String, from link: URL) throws -> URL {
+        let url = try address(value)
+        let host = (url.host ?? "").lowercased(), name = host.hasSuffix(".") ? String(host.dropLast()) : host
+        let open = name.range(of:#"^[a-z0-9_-]+(\.[a-z0-9_-]+)*\.[a-z][a-z0-9-]*$"#,options:.regularExpression) != nil &&
+            ![".local",".localhost",".internal",".home.arpa",".lan"].contains { name.hasSuffix($0) }
+        guard open || host == link.host?.lowercased() else { throw IntakeFailure.network }
+        return url
+    }
     public static func inbox(base: URL) -> URL { base.appendingPathComponent("intake",isDirectory:true) }
     // A directory lock bounds allocations across the containing app and extension.
     // Each owner lock is released by the kernel on process termination.

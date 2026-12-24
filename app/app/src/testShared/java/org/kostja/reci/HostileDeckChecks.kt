@@ -112,4 +112,13 @@ abstract class HostileDeckChecks {
         for (name in listOf("$deepest::a", "a::" + "b".repeat(1022), List(20000) { "a" }.joinToString("::")))
             assertEquals(setOf(name), deckBranches(mapOf("1" to name)).keys)
     }
+
+    @Test fun aServerSendsADownloadOnToPublicSitesOnly() {
+        val coordinator = ImportCoordinator(ApplicationProvider.getApplicationContext())
+        val cases = JSONObject(String(fixture("redirects.json"))).getJSONArray("cases")
+        for (i in 0 until cases.length()) {
+            val case = cases.getJSONArray(i)
+            assertEquals(case.toString(), case.getBoolean(2), runCatching { coordinator.redirect(case.getString(1), URI(case.getString(0))) }.isSuccess)
+        }
+    }
 }

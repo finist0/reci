@@ -1,0 +1,31 @@
+{
+ "about": "Where the server of a deck may send its download on to: [link, target, allowed].",
+ "cases": [
+  ["https://github.com/a/b/releases/download/v1/deck.apkg", "https://release-assets.githubusercontent.com/x?sig=1", true],
+  ["https://github.com/a/b/raw/main/deck.apkg", "https://raw.githubusercontent.com/a/b/main/deck.apkg", true],
+  ["https://example.org/deck.apkg", "https://example.org./deck.apkg", true],
+  ["https://example.org/deck.apkg", "https://xn--e1afmkfd.xn--p1ai/deck.apkg", true],
+  ["https://example.org/deck.apkg", "https://4.files.example:8443/deck.apkg", true],
+  ["https://192.168.1.5/deck.apkg", "https://192.168.1.5/files/deck.apkg", true],
+  ["https://nas.local/deck.apkg", "https://NAS.local/files/deck.apkg", true],
+  ["https://example.org/deck.apkg", "https://192.168.1.5/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://8.8.8.8/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://127.1/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://2130706433/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://0x7f.0.0.0x1/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://127.0.0.1./deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://[::1]/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://[::ffff:192.168.1.5]/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://localhost/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://router/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://nas.local/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://nas.local./deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://a.localhost/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://fritz.lan/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://db.internal/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://nas.home.arpa/deck.apkg", false],
+  ["https://192.168.1.5/deck.apkg", "https://192.168.1.6/deck.apkg", false],
+  ["https://example.org/deck.apkg", "http://example.org/deck.apkg", false],
+  ["https://example.org/deck.apkg", "https://me@example.com/deck.apkg", false]
+ ]
+}

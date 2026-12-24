@@ -112,4 +112,13 @@ final class HostileDeckTests: XCTestCase {
             XCTAssertEqual(try branches(name), [name])
         }
     }
+
+    #if canImport(Darwin)
+    func testAServerSendsADownloadOnToPublicSitesOnly() throws {
+        for c in try XCTUnwrap(json("redirects.json")["cases"] as? [[Any]]) {
+            let link = try XCTUnwrap(URL(string: c[0] as! String))
+            XCTAssertEqual((try? DeckJob.redirect(c[1] as! String, from: link)) != nil, c[2] as? Bool, "\(c)")
+        }
+    }
+    #endif
 }
