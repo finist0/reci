@@ -94,6 +94,12 @@ class SearchBothTest {
     // The word of a row, not the field or a translation, which may hold the same text.
     private fun openRow(text: String) = compose.clickResult(hasTestTag("hitWord") and hasText(text))
 
+    // The menu is a window of its own: its items come a frame or more after the tap.
+    private fun openPairs() {
+        compose.onNodeWithTag("searchPair").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("searchPair:sr-ru").fetchSemanticsNodes().isNotEmpty() }
+    }
+
     // The whole texts that have a mark.
     private fun markedTexts(): List<String> = compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = true).fetchSemanticsNodes()
         .flatMap { n -> n.config.getOrNull(SemanticsProperties.Text).orEmpty() }
@@ -184,7 +190,7 @@ class SearchBothTest {
     @Test
     fun anotherPairOfLanguagesIsSearchedWithoutChangingTheDeckLearned() {
         openSearch()
-        compose.onNodeWithTag("searchPair").performClick()
+        openPairs()
         for (id in listOf("sr-ru", "sr-en", "ru-sr")) compose.onNodeWithTag("searchPair:$id").assertExists()
         compose.onNodeWithTag("searchPair:ru-en").performClick()
         compose.waitUntil(10_000) { Prefs.searchPair == "ru-en" }
@@ -202,7 +208,7 @@ class SearchBothTest {
         activity.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
         // The deck learned is no choice of a pair: the search follows it again.
-        compose.onNodeWithTag("searchPair").performScrollTo().performClick()
+        openPairs()
         compose.onNodeWithTag("searchPair:sr-ru").performClick()
         compose.waitUntil(10_000) { Prefs.searchPair == null }
         compose.waitUntil(10_000) { OtherDecks.held("ru-en") == null }
