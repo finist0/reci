@@ -326,8 +326,10 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
             val incoming = selections.optJSONArray(type)
             if (old != null && incoming != null && old.optString(0) != old.optString(1) &&
                 old.optString(0) == incoming.optString(1) && old.optString(1) == incoming.optString(0)) swapped = true
+            // A field without a name of its own shows nothing: a text file numbers its columns.
+            fun numbered(i: Int) = incoming!!.isNull(i) || incoming.getString(i).all { it in '0'..'9' }
             (old == null || incoming == null || old.optString(0) == old.optString(1) ||
-                old.optString(0) != incoming.optString(0) || old.optString(1) != incoming.optString(1)).also {
+                old.optString(0) != incoming.optString(0) || old.optString(1) != incoming.optString(1) || numbered(0) || numbered(1)).also {
                 // A new identity cannot show that a renamed mapping of an existing
                 // type still teaches the old direction.
                 if (it && (legacy || (known?.has(type) ?: (size > 0)))) needsEvidence += type
@@ -337,14 +339,15 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
         val source = ImportLibrary.sourceKey(card, fields)
         val row = library?.card(family, source)
         val before = row?.drop(1)
-        if (weak && before != null) {
+        if (before != null) {
             // An earlier version stored some texts otherwise: without their formatting, or a table
             // without its dots. One equal side is enough to see that the sides were not exchanged.
             val (word, meaning) = before.map(AnkiMarkup::plain)
             val incoming = AnkiMarkup.plain(card.meaning)
             if (word != meaning) needsEvidence.remove(type)
+            // The author may exchange the texts under names that stay.
             if (word != meaning && word == incoming && meaning == card.word) reversedCard = true
-            if (word != card.word && meaning != incoming) mismatch = true
+            if (weak && word != card.word && meaning != incoming) mismatch = true
         }
         val key = ImportLibrary.digest(source)
         if (row == null) { keys.putIfAbsent(key, null); return }
@@ -355,9 +358,7 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
     }
 
     val change get() = when {
-        swapped -> MappingChange.REVERSED
-        ambiguous.values.none { it } -> MappingChange.SAME
-        reversedCard -> MappingChange.REVERSED
+        swapped || reversedCard -> MappingChange.REVERSED
         mismatch || needsEvidence.isNotEmpty() -> MappingChange.UNCERTAIN
         else -> MappingChange.SAME
     }

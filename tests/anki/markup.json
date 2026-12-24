@@ -1,5 +1,5 @@
 {
- "source": "Made-up notes of a deck with bold, italic, line breaks, lists, links between its notes and markup to drop. Each reader converts them with the fields mapped as Front, Back, Example and Notes; cards lists what it stores and what a card shows. updates holds cards stored without marks, the same notes read again under other field names, and what the review says of them; a case with its own stored has texts as an earlier version kept them. The review gives the direction and the new, changed and unchanged cards. repeated is a note a deck holds twice, whose links lead to notes before and after it. stored holds texts of earlier versions, which kept the control characters of a deck.",
+ "source": "Made-up notes of a deck with bold, italic, line breaks, lists, links between its notes and markup to drop. Each reader converts them with the fields mapped as Front, Back, Example and Notes; cards lists what it stores and what a card shows. updates holds cards stored without marks, the same notes read again under other field names, and what the review says of them; a case with its own stored has texts as an earlier version kept them, and one with names has the names of the word and meaning fields before and now, else Front and Back become Word and Meaning. The review gives the direction and the new, changed and unchanged cards. repeated is a note a deck holds twice, whose links lead to notes before and after it. stored holds texts of earlier versions, which kept the control characters of a deck.",
  "fields": [
   "Front",
   "Back",
@@ -552,6 +552,74 @@
      0,
      1,
      0
+    ]
+   },
+   {
+    "names": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "front": [
+     "house",
+     "flat"
+    ],
+    "back": [
+     "kuća",
+     "stan"
+    ],
+    "direction": "reversed"
+   },
+   {
+    "names": [
+     [
+      "Front",
+      "Back"
+     ],
+     [
+      "Front",
+      "Back"
+     ]
+    ],
+    "front": [
+     "house",
+     "flat"
+    ],
+    "back": [
+     "kuća",
+     "stan"
+    ],
+    "direction": "reversed"
+   },
+   {
+    "names": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "front": [
+     "kuća",
+     "stan"
+    ],
+    "back": [
+     "house",
+     "apartment"
+    ],
+    "direction": "same",
+    "counts": [
+     0,
+     1,
+     1
     ]
    }
   ]

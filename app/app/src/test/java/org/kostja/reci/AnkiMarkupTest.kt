@@ -73,13 +73,15 @@ class AnkiMarkupTest {
             mapOf("t" to AnkiType("t", "t", listOf("1", "2"))), true), mapOf("t" to AnkiMapping(0, 1))) { _, card -> each(card!!) }
         ImportLibrary(ApplicationProvider.getApplicationContext<Context>()).use { library ->
             for ((i, c) in objects(updates.getJSONArray("cases")).withIndex()) {
+                val names = c.optJSONArray("names") ?: JSONArray("""[["Front","Back"],["Word","Meaning"]]""")
+                fun mapping(i: Int) = JSONObject().put("t", names.getJSONArray(i)).toString()
                 val stored = rows(c.optJSONArray("stored") ?: updates.getJSONArray("stored"))
                 // The stored texts are those of the fixture, not as this version reads them.
                 val cards = ArrayList<AnkiCard>()
                 val read = preview(stored) { card -> stored[cards.size].let { cards += card.copy(word = it[1], meaning = it[2]) } }
                 val older = AnkiPreview(cards.size, cards, read.types, 0, 0, 0, 0, 0) { each -> cards.forEach { each(it, null) } }
-                val family = library.commit("Deck $i", "sr", "en", older, expected = library.revision, mapping = """{"t":["Front","Back"]}""")
-                val comparison = ImportComparison(library, family, """{"t":["Word","Meaning"]}""")
+                val family = library.commit("Deck $i", "sr", "en", older, expected = library.revision, mapping = mapping(0))
+                val comparison = ImportComparison(library, family, mapping(1))
                 val front = strings(c, "front")
                 val back = strings(c, "back")
                 preview(stored.indices.map { listOf(stored[it][0], front[it], back[it]) }, comparison::add)

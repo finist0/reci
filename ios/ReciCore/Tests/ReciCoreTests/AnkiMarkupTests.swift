@@ -68,6 +68,7 @@ final class AnkiMarkupTests: XCTestCase {
         let library = try self.library()
         for (i, c) in (updates["cases"] as! [[String: Any]]).enumerated() {
             let stored = (c["stored"] ?? updates["stored"]) as! [[String]]
+            let names = c["names"] as? [[String]] ?? [["Front", "Back"], ["Word", "Meaning"]]
             // The stored texts are those of the fixture, not as this version reads them.
             var cards = [AnkiCard]()
             var older = try preview(stored) { card in
@@ -77,10 +78,10 @@ final class AnkiMarkupTests: XCTestCase {
             }
             older.replay = { [cards] each in for card in cards { try each(card, nil) } }
             _ = try library.publish(name: "Deck \(i)", learned: "sr", translation: "en", preview: older, family: "F\(i)",
-                                    expected: library.revision(), mapping: ["t": ["Front", "Back"]])
+                                    expected: library.revision(), mapping: ["t": names[0]])
             var comparison = try ImportLibrary.Comparison(library, "F\(i)")
             let front = c["front"] as! [String], back = c["back"] as! [String]
-            _ = try preview(stored.indices.map { [stored[$0][0], front[$0], back[$0]] }) { try comparison.add($0, ["Word", "Meaning"]) }
+            _ = try preview(stored.indices.map { [stored[$0][0], front[$0], back[$0]] }) { try comparison.add($0, names[1]) }
             let result = comparison.finish()
             XCTAssertEqual("\(result.direction)", c["direction"] as? String, "\(c)")
             if let counts = c["counts"] as? [Int] { XCTAssertEqual([result.added, result.changed, result.unchanged], counts, "\(c)") }

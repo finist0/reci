@@ -50,12 +50,12 @@ test("the formatting of a text does not change the direction a stored deck teach
         scan: each => rows.forEach(([guid, ...fields]) => each({guid, noteId: null, notetypeId: "t", fields, sections: [{id: "s", name: "Deck"}]}))});
     const columns = {t: {word: 0, meaning: 1}};
     for (const c of cases) {
-        const stored = c.stored ?? fixture.updates.stored;
+        const stored = c.stored ?? fixture.updates.stored, [before, next] = c.names ?? [["Front", "Back"], ["Word", "Meaning"]];
         // The stored texts are those of the fixture, not as this version reads them.
         const cards = mapNotes(deck(stored), columns).cards.map((card, i) => ({...card, word: stored[i][1], meaning: stored[i][2]}));
         const family = {...mergePreview({id: "F", name: "Deck", learned: "sr", translation: "en", sections: [], cards: []}, {cards}),
-            mapping: {t: ["Front", "Back"]}};
-        const comparison = new Comparison(family, {t: ["Word", "Meaning"]});
+            mapping: {t: before}};
+        const comparison = new Comparison(family, {t: next});
         mapNotes(deck(stored.map(([guid], i) => [guid, c.front[i], c.back[i]])), columns, {}, null, {each: (_, card) => comparison.add(card)});
         const result = comparison.result();
         assert.equal(result.direction, c.direction, JSON.stringify(c));
