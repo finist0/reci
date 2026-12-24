@@ -621,6 +621,97 @@
      1,
      1
     ]
+   },
+   {
+    "stored": [
+     [
+      "fmt-stan",
+      "stan",
+      "flat"
+     ],
+     [
+      "fmt-bahnhof",
+      "der Bahnhof, \"-e",
+      "[[stan]]"
+     ]
+    ],
+    "names": [
+     [
+      "1",
+      "2"
+     ],
+     [
+      "1",
+      "2"
+     ]
+    ],
+    "front": [
+     "stan",
+     "der Bahnhof, \"-e"
+    ],
+    "back": [
+     "flat",
+     "[[stan]]"
+    ],
+    "direction": "same",
+    "counts": [
+     0,
+     1,
+     1
+    ]
+   },
+   {
+    "stored": [
+     [
+      "fmt-kuca",
+      "kuća",
+      "house"
+     ],
+     [
+      "fmt-stan",
+      "stan",
+      "flat"
+     ],
+     [
+      "fmt-bahnhof",
+      "der Bahnhof, \"-e",
+      "[[stan]]"
+     ]
+    ],
+    "front": [
+     "kuća",
+     "kiosk",
+     "trg"
+    ],
+    "back": [
+     "house",
+     "booth",
+     "square"
+    ],
+    "direction": "uncertain"
+   },
+   {
+    "stored": [
+     [
+      "fmt-hotel",
+      "hotel",
+      "hotel"
+     ],
+     [
+      "fmt-stan",
+      "stan",
+      "flat"
+     ]
+    ],
+    "front": [
+     "hotel",
+     "trg"
+    ],
+    "back": [
+     "hotel",
+     "square"
+    ],
+    "direction": "uncertain"
    }
   ]
  },

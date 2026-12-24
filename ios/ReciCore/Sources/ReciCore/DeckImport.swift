@@ -76,7 +76,9 @@ extension ImportLibrary {
     struct Comparison {
         let db: ImportLibrary
         private let family: String, size: Int, history: [String:[String?]], legacy: Bool
-        private var result = ImportComparison(), ambiguous = [String:Bool](), evidence = Set<String>()
+        private var result = ImportComparison(), ambiguous = [String:Bool]()
+        // Per note type: the cards that keep a side in its place, and those with both sides changed.
+        private var kept = [String:Int](), lost = [String:Int]()
         // Per identity: whether the card is unchanged so far, false for a new one.
         private var seen = [String:Bool](), matched = Set<String>()
         // Per matched identity: the stored sections no incoming card has named yet.
@@ -120,22 +122,21 @@ extension ImportLibrary {
             uncovered[key]?.subtract(c.sections.map(\.id))
             // An earlier version stored some texts otherwise: without their formatting, or a table
             // without its dots. One equal side is enough to see that the sides were not exchanged.
+            // An author may write a card anew: the cards that keep a side outvote those.
             let old = before.prefix(2).map(AnkiMarkup.plain), new = [c.word,AnkiMarkup.plain(c.meaning)]
             if old[0] != old[1] && old == Array(new.reversed()) { result.direction = .reversed }
-            if weak {
-                let kept = old[0] == new[0] || old[1] == new[1]
-                if kept && old[0] != old[1] { evidence.insert(c.notetypeId) }
-                if !kept, result.direction == .same { result.direction = .uncertain }
+            else if weak {
+                if old[0] != new[0] && old[1] != new[1] { lost[c.notetypeId,default:0] += 1 }
+                else if old[0] != old[1] { kept[c.notetypeId,default:0] += 1 }
             }
             seen[key] = (seen[key] ?? true) && before == fields && c.sections.allSatisfy { edges.contains([$0.id,$0.name]) }
         }
 
         func finish() -> ImportComparison {
             var result = self.result
-            let weakTypes = Set(ambiguous.filter { $0.value }.keys)
-            if size > 0 && result.direction == .same && weakTypes.subtracting(evidence).contains(where:{ legacy || history[$0] != nil }) {
-                result.direction = .uncertain
-            }
+            let unproved = ambiguous.contains { type, doubted in doubted && kept[type] == nil && (legacy || history[type] != nil) }
+            let outvoted = lost.contains { type, count in count > kept[type,default:0] }
+            if size > 0 && result.direction == .same && (unproved || outvoted) { result.direction = .uncertain }
             result.added = seen.count - matched.count
             result.unchanged = seen.values.filter { $0 }.count
             result.changed = seen.count - result.added - result.unchanged

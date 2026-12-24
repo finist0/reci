@@ -25,7 +25,7 @@ function hash(text) {
 // gives the field names of a type no later than its first card.
 export class Comparison {
     #family; #prior; #section; #mapping;
-    #seen = new Map(); #evidence = new Set(); #weak = new Set();
+    #seen = new Map(); #sides = new Map(); #weak = new Set();
     #direction = "same";
     constructor(family, mapping) {
         this.#family = family;
@@ -43,10 +43,15 @@ export class Comparison {
         if (old) {
             // An earlier version stored some texts otherwise: without their formatting, or a table
             // without its dots. One equal side is enough to see that the sides were not exchanged.
+            // An author may write a card anew: the cards that keep a side outvote those.
             const [a,b] = old.fields.map(plainText), meaning = plainText(c.meaning);
             if (a !== b && a === meaning && b === c.word) this.#direction = "reversed";
-            else if (a !== c.word && b !== meaning) { if (ambiguous && this.#direction === "same") this.#direction = "uncertain"; }
-            else if (a !== b) this.#evidence.add(type);
+            else {
+                if (!this.#sides.has(type)) this.#sides.set(type,{kept:0,lost:0});
+                const sides = this.#sides.get(type);
+                if (a !== c.word && b !== meaning) { if (ambiguous) sides.lost++; }
+                else if (a !== b) sides.kept++;
+            }
         }
         // A text card's identity is its whole text.
         const id = key.startsWith("t:") ? hash(key) : key, signature = hash(JSON.stringify(fields));
@@ -66,7 +71,8 @@ export class Comparison {
                 [...sections].every(([id,name]) => edges.has(id) && labels.get(id) === name)) unchanged++;
             else changed++;
         }
-        if (family && direction === "same" && [...this.#weak].some(type => !this.#evidence.has(type))) direction = "uncertain";
+        if (family && direction === "same" && ([...this.#weak].some(type => !this.#sides.get(type)?.kept) ||
+            [...this.#sides.values()].some(s => s.lost > s.kept))) direction = "uncertain";
         const retained = this.#prior.size - changed - unchanged;
         return {added,changed,unchanged,retained,total:this.#seen.size,partial:partial || retained > 0,direction};
     }

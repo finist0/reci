@@ -313,9 +313,11 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
     private val size = library?.size(family) ?: 0
     private val ambiguous = HashMap<String, Boolean>()
     private val needsEvidence = HashSet<String>()
+    // Per note type: the cards that keep a side in its place, and those with both sides changed.
+    private class Sides(var kept: Int = 0, var lost: Int = 0)
+    private val sides = HashMap<String, Sides>()
     private var swapped = false
     private var reversedCard = false
-    private var mismatch = false
     // Per source digest: null when the family lacks it, else whether it is unchanged so far.
     private val keys = HashMap<String, Boolean?>()
 
@@ -342,12 +344,15 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
         if (before != null) {
             // An earlier version stored some texts otherwise: without their formatting, or a table
             // without its dots. One equal side is enough to see that the sides were not exchanged.
+            // An author may write a card anew: the cards that keep a side outvote those.
             val (word, meaning) = before.map(AnkiMarkup::plain)
             val incoming = AnkiMarkup.plain(card.meaning)
-            if (word != meaning) needsEvidence.remove(type)
             // The author may exchange the texts under names that stay.
             if (word != meaning && word == incoming && meaning == card.word) reversedCard = true
-            if (weak && word != card.word && meaning != incoming) mismatch = true
+            else if (weak) {
+                val s = sides.getOrPut(type) { Sides() }
+                if (word != card.word && meaning != incoming) s.lost++ else if (word != meaning) s.kept++
+            }
         }
         val key = ImportLibrary.digest(source)
         if (row == null) { keys.putIfAbsent(key, null); return }
@@ -359,7 +364,7 @@ internal class ImportComparison(private val library: ImportLibrary?, private val
 
     val change get() = when {
         swapped || reversedCard -> MappingChange.REVERSED
-        mismatch || needsEvidence.isNotEmpty() -> MappingChange.UNCERTAIN
+        needsEvidence.any { (sides[it]?.kept ?: 0) == 0 } || sides.values.any { it.lost > it.kept } -> MappingChange.UNCERTAIN
         else -> MappingChange.SAME
     }
     // New, changed and kept cards; a different direction starts a new family.
