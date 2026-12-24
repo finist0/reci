@@ -69,7 +69,10 @@ test("the schedule of each word survives a progress file, the storage and a relo
     for (const [key, p] of Object.entries(scheduled.progress)) assert.deepEqual(S.getProgress(key), p, key);
     // The records of the versions before stay as they were: no field added, no due moved.
     const stored = JSON.parse(storage.get("reci.progress"));
-    assert.deepEqual(stored, scheduled.progress);
+    const without = Object.entries(scheduled.progress).map(([key, { learnedAt, ...p }]) => [key, p]);
+    assert.deepEqual(stored, Object.fromEntries(without));
+    // Apart: a page of 2.17 does not know the field.
+    assert.deepEqual(JSON.parse(storage.get("reci.learnedAt")), { "бити": 1766000000000, "да": 1765000000000 });
     S.setStores(id => id);
     for (const [key, p] of Object.entries(scheduled.progress)) assert.deepEqual(S.getProgress(key), p, key);
     const out = JSON.parse(JSON.stringify(S.exportData()));

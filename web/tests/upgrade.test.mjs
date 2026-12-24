@@ -125,3 +125,28 @@ test("a history that fits the quota once can still save a change",async () => {
     const reopened = await import("../v218/store.js?near-quota-reopened");
     assert.equal(reopened.getProgress("слово7").fav,true);
 });
+
+test("a page of 2.17 left open still saves the library, and a word it unticks has no day",async () => {
+    storage.clear();
+    quota = Infinity;
+    const current = await import("../v218/store.js?dates-before");
+    const word = {...current.emptyProgress,state:3,phase:3,ivl:7,due:1767830000000,learnedAt:1767225200000};
+    current.putProgress("вода",word);
+    current.putProgress("кућа",word);
+    current.exportData();
+    globalThis.indexedDB = {databases:async () => []};
+    const {exportLibrary,readLibrary} = await import("../v217/anki/library-backup.js");
+    const saved = await readLibrary(await exportLibrary());
+    assert.equal(saved.scopes.get("sr-ru").progress["вода"].ivl,7);
+    const records = JSON.parse(storage.get("reci.progress"));
+    storage.set("reci.progress",JSON.stringify({...records,"вода":word}));
+    await assert.rejects(exportLibrary(),"2.17 refuses a date inside the record");
+    storage.set("reci.progress",JSON.stringify(records));
+
+    const released = await import("../v217/store.js?dates-released");
+    released.putProgress("вода",{...released.getProgress("вода"),state:0,phase:2,ivl:0,due:0});
+    released.exportData();
+    const reopened = await import("../v218/store.js?dates-after");
+    assert.equal(reopened.getProgress("вода").learnedAt,undefined);
+    assert.equal(reopened.getProgress("кућа").learnedAt,1767225200000);
+});

@@ -38,7 +38,8 @@ async function shot(page, name) {
 test("the help is the first row of the settings and keeps to the web and the deck", async t => {
     const page = await app(t);
     await openSettings(page);
-    assert.equal(await page.eval("document.querySelector('.screen.settings .setting')?.dataset.act"), "howto");
+    // The row above it belongs to the card with the progress.
+    assert.deepEqual(await page.eval("[...document.querySelectorAll('.screen.settings .setting')].slice(0, 2).map(row => row.dataset.arg || row.dataset.act)"), ["progress", "howto"]);
     await page.tap('[data-act="howto"]');
     await page.waitFor("document.querySelector('.screen.howto .help-card')");
     const text = await helpText(page);

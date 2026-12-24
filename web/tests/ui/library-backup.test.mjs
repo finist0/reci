@@ -489,3 +489,37 @@ test("overdue order spans private and shipped progress in the same learned scope
     const [first,tied,middle,last] = result;
     assert.ok(first > 0 && first === tied && first < middle && middle < last,JSON.stringify(result));
 });
+
+test("the day an imported card was learned is kept apart, survives a backup and goes with a reset",async t => {
+    const page = await app(t,true);
+    const result = await page.eval(`(async () => {
+        const B = await import("./v218/anki/library-backup.js"), {ImportLibrary} = await import("./v218/import-library.js");
+        const old = await import("./v217/anki/library-backup.js"), {emptyProgress} = await import("./v218/store.js");
+        const bytes = await (await fetch("/tests/library-backup/sample.recibackup")).arrayBuffer();
+        await B.restoreLibrary(await B.readLibrary(new Uint8Array(bytes),true));
+        const with_ = async fn => {
+            const db = await ImportLibrary.open();
+            try { return await fn(db); } finally { db.channel?.close(); db.db.close(); }
+        };
+        const day = db => db.snapshot().then(s => [...s.progress.values()].map(p => p.learnedAt ?? 0).sort());
+        const raw = db => db.transaction("readonly",s => new Promise(ok => { const r = s.progress.getAll(); r.onsuccess = () => ok(r.result.some(p => "learnedAt" in p)); }));
+        const out = [];
+        await with_(async db => {
+            const {families,progress} = await db.snapshot();
+            const card = families.flatMap(f => f.cards.map(c => [f.id,c.id]))[0];
+            const before = progress.get(card[1]) ?? emptyProgress;
+            const learned = {...before,state:3,phase:3,ivl:7,due:1767830000000,learnedAt:1767225200000};
+            await db.put(...card,learned,before,"schedule");
+            await db.put(...card,learned,learned,"show");
+            out.push(await day(db),await raw(db));
+        });
+        out.push((await old.readLibrary(await old.exportLibrary())).data.families.length);
+        const saved = await B.readLibrary(await B.exportLibrary(),true);
+        await with_(db => db.clearProgress("fr"));
+        out.push(await with_(day));
+        await B.restoreLibrary(saved);
+        out.push(await with_(day),await with_(raw));
+        return out;
+    })()`);
+    assert.deepEqual(result,[[0,1767225200000],false,2,[],[0,1767225200000],false]);
+});

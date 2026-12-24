@@ -100,7 +100,7 @@ function run(sc) {
         keep: st => (kept[st.as] = record(word(st.word))),
         // The answer saved as a version before the schedule of each word saved it.
         pendingFromOldVersion: () => {
-            const { ivl, ease, lapses, ...before } = S.prefs.pendingAnswer.before;
+            const { ivl, ease, lapses, learnedAt, ...before } = S.prefs.pendingAnswer.before;
             S.setPref("pendingAnswer", { ...S.prefs.pendingAnswer, before });
         },
         showArticlesAgain: st => R.showArticlesAgain(st.pos),
@@ -149,7 +149,7 @@ function run(sc) {
     const known = new Set(["word", "phase", "streak", "state", "fav", "seen", "dueInDays", "step", "ivl", "ease", "lapses",
         "current", "currentNot", "distance", "cardNumber", "activeCount", "distinctWords", "hidden", "articleSlots",
         "articlesAlternate", "kindsAt", "keyAt", "notSeen", "sameAs", "answered",
-        "categories", "favSaved", "order", "exhausted"]);
+        "categories", "favSaved", "order", "exhausted", "learnedDaysAgo", "stats"]);
     const expect = e => {
         for (const k of Object.keys(e)) assert.ok(known.has(k), `unknown expectation ${k}`);
         if ("word" in e) {
@@ -166,6 +166,9 @@ function run(sc) {
             if ("dueInDays" in e) {
                 if (e.dueInDays === null) assert.equal(p.due, 0, `no check for ${w.key}`);
                 else assert.equal(Math.round((p.due - clock) / DAY), e.dueInDays, `days to check of ${w.key}`);
+            }
+            if ("learnedDaysAgo" in e) {
+                assert.equal(p.learnedAt ? Math.round((clock - p.learnedAt) / DAY) : null, e.learnedDaysAgo, `days since ${w.key} was learned`);
             }
             if ("sameAs" in e) assert.deepEqual(record(w), kept[e.sameAs] ?? assert.fail(`nothing kept as ${e.sameAs}`), `record of ${w.key}`);
             if ("answered" in e) assert.equal(R.answerOf(w), e.answered === null ? null : answers[e.answered] ?? assert.fail(`unknown answer ${e.answered}`), `answer of ${w.key}`);
@@ -186,6 +189,10 @@ function run(sc) {
         if ("favSaved" in e) assert.deepEqual([...R.favSaved()].sort(), e.favSaved, "sections the favourites replaced");
         if ("order" in e) assert.equal(S.prefs.order, e.order, "order");
         if ("exhausted" in e) assert.equal(R.exhausted, e.exhausted, "nothing left to show");
+        if ("stats" in e) {
+            const stats = R.progressStats();
+            for (const [k, n] of Object.entries(e.stats)) assert.equal(stats[k], n, `${k} words`);
+        }
         if ("hidden" in e) for (const [pos, n] of Object.entries(e.hidden)) assert.equal(R.hiddenArticles(pos), n, `hidden ${pos}`);
         if ("articleSlots" in e) {
             for (const [n, , k] of collected) assert.equal(k === "compare" || k === "note", n % 5 === 4, `card ${n} is an article`);

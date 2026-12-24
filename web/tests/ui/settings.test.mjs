@@ -356,3 +356,27 @@ test("a language menu opens at its value, also from a tap on its title", async t
     await page.tap('[data-row="Язык интерфейса"] .setting-title');
     assert.equal(await page.eval("window.picked ?? null"), "uilang");
 });
+
+test("My progress tells the numbers in words and opens a hard word", async t => {
+    const DAY = 86400000, now = Date.now();
+    const word = { state: 3, seen: 5, phase: 3 };
+    // Progress without a version seen brings up the news, which would cover the card.
+    const page = await app(t, { storage: { "reci.whatsNewSeen": "99", "reci.progress": JSON.stringify({
+        "вода": { ...word, ivl: 7, due: now + 7 * DAY },
+        "кућа": { ...word, ivl: 65, step: 2, due: now - DAY },
+        "да": { state: 1, phase: 2, ivl: 7, lapses: 4 },
+    }) } });
+    await openSettings(page, "progress");
+    const rows = await page.eval(`Object.fromEntries([...document.querySelectorAll(".setting[data-row]")]
+        .map(row => [row.dataset.row, row.querySelector(".setting-value")?.textContent ?? row.innerText]))`);
+    assert.equal(rows["Выучено"], "2");
+    assert.equal(rows["Из них знаю прочно"], "1");
+    assert.equal(rows["За последние 5 дней"], "1");
+    assert.equal(rows["Дата неизвестна"], "1");
+    assert.match(rows["Всего за 30 дней"], /^не меньше \d+$/);
+    assert.match(rows.hard, /да[\s\S]*не вспомнили: 4/);
+    await page.tap('[data-row="hard"]');
+    await page.waitFor("document.querySelector('.headword')");
+    assert.match(await textOf(page, ".headword"), /да/);
+    assert.deepEqual(page.errors, []);
+});

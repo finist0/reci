@@ -32,6 +32,29 @@ test("a full backup preserves repeated source GUIDs, memberships and both transl
     await assert.rejects(readLibrary(fixture("library-backup/compatible.json")));
 });
 
+test("the days words were learned survive a full backup, a file without them opens as before",async () => {
+    const S = await import("../v218/store.js");
+    globalThis.indexedDB = {databases:async () => []};
+    storage.clear();
+    storage.set("reci.progress",'{"вода":{"state":3,"phase":3,"ivl":7},"кућа":{"state":3,"phase":3,"ivl":7}}');
+    storage.set("reci.learnedAt",'{"вода":1767225200000}');
+    const {scopes} = await readLibrary(await exportLibrary());
+    assert.equal(scopes.get("sr-ru").progress["вода"].learnedAt,1767225200000);
+    storage.clear();
+    storage.set("reci.learnedAt",'{"кућа":1}');
+    const russian = {app:"reci",progress:{"вода":{state:3,phase:3,learnedAt:1766000000000}}};
+    for (const [key,value] of scopeWrites([...scopes,["ru-sr",russian]])) storage.set(key,value);
+    S.rereadBackup();
+    assert.equal(S.getProgress("вода").learnedAt,1767225200000);
+    assert.equal(S.getProgress("кућа").learnedAt,undefined);
+    assert.equal(JSON.parse(storage.get("reci.progress"))["вода"].learnedAt,undefined);
+    assert.deepEqual(JSON.parse(storage.get("ru-sr.reci.learnedAt")),{"вода":1766000000000});
+    assert.equal(importData({app:"reci",progress:{"вода":{state:3,phase:3,ivl:7}}}),1);
+    assert.equal(S.getProgress("вода").learnedAt,undefined);
+    S.exportData();
+    assert.equal(storage.get("reci.learnedAt"),"{}");
+});
+
 test("Android Long shuffle seeds retain their decimal identity and effective browser seed",async () => {
     const {parseScope} = await import("../v218/anki/library-backup.js");
     const file = parseScope('{"app":"reci","prefs":{"shuffleSeed":9504000000000001},"progress":{}}');
@@ -271,7 +294,7 @@ test("a queued study writer publishes the exported clock and retry together",asy
     }};
     t.mock.method(ImportLibrary,"open",async () => ({
         db:{close() {}},transaction:(_,read) => read(Object.fromEntries(
-            ["families","sections","cards","progress","selections"].map(name => [name,store])))
+            ["families","sections","cards","progress","selections","metadata"].map(name => [name,store])))
     }));
     const image = await readLibrary(await exportLibrary());
     const scope = image.scopes.get("sr-ru");
