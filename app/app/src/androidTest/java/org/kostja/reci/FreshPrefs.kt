@@ -48,6 +48,8 @@ import java.util.concurrent.TimeUnit
 // the process would take the user for one from before the news, and tell them all.
 fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
     Intro.showing.value = Intro.Show.NONE
+    SearchCache.hits = null
+    SearchCache.more = null
     if (Prefs.deck != "sr-ru") {
         val switched = CountDownLatch(1)
         Repo.switchDeck("sr-ru") { switched.countDown() }
