@@ -221,7 +221,8 @@ def noun(forms, acc, stem, living):
                     rows["living" if number == "singular" else "plLiving"] = cell(genitive)
         locative = pick([(PREPOSITION.sub("", f), t) for f, t in forms], "locative", number) if number == "singular" else []
         rows["sg" if number == "singular" else "pl"] = " ".join(cell(c) for c in cells + ([locative] if locative else []))
-    return rows or None
+    # A word with one form for all the cases (пальто́) is not declined: there is nothing to show.
+    return rows if len(set(" ".join(rows.values()).split())) > 1 else None
 
 
 def adjective(forms, head):

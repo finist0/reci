@@ -100,6 +100,11 @@ class Rules(unittest.TestCase):
         d["forms"][4]["tags"].append("dated")
         self.assertEqual(b.entry({"key": "тьма", "cyr": "тьма", "pos": "noun"}, d), {"sg": "тьма тьмы тьме тьму - тьме"})
 
+    def test_a_noun_with_one_form_for_all_cases_has_no_table(self):
+        coat = [f"пальто{A}"] * 6
+        d = entry("пальто", "noun", cases("singular", *coat) + cases("plural", *coat), head=[(coat[0], "canonical")])
+        self.assertIsNone(b.entry({"key": "пальто", "cyr": "пальто", "acc": coat[0], "pos": "noun"}, d))
+
     def test_the_locative_loses_its_preposition(self):
         d = entry("ад", "noun", cases("singular", "ад", f"а{A}да", f"а{A}ду", "ад", f"а{A}дом", f"а{A}де") + [(f"в аду{A}", "locative singular")])
         self.assertEqual(b.entry({"key": "ад", "cyr": "ад", "pos": "noun"}, d)["sg"].split()[6], f"аду{A}")

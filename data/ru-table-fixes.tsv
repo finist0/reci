@@ -202,6 +202,7 @@
 кость	loc	-
 котик	living	yes
 кошка	living	yes
+краткий	comp	-
 крепость	entry	2
 крест	living	no
 криминальный	short	-
@@ -390,6 +391,7 @@
 птичка	living	both
 пустышка	living	no
 пух	pl	-
+пылкий	comp	-
 раздать	past	разда́л раздала́ разда́ло разда́ли
 раздельный	short	-
 разный	comp	-
@@ -559,6 +561,7 @@
 шар	loc	-
 шах	living	both
 шикарный	comp	шика́рнее
+ширина	pl	-
 шишка	living	no
 школьный	short	-
 шпионка	living	yes
