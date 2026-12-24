@@ -52,7 +52,8 @@ and return for a check just like the built-in ones. The search works as a dictio
   - Russian with English translations: almost 9,000 words with stress, forms and
     examples, 350 comparisons and notes;
   - Serbian with Russian translations: the same words and phrases, and a grammar
-    reference in Russian, 27 topics with tables;
+    reference in Russian, 27 topics with tables; a "?" button next to an example of a
+    frequent word explains its difficult part;
   - Russian with Serbian translations: the same words, 450 comparisons and notes on
     language and customs, and a reference on Russian grammar in Serbian, 25 topics with
     tables.
