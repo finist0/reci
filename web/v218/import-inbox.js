@@ -69,12 +69,13 @@ async function live(store,reviewer) {
     for (const j of jobs) if (!retained(j)) store.delete(j.id);
     return jobs.filter(retained).sort((a,b) => a.time-b.time);
 }
-export function stage({file,link,name,target,reserved},owned = true) {
+export function stage({file,link,name,origin,deck,target,reserved},owned = true) {
     if (file && file.size > limit) throw Error("limit");
     const job = {id:crypto.randomUUID(),time:Date.now(),target,name};
+    if (deck) job.deck = deck;
     if (reserved) job.reserved = true;
     if (owned) Object.assign(job,{owner,locked:!!globalThis.navigator?.locks,until:Date.now()+leaseMs});
-    if (file) Object.assign(job,{file,name:name || file.name});
+    if (file) Object.assign(job,{file,name:name || file.name,origin});
     else if (link) job.link = address(link);
     return transact(async (s,reviewer) => {
         const active = await live(s,reviewer);

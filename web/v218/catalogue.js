@@ -62,6 +62,20 @@ export function parse(text) {
 // Whether this page may fetch the deck itself; the phones may fetch every deck with a file.
 export const direct = deck => deck.file !== undefined && HOSTS[new URL(deck.file).hostname];
 
+// Where a deck of the catalogue comes from; the library keeps it with the deck imported.
+export const source = deck => new URL(deck.file ?? deck.page).href;
+
+// The deck of the catalogue an import is of: by the id kept with its job, or by the address it came
+// from when it has none. Two decks may share the address of a page.
+export const known = (decks, address, id) => decks.find(d => (id ? d.id === id : source(d) === address));
+
+// The link to begin with when an imported deck may be offered for the catalogue, "" for one taken
+// from a file. Null for a deck of the catalogue and for a list made here, which has no origin.
+export function own(decks, origin) {
+    if (!origin || known(decks, origin)) return null;
+    return link(origin)?.href ?? "";
+}
+
 // The pairs that have decks, [learn, from, count]: the user's own first, then those of the language
 // they learn, then the rest by their codes.
 export function pairs(decks, learn, from) {
@@ -113,12 +127,19 @@ export async function sha256(blob) {
 }
 
 const WAIT = 10_000;
+const LIST = "../dict/catalogue.json";
+
+const copies = store => store?.open("reci").catch(() => null);
+const copied = async (cache, url) => parse(await cache?.match(url).then(r => r?.text() ?? "", () => "") ?? "");
+
+// The copy of an earlier visit, without asking the site.
+export const kept = async ({ store = globalThis.caches, url = LIST } = {}) => await copied(await copies(store), url) ?? [];
 
 // {decks, kept}: kept when the site gave no list this version can read and the copy of an earlier
 // visit stands in. Null without either. The copy lives where the service worker keeps the
 // dictionaries, and the request goes past that worker, which would answer with the copy first.
-export async function load({ get = (url, init) => fetch(url, init), store = globalThis.caches, url = "../dict/catalogue.json" } = {}) {
-    const cache = await store?.open("reci").catch(() => null);
+export async function load({ get = (url, init) => fetch(url, init), store = globalThis.caches, url = LIST } = {}) {
+    const cache = await copies(store);
     try {
         const res = await get(url, { cache: "no-store", signal: timeout(WAIT) });
         const text = res.ok ? await res.text() : "";
@@ -130,6 +151,6 @@ export async function load({ get = (url, init) => fetch(url, init), store = glob
     } catch {
         // No network or no answer in time: the copy.
     }
-    const decks = parse(await cache?.match(url).then(r => r?.text() ?? "", () => "") ?? "");
+    const decks = await copied(cache, url);
     return decks && { decks, kept: true };
 }

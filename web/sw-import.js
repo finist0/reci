@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-beb0fb2cc74d4ea0";
+const CACHE = "reci-shell-216-a6ea5aec8ca84c5c";
 const integrity = {
     "v218/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v218/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -13,18 +13,18 @@ const integrity = {
     "v218/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v218/anki/library-backup.js": "sha256-3V3zdOyRhegAKGi6MMpPKEq1CFvdt4HArJVyAPdk/5Q=",
     "v218/app.js": "sha256-29wQComw1UtShB0do+bz06P745DujFwxzHvv9gTAESo=",
-    "v218/catalogue.js": "sha256-ZgF7GrdNI/DgXF3oVTu36Kp6NhAlDaq/x9cpW2XrdGo=",
+    "v218/catalogue.js": "sha256-mVDaojNhUn9K4eLFLeyi0roVz3x4l4rtbsmBVuiUOpc=",
     "v218/data.js": "sha256-RU6dnxW5l1TSe2zGNAVkv4sD8qXlxq/7MalxFzOiMa4=",
     "v218/decks.js": "sha256-+U0n7b0vQebSTvmgmNhb8xL0BhNMVVYSlB9aZ08yrK8=",
     "v218/example-notes.js": "sha256-ytqUz2FhNSf4H+NRoF3ez8q99YXp+hpyZCHSb4p/vdQ=",
     "v218/forms.js": "sha256-YShnX3j/b256E2xqhYY1a/cJAX6zewSdzVXiUY4rD18=",
     "v218/grammar.js": "sha256-t9NU1HSLB4mU3XQgJcQ0mCWfhr7u76FfagiTihIfPWc=",
     "v218/ijekavian.js": "sha256-Ix69LsvNhfMdNbSl0R7ZQ+7OhZW/yywCZ6PnvvBoQRA=",
-    "v218/import-inbox.js": "sha256-5gexLOPx7a+VK2yv7oEb1O4V8OmRJln/hc7ZgkzzNjw=",
-    "v218/import-library.js": "sha256-iJp49nkDGBMDEHf45i+lnIzPKyhPSOoAQSJyDvC/R0c=",
+    "v218/import-inbox.js": "sha256-UGOYg12dRB6+wlSywGJyOoGIKdRD27r6v60+xdg9Qd4=",
+    "v218/import-library.js": "sha256-E8koO2nWx7Uw4gbhdhO1zuRcVnF+NczjpcZ761stE3g=",
     "v218/import-mail.js": "sha256-tR++7L0m+ZWPIsiw6MUMi2h+QrMS9K5dpvwNllpWzNM=",
     "v218/import-review.js": "sha256-5wdDiQbL+9OQtqtCE2Rgev7Yk2GVxwoyC0vY6NkHcZg=",
-    "v218/import-screen.js": "sha256-AJaOWQnAgA9tQZDt8Po/c1f5H3DsNi3gllYEs1YmGxI=",
+    "v218/import-screen.js": "sha256-WDnyGqhxElnxU2eLxeLuVtZEQtVnpR6q7HotUvjAwTI=",
     "v218/import-worker.js": "sha256-M50Sckrl2o5NX2qcHSyQ6AAkhD+Yzas6PrVqcdoSGrs=",
     "v218/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v218/list-drafts.js": "sha256-JbDYzRJGvbSU/+6ld+jf0Mo49Ac7j1GzbOLwAH3y+wU=",

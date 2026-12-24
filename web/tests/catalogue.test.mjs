@@ -57,6 +57,14 @@ test("the messages to the developer", () => {
     for (const { text, ...said } of shared.offer) assert.equal(C.offerText(said), text);
 });
 
+test("a deck of the catalogue is known by its id or its address", () => {
+    for (const { address, id, want } of shared.known) assert.equal(C.known(shared.good, address, id)?.id ?? null, want, address + " " + id);
+});
+
+test("an imported deck is offered unless it came from the catalogue", () => {
+    for (const { origin, want } of shared.own) assert.equal(C.own(shared.good, origin), want, origin);
+});
+
 test("the longest message is within the server's 4000 characters", () => {
     const long = "ш".repeat(C.LONGEST), deck = { ...shared.good[0], title: "ш".repeat(256), file: "https://github.com/" + "a".repeat(900) };
     assert.ok(C.flagText(deck, "dead", long).length <= 4000);
@@ -91,6 +99,7 @@ test("without a fresh list the kept one stands in and stays", async () => {
         store.kept.set(url, list(shared.good[2]));
         assert.deepEqual(await C.load({ get, store }), { decks: [shared.good[2]], kept: true });
         assert.equal(store.kept.get(url), list(shared.good[2]));
+        assert.deepEqual([await C.kept({ store }), await C.kept({ store: fakeStore() })], [[shared.good[2]], []]);
         assert.equal(await C.load({ get, store: fakeStore() }), null);
     }
 });

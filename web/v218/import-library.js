@@ -416,12 +416,12 @@ export class ImportLibrary {
             s.metadata.put(await request(s.metadata.get("count")) - cards.length, "count");
         });
     }
-    // The files and links the families came from.
+    // The file or link each family came from, by its id; a list made in the app has none.
     origins() {
         return this.transaction("readonly", async s => {
             const ids = await request(s.families.getAllKeys());
             const notes = await Promise.all(ids.map(id => request(s.notes.get(id + "\n"))));
-            return notes.map(n => n?.origin).filter(Boolean);
+            return new Map(ids.map((id,i) => [id,notes[i]?.origin]).filter(([,origin]) => origin));
         });
     }
     // What a report of an imported card offers to send: the source identity of its note, the deck,

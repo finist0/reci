@@ -1,5 +1,5 @@
 {
- "comment": "The catalogue of Anki decks: how each platform reads dict/catalogue.json and what it sends. web/v218/catalogue.js, web/tests/catalogue.test.mjs and data/scripts/test_check_catalogue.py run it. In \"bad\" the change is made to the first good entry, null taking the field away.",
+ "comment": "The catalogue of Anki decks: how each platform reads dict/catalogue.json and what it sends. web/tests/catalogue.test.mjs, CatalogueTest.kt, CatalogueTests.swift and data/scripts/test_check_catalogue.py run it. In \"bad\" the change is made to the first good entry, null taking the field away. In \"own\" the good entries are the catalogue, and want is the link to offer an imported deck with, null for a deck not to offer. In \"known\" want is the id of the good entry a job is of: by the id kept with it, or by the address it came from when it has none.",
  "good": [
   {
    "id": "sr-en-words",
@@ -51,6 +51,21 @@
    "learn": "sr",
    "from": "ru",
    "title": "Сербский A1",
+   "author": "Борис",
+   "licence": null,
+   "kind": "vocabulary",
+   "about": {
+    "ru": "Слова",
+    "sr": "Речи",
+    "en": "Words"
+   },
+   "page": "https://ankiweb.net/shared/info/1"
+  },
+  {
+   "id": "sr-ru-hand-a2",
+   "learn": "sr",
+   "from": "ru",
+   "title": "Сербский A2",
    "author": "Борис",
    "licence": null,
    "kind": "vocabulary",
@@ -575,6 +590,74 @@
    "from": "sr",
    "comment": " ",
    "text": "Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: de → sr"
+  }
+ ],
+ "own": [
+  {
+   "origin": "https://raw.githubusercontent.com/ana/deck/0123456789abcdef0123456789abcdef01234567/words%201.apkg",
+   "want": null
+  },
+  {
+   "origin": "https://ankiweb.net/shared/info/1",
+   "want": null
+  },
+  {
+   "origin": "https://github.com/me/deck/raw/main/my.apkg",
+   "want": "https://github.com/me/deck/raw/main/my.apkg"
+  },
+  {
+   "origin": "my deck.apkg",
+   "want": ""
+  },
+  {
+   "origin": "",
+   "want": null
+  },
+  {
+   "origin": null,
+   "want": null
+  }
+ ],
+ "known": [
+  {
+   "address": "https://raw.githubusercontent.com/ana/deck/0123456789abcdef0123456789abcdef01234567/words%201.apkg",
+   "want": "sr-en-words",
+   "id": null
+  },
+  {
+   "address": "https://ankiweb.net/shared/info/1",
+   "want": "sr-ru-hand",
+   "id": null
+  },
+  {
+   "address": "https://github.com/ana/deck",
+   "want": null,
+   "id": null
+  },
+  {
+   "address": "words 1.apkg",
+   "want": null,
+   "id": null
+  },
+  {
+   "address": "",
+   "want": null,
+   "id": null
+  },
+  {
+   "address": "https://ankiweb.net/shared/info/1",
+   "id": "sr-ru-hand-a2",
+   "want": "sr-ru-hand-a2"
+  },
+  {
+   "address": "words 1.apkg",
+   "id": "sr-ru-hand-a2",
+   "want": "sr-ru-hand-a2"
+  },
+  {
+   "address": "https://ankiweb.net/shared/info/1",
+   "id": "sr-ru-gone",
+   "want": null
   }
  ]
 }
