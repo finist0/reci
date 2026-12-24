@@ -65,9 +65,9 @@ final class FormsStoredUITests: XCTestCase {
     }
 
     // A new install whose phone speaks Serbian learns Russian, its interface in Serbian.
-    private func russianForms(_ word: String, first: String) {
+    private func russianForms(_ word: String, first: String, args: [String] = []) {
         app.terminate()
-        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(sr)"]
+        app.launchArguments = ["-uitest-reset", "-AppleLanguages", "(sr)"] + args
         app.launch()
         XCTAssertTrue(app.firstScreen())
         card(word, search: "Претрага")
@@ -79,6 +79,24 @@ final class FormsStoredUITests: XCTestCase {
         XCTAssertTrue(label("forms-stored-cases-gen").contains("до\u{301}ма"), label("forms-stored-cases-gen"))
         XCTAssertTrue(label("forms-stored-cases-gen").contains("домо\u{301}в"), label("forms-stored-cases-gen"))
         XCTAssertTrue(el("forms-stored-cases-prep").exists)
+    }
+
+    // The tables are held back until a tap on the line that waits for them.
+    func testATableOpenedBeforeTheTablesAreInSaysSoAndComesInItsPlace() {
+        russianForms("дом", first: "forms-wait", args: ["-uitest-tables-held"])
+        XCTAssertEqual(el("forms-wait").label, "Табела се учитава…")
+        el("forms-wait").tap(.shows(el("forms-stored-cases-nom")))
+        XCTAssertFalse(el("forms-wait").exists)
+        XCTAssertTrue(label("forms-stored-cases-gen").contains("до\u{301}ма"), label("forms-stored-cases-gen"))
+    }
+
+    func testATableThatDoesNotLoadSaysSoAndLoadsWhenOpenedAgain() {
+        russianForms("дом", first: "forms-wait", args: ["-uitest-tables-broken"])
+        let failed = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Табела није учитана'")).firstMatch
+        XCTAssertTrue(failed.appears(within: uiWait))
+        app.buttons["back"].firstMatch.tap(.shows(app.buttons["forms-link"]))
+        app.shown(app.buttons["forms-link"]).tap(.shows(el("forms-stored-cases-nom")))
+        XCTAssertFalse(el("forms-wait").exists)
     }
 
     func testARussianVerbShowsItsPersonsAndItsFuture() {

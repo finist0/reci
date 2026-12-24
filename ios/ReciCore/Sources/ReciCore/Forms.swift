@@ -1133,7 +1133,7 @@ extension Forms {
     // and of a living being ("град", "брата") by number, the examples of the remarks and, for
     // Russian, the labels of the rows of a verb (persons, past, imperative) and its auxiliary
     // (future).
-    struct StoredLang {
+    struct StoredLang: Sendable {
         let cases: [String]
         let nouns: [String: [String]]
         let notes: [String: String]
@@ -1142,17 +1142,19 @@ extension Forms {
 
     // assets/forms-ru.json: the tables of the words of the decks that teach Russian, by the key of
     // the card.
-    public struct RussianData {
+    public struct RussianData: Sendable {
         let words: [String: [String: String]]
         let lang: StoredLang
 
         public static func parse(_ json: Foundation.Data) throws -> RussianData {
-            let root = try JSONSerialization.jsonObject(with: json) as! [String: Any]
-            let l = root["lang"] as! [String: Any]
-            let verb = ["persons", "past", "imperative", "future"].reduce(into: [String: [String]]()) { $0[$1] = (l[$1] as! [String]) }
-            return RussianData(words: root["words"] as! [String: [String: String]],
-                               lang: StoredLang(cases: l["cases"] as! [String], nouns: l["nouns"] as! [String: [String]],
-                                                notes: l["notes"] as! [String: String], verb: verb))
+            let root = try JSONSerialization.jsonObject(with: json) as? [String: Any]
+            let verbs = ["persons", "past", "imperative", "future"]
+            guard let words = root?["words"] as? [String: [String: String]], let l = root?["lang"] as? [String: Any],
+                  let cases = l["cases"] as? [String], let nouns = l["nouns"] as? [String: [String]],
+                  let notes = l["notes"] as? [String: String],
+                  let verb = l.filter({ verbs.contains($0.key) }) as? [String: [String]], verb.count == verbs.count
+            else { throw CocoaError(.fileReadCorruptFile) }
+            return RussianData(words: words, lang: StoredLang(cases: cases, nouns: nouns, notes: notes, verb: verb))
         }
     }
 

@@ -49,6 +49,9 @@ struct FormsScreen: View {
             } else if let w = repo.word(key), let tb = repo.storedOf(w) {
                 Header(title: prefs.primary(w.cyr))
                 ScrollView { StoredForms(w: w, tb: tb).padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 640, alignment: .leading) }
+            } else if let w = repo.word(key), repo.russianKeys != nil, repo.hasTable(w) {
+                Header(title: prefs.primary(w.cyr))
+                ScrollView { RussianForms(w: w).padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: 640, alignment: .leading) }
             } else if let w = repo.word(key), let forms = repo.formsOf(w) {
                 Header(title: prefs.primary(w.cyr))
                 ScrollView {
@@ -462,6 +465,30 @@ private struct AdjForms: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .background(RoundedRectangle(cornerRadius: 8).fill(p.card))
             .accessibilityLabel(genders + ": " + prefs.primary(spoken))
+    }
+}
+
+// The table of a Russian word, or a line that waits for it where it was opened before the tables
+// are in. The header above is not part of it, so its button keeps a finger already on it.
+private struct RussianForms: View {
+    @EnvironmentObject var model: AppModel
+    @ObservedObject var tables = RussianTables.shared
+    let w: Word
+
+    var body: some View {
+        if let tb = tables.table(w) {
+            StoredForms(w: w, tb: tb)
+        } else {
+            VStack(alignment: .leading, spacing: 14) {
+                GramLine(w: w)
+                Text(tables.pending ? t("Таблица загружается…") : t("Не удалось загрузить таблицу. Откройте её снова.")).font(.ui(15)).foregroundStyle(model.palette.secondary)
+                    .accessibilityIdentifier("forms-wait")
+                    .onTapGesture { if tables.held { tables.load(released: true) } }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .onAppear { tables.load() }
+            .onDisappear { tables.broken = false }
+        }
     }
 }
 

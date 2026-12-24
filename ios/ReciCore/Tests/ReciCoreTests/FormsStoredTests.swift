@@ -48,10 +48,29 @@ final class FormsStoredTests: XCTestCase {
         }
     }
 
+    func testARussianCardKnowsItsTableByTheListOfTheWordsAlone() throws {
+        let repo = Repo(store: Fixtures.tempStore(), words: Fixtures.words)
+        let w = try XCTUnwrap(Fixtures.words.first { $0.pos == "noun" })
+        XCTAssertFalse(repo.hasTable(w))
+        repo.russianKeys = [w.key]
+        XCTAssertTrue(repo.hasTable(w))
+        repo.russianKeys = []
+        XCTAssertFalse(repo.hasTable(w))
+    }
+
+    func testABrokenFileOfTheRussianTablesFailsToLoad() throws {
+        let whole = try Data(contentsOf: Fixtures.assets.appendingPathComponent("forms-ru.json"))
+        for broken in [Data(), whole.prefix(whole.count / 2), Data("[]".utf8), Data(#"{"words": {}, "lang": {}}"#.utf8)] {
+            XCTAssertThrowsError(try Forms.RussianData.parse(Data(broken)), "\(broken.count) bytes")
+        }
+    }
+
     func testEveryRussianTableNamesACardAndFillsItsColumns() {
         let cards = Fixtures.json("app/app/src/main/assets/words-ru-sr.json") as! [[String: Any]]
         let keys = Set(cards.map { $0["key"] as! String })
         XCTAssertFalse(Self.russian.words.isEmpty)
+        let list = try! String(contentsOf: Fixtures.assets.appendingPathComponent("forms-ru-keys.txt"), encoding: .utf8)
+        XCTAssertEqual(Set(list.split(separator: "\n").map(String.init)), Set(Self.russian.words.keys))
         for key in Self.russian.words.keys {
             XCTAssertTrue(keys.contains(key), "\(key) has no card")
             let tb = Forms.russianTable(key: key, inf: key, data: Self.russian)!

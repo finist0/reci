@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import ReciCore
 
@@ -43,8 +44,12 @@ enum Dict {
     static let verbForms: Forms.VerbData? = bundled("forms").flatMap { try? Forms.VerbData.parse($0) }
     static let storedForms: Forms.StoredData? = bundled("forms").flatMap { try? Forms.StoredData.parse($0) }
 
-    // The tables of the words of the decks that teach Russian, large, read for such a deck only.
-    static let russianForms: Forms.RussianData? = bundled("forms-ru").flatMap { try? Forms.RussianData.parse($0) }
+    // The words with a table in the decks that teach Russian, read for such a deck only.
+    static let russianKeys = Bundle.main.url(forResource: "forms-ru-keys", withExtension: "txt")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }.map { Set($0.split(separator: "\n").map(String.init)) } ?? []
+
+    // Their tables, large. Off the main actor (RussianTables).
+    static func russianTables() -> Forms.RussianData? { bundled("forms-ru").flatMap { try? Forms.RussianData.parse($0) } }
 
     // The tables of forms go by the language learned; other languages than these two have none.
     @MainActor
@@ -54,7 +59,9 @@ enum Dict {
         repo.adjForms = sr ? adjForms : nil
         repo.verbForms = sr ? verbForms : nil
         repo.storedForms = sr ? storedForms : nil
-        repo.russianForms = repo.prefs.deck.target == "ru" ? russianForms : nil
+        let ru = repo.prefs.deck.target == "ru"
+        repo.russianKeys = ru ? russianKeys : nil
+        if ru { RussianTables.shared.load() }
     }
 
     // UI tests: "-uitest-noref" stands for a deck without a reference, whichever the app carries.
@@ -99,6 +106,43 @@ enum Dict {
             return nil
         }
         return data
+    }
+}
+
+// The tables of the words of the decks that teach Russian, read off the main actor once a card of
+// such a deck may show. Only a table on screen looks here: the cards know their words with a table
+// from Repo.russianKeys and stay as they are when the tables come in.
+@MainActor
+final class RussianTables: ObservableObject {
+    static let shared = RussianTables()
+
+    @Published private(set) var data: Forms.RussianData?
+    @Published private var failed = false
+    private var loading = false
+    // UI tests: with "-uitest-tables-held" the tables come in only at a tap on the line that waits
+    // for them.
+    let held = ProcessInfo.processInfo.arguments.contains("-uitest-tables-held")
+    // UI tests: with "-uitest-tables-broken" every load fails until the screen that says so is left.
+    var broken = ProcessInfo.processInfo.arguments.contains("-uitest-tables-broken")
+
+    // Whether the tables are still on their way, not in and not failed.
+    var pending: Bool { data == nil && !failed }
+
+    // A load that failed is tried again by the next call.
+    func load(released: Bool = false) {
+        guard data == nil, !loading, released || !held else { return }
+        loading = true
+        if failed { failed = false }
+        let broken = self.broken
+        Task {
+            data = await Task.detached(priority: .userInitiated) { broken ? nil : Dict.russianTables() }.value
+            loading = false
+            failed = data == nil
+        }
+    }
+
+    func table(_ w: Word) -> Forms.StoredTable? {
+        data.flatMap { Forms.russianTable(key: w.key, inf: w.acc.isEmpty ? w.cyr : w.acc, data: $0) }
     }
 }
 

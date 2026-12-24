@@ -237,8 +237,9 @@ public final class Repo {
     public var verbForms: Forms.VerbData?
     // The tables of pronouns and numerals stored whole, set with forms.
     public var storedForms: Forms.StoredData?
-    // The tables of the Russian words, set for a deck that teaches Russian and nil for the others.
-    public var russianForms: Forms.RussianData?
+    // The keys of the Russian words with a table of forms, set for a deck that teaches Russian and
+    // nil for the others. The tables, large, come later (RussianTables), and a card needs only these.
+    public var russianKeys: Set<String>?
 
     // The forms of an adjective or a verb, or nil where it has no table (data/Forms.kt). An
     // ordinal numeral (трећи) is declined as an adjective.
@@ -246,10 +247,9 @@ public final class Repo {
         adjForms.flatMap { Forms.adjective(pos: w.pos == "num" ? "adj" : w.pos, cyr: w.cyr, forms: w.forms, data: $0) }
     }
 
-    // The table stored whole of a Serbian pronoun or numeral or of a Russian word, or nil.
+    // The table stored whole of a Serbian pronoun or numeral, or nil.
     public func storedOf(_ w: Word) -> Forms.StoredTable? {
         storedForms.flatMap { Forms.pronounTable(pos: w.pos, cyr: w.cyr, data: $0) }
-            ?? russianForms.flatMap { Forms.russianTable(key: w.key, inf: w.acc.isEmpty ? w.cyr : w.acc, data: $0) }
     }
 
     public func verbFormsOf(_ w: Word) -> Forms.Verb? {
@@ -267,7 +267,8 @@ public final class Repo {
 
     // Whether the word has a table of forms, and so a way to it from its card.
     public func hasTable(_ w: Word) -> Bool {
-        formsOf(w) != nil || adjFormsOf(w) != nil || verbFormsOf(w) != nil || storedOf(w) != nil
+        if let russianKeys { return russianKeys.contains(w.key) }
+        return formsOf(w) != nil || adjFormsOf(w) != nil || verbFormsOf(w) != nil || storedOf(w) != nil
     }
 
     // The topics of the reference a card links to, by the rules of the language learned; table,
