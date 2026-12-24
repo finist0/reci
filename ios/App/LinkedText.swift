@@ -431,6 +431,9 @@ private struct LinkedWord: View {
     @State private var read: OtherDecks.Held?
 
     var body: some View {
+        // Taken here: read only inside the popover, a change of it would not draw this word anew,
+        // and the popover would open with the few cards of before, none of them to choose.
+        let held = read ?? sh.other
         text
             .contentShape(Rectangle())
             .onTapGesture(coordinateSpace: .global) { at in
@@ -458,7 +461,7 @@ private struct LinkedWord: View {
             .accessibilityAddTraits(.isButton)
             .accessibilityIdentifier("word")
             .popover(isPresented: $choosing, attachmentAnchor: .rect(.bounds), arrowEdge: edge) {
-                CardChoice(keys: keys, held: read ?? sh.other) { k in
+                CardChoice(keys: keys, held: held) { k in
                     choosing = false
                     router.go(.detail(k, deck: sh.other?.deck.id))
                 }
