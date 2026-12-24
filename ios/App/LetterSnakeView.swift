@@ -162,7 +162,7 @@ private struct SnakeCell: View {
         // Never wider than the cell of the smallest screen.
         let size = text.count > 2 ? min(17 * k, side * 0.3) : min(22 * k, side * 0.42)
         Text(verbatim: text).font(.serif(size, .semibold)).lineLimit(1).fixedSize()
-            .foregroundStyle(on || missed ? .white : tried ? markDontKnow : p.word)
+            .foregroundStyle(on ? (board.state.done ? p.markLabel : p.buttonLabel) : missed ? .white : tried ? markDontKnow : p.word)
             .frame(width: side - 6, height: side - 6)
             .background {
                 if on || missed {

@@ -24,11 +24,21 @@ public struct ThemeColors: Equatable {
     }
 
     // What a palette takes from its base alone, as in Theme.kt.
-    public var buttonFill: UInt32 { winter ? 0x2879AF : accent }
-    // The main button of a tour, whose label must read at 4.5:1: a dark one on the pale accents of
-    // the dark palettes, a white one elsewhere, on the link shade where the accent is too light.
-    public var tourFill: UInt32 { dark || 1.05 / (Self.luminance(accent) + 0.05) >= 4.5 ? buttonFill : link }
-    public var tourLabel: UInt32 { dark && !winter ? bg : 0xFFFFFF }
+    public var secondary: UInt32 { dark ? 0xA3A7AF : 0x6E6A64 }
+    // What is filled with the colour of the theme and has a label on it: a button, a chip that is
+    // on, a tick. The label reads at 4.5:1. It is dark on the pale accents of the dark palettes and
+    // white elsewhere, on the link shade where the accent is too light, on a deeper blue in winter.
+    public var buttonFill: UInt32 {
+        winter ? 0x2879AF : dark || 1.05 / (Self.luminance(accent) + 0.05) >= 4.5 ? accent : link
+    }
+    public var buttonLabel: UInt32 { dark && !winter ? bg : 0xFFFFFF }
+    // The Know mark is always green: the accent where it is green itself, the Lipa green elsewhere.
+    public var known: UInt32 {
+        let r = (accent >> 16) & 0xFF, g = (accent >> 8) & 0xFF, b = accent & 0xFF
+        return g > r && g > b ? accent : dark ? 0x5B9440 : 0x4F7F34
+    }
+    // On the green of Know, and on the grey of an article to read later.
+    public var markLabel: UInt32 { dark ? bg : 0xFFFFFF }
     // The edge of a tip of a tour: the divider of a dark theme is lost on the dimmed screen.
     public var tourEdge: UInt32 { dark ? faint : divider }
     public var divider: UInt32 { dark ? 0x2B2E35 : 0xEAE3D8 }

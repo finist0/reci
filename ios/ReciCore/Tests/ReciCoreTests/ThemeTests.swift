@@ -79,9 +79,8 @@ final class ThemeTests: XCTestCase {
         XCTAssertEqual(p.palette(systemDark: true), themePalettes[7])
     }
 
-    func testWinterAccentsReadOnCardsAndWhiteLabelsOnButtons() {
+    func testWinterAccentsReadOnCards() {
         let p = WinterTheme.palette
-        XCTAssertGreaterThanOrEqual(contrast(0xFFFFFF, p.buttonFill), 4.5)
         XCTAssertGreaterThanOrEqual(contrast(p.accent, p.card), 4.5)
     }
 
@@ -94,13 +93,15 @@ final class ThemeTests: XCTestCase {
         return channel(16, 0x0C) | channel(8, 0x11) | channel(0, 0x0E)
     }
 
-    func testTheMainButtonOfATourReadsInEveryThemeAndTheEdgeOfATipStandsOutInTheDarkOnes() {
+    func testALabelReadsOnTheButtonsAndTheMarksInEveryThemeAndTheEdgeOfATipStandsOutInTheDarkOnes() {
         let all = themePalettes + [WinterTheme.palette]
         let tour = fixture["tour"] as! [[String: String]]
         XCTAssertEqual(all.map(\.name), tour.map { $0["name"]! })
         for (p, o) in zip(all, tour) {
-            XCTAssertEqual([hex(p.tourFill), hex(p.tourLabel), hex(p.tourEdge)], [o["fill"]!, o["label"]!, o["edge"]!], p.name)
-            XCTAssertGreaterThanOrEqual(contrast(p.tourLabel, p.tourFill), 4.5, p.name)
+            XCTAssertEqual([hex(p.buttonFill), hex(p.buttonLabel), hex(p.tourEdge)], [o["fill"]!, o["label"]!, o["edge"]!], p.name)
+            for (label, fill) in [(p.buttonLabel, p.buttonFill), (p.markLabel, p.known), (p.markLabel, p.secondary)] {
+                XCTAssertGreaterThanOrEqual(contrast(label, fill), 4.5, "\(p.name): \(hex(label)) on \(hex(fill))")
+            }
             if p.dark {
                 for under in [p.bg, p.card] { XCTAssertGreaterThanOrEqual(contrast(p.tourEdge, dimmed(under)), 3.0, p.name) }
             }

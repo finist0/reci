@@ -344,7 +344,7 @@ struct LearnedToast: View {
     let check: Bool
     var body: some View {
         Label(check ? t("Проверка пройдена") : t("Слово отмечено выученным"), systemImage: "checkmark")
-            .font(.ui(14, .semibold)).foregroundStyle(.white)
+            .font(.ui(14, .semibold)).foregroundStyle(model.palette.markLabel)
             .padding(.horizontal, 16).padding(.vertical, 9)
             .background(Capsule().fill(model.palette.known))
             .accessibilityIdentifier("learnedToast")
@@ -382,10 +382,10 @@ struct MarksRow: View {
         let p = model.palette
         return HStack(spacing: 4) {
             mark(article ? t("Перечитать позже") : t("Не знаю"), brief: brief ? t("Позже") : nil, dot: dots,
-                 id: "markDontKnow", on: answered == Mark.dontKnow, color: article ? p.secondary : markDontKnow)
+                 id: "markDontKnow", on: answered == Mark.dontKnow, color: article ? p.secondary : markDontKnow, label: article ? p.markLabel : .white)
                 .onTapGesture { onAnswer(Mark.dontKnow, false) }
             mark(article ? t("Не показывать") : t("Знаю"), brief: brief ? t("Скрыть") : nil, dot: dots,
-                 id: "markKnow", on: answered == Mark.known, color: p.known)
+                 id: "markKnow", on: answered == Mark.known, color: p.known, label: p.markLabel)
                 .tourAnchor(article ? "card.hide" : "card.know", label: brief ? t("Скрыть") : article ? t("Не показывать") : t("Знаю"))
                 .gesture(
                     LongPressGesture(minimumDuration: 0.5)
@@ -401,10 +401,10 @@ struct MarksRow: View {
         }
     }
 
-    private func mark(_ title: String, brief: String?, dot: Bool, id: String, on: Bool, color: Color) -> some View {
+    private func mark(_ title: String, brief: String?, dot: Bool, id: String, on: Bool, color: Color, label: Color) -> some View {
         HStack(spacing: 8) {
-            if dot { Circle().fill(on ? .white : color).frame(width: 8, height: 8) }
-            Text(brief ?? title).font(.ui(16, .semibold)).foregroundStyle(on ? .white : model.palette.text).lineLimit(1)
+            if dot { Circle().fill(on ? label : color).frame(width: 8, height: 8) }
+            Text(brief ?? title).font(.ui(16, .semibold)).foregroundStyle(on ? label : model.palette.text).lineLimit(1)
         }
         .frame(maxWidth: .infinity).padding(.vertical, compact ? 8 : 12)
         .background(Capsule().fill(on ? color : .clear))
@@ -432,8 +432,8 @@ struct BottomNav: View {
                     Text(t("Дальше")).font(.ui(17, .semibold))
                     Image(systemName: "arrow.right")
                 }
-                .foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 54)
-                .background(p.surface(Capsule(), next: true, normal: p.accent))
+                .foregroundStyle(p.buttonLabel).frame(maxWidth: .infinity).frame(height: 54)
+                .background(p.surface(Capsule(), next: true, normal: p.buttonFill))
             }
             .accessibilityIdentifier("next")
         }
@@ -458,8 +458,8 @@ struct OneRow: View {
             .accessibilityLabel(t("Предыдущее слово"))
             MarksRow(answered: answered, article: article, compact: true, check: check) { a, learned in model.answer(a, learned: learned) }
             Button { model.step(1) } label: {
-                Image(systemName: "arrow.right").font(.ui(18, .semibold)).foregroundStyle(.white)
-                    .frame(width: 46, height: 46).background(p.surface(Circle(), next: true, normal: p.accent))
+                Image(systemName: "arrow.right").font(.ui(18, .semibold)).foregroundStyle(p.buttonLabel)
+                    .frame(width: 46, height: 46).background(p.surface(Circle(), next: true, normal: p.buttonFill))
             }
             .accessibilityLabel(t("Дальше"))
             .accessibilityIdentifier("next")
@@ -477,15 +477,16 @@ struct Empty: View {
             Text(t("Здесь пока пусто")).font(.serif(22, .semibold)).foregroundStyle(p.word)
             Text(t("В выбранных разделах не осталось слов")).foregroundStyle(p.secondary)
             if !model.repo.favSaved.isEmpty {
-                Button(t("Вернуть прежние слова")) {
+                Button {
                     model.repo.learnFavSaved()
                     model.syncShowing()
                     model.changed()
-                }
+                } label: { Text(t("Вернуть прежние слова")).foregroundStyle(p.buttonLabel) }
                 .buttonStyle(.borderedProminent).tint(p.buttonFill)
                 .accessibilityIdentifier("favBack")
             }
-            Button(t("Выбрать слова")) { router.go(.categories) }.buttonStyle(.borderedProminent).tint(p.buttonFill)
+            Button { router.go(.categories) } label: { Text(t("Выбрать слова")).foregroundStyle(p.buttonLabel) }
+                .buttonStyle(.borderedProminent).tint(p.buttonFill)
         }
     }
 }

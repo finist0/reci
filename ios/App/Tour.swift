@@ -770,10 +770,10 @@ private struct TourLayer: View {
                     engine.end()
                 }
             } label: {
-                Text(run.skipped ? t("Понятно") : last ? t("Готово") : t("Дальше")).font(font).foregroundStyle(model.palette.tourLabel).lineLimit(1)
+                Text(run.skipped ? t("Понятно") : last ? t("Готово") : t("Дальше")).font(font).foregroundStyle(model.palette.buttonLabel).lineLimit(1)
                     .fixedSize()
                     .padding(.horizontal, 18).padding(.vertical, 10)
-                    .background(Capsule().fill(model.palette.tourFill))
+                    .background(Capsule().fill(model.palette.buttonFill))
             }
             .accessibilityIdentifier("tour.next")
         }

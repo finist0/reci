@@ -337,7 +337,7 @@ struct ChoiceField: View {
     var body: some View {
         let p = model.palette
         Button(action: unfold) {
-            ChoiceLine(palette: p, lead: lead, text: lead == nil ? value : nil, widths: widths ?? options, font: font, tint: on ? .white : nil)
+            ChoiceLine(palette: p, lead: lead, text: lead == nil ? value : nil, widths: widths ?? options, font: font, tint: on ? p.buttonLabel : nil)
                 .background(RoundedRectangle(cornerRadius: corner).fill(on ? p.buttonFill : p.card))
                 .overlay(RoundedRectangle(cornerRadius: corner).strokeBorder(on ? p.buttonFill : p.faint))
                 .background(SpotReader(spot: spot).allowsHitTesting(false))

@@ -67,7 +67,7 @@ struct SentToast: View {
     let text: String
     var body: some View {
         Label(text, systemImage: "checkmark")
-            .font(.ui(14, .semibold)).foregroundStyle(.white)
+            .font(.ui(14, .semibold)).foregroundStyle(model.palette.markLabel)
             .padding(.horizontal, 16).padding(.vertical, 9)
             .background(Capsule().fill(model.palette.known))
             // One element read as its text; left alone, VoiceOver and UI tests get the icon's name.
@@ -364,7 +364,7 @@ struct ReportSheet: View {
             FlowLayout(spacing: 8) {
                 ForEach(w.imported ? importedProblems : w.isArticle ? articleProblems : wordProblems, id: \.0) { k, title in
                     Button { problem = k } label: {
-                        Text(title).font(.ui(14, .medium)).foregroundStyle(problem == k ? .white : p.text)
+                        Text(title).font(.ui(14, .medium)).foregroundStyle(problem == k ? p.buttonLabel : p.text)
                             .padding(.horizontal, 14).padding(.vertical, 8)
                             .background(Capsule().fill(problem == k ? p.buttonFill : p.card))
                             .overlay(Capsule().stroke(problem == k ? p.buttonFill : p.divider))

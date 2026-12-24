@@ -185,7 +185,7 @@ struct CategoriesScreen: View {
                 dismiss()
             } label: {
                 Text(t("Учить %d %s", total, plural(total, "карточку", "карточки", "карточек")))
-                    .font(.ui(17, .semibold)).foregroundStyle(.white)
+                    .font(.ui(17, .semibold)).foregroundStyle(sel.isEmpty ? .white : p.buttonLabel)
                     .frame(maxWidth: .infinity).frame(height: 54)
                     .background(Capsule().fill(sel.isEmpty ? p.faint : p.buttonFill))
             }
@@ -218,7 +218,7 @@ struct CategoriesScreen: View {
             // whether the level is chosen; the arrow to its list stays a button of its own, and
             // the tick says nothing more.
             HStack(spacing: 14) {
-                Text(name.components(separatedBy: " ")[0]).font(.serif(17, .bold)).foregroundStyle(on ? .white : p.accent)
+                Text(name.components(separatedBy: " ")[0]).font(.serif(17, .bold)).foregroundStyle(on ? p.buttonLabel : p.accent)
                     .frame(width: 44, height: 44).background(RoundedRectangle(cornerRadius: 12).fill(on ? p.buttonFill : p.highlight))
                 VStack(alignment: .leading, spacing: 6) {
                     Text(name.components(separatedBy: "· ").last ?? name).font(.ui(16, .medium)).foregroundStyle(p.text)
@@ -297,7 +297,7 @@ struct CategoriesScreen: View {
 
     private func chip(_ title: String, on: Bool) -> some View {
         let p = model.palette
-        return Text(title).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
+        return Text(title).font(.ui(14, .medium)).foregroundStyle(on ? p.buttonLabel : p.text)
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Capsule().fill(on ? p.buttonFill : p.card))
             .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
@@ -746,7 +746,7 @@ struct SearchScreen: View {
         let p = model.palette
         let on = dir == value
         return Button { model.set { $0.searchDir = value } } label: {
-            Text(arrowed(text, size: 14, weight: .medium)).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
+            Text(arrowed(text, size: 14, weight: .medium)).font(.ui(14, .medium)).foregroundStyle(on ? p.buttonLabel : p.text)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(Capsule().fill(on ? p.buttonFill : p.card))
                 .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
@@ -779,7 +779,7 @@ struct SearchScreen: View {
         let p = model.palette
         return Button(action: action) {
             Text(text).font(.ui(14, .medium))
-                .foregroundStyle(on ? .white : p.text)
+                .foregroundStyle(on ? p.buttonLabel : p.text)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(Capsule().fill(on ? p.buttonFill : p.card))
                 .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
@@ -875,7 +875,7 @@ struct SearchScreen: View {
             focused = true
         } label: {
             // A 44pt target around the 36pt circle.
-            Image(systemName: "keyboard").font(.system(size: 17)).foregroundStyle(open ? .white : p.secondary)
+            Image(systemName: "keyboard").font(.system(size: 17)).foregroundStyle(open ? p.buttonLabel : p.secondary)
                 .frame(width: 36, height: 36)
                 .background(Circle().fill(open ? p.buttonFill : p.card))
                 .frame(width: 44, height: 44)
@@ -1072,7 +1072,7 @@ struct ListScreen: View {
     private func learnButton(_ text: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(text)
-                .font(.ui(17, .semibold)).foregroundStyle(.white)
+                .font(.ui(17, .semibold)).foregroundStyle(model.palette.buttonLabel)
                 .frame(maxWidth: .infinity).frame(height: 54)
                 .background(Capsule().fill(model.palette.buttonFill))
         }

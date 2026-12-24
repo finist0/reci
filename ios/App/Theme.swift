@@ -13,13 +13,14 @@ extension Color {
 struct Palette {
     let name: String
     let bg, card, accent, word, highlight: Color
-    let buttonFill: Color
-    let tourFill, tourLabel, tourEdge: Color
+    let buttonFill, buttonLabel: Color
+    let tourEdge: Color
     let divider: Color
     let faint: Color
     let dark: Bool
     let winter: Bool
-    let known: Color
+    let secondary: Color
+    let known, markLabel: Color
     // The accent of a word that is a link (Theme.kt).
     let link: Color
     let panel: Color
@@ -35,8 +36,7 @@ struct Palette {
         word = Color(hex: c.word)
         highlight = Color(hex: c.highlight)
         buttonFill = Color(hex: c.buttonFill)
-        tourFill = Color(hex: c.tourFill)
-        tourLabel = Color(hex: c.tourLabel)
+        buttonLabel = Color(hex: c.buttonLabel)
         tourEdge = Color(hex: c.tourEdge)
         divider = Color(hex: c.divider)
         faint = Color(hex: c.faint)
@@ -46,13 +46,12 @@ struct Palette {
         panel = Color(hex: c.panel)
         keysCard = mix(c.bg, c.card, 0.45)
         keysKey = mix(c.bg, c.dark ? 0xF1EFEC : 0x1E1F24, 0.04)
-        // The Know mark is always green: the accent where it is green itself, the Lipa green elsewhere.
-        let r = (c.accent >> 16) & 0xFF, g = (c.accent >> 8) & 0xFF, b = c.accent & 0xFF
-        known = Color(hex: g > r && g > b ? c.accent : c.dark ? 0x5B9440 : 0x4F7F34)
+        secondary = Color(hex: c.secondary)
+        known = Color(hex: c.known)
+        markLabel = Color(hex: c.markLabel)
     }
 
     var text: Color { Color(hex: dark ? 0xF1EFEC : 0x1E1F24) }
-    var secondary: Color { Color(hex: dark ? 0xA3A7AF : 0x6E6A64) }
     var titleRed: Color { Color(hex: dark ? 0xE5574A : 0xB8322A) }
 }
 

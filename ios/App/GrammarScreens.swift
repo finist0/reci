@@ -136,7 +136,7 @@ struct GrammarScreen: View {
     private func tabChip(_ title: String, _ index: Int) -> some View {
         let p = model.palette, on = tab == index
         return Button { chosen = index; q = "" } label: {
-            Text(title).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
+            Text(title).font(.ui(14, .medium)).foregroundStyle(on ? p.buttonLabel : p.text)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(Capsule().fill(on ? p.buttonFill : p.card))
                 .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))

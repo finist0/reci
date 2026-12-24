@@ -25,8 +25,8 @@ struct ExampleNoteButton: View {
         let p = model.palette
         let circle: CGFloat = 30 * k, target: CGFloat = 40 * k
         Button(action: toggle) {
-            Text(verbatim: "?").font(.ui(16 * k, .bold)).foregroundStyle(open ? p.card : p.accent)
-                .frame(width: circle, height: circle).background(Circle().fill(open ? p.accent : p.highlight))
+            Text(verbatim: "?").font(.ui(16 * k, .bold)).foregroundStyle(open ? p.buttonLabel : p.accent)
+                .frame(width: circle, height: circle).background(Circle().fill(open ? p.buttonFill : p.highlight))
                 .frame(width: target, height: target, alignment: .topTrailing)
                 .contentShape(Rectangle())
         }

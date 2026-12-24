@@ -53,7 +53,7 @@ struct ColumnsScreen: View {
     private func chip(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
         let p = model.palette
         return Button(action: action) {
-            Text(title).font(.ui(14, .medium)).foregroundStyle(on ? .white : p.text)
+            Text(title).font(.ui(14, .medium)).foregroundStyle(on ? p.buttonLabel : p.text)
                 .padding(.horizontal, 14).padding(.vertical, 8)
                 .background(Capsule().fill(on ? p.buttonFill : p.card))
                 .overlay(Capsule().stroke(on ? p.buttonFill : p.divider))
@@ -265,10 +265,10 @@ struct DrillScreen: View {
         let right = run.verdict != nil && i == q.answer, wrong = run.verdict == false && i == run.picked
         return Button { self.run?.pick(i) } label: {
             Text(verbatim: kind == .meaning ? model.prefs.native(text) : model.prefs.primary(text))
-                .font(.ui(17)).foregroundStyle(right || wrong ? .white : p.text)
+                .font(.ui(17)).foregroundStyle(right ? p.markLabel : wrong ? .white : p.text)
                 .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(RoundedRectangle(cornerRadius: 12).fill(right ? p.known : wrong ? p.titleRed : p.card))
+                .background(RoundedRectangle(cornerRadius: 12).fill(right ? p.known : wrong ? markDontKnow : p.card))
                 .overlay(RoundedRectangle(cornerRadius: 12).stroke(p.divider))
         }
         .buttonStyle(.plain)
