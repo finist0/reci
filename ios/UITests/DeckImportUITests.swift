@@ -85,7 +85,7 @@ final class DeckImportUITests: XCTestCase {
         app.openSettingsRoot()
         app.enterSettings("data")
         XCTAssertTrue(app.buttons["Сохранить прогресс в файл"].firstMatch.appears(within:uiWait))
-        for title in ["Сохранить всю библиотеку","Восстановить всю библиотеку"] {
+        for title in ["Сохранить всю библиотеку","Восстановить всю библиотеку","Сохранить прогресс в файл","Загрузить прогресс из файла"] {
             app.shown(app.buttons[title].firstMatch).tap(.shows(documentPicker))
             closeDocumentPicker()
         }

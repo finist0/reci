@@ -556,13 +556,7 @@ private struct DeckDocumentPicker: UIViewControllerRepresentable {
     let types: [UTType]
     let finish: (URL?) -> Void
 
-    final class Coordinator: NSObject, UIDocumentPickerDelegate {
-        let finish: (URL?) -> Void
-        init(_ finish: @escaping (URL?) -> Void) { self.finish = finish }
-        func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finish(nil) }
-        func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finish(urls.first) }
-    }
-    func makeCoordinator() -> Coordinator { Coordinator(finish) }
+    func makeCoordinator() -> PickedFile { PickedFile(finish) }
     func makeUIViewController(context: Context) -> UIDocumentPickerViewController {
         let picker = UIDocumentPickerViewController(forOpeningContentTypes:types)
         picker.delegate = context.coordinator
@@ -570,12 +564,5 @@ private struct DeckDocumentPicker: UIViewControllerRepresentable {
         return picker
     }
     func updateUIViewController(_ picker: UIDocumentPickerViewController, context: Context) {}
-    // A process of the system draws the picker and goes on sending to it while it loads. A message
-    // that comes as the picker is let go aborts the app: one closed early outlives its sheet.
-    static func dismantleUIViewController(_ picker: UIDocumentPickerViewController, coordinator: Coordinator) {
-        Task { @MainActor in
-            try? await Task.sleep(for:.seconds(30))
-            withExtendedLifetime(picker) {}
-        }
-    }
+    static func dismantleUIViewController(_ picker: UIDocumentPickerViewController, coordinator: PickedFile) { picker.outliveItsSheet() }
 }
