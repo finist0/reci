@@ -3895,11 +3895,11 @@ export async function start() {
     history.replaceState({ depth: 1 }, "");
     crashOffer = T.pendingCrash();
     // Showing the first card already counts as progress.
-    const fresh = !hasProgress();
+    W.begin(VERSION, !hasProgress());
     // Messages do not wait for the news, as the statistics do.
     T.flush();
     const told = fetch(R.ASSETS + "whatsnew.json").then(r => r.json()).then(all => {
-        news = W.check(all, VERSION, fresh);
+        news = W.check(all, VERSION);
         if (news.length) schedule();
     }).catch(() => {});
     // Once the first card is drawn: the ping waits for its notice and counts the card.

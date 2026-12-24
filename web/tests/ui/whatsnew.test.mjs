@@ -13,12 +13,14 @@ const NEWS = [
     { version: "9.8", items: [{ text: "Новое в 9.8", only: ["web", "android"] }] },
 ];
 
-let server;
-before(async () => (server = await serve({ files: {
+const FILES = {
     "/web/v218/version.js": 'export const VERSION = "9.9";\n',
     "/app/app/build.gradle.kts": 'versionName = "9.10"\n',
     "/app/app/src/main/assets/whatsnew.json": JSON.stringify(NEWS),
-} })));
+};
+
+let server;
+before(async () => (server = await serve({ files: FILES })));
 after(() => server.close());
 
 async function app(t, storage) {
@@ -54,7 +56,24 @@ test("an update from before the window shows every version since, under its numb
     assert.doesNotMatch(text, /9\.10/);
 });
 
+const ARRIVED = "performance.getEntriesByType('resource').some(r => r.name.endsWith('/whatsnew.json') && r.responseEnd)";
+
 test("a first visit is not told about changes", async t => {
     const page = await app(t, {});
-    assert.equal(await news(page), null);
+    await page.waitFor(ARRIVED);
+    assert.ok(await page.stays("!document.querySelector('.news')", 500));
+});
+
+test("a first visit cut short before the news arrive is not taken for an old version", async t => {
+    let held = true;
+    const own = await serve({ files: FILES, intercept: req => held && req.url.endsWith("/whatsnew.json") });
+    t.after(() => own.close());
+    const page = await launch({ storage: {} });
+    t.after(() => page.close());
+    await page.open(own.url);
+    await page.waitFor("Object.keys(JSON.parse(localStorage.getItem('reci.progress') ?? '{}')).length > 0");
+    held = false;
+    await page.reload();
+    await page.waitFor(ARRIVED);
+    assert.ok(await page.stays("!document.querySelector('.news')", 500), "the news of an update on a second visit");
 });

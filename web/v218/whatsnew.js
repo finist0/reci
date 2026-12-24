@@ -19,16 +19,23 @@ export function compare(a, b) {
     return 0;
 }
 
-// The entries after the version seen last, up to the running one, newest first. A fresh start
-// has nothing to compare with, so it is told nothing.
-export function pick(entries, version, seen, fresh) {
-    const from = seen ?? (fresh ? version : BEFORE);
+// The entries after the version seen last, up to the running one, newest first.
+export function pick(entries, version, seen) {
+    const from = seen ?? BEFORE;
     return entries.filter(e => compare(e.version, from) > 0 && compare(e.version, version) <= 0)
         .sort((a, b) => compare(b.version, a.version));
 }
 
+// Notes the running version at a fresh start, before anything counts as progress: a start cut short
+// before the news arrive must not leave the next one to look like an update.
+export function begin(version, fresh) {
+    try {
+        if (fresh && localStorage.getItem(SEEN) === null) localStorage.setItem(SEEN, version);
+    } catch {}
+}
+
 // The news for this start; the running version counts as seen from now on.
-export function check(all, version, fresh) {
+export function check(all, version) {
     let seen = null;
     try {
         seen = localStorage.getItem(SEEN);
@@ -36,5 +43,5 @@ export function check(all, version, fresh) {
     } catch {
         return [];
     }
-    return pick(parse(all, "web"), version, seen, fresh);
+    return pick(parse(all, "web"), version, seen);
 }
