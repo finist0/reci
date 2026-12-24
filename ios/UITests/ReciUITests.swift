@@ -78,7 +78,8 @@ extension XCUIApplication {
     // whether such a button is hittable fails the test: bring it in by its frame instead.
     func shown(_ el: XCUIElement) -> XCUIElement {
         let screen = windows.firstMatch.frame
-        // Not in the tree, moved between the two snapshots, or at a frame inside these scroll views.
+        // Not in the tree, moved between the two snapshots, or at a frame inside these scroll views and
+        // the form of a sheet.
         enum Seen { case gone, moving, at(CGRect, [CGRect]) }
         func look() -> (seen: Seen, tree: XCUIElementSnapshot?) {
             guard let tree = try? snapshot() else { return (.moving, nil) }
@@ -103,8 +104,9 @@ extension XCUIApplication {
             return widest.map { screen.intersection($0) } ?? screen
         }
         var column = span(around)
-        // Once the element comes into the tree, its own scroll views tell the column: a form is
-        // none, and the widest of all in it may be one inside a row, narrower than the element.
+        // Once the element comes into the tree, its own scroll views tell the column: a form as wide
+        // as the screen is none, and the widest of all in it may be one inside a row, narrower than
+        // the element.
         func lookAgain() {
             seen = look().seen
             if case let .at(_, scrolls) = seen { column = span(scrolls) }
@@ -130,6 +132,7 @@ extension XCUIApplication {
             }
             var up = true
             var by: CGFloat?
+            var middle = screen.midY
             if case let .at(f, scrolls) = seen {
                 // Clear of the edges, or the tap drags it along the indicator; unmoved by a swipe
                 // the app got, the page ended. A swipe whose moves never reached the app goes again.
@@ -144,13 +147,15 @@ extension XCUIApplication {
                 up = f.maxY > bottom + 1
                 if let was = lastUp, was != up { turned = true }
                 if turned { by = max(20, min((bottom - top) * 0.8, abs(f.midY - (top + bottom) / 2))) }
+                // A drag that starts past the edge of a sheet moves nothing.
+                if let by { middle = min(max(middle, top + by / 2), bottom - by / 2) }
                 swipedAt = f
             } else {
                 swipedAt = nil
             }
             sent = ProcessInfo.processInfo.systemUptime
             if let by {
-                drag(at: CGVector(dx: column.midX, dy: screen.midY), by: CGVector(dx: 0, dy: up ? -by : by))
+                drag(at: CGVector(dx: column.midX, dy: middle), by: CGVector(dx: 0, dy: up ? -by : by))
             } else if up {
                 swipeUp(velocity: .slow)
             } else {

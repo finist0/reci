@@ -233,14 +233,34 @@ private func screenRecord() -> String {
     return (lines.prefix(60) + (covers.isEmpty ? [] : ["  ... and further down:"] + covers)).joined(separator: "\n")
 }
 
+// The part of a form that shows its rows, where the form stands in a sheet smaller than the window,
+// as on an iPad: past its edges is the dimmed page, and a tap there closes the sheet. Its navigation
+// bar, one of [bars], lies over its top. Nil for a form as wide as the window or down to its bottom.
+func sheetRoom(_ form: CGRect, bars: [CGRect], window: CGRect) -> CGRect? {
+    guard !form.isEmpty, form.width < window.width - 1, form.maxY < window.maxY - 1 else { return nil }
+    let own = bars.filter { abs($0.minY - form.minY) <= 1 && $0.minX < form.maxX && $0.maxX > form.minX && $0.maxY < form.maxY }
+    let top = own.map(\.maxY).max() ?? form.minY
+    return CGRect(x: form.minX, y: top, width: form.width, height: form.maxY - top)
+}
+
 extension XCUIElementSnapshot {
     // The frames of the scroll views this element is in, the outermost first; nil if not in [tree].
+    // A form is a collection view: in a sheet it counts too, by its sheetRoom. One in a scroll view
+    // is a row of pages, as that of the themes, and does not.
     func scrolls(in tree: XCUIElementSnapshot) -> [CGRect]? {
+        func bars(_ s: XCUIElementSnapshot) -> [CGRect] {
+            (s.elementType == .navigationBar ? [s.frame] : []) + s.children.flatMap(bars)
+        }
+        func room(_ s: XCUIElementSnapshot, _ above: [CGRect]) -> CGRect? {
+            if s.elementType == .scrollView { return s.frame }
+            guard s.elementType == .collectionView, above.isEmpty else { return nil }
+            return sheetRoom(s.frame, bars: bars(tree), window: tree.frame)
+        }
         func find(_ s: XCUIElementSnapshot, _ above: [CGRect]) -> [CGRect]? {
             if s.elementType == elementType && s.identifier == identifier && s.label == label && s.frame == frame {
                 return above
             }
-            let inner = s.elementType == .scrollView ? above + [s.frame] : above
+            let inner = above + (room(s, above).map { [$0] } ?? [])
             for c in s.children { if let found = find(c, inner) { return found } }
             return nil
         }
@@ -280,7 +300,8 @@ extension XCUIElement {
 
     // The same, at a point of the element in fractions of its size: a control the element holds,
     // or a place beside the others. Only the element is waited for to stand still: the place
-    // may be on a scrim or a region no query calls hittable.
+    // may be on a scrim or a region no query calls hittable. On an iPad a place past the edge of the
+    // form or the scroll view of the element is brought in first.
     func tap(at offset: CGVector, _ effect: Effect, file: StaticString = #filePath, line: UInt = #line) {
         tapAndWait(offset, effect, file: file, line: line)
     }
@@ -292,7 +313,7 @@ extension XCUIElement {
             if let offset { coordinate(withNormalizedOffset: offset).tap() } else if hold > 0 { press(forDuration: hold) } else { tap() }
         }
         var seen = "not there"
-        guard let before = stillFrame(hittable: offset == nil, seen: &seen) else {
+        guard let before = stillFrame(at: offset, seen: &seen) else {
             XCTFail("\(self) did not stand still and hittable in \(Int(uiWait)) s: \(seen)\n\(screenRecord())", file: file, line: line)
             return
         }
@@ -323,7 +344,9 @@ extension XCUIElement {
     // Partly off the window, or with its middle at the top or bottom edge, where the system may
     // take the touch, it is dragged clear first where its scroll view lets it, and tapped where
     // it stands where not. Nil if that never came; [seen] tells what came instead.
-    private func stillFrame(hittable: Bool, seen: inout String) -> CGRect? {
+    // [offset]: the point to tap, which need not be hittable; nil for a tap at the middle.
+    private func stillFrame(at offset: CGVector?, seen: inout String) -> CGRect? {
+        let hittable = offset == nil
         let end = Date().addingTimeInterval(uiWait)
         var last: CGRect?
         var drags = 0
@@ -340,9 +363,10 @@ extension XCUIElement {
             if let f = now, f == last, !f.isEmpty {
                 // A tap at a point of the element lands near the edge as well as one at its middle.
                 let edge = atEdge(f)
+                let past = offset.map { isPast(f.minY + f.height * $0.dy) } ?? false
                 let fine = !hittable || !uiWindow.contains(f) || isHittable
-                if fine && edge == nil && (!hittable || !f.intersects(uiWindow)) { return f }
-                seen = "still at \(f), " + (edge ?? (fine ? "hittable" : "not hittable"))
+                if fine && edge == nil && !past && (!hittable || !f.intersects(uiWindow)) { return f }
+                seen = "still at \(f), " + (edge ?? (past ? "past the edge of its form" : fine ? "hittable" : "not hittable"))
                 // XCTest calls an element hittable when a sliver of it shows past the edge of its
                 // scroll view, and touches that sliver, where its control may not catch the touch.
                 // At an edge, a drag that moved nothing found its scroll view at the end.
@@ -354,7 +378,7 @@ extension XCUIElement {
                     last = nil
                     continue
                 }
-                if fine { return f }
+                if fine && !past { return f }
             } else {
                 seen = now.map { "moving, at \($0)" } ?? "not there"
             }
@@ -362,6 +386,12 @@ extension XCUIElement {
             if now == nil { Thread.sleep(forTimeInterval: 0.1) }
         }
         return nil
+    }
+
+    // Whether the height [y] on the screen of an iPad is outside a scroll view or form of the element.
+    private func isPast(_ y: CGFloat) -> Bool {
+        guard uiWindow.width > 700, let tree = try? XCUIApplication().snapshot() else { return false }
+        return scrolls(around: tree)?.contains { y < $0.minY || y > $0.maxY } ?? false
     }
 
     // Why a tap at the middle of the element, at least partly in the window, may not reach the
