@@ -39,10 +39,12 @@ internal object SchoolExercises {
         }
     }
 
-    private fun <T> shuffle(list: List<T>, random: Random): List<T> {
+    private fun <T> shuffle(list: List<T>, random: Random) = shuffle(list, random::next)
+
+    private fun <T> shuffle(list: List<T>, next: (Int) -> Int): List<T> {
         val out = list.toMutableList()
         for (i in out.lastIndex downTo 1) {
-            val j = random.next(i + 1)
+            val j = next(i + 1)
             out[i] = out[j].also { out[j] = out[i] }
         }
         return out
@@ -352,24 +354,27 @@ internal object SchoolExercises {
 
     private val STEPS = listOf(-1 to 0, 0 to 1, 1 to 0, 0 to -1)
 
-    // A walk of n cells over a square, each cell once, the next one across or down.
-    private fun walk(n: Int, size: Int, random: Random): List<Int> {
+    // A way of n cells through a grid, across or down, each cell once. next(m) gives a number
+    // below m.
+    internal fun trail(n: Int, cols: Int, rows: Int, next: (Int) -> Int): List<Int> {
         var tries = 0
         fun on(trail: List<Int>): List<Int>? {
             if (trail.size == n) return trail
             if (++tries > 2000) return null
-            val r = trail.last() / size
-            val c = trail.last() % size
-            val around = STEPS.map { (dr, dc) -> r + dr to c + dc }.filter { (y, x) -> y in 0 until size && x in 0 until size }
-                .map { (y, x) -> y * size + x }.filter { it !in trail }
-            return shuffle(around, random).firstNotNullOfOrNull { on(trail + it) }
+            val r = trail.last() / cols
+            val c = trail.last() % cols
+            val around = STEPS.map { (dr, dc) -> r + dr to c + dc }.filter { (y, x) -> y in 0 until rows && x in 0 until cols }
+                .map { (y, x) -> y * cols + x }.filter { it !in trail }
+            return shuffle(around, next).firstNotNullOfOrNull { on(trail + it) }
         }
         // A boustrophedon from the corner always fits.
-        return on(listOf(random.next(size * size))) ?: List(n) { i ->
-            val r = i / size
-            r * size + if (r % 2 != 0) size - 1 - i % size else i % size
+        return on(listOf(next(cols * rows))) ?: List(n) { i ->
+            val r = i / cols
+            r * cols + if (r % 2 != 0) cols - 1 - i % cols else i % cols
         }
     }
+
+    internal fun neighbours(a: Int, b: Int, cols: Int) = abs(a / cols - b / cols) + abs(a % cols - b % cols) == 1
 
     // 4. The translation and a square of letters: the word runs from the marked cell through
     // neighbouring cells across or down, each cell once. The other cells take letters easy to
@@ -377,7 +382,7 @@ internal object SchoolExercises {
     private fun snake(row: SchoolList.ColumnRow, lang: String, random: Random): Snake {
         val units = checkNotNull(letters(row.word, lang))
         val size = ceil(sqrt(2.0 * units.size)).toInt().coerceIn(3, 6)
-        val path = walk(units.size, size, random)
+        val path = trail(units.size, size, size, random::next)
         val base = lang.substringBefore('-')
         val script = if (base != "sr") base else if (CYRILLIC.containsMatchIn(row.word)) "srCyrl" else "srLatn"
         val alphabet = ALPHABETS[script] ?: units.distinct()
@@ -397,7 +402,7 @@ internal object SchoolExercises {
         val k = chosen.size
         if (k >= q.letters.size || cell in chosen || q.cells[cell] != q.letters[k]) return false
         val last = chosen.lastOrNull() ?: return cell == q.start
-        return abs(last / q.size - cell / q.size) + abs(last % q.size - cell % q.size) == 1
+        return neighbours(last, cell, q.size)
     }
 
     // The marked word of an example that has exactly one, else null.

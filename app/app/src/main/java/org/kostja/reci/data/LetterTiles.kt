@@ -38,7 +38,7 @@ object LetterTiles {
     }
 
     // The next letters of the word that one tile may hold.
-    private class Piece(val from: Int, val to: Int)
+    internal class Piece(val from: Int, val to: Int)
 
     // What stays the same while a word is built. also: the other right answers; single: cut letter
     // by letter.
@@ -116,8 +116,8 @@ object LetterTiles {
     )
 
     // Pieces nobody needs to read on a button, right or wrong.
-    private val RUDE = listOf("бля", "еба", "ебе", "еби", "ебу", "хуй", "хуе", "хуи", "хуя", "пизд", "јеб", "jeb", "fuck", "cunt", "shit")
-    private fun rude(text: String) = RUDE.any { it in text }
+    internal val RUDE = listOf("бля", "еба", "ебе", "еби", "ебу", "хуй", "хуе", "хуи", "хуя", "пизд", "јеб", "jeb", "fuck", "cunt", "shit")
+    internal fun rude(text: String) = RUDE.any { it in text }
 
     // --- Chance ---
 
@@ -128,12 +128,12 @@ object LetterTiles {
     }
 
     // A number below n; the state moves on.
-    private fun below(s: State, n: Int): Int {
+    internal fun below(s: State, n: Int): Int {
         s.seed += 0x6d2b79f5
         return Integer.remainderUnsigned(mixed(s.seed), n)
     }
 
-    private fun <T> oneOf(s: State, list: List<T>) = list[below(s, list.size)]
+    internal fun <T> oneOf(s: State, list: List<T>) = list[below(s, list.size)]
 
     // The seed of one showing of a card.
     fun seedOf(text: String): Int = text.fold(0x811c9dc5.toInt()) { h, c -> (h xor c.code) * 0x01000193 }
@@ -178,7 +178,7 @@ object LetterTiles {
     }
 
     // е passes for ё, so neither is ever a mistake for the other.
-    private fun same(text: String) = text.replace('ё', 'е')
+    internal fun same(text: String) = text.replace('ё', 'е')
 
     private fun joined(units: List<String>) = units.joinToString("")
 
@@ -235,13 +235,19 @@ object LetterTiles {
     // a hyphen.
     private fun cut(s: State, longest: Int) {
         val units = s.card.word.units
-        val before = s.card.word.before
         val half = (units.size + 1) / 2
         val single = units.size <= SHORT || below(s, if (units.size > 8) 5 else 3) == 0
+        s.card.ends = split(s.card.word) { if (single) 1 else minOf(oneOf(s, SIZES), longest, half) }
+        s.card.single = single
+    }
+
+    // Where the pieces of the word end, each as many letters as next() says or fewer.
+    internal fun split(word: Letters, next: () -> Int): List<Int> {
+        val (units, before) = word.units to word.before
         val ends = mutableListOf<Int>()
         var at = 0
         while (at < units.size) {
-            var size = if (single) 1 else minOf(oneOf(s, SIZES), longest, half)
+            var size = next()
             while (size > 1) {
                 if (at + size <= units.size && before.subList(at + 1, at + size).all { it.isEmpty() }) {
                     val text = joined(units.subList(at, at + size))
@@ -252,8 +258,7 @@ object LetterTiles {
             at += size
             ends += at
         }
-        s.card.ends = ends
-        s.card.single = single
+        return ends
     }
 
     // The next pieces as they are cut.
@@ -265,14 +270,18 @@ object LetterTiles {
     private fun textOf(s: State, p: Piece) = joined(s.card.word.units.subList(p.from, p.to))
 
     // Whether the word goes on with this tile.
-    fun fits(s: State, text: String) = s.card.line.goesOn(s.card.line.starts[s.at], same(text))
+    fun fits(s: State, text: String) = fits(s.card, s.at, text)
+
+    internal fun fits(card: Card, at: Int, text: String) = card.line.goesOn(card.line.starts[at], same(text))
 
     // Whether another right answer goes on with it: the second spelling of the card, a synonym.
     // Such a tile would be a mistake only by the card, so it is not shown.
-    private fun elsewhere(s: State, text: String): Boolean {
-        val next = s.card.line.flat.substring(0, s.card.line.starts[s.at]) + same(text)
-        return s.card.also.any { it.goesOn(0, next) }
+    internal fun elsewhere(card: Card, at: Int, text: String): Boolean {
+        val next = card.line.flat.substring(0, card.line.starts[at]) + same(text)
+        return card.also.any { it.goesOn(0, next) }
     }
+
+    private fun elsewhere(s: State, text: String) = elsewhere(s.card, s.at, text)
 
     private fun onScreen(s: State, text: String) = s.row.any { it != null && same(it.text) == same(text) }
 
@@ -318,8 +327,8 @@ object LetterTiles {
     }
 
     // A lookalike of the piece, the likelier the oftener.
-    private fun lookalike(s: State, p: Piece): String? {
-        val list = lookalikes(s, p).entries.filter { allowed(s, it.key) }
+    internal fun lookalike(s: State, p: Piece, ok: (String) -> Boolean = { allowed(s, it) }): String? {
+        val list = lookalikes(s, p).entries.filter { ok(it.key) }
         if (list.isEmpty()) return null
         var at = below(s, list.sumOf { it.value * it.value })
         return list.first { (_, score) ->
@@ -330,17 +339,17 @@ object LetterTiles {
 
     // A piece of another word of the deck, as long as the pieces of this one; in the end any
     // letter.
-    private fun filler(s: State, size: Int): String? {
+    internal fun filler(s: State, size: Int, ok: (String) -> Boolean = { allowed(s, it) }): String? {
         val card = s.card
         if (card.pool.isNotEmpty()) repeat(30) {
             val other = letters(oneOf(s, card.pool), card.lang, card.latin)
             if (other.units.size < size) return@repeat
             val from = below(s, other.units.size - size + 1)
             val text = joined(other.units.subList(from, from + size))
-            if (text.length <= LONGEST && other.before.subList(from + 1, from + size).all { it.isEmpty() } && allowed(s, text)) return text
+            if (text.length <= LONGEST && other.before.subList(from + 1, from + size).all { it.isEmpty() } && ok(text)) return text
         }
         val start = below(s, card.alphabet.size)
-        return (card.alphabet.drop(start) + card.alphabet.take(start)).find { allowed(s, it) }
+        return (card.alphabet.drop(start) + card.alphabet.take(start)).find(ok)
     }
 
     private fun wrong(s: State, first: Int): String? {
@@ -376,17 +385,15 @@ object LetterTiles {
         return alphabet.associateWith { u -> alphabet.filter { it != u && base[it] == base[u] } }
     }
 
-    // The word of a card as tiles, or null where there is nothing to choose from: no letters, or a
-    // deck too small to take other characters from.
+    // What is known of the word of a card before it is cut, or null where there is nothing to
+    // choose from: no letters, or a deck with fewer than [least] to take other characters from.
     //   answer, lang: the word of the card and its language; meanings, native: its translation
     //   latin: Serbian in Cyrillic is to be shown in Latin letters
     //   others: the words of other cards that the translation asks for as well
     //   pool: words of the deck, for the letters of a language without a table here
-    //   count: how many tiles; longest: the most letters on one
-    fun start(
-        answer: String, lang: String, seed: Int, meanings: List<String> = emptyList(), native: String = "", latin: Boolean = false,
-        others: List<String> = emptyList(), pool: List<String> = emptyList(), count: Int = 8, longest: Int = LONGEST,
-    ): State? {
+    internal fun cardOf(
+        answer: String, lang: String, meanings: List<String>, native: String, latin: Boolean, others: List<String>, pool: List<String>, least: Int,
+    ): Card? {
         val p = TypedAnswer.primary(lang)
         val whole = TypedAnswer.whole(answer, lang)
         val own = letters(whole.text, p, latin)
@@ -395,14 +402,23 @@ object LetterTiles {
         val latinWord = word.units[0][0].let { it in 'a'..'z' || it in 'à'..'ɏ' }
         val fixed = if (p == "sr") (if (latinWord) LATIN_LETTERS else SERBIAN_LETTERS) else if (p == "ru" && !latinWord) RUSSIAN_LETTERS else null
         val alphabet = fixed ?: (word.units + pool.flatMap { letters(it, p, latin).units }).distinct().sorted()
-        if (alphabet.size < count + 6) return null
-        val card = Card(
+        if (alphabet.size < least) return null
+        return Card(
             p, latin, word, alphabet, pool,
             rules = if (fixed == null) OTHER else if (p == "ru") RUSSIAN else if (latinWord) LATIN else SERBIAN,
             marks = if (fixed == null) markings(alphabet) else emptyMap(),
             also = (TypedAnswer.accepted(answer, lang) + others).map { Line(letters(it, p, latin)) },
             sisters = sisters(meanings, p, TypedAnswer.primary(native), latin).mapNotNull { aligned(word.units, it) },
         )
+    }
+
+    // The word of a card as tiles, or null as above.
+    //   count: how many tiles; longest: the most letters on one
+    fun start(
+        answer: String, lang: String, seed: Int, meanings: List<String> = emptyList(), native: String = "", latin: Boolean = false,
+        others: List<String> = emptyList(), pool: List<String> = emptyList(), count: Int = 8, longest: Int = LONGEST,
+    ): State? {
+        val card = cardOf(answer, lang, meanings, native, latin, others, pool, count + 6) ?: return null
         val s = State(card, seed, count)
         cut(s, longest)
         // The right one, one or two more of the next, and slips for them; then the places are mixed.
