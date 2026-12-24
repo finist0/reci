@@ -92,8 +92,17 @@ extension XCUIApplication {
         var seen = first.seen
         var around = first.tree.map(all) ?? []
         if case let .at(_, scrolls) = seen { around = scrolls }
-        let widest = around.filter { !$0.isEmpty }.max { $0.width < $1.width }
-        let column = widest.map { screen.intersection($0) } ?? screen
+        func span(_ scrolls: [CGRect]) -> CGRect {
+            let widest = scrolls.filter { !$0.isEmpty }.max { $0.width < $1.width }
+            return widest.map { screen.intersection($0) } ?? screen
+        }
+        var column = span(around)
+        // Once the element comes into the tree, its own scroll views tell the column: a form is
+        // none, and the widest of all in it may be one inside a row, narrower than the element.
+        func lookAgain() {
+            seen = look().seen
+            if case let .at(_, scrolls) = seen { column = span(scrolls) }
+        }
         let origin = coordinate(withNormalizedOffset: .zero)
         // Slow and held at the end, a drag moves the content by its own length and no further.
         func drag(at point: CGVector, by shift: CGVector) {
@@ -110,7 +119,7 @@ extension XCUIApplication {
         var turned = false
         for _ in 0..<15 {
             if case .moving = seen {
-                seen = look().seen
+                lookAgain()
                 continue
             }
             var up = true
@@ -142,11 +151,11 @@ extension XCUIApplication {
                 swipeDown(velocity: .slow)
             }
             lastUp = up
-            seen = look().seen
+            lookAgain()
         }
         for _ in 0..<6 {
             if case .moving = seen {
-                seen = look().seen
+                lookAgain()
                 continue
             }
             guard case let .at(f, scrolls) = seen else { break }
@@ -154,9 +163,9 @@ extension XCUIApplication {
             let left = room.map(\.minX).max() ?? screen.minX, right = room.map(\.maxX).min() ?? screen.maxX
             if f.minX >= max(left - 1, column.minX) && f.maxX <= min(right + 1, column.maxX) { break }
             drag(at: CGVector(dx: column.midX, dy: f.midY), by: CGVector(dx: (f.midX > column.midX ? -1 : 1) * column.width / 3, dy: 0))
-            seen = look().seen
+            lookAgain()
         }
-        if case .moving = seen { seen = look().seen }
+        if case .moving = seen { lookAgain() }
         var whole = false
         if case let .at(f, scrolls) = seen {
             whole = (scrolls + [screen]).allSatisfy { $0.insetBy(dx: -1, dy: -1).contains(f) }
