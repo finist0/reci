@@ -68,7 +68,7 @@
   {"name": "a headword opens its own card, not the cards it is a form of", "deck": "sr-ru", "self": "", "words": {"људи": ["људи"], "сам": ["сам"], "имам": ["имам"], "кафе": ["кафе"]}},
   {"name": "several cards: homonyms and shared forms, by frequency", "deck": "sr-ru", "self": "", "words": {"око": ["око", "око#2"], "деце": ["дете", "деца"], "људима": ["човек", "људи"], "говори": ["говорити", "говор"], "Немам": ["имати", "немати"], "биће": ["биће", "phr:биће"]}},
   {"name": "a verb form neither the forms field nor an example gives opens nothing", "deck": "sr-ru", "self": "", "words": {"мислили": [], "радимо": []}},
-  {"name": "a word without a card opens nothing", "deck": "sr-ru", "self": "", "words": {"пет": [], "Марко": []}},
+  {"name": "a word without a card opens nothing", "deck": "sr-ru", "self": "", "words": {"педесеторо": [], "Марко": []}},
   {"name": "the card's own word, as a headword or a form, opens nothing", "deck": "sr-ru", "self": "кућа", "words": {"кућа": [], "кући": [], "град": ["град"]}},
   {"name": "on a homonym its headword opens nothing, not the other card", "deck": "sr-ru", "self": "око", "words": {"око": [], "очи": []}},
   {"name": "a form of the card itself opens nothing, also where another card has it as its headword", "deck": "sr-ru", "self": "бити", "words": {"сам": [], "смо": []}},
