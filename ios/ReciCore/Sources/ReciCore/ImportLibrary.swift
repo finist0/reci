@@ -341,6 +341,18 @@ final class ImportLibrary {
         }
         return out
     }
+    // The days the progress of every card of a language learned tells, whatever its translation. One
+    // row at a time and no card texts, for a widget. A row that cannot be read tells none.
+    func studyDays(_ learned: String, _ day: (Int) -> Int) throws -> Set<Int> {
+        var out = Set<Int>()
+        let decoder = JSONDecoder()
+        try visit("SELECT p.value FROM progress p JOIN cards c ON c.id=p.card JOIN families f ON f.id=c.family " +
+                  "WHERE f.learned=?", [learned]) { r in
+            guard let p = try? decoder.decode(Progress.self, from: Data(r[0].utf8)) else { return }
+            out.formUnion(StudyDays.told([(progress: p, article: false)], day))
+        }
+        return out
+    }
     func pairs() throws -> [LanguagePair] {
         try rows("SELECT DISTINCT learned,translation FROM families ORDER BY learned,translation").map { LanguagePair(learned: $0[0], translation: $0[1]) }
     }

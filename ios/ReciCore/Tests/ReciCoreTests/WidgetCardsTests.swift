@@ -19,14 +19,14 @@ final class WidgetCardsTests: XCTestCase {
         try? FileManager.default.removeItem(at: dir)
     }
 
-    // A text deck of n words learned from Russian, committed as one family.
+    // A text deck of n words, committed as one family.
     @discardableResult
-    private func importDeck(_ n: Int, family: String, learned: String = "ja") throws -> ImportLibrary {
+    private func importDeck(_ n: Int, family: String, learned: String = "ja", translation: String = "ru") throws -> ImportLibrary {
         let lines = (1...n).map { "\(family)\($0)\tm\($0)\n" }.joined()
         let source = try AnkiText.read(Data(("#columns:Word\tMeaning\n" + lines).utf8))
         let preview = try AnkiText.map(source, mappings: ["Text": AnkiMapping(word: 0, meaning: 1)])
         let lib = try ImportLibrary(dir: dir)
-        try lib.commit(name: family, learned: learned, translation: "ru", preview: preview, family: family, expected: lib.revision())
+        try lib.commit(name: family, learned: learned, translation: translation, preview: preview, family: family, expected: lib.revision())
         return lib
     }
 
@@ -143,6 +143,62 @@ final class WidgetCardsTests: XCTestCase {
         app.setCategories(["M:fav"], order: 0)
         try lib.delete("a", expected: lib.revision())
         XCTAssertEqual(widget()?.categories, ["M:fav"])
+    }
+
+    // Noon of 25 December 2026 in UTC.
+    private let noon = 1_798_200_000_000
+
+    // A card of an own deck shown and, if learned is not 0, learned so many days ago.
+    private func study(_ lib: ImportLibrary, _ word: String, learned tag: String, shown: Int, learned: Int = 0) throws {
+        let card = try XCTUnwrap(lib.cards(tag).first { $0.word == word })
+        var p = ReciCore.Progress()
+        p.seen = 1
+        p.last = noon - shown * 86_400_000
+        if learned != 0 { p.learnedAt = noon - learned * 86_400_000 }
+        _ = try lib.update(card.id, before: ReciCore.Progress(), after: p)
+    }
+
+    func testTheFirstAnswerOfAWidgetTakesTheDaysOfTheCardsItDoesNotHold() throws {
+        try importDeck(3, family: "a")
+        try importDeck(3, family: "b")
+        let lib = try importDeck(1, family: "c", translation: "en")
+        try study(lib, "b1", learned: "ja", shown: 4, learned: 6)
+        try study(lib, "c1", learned: "ja", shown: 9)
+        let app = appRepo()
+        let section = try XCTUnwrap(app.words.first { $0.cyr == "a1" }?.importedSections.first)
+        app.setCategories([section], order: 0)
+        app.step(1)
+        let shown = try XCTUnwrap(widget(app.widgetCards()))
+        XCTAssertFalse(shown.words.contains { !$0.cyr.hasPrefix("a") })
+        let noon = self.noon
+        shown.now = { noon }
+        XCTAssertTrue(shown.answer(try XCTUnwrap(shown.current()), Mark.known))
+        let days = shown.progressDays(), d = days.today
+        XCTAssertEqual(Store(dir: dir).studyJournal(), StudyJournal(days: [d - 9, d - 6, d - 4, d], from: d))
+        XCTAssertTrue(days.rowAtLeast)
+    }
+
+    func testAWidgetWithoutOwnCardsTakesTheirDaysOnceTheLibraryCanBeRead() throws {
+        let lib = try importDeck(1, family: "a", learned: "sr")
+        try study(lib, "a1", learned: "sr", shown: 1)
+        let store = Store(dir: dir)
+        store.switchDeck(Decks.pick("sr", "ru").id)
+        let app = Repo(store: store, words: Fixtures.words)
+        app.setCategories(store.prefs.categories, order: 0)
+        app.step(1)
+        let noon = self.noon
+        func answer(_ mark: Int) throws -> Repo {
+            let repo = try XCTUnwrap(Store(dir: dir, migrateSettings: false).widgetRepo(words: Fixtures.words, cards: nil))
+            repo.now = { noon }
+            XCTAssertTrue(repo.answer(try XCTUnwrap(repo.current()), mark))
+            return repo
+        }
+        try lib.rows("ALTER TABLE progress RENAME TO away")
+        XCTAssertNil(try answer(Mark.dontKnow).store.studyJournal())
+        try lib.rows("ALTER TABLE away RENAME TO progress")
+        let repo = try answer(Mark.known)
+        let d = repo.progressDays().today
+        XCTAssertEqual(repo.store.studyJournal(), StudyJournal(days: [d - 1, d], from: d))
     }
 
     func testAShippedDeckWithoutALibraryNeedsNoNamedCards() throws {

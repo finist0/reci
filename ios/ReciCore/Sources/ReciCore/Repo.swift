@@ -389,13 +389,21 @@ public final class Repo {
         let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true)) : advance(w, p, a)
         // The records as they are before the answer. Written with it below.
         let day = StudyDays.numbering(.current)
-        let told = store.studyJournal() == nil ? StudyDays.told(records, day) : []
+        let told: Set<Int>? = store.studyJournal() == nil ? daysTold(day) : []
         guard put(w, next) else { return .rejected }
         ticked[w.key] = nil
-        store.keepStudyDay(day(now())) { told }
+        if let told { store.keepStudyDay(day(now())) { told } }
         answers[w.key] = Answer(before: before, state: a, learned: learned)
         prefs.pendingAnswer = PendingAnswer(key: w.key, state: a, learned: learned, before: before)
         return .saved
+    }
+
+    // The days the records tell. A widget holds only some of the imported cards, so theirs come from
+    // the library; nil when it cannot be read: the next answer begins the journal then.
+    private func daysTold(_ day: (Int) -> Int) -> Set<Int>? {
+        let told = StudyDays.told(records(of: words.filter { !$0.imported }), day)
+        guard let library = store.library else { return told }
+        return (try? library.studyDays(store.deck.target, day)).map { told.union($0) }
     }
 
     // The answer to the card on screen outlives the process and reaches the widgets, so that a
@@ -685,11 +693,11 @@ public final class Repo {
 
     // The pictures of «Мой прогресс», of the same cards as its numbers and the articles.
     public func progressDays(zone: TimeZone = .current) -> StudyDays {
-        StudyDays(records, now: now(), zone: zone, journal: store.studyJournal())
+        StudyDays(records(of: words), now: now(), zone: zone, journal: store.studyJournal())
     }
 
-    private var records: [(progress: Progress, article: Bool)] {
-        words.map { (progress: progress($0), article: $0.isArticle) }
+    private func records(of cards: [Word]) -> [(progress: Progress, article: Bool)] {
+        cards.map { (progress: progress($0), article: $0.isArticle) }
     }
 
     // The numbers of «Мой прогресс», of the cards of the pair learned now.
