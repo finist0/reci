@@ -63,6 +63,8 @@ class IntroUiTest {
         Intro.showing.value = Intro.Show.NONE
         waitIo()
         activity = ActivityScenario.launch(AppActivity::class.java)
+        // The app reads the decks an earlier class changed anew as it comes up, with no choice on screen.
+        waitIo()
         compose.waitForIdle()
     }
 
