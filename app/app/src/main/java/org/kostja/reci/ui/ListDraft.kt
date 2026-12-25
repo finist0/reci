@@ -62,18 +62,20 @@ internal object ListDrafts {
         val name = d.name
         val text = d.text
         val rows = d.rows
-        io.execute {
-            val file = file(ctx,d.pair,d.deck)
-            val part = File(file.path + ".part")
-            try {
-                file.parentFile?.mkdirs()
-                part.writeText(JSONObject().put("name",name).put("text",text).put("rows",JSONArray(rows.map {
-                    JSONObject().put("word",it.word).put("meanings",JSONArray(it.meanings)).put("example",it.example)
-                        .put("exampleTr",it.exampleTr).put("note",it.note).put("origin",it.origin)
-                })).toString())
-                part.renameTo(file)
-            } catch (_: IOException) { part.delete() } // The disk is full: the last kept copy stays.
+        keep(file(ctx,d.pair,d.deck)) {
+            JSONObject().put("name",name).put("text",text).put("rows",JSONArray(rows.map {
+                JSONObject().put("word",it.word).put("meanings",JSONArray(it.meanings)).put("example",it.example)
+                    .put("exampleTr",it.exampleTr).put("note",it.note).put("origin",it.origin)
+            }))
         }
+    }
+    private fun keep(file: File, json: () -> JSONObject) = io.execute {
+        val part = File(file.path + ".part")
+        try {
+            file.parentFile?.mkdirs()
+            part.writeText(json().toString())
+            part.renameTo(file)
+        } catch (_: IOException) { part.delete() } // The disk is full: the last kept copy stays.
     }
 
     // The list left in this pair, or a new one: also for a file a power loss left empty or another
@@ -101,4 +103,14 @@ internal object ListDrafts {
     }
 
     fun delete(ctx: Context, pair: LanguagePair, deck: String? = null) = io.execute { file(ctx,pair,deck).delete() }
+
+    // What was typed elsewhere in My decks and not saved, one record at a time (ImportSession.typed).
+    private fun typedFile(ctx: Context) = File(ctx.noBackupFilesDir,"list-drafts/typed.json")
+    fun writeTyped(ctx: Context, typed: JSONObject) = keep(typedFile(ctx)) { typed }
+    suspend fun readTyped(ctx: Context): JSONObject? = withContext(order) {
+        try { JSONObject(typedFile(ctx).readText()) }
+        catch (_: IOException) { null }
+        catch (_: JSONException) { null }
+    }
+    fun deleteTyped(ctx: Context) = io.execute { typedFile(ctx).delete() }
 }

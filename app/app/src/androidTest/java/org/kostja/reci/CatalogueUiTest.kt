@@ -483,8 +483,36 @@ class CatalogueUiTest {
         tap("Отправить")
         await("Проверьте адрес почты")
         assertTrue(FakeServer.of("feedback").isEmpty())
-        compose.onNodeWithContentDescription("Назад").performClick()
+        // What is chosen and typed is left only after a question.
+        for (yes in listOf(false, true)) {
+            tapIcon("Назад")
+            await("Сообщение не отправлено. Закрыть без него?")
+            tap(if (yes) "Закрыть" else "Отмена", hasAnyAncestor(isDialog()))
+            compose.waitUntil(60_000) { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+            assertEquals(!yes, shown("ana@"))
+        }
         await("Deck of Boris")
+    }
+
+    // The launcher icon finishes the screen without a question.
+    @Test fun aMessageBegunIsThereAgainAfterTheScreenIsFinished() {
+        fun openedAgain() {
+            scenario!!.close()
+            scenario = ActivityScenario.launch(ImportActivity::class.java)
+        }
+        catalogue()
+        tapIcon("Сообщить о проблеме", "sr-ru-hand")
+        compose.onNodeWithTag("problem:other").performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithTag("comment").performTextReplacement("Половина карточек пустая")
+        openedAgain()
+        await("Половина карточек пустая")
+        tap("Отправить")
+        assertEquals("Каталог колод: проблема с колодой\nКолода: sr-ru-hand, Deck of Boris\nЧто не так: Другое\n" +
+            "Ссылка: https://ankiweb.net/shared/info/1\n\nПоловина карточек пустая", message().getString("text"))
+        // Sent, it does not come back.
+        openedAgain()
+        await("Выбрать колоду из готового каталога")
+        assertFalse(shown("Половина карточек пустая"))
     }
 
     @Test fun aDeckOfOnesOwnIsOfferedAfterItsImportByTheButtonAlone() {

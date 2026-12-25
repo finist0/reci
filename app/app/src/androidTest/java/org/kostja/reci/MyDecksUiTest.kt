@@ -241,6 +241,27 @@ class MyDecksUiTest {
         pick("FROM", "de", "ru" to "de")
     }
 
+    // The launcher icon finishes the screen without a question.
+    @Test fun aCorrectionBegunIsThereAgainAfterTheScreenIsFinished() {
+        val id = add(listOf(row("kuca", "дом"), row("voda", "вода")))
+        fun openedAgain() {
+            scenario!!.close()
+            scenario = ActivityScenario.launch(ImportActivity::class.java)
+        }
+        open()
+        word("kuca")
+        type("editMeaning", "здание")
+        openedAgain()
+        compose.inDeck(hasTestTag("editMeaning")).assert(hasText("здание"))
+        assertEquals(listOf("kuca" to "дом", "voda" to "вода"), words(id))
+        compose.tap("Сохранить")
+        saved()
+        assertEquals(listOf("kuca" to "здание", "voda" to "вода"), words(id))
+        // Saved, it does not come back.
+        openedAgain()
+        compose.await("Создать новый список")
+    }
+
     // Where the system has the keyboard on the screen, or null.
     private fun keyboard(): ScreenRect? = inst.uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
         ?.let { w -> ScreenRect().also(w::getBoundsInScreen) }?.takeIf { !it.isEmpty }

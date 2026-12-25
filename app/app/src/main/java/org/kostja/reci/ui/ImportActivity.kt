@@ -11,6 +11,9 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 import org.kostja.reci.data.*
 import java.io.File
 import java.util.UUID
@@ -50,6 +53,38 @@ internal class WordEdit(val id: String, private val word: String, private val me
     val changed get() = typedWord != null || typedMeaning != null
 }
 
+// The form of a message being filled in.
+internal class FormEdit(val form: CatalogueForm) {
+    private val offer = form as? CatalogueForm.Offer
+    val comment = TextFieldState()
+    val email = TextFieldState(Telemetry.email)
+    var problem by mutableStateOf((form as? CatalogueForm.Flag)?.problem)
+    val link = TextFieldState(offer?.link.orEmpty().take(Catalogue.LONGEST))
+    var pair by mutableStateOf(LanguagePair(offer?.learned.orEmpty(),offer?.translation.orEmpty()))
+    // What a language is called that the list lacks.
+    val names = DeckSide.entries.associateWith { TextFieldState() }
+    private val fields = listOf(comment,email,link) + names.values
+
+    private fun filled() = fields.map { it.text.trim().toString() } to (problem to pair)
+    private val before = filled()
+    // Whether something was typed or chosen since it opened.
+    val changed get() = filled() != before
+
+    fun kept(): JSONObject = JSONObject().put("fields",JSONArray(fields.map { it.text.toString() })).put("problem",problem)
+        .put("learned",pair.learned).put("translation",pair.translation).put("opened",when (form) {
+            is CatalogueForm.Flag -> JSONObject().put("deck",form.deck.id).put("problem",form.problem)
+            is CatalogueForm.Offer -> JSONObject().put("link",form.link).put("learned",form.learned).put("translation",form.translation)
+        })
+    fun fill(kept: JSONObject) {
+        val texts = kept.getJSONArray("fields")
+        fields.forEachIndexed { i,field -> field.setTextAndPlaceCursorAtEnd(texts.getString(i)) }
+        problem = kept.text("problem")
+        pair = LanguagePair(kept.getString("learned"),kept.getString("translation"))
+    }
+}
+
+private fun JSONObject.text(name: String): String? = if (isNull(name)) null else getString(name)
+
 internal class ImportSession(val context: Context, val coordinator: ImportCoordinator) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     var busy by mutableStateOf(false)
@@ -83,7 +118,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     }
     var browsing by mutableStateOf<Browsing?>(null)
         private set
-    var form by mutableStateOf<CatalogueForm?>(null)
+    var form by mutableStateOf<FormEdit?>(null)
         private set
     // The report offered after a deck of the catalogue failed, and whether we learn of it anyway.
     var flag by mutableStateOf<CatalogueForm.Flag?>(null)
@@ -259,15 +294,20 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         // before anything else here.
         picking = state?.getString("picking")?.let { Catalogue.known(coordinator.keptCatalogue(),null,it) }
         work {
+            // With an input the screen is of that file, and what was typed before waits for the next time.
+            val kept = if (state != null) state.getString("typed")?.let { JSONObject(it) }
+                else if (input == null && error == null) ListDrafts.readTyped(context) else null
             // Also when given up at once: "My decks" without them would look empty.
-            withContext(NonCancellable) { load(state?.getString("deck")) }
+            withContext(NonCancellable) { load(kept?.optString("deck")) }
             if (error != null) {
                 message = errorText(error)
                 step = "open"
                 offerMail(error)
                 step = null
             }
+            if (kept != null) restoreTyped(kept)
             if (state != null) restore(state)
+            else if (!unsaved && !unsent) closeDeck()
             val orphan = withContext(Dispatchers.IO) { coordinator.abandoned() }
             if (input == null && state?.getString("job") == null && orphan != null) unfinished = withContext(Dispatchers.IO) { left(orphan) }
             val existing = state?.getString("job")?.let { UUID.fromString(it).toString() }
@@ -303,18 +343,6 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         val was = state.getString("place")?.let { name -> MyDecks.entries.firstOrNull { it.name == name } }
         val open = deck
         if (was == MyDecks.FILE) place = was
-        if (open != null) {
-            enterDeck()
-            query = state.getString("query").orEmpty()
-            portion = query to state.getInt("shown",PORTION)
-            state.getString("name")?.let { renaming = TextFieldState(it) }
-            open.words.firstOrNull { it.id == state.getString("card") }?.let { word ->
-                edit = editOf(word).also {
-                    it.wordField.setTextAndPlaceCursorAtEnd(state.getString("word").orEmpty())
-                    it.meaningField.setTextAndPlaceCursorAtEnd(state.getString("meaning").orEmpty())
-                }
-            }
-        }
         if (was == MyDecks.LIST && (open != null || !state.getBoolean("words"))) {
             openDraft(open?.family)
             place = MyDecks.LIST
@@ -328,16 +356,50 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         out.putString("job",job?.name)
         out.putString("place",place.name)
         out.putBoolean("words",draft?.deck != null)
-        val open = deck ?: return
-        out.putString("deck",open.family.id)
-        out.putString("query",query)
-        out.putInt("shown",shown)
-        out.putString("name",renaming?.text?.toString())
-        edit?.let {
-            out.putString("card",it.id)
-            out.putString("word",it.wordField.text.toString())
-            out.putString("meaning",it.meaningField.text.toString())
-        }
+        out.putString("typed",typed().toString())
+    }
+    // The open deck with what is typed into it, and the form over it.
+    private fun typed(): JSONObject {
+        val all = JSONObject().put("form",form?.kept())
+        val open = deck ?: return all
+        return all.put("deck",open.family.id).put("query",query).put("shown",shown).put("name",renaming?.text?.toString())
+            .put("edit",edit?.let { JSONObject().put("card",it.id).put("word",it.wordField.text.toString()).put("meaning",it.meaningField.text.toString()) })
+    }
+    private suspend fun restoreTyped(kept: JSONObject) {
+        try {
+            val open = deck
+            if (open != null) {
+                enterDeck()
+                query = kept.getString("query")
+                portion = query to kept.getInt("shown")
+                renaming = kept.text("name")?.let { TextFieldState(it) }
+                kept.optJSONObject("edit")?.let { typed ->
+                    val card = typed.getString("card")
+                    edit = open.words.firstOrNull { it.id == card }?.let(::editOf)?.also {
+                        it.wordField.setTextAndPlaceCursorAtEnd(typed.getString("word"))
+                        it.meaningField.setTextAndPlaceCursorAtEnd(typed.getString("meaning"))
+                    }
+                }
+            }
+            kept.optJSONObject("form")?.let { typed ->
+                val from = typed.getJSONObject("opened")
+                val asked = if (from.has("link")) CatalogueForm.Offer(from.getString("link"),from.getString("learned"),from.getString("translation"))
+                    else knownDeck(null,from.getString("deck"))?.let { CatalogueForm.Flag(it,from.text("problem")) }
+                form = asked?.let { FormEdit(it).apply { fill(typed) } }
+            }
+        } catch (_: JSONException) { } // Another version wrote it.
+        typedRead = true
+    }
+    // Until what was typed before is on the screen again, its file is not deleted for the lack of it.
+    private var typedRead = false
+    // The launcher icon finishes the screen without a question, and the system may end the process
+    // once the app is in the background.
+    fun keepTexts() {
+        keepDraft()
+        if (unsaved || unsent) {
+            typedRead = true
+            ListDrafts.writeTyped(context,typed())
+        } else if (typedRead) ListDrafts.deleteTyped(context)
     }
 
     private fun left(dir: File) = Unfinished(dir,coordinator.origin(dir) ?: dir.resolve("download").takeIf { it.isFile }?.readText().orEmpty())
@@ -393,7 +455,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         if (list.kept) message = t("Каталог не обновился. Показан тот, что загрузился раньше.")
     }
     fun openForm(f: CatalogueForm?) {
-        form = f
+        form = f?.let(::FormEdit)
         forgetMessage()
     }
     // Gives up the work at hand; the view under it stays.
@@ -412,6 +474,8 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     val inside get() = view != MyDecks.DECKS || unread
     // Text typed into the open deck and not saved.
     val unsaved get() = edit?.changed == true || renaming?.let { it.text.trim().toString() != deck?.family?.name } == true
+    // A message filled in and not sent.
+    val unsent get() = form?.changed == true
     // One step back; false when the screen itself is to be left. Saving ends by itself; any other
     // work is given up first. Until that has ended no view is drawn, so nothing new is begun, but
     // the steps go on: it may never end.
@@ -739,7 +803,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         keepDraft()
         draft = ListDrafts.read(context,pair,family?.id)
     }
-    fun keepDraft() { draft?.let { ListDrafts.write(context,it) } }
+    private fun keepDraft() { draft?.let { ListDrafts.write(context,it) } }
     fun dropDraft() {
         val d = draft ?: return
         if (place == MyDecks.LIST) place = if (d.deck != null) MyDecks.DECK else MyDecks.DECKS
@@ -933,10 +997,8 @@ class ImportActivity : ComponentActivity() {
         if (::session.isInitialized) session.save(out)
         super.onSaveInstanceState(out)
     }
-    // The launcher icon finishes this screen without a question, and the system may end the process
-    // once the app is in the background.
     override fun onPause() {
-        session.keepDraft()
+        session.keepTexts()
         super.onPause()
     }
     override fun onDestroy() {

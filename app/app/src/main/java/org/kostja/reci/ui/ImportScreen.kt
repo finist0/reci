@@ -59,7 +59,9 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
         } else go()
     }
     fun back() {
-        if (!s.busy && s.view == MyDecks.DECK && s.unsaved) dropping {} else if (!s.back()) leave(close)
+        if (!s.busy && s.view == MyDecks.DECK && s.unsaved) dropping {}
+        else if (!s.busy && s.view == MyDecks.FORM && s.unsent) ask(t("Сообщение не отправлено. Закрыть без него?"),t("Закрыть")) { s.back() }
+        else if (!s.back()) leave(close)
     }
     androidx.activity.compose.BackHandler(enabled = s.busy || unsaved || s.inside) { back() }
     Surface(color=LocalPalette.current.bg,contentColor=LocalPalette.current.text) {

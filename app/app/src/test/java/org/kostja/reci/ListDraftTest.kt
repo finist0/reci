@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.LanguagePair
@@ -57,6 +59,25 @@ class ListDraftTest {
         assertEquals("К пятнице", read(ru).name)
         ListDrafts.delete(ctx, en, "course")
         assertEquals(listOf("", "a/b"), listOf(of("course").text, of("a/b").text))
+    }
+
+    // The words of a deck, its name or a message typed when My decks was left.
+    @Test
+    fun whatIsTypedElsewhereIsReadBackUntilItIsDeletedAndADamagedFileIsNone() {
+        fun typed() = runBlocking { ListDrafts.readTyped(ctx) }?.toString()
+        assertNull(typed())
+        ListDrafts.write(ctx, ListDraft(ru).apply { name = "К пятнице" })
+        for (name in listOf("Дорога", "Школа")) {
+            val record = JSONObject().put("name", name)
+            ListDrafts.writeTyped(ctx, record)
+            assertEquals(record.toString(), typed())
+        }
+        File(ctx.noBackupFilesDir, "list-drafts/typed.json").writeText("{\"name\":\"Шко")
+        assertNull(typed())
+        ListDrafts.writeTyped(ctx, JSONObject())
+        ListDrafts.deleteTyped(ctx)
+        assertNull(typed())
+        assertEquals("the draft of the list is apart", "К пятнице", read(ru).name)
     }
 
     @Test

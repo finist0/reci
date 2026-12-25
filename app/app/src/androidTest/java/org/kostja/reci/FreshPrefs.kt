@@ -33,6 +33,7 @@ import org.kostja.reci.data.Intro
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Tours
+import org.kostja.reci.ui.ListDrafts
 import org.kostja.reci.ui.SearchCache
 import org.kostja.reci.ui.WIDE_SETTLED_MS
 import java.util.concurrent.CountDownLatch
@@ -56,6 +57,7 @@ fun freshPrefs(more: SharedPreferences.Editor.() -> Unit = {}) {
         assertTrue("deck did not switch", switched.await(60, TimeUnit.SECONDS))
     }
     val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+    ListDrafts.deleteTyped(ctx)
     ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE).edit().clear()
         .putString("ui_lang", "ru").putString("deck", "sr-ru").putString("whats_new_seen", BuildConfig.VERSION_NAME).also { it.more() }.commit()
     // A private library also retains the active course in the repository.
