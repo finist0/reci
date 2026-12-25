@@ -105,7 +105,7 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
             val sections = HashMap<String, String>()
             preview.forEachCardWithNote { c, note ->
                 val fields = listOf(c.word, c.meaning, c.example.orEmpty(), c.exampleTranslation.orEmpty(), c.note.orEmpty())
-                require(fields.all { it.toByteArray().size <= MAX_CLEAN_FIELD_BYTES }) { "limit" }
+                checkFields(fields)
                 val source = sourceKey(c,fields)
                 val signature = digest(JSONArray(fields).toString())
                 val old = seen.put(digest(source), signature)
@@ -132,12 +132,15 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
                 }
             }
             require(check == null || check.change == MappingChange.SAME) { "reversedMapping" }
-            val totals = rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards").single()
-            require(totals[0].toLong() <= 250000 && totals[1].toLong() <= 256L * 1024 * 1024) { "limit" }
+            checkTextSize()
             checkCatalogueSize()
         } } }
         moved?.let { (old,ids) -> Prefs.clearMovedCursor(old,ids) }
         return family
+    }
+    private fun SQLiteDatabase.checkTextSize() {
+        val totals = rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards").single()
+        require(totals[0].toLong() <= 250000 && totals[1].toLong() <= 256L * 1024 * 1024) { "limit" }
     }
     // Text already has a separate budget. Reserve the worst JSON escaping for
     // metadata, plus space for each card's future schedule and section ordinals.
@@ -175,10 +178,76 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
     }
 
     fun rename(family: String, name: String, expected: Long) = change(expected) {
-        require(rows("SELECT id FROM families WHERE id=?", family).isNotEmpty()) { "missingFamily" }
+        val old = requireNotNull(rows("SELECT name FROM families WHERE id=?", family).firstOrNull()) { "missingFamily" }[0]
         run("UPDATE families SET name=? WHERE id=?", name, family)
+        // The only section of a deck, when it has the name of the deck as that of a list has, follows
+        // a new name. One of several would take the name of another for good.
+        run("UPDATE sections SET name=? WHERE family=? AND name=? AND (SELECT count(*) FROM sections WHERE family=?)=1", name, family, old, family)
         checkCatalogueSize()
     }
+
+    // The words of a deck in its order.
+    fun words(family: String) = readableDatabase.rows("SELECT id,word,meaning FROM cards WHERE family=? ORDER BY rowid", family)
+        .map { DeckWord(it[0], it[1], it[2]) }
+
+    // Corrects, adds and removes words of a deck, all or none, and gives how many were added. A
+    // corrected card keeps its id, and by it the progress, the star and the sections; a removed one
+    // takes all of its own along. Refused with "staleRevision", "emptyWord", "lastWord" or "limit".
+    fun revise(family: String, edits: DeckEdits, expected: Long, newId: () -> String = { UUID.randomUUID().toString() }): Int {
+        var added = 0
+        // The notes change only if the library does.
+        ImportNotes(context).use { kept -> kept.write { notes -> change(expected) {
+            val learned = requireNotNull(rows("SELECT learned FROM families WHERE id=?", family).firstOrNull()) { "staleRevision" }[0]
+            val changed = edits.changed.associateBy { it.id }
+            val touched = (changed.keys + edits.removed).map { id ->
+                requireNotNull(rows("SELECT rowid,id,source,word,meaning FROM cards WHERE id=? AND family=?", id, family).firstOrNull()) { "staleRevision" }
+            }.sortedBy { it[0].toLong() }
+            var written = false
+            for ((_, id, source, word, meaning) in touched) {
+                if (id in edits.removed) {
+                    run("DELETE FROM cards WHERE id=?", id)
+                    notes.remove(family, source)
+                    written = true
+                    continue
+                }
+                val edit = changed.getValue(id)
+                val texts = listOf(edit.word?.let { DeckEdits.typedWord(it) } ?: word, edit.meaning?.let { DeckEdits.typedMeaning(it) } ?: meaning)
+                require(texts.none(String::isEmpty)) { "emptyWord" }
+                if (texts == listOf(word, meaning)) continue
+                checkFields(texts)
+                // A card known by its whole text would be another one in a backup, which rebuilds that text.
+                val own = if (source.startsWith("t:")) "g:" + newId() else source
+                run("UPDATE cards SET source=?,word=?,meaning=? WHERE id=?", own, texts[0], texts[1], id)
+                if (own != source) notes.move(family, source, own)
+                written = true
+            }
+            if (edits.added.isNotEmpty()) {
+                // The end of the deck is the end of its last section.
+                val section = rows("SELECT id FROM sections WHERE family=? ORDER BY rowid DESC LIMIT 1", family).single()[0]
+                val known = words(family).map { SchoolList.Row(it.word, emptyList(), "", "", "", "") }
+                for (row in SchoolList.merge(known, edits.added, learned).drop(known.size)) {
+                    val fields = listOf(row.word, row.meanings.joinToString("; "), row.example, row.exampleTr, row.note)
+                    checkFields(fields)
+                    val id = "I:" + newId()
+                    run("INSERT INTO cards(id,family,source,word,meaning,example,gloss,note) VALUES(?,?,?,?,?,?,?,?)",
+                        id, family, "g:" + newId(), *fields.toTypedArray())
+                    run("INSERT INTO memberships(card,section) VALUES(?,?)", id, section)
+                    added++
+                }
+            }
+            if (!written && added == 0) return@change
+            val size = size(family)
+            require(size > 0) { "lastWord" }
+            require(size <= 50000 || added == 0) { "limit" }
+            run("DELETE FROM sections WHERE family=? AND NOT EXISTS (SELECT 1 FROM memberships WHERE section=sections.id)", family)
+            checkTextSize()
+            checkCatalogueSize()
+        } } }
+        return added
+    }
+    private fun checkFields(fields: List<String>) =
+        require(fields.all { it.toByteArray().size <= MAX_CLEAN_FIELD_BYTES }) { "limit" }
+
     private fun SQLiteDatabase.residentPair(requested: LanguagePair): LanguagePair {
         fun spelling(role: String, value: String): String {
             val id = languageIdentity(value)

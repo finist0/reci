@@ -25,6 +25,10 @@ internal class ImportNotes(context: Context) : SQLiteOpenHelper(context, FILE, n
         fun note(family: String, source: String, note: AnkiNoteInfo) =
             db.execSQL("INSERT OR REPLACE INTO notes(family,source,type,fields,raw) VALUES(?,?,?,?,?)",
                 arrayOf<Any>(family, source, note.type, JSONArray(note.fields).toString(), deflate(note.raw)))
+        fun move(family: String, source: String, to: String) =
+            db.execSQL("UPDATE notes SET source=? WHERE family=? AND source=?", arrayOf(to, family, source))
+        fun remove(family: String, source: String) =
+            db.execSQL("DELETE FROM notes WHERE family=? AND source=?", arrayOf(family, source))
     }
 
     // Kept only when the block returns: the notes of a library change that failed go with it.
