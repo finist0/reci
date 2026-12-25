@@ -17,15 +17,17 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Progress
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
+import org.kostja.reci.data.StudyDays
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.time.LocalDateTime
 import java.time.ZoneId
 
-// The journal of study days: what writes it, what clears it, and its way through a backup, as
-// web/tests/study-journal.test.mjs checks the web version.
+// The journal of study days: what writes it, what clears it, and its way through a backup. The cases
+// of tests/study-journal.json are the same for the web version and the iPhone app.
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class StudyJournalTest {
@@ -178,18 +180,35 @@ class StudyJournalTest {
         assertNull(kept("ru"))
     }
 
+    private val shared = JSONObject(File("../../tests/study-journal.json").readText())
+
+    private fun cases(name: String) = shared.getJSONArray(name).let { a -> List(a.length()) { a.getJSONObject(it) } }
+
+    private fun journal(o: JSONObject): StudyDays.Journal {
+        val days = o.getJSONArray("studyDays")
+        return StudyDays.Journal(List(days.length()) { days.getLong(it) }, o.getLong("studyDaysFrom"))
+    }
+
     @Test
-    fun aBrokenJournalIsRefused() {
-        fun read(journal: String) = LibraryBackup.compatible("""{"app":"reci","format":1,"prefs":{},"progress":{}$journal}""".byteInputStream(), "sr").close()
-        fun pair(days: String, from: Any) = ""","studyDays":{"sr":$days},"studyDaysFrom":{"sr":$from}"""
-        read("")
-        read(pair("[5,6,9]", 0))
-        read(pair("[5,6,9]", 9))
-        for (bad in listOf(
-            pair("[6,5]", 5), pair("[5,5]", 5), pair("[5.5]", 5), pair("[-1]", -1), pair("[\"5\"]", 5), pair("[]", 5), pair("[5]", -1),
-            ""","studyDays":{"sr":[5]}""", ""","studyDaysFrom":{"sr":5}""", ""","studyDays":[5],"studyDaysFrom":5""", ""","studyDays":{},"studyDaysFrom":{}""",
-            ""","studyDays":{"sr":[5],"ru":[5]},"studyDaysFrom":{"sr":5,"ru":5}""", ""","studyDays":{"sr":[5]},"studyDaysFrom":{"ru":5}""",
-            ""","studyDays":null,"studyDaysFrom":null""",
-        )) assertThrows(bad, Exception::class.java) { read(bad) }
+    fun theSharedCasesOfWriting() {
+        for (c in cases("writing")) {
+            val zone = ZoneId.of(c.getString("zone"))
+            val words = c.getJSONArray("words").let { a -> List(a.length()) { a.getJSONObject(it) } }
+                .map { Backup.decode(it.getJSONObject("p")) to (it.optString("pos") in setOf("compare", "note")) }
+            var kept = c.optJSONObject("before")?.let(::journal)
+            val answers = c.getJSONArray("answers")
+            for (i in 0 until answers.length()) kept = StudyDays.answered(kept, StudyDays.dayOf(answers.getLong(i), zone)) { StudyDays.recorded(words, zone) }
+            val after = journal(c.getJSONObject("after"))
+            assertEquals(c.getString("name"), after.days to after.from, kept?.let { it.days to it.from })
+        }
+    }
+
+    @Test
+    fun theSharedCasesOfBackups() {
+        for (c in cases("backups")) {
+            val file = JSONObject(c.getJSONObject("file").toString()).put("app", "reci").put("format", 1).put("prefs", JSONObject()).put("progress", JSONObject())
+            fun read() = LibraryBackup.compatible(file.toString().byteInputStream(), "sr").close()
+            if (c.getBoolean("valid")) read() else assertThrows(c.getString("name"), Exception::class.java) { read() }
+        }
     }
 }
