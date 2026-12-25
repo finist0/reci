@@ -96,10 +96,10 @@ final class IntroUITests: XCTestCase {
         launchForAnImport()
         let ru = app.buttons["target:ru"]
         ru.tap(.selected(ru))
-        app.shown(app.buttons["pairImport"]).tap(.shows(app.buttons["importFile"]))
+        app.shown(app.buttons["pairImport"]).tap(.shows(app.buttons["fromFile"]))
         XCTAssertTrue(app.shown(app.buttons["openCatalogue"]).exists)
         XCTAssertFalse(app.buttons["makeList"].exists, "a list would be of a pair nobody chose")
-        app.buttons["importBack"].tap(.hides(app.buttons["importFile"]))
+        app.buttons["importBack"].tap(.hides(app.buttons["fromFile"]))
         XCTAssertTrue(ru.isSelected, "the choice begun stays")
         XCTAssertFalse(app.staticTexts["headword"].exists)
         app.buttons["pairStart"].tap(.hides(app.buttons["pairStart"]))
@@ -108,7 +108,8 @@ final class IntroUITests: XCTestCase {
 
     func testADeckOfALanguageTheAppDoesNotHaveIsStudiedAtOnce() {
         launchForAnImport()
-        app.shown(app.buttons["pairImport"]).tap(.shows(app.buttons["importFile"]))
+        app.shown(app.buttons["pairImport"]).tap(.shows(app.buttons["fromFile"]))
+        app.shown(app.buttons["fromFile"]).tap(.shows(app.buttons["importFile"]))
         // On an iPhone SE the button that goes on is below the edge of the form, and not made yet.
         app.buttons["importFile"].tap(.shows(app.buttons["Поменять поля местами"]))
         app.shown(app.buttons["previewImport"]).tap(.shows(app.staticTexts["Аудио и изображения не импортируются."]))

@@ -312,11 +312,10 @@ final class ImportLibrary {
         } }
         return added
     }
-    func correct(_ family: String, learned: String, translation: String, expected: Int, impact: DeckImpact? = nil) throws {
+    func correct(_ family: String, learned: String, translation: String, expected: Int) throws {
         var pair = try LanguagePair(learned: DeckImporter.inputLanguageTag(learned), translation: DeckImporter.inputLanguageTag(translation))
         try change(expected) {
             guard try !rows("SELECT id FROM families WHERE id=?", [family]).isEmpty else { throw AnkiError("missingFamily") }
-            if let impact { try verifyImpact(family,impact) }
             pair = try residentPair(pair)
             try move(family,pair)
             try checkCatalogueSize()

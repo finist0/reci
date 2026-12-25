@@ -205,61 +205,171 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(model.showing?.revealed,false)
     }
 
-    func testChangingThePairOfASubsetCreatesThePreviewedFamily() async throws {
-        let dir = try directory(), session = DeckImportSession(dir:dir)
-        let file = dir.appendingPathComponent("example.tsv")
-        try "#guid column:1\n#deck column:2\ng\tA\tHaus\thouse\ng\tB\tHaus\thouse".write(to:file,atomically:true,encoding:.utf8)
+    // A session with the list in it saved as a deck, which is then open.
+    private func opened(_ session: DeckImportSession, _ words: String = "kuća – дом\nprozor – окно") async throws -> OpenDeck {
         session.start(nil)
         try await waitUntil { !session.busy }
-        session.receive(file)
+        session.openList(LanguagePair(learned:"sr",translation:"ru"))
+        session.draft.name = "К пятнице"; session.draft.text = words
+        session.saveList([])
         try await waitUntil { !session.busy }
-        try await session.preview()
-        session.learned = "de"; session.translation = "en"
-        session.save { _ in }
+        XCTAssertEqual(session.view,.deck)
+        return try XCTUnwrap(session.deck)
+    }
+    private func edited(_ session: DeckImportSession, _ change: () -> Void) async throws {
+        change()
         try await waitUntil { !session.busy }
-        let old = try XCTUnwrap(session.families.first)
-        try await session.choose(old)
-        session.receive(file)
-        try await waitUntil { !session.busy }
-        session.selected = ["A"]
-        try await session.preview()
-        session.learned = "fr"
-        let review = try XCTUnwrap(session.review)
-        let counts = session.previewCounts(review)
-        XCTAssertEqual([counts.added,counts.changed,counts.unchanged,counts.retained],[1,0,0,0])
-        var created: DeckPublication?
-        session.save { created = $0 }
-        try await waitUntil { !session.busy }
-        XCTAssertNotEqual(try XCTUnwrap(created).family,old.id)
-        XCTAssertEqual(session.families.count,2)
     }
 
-    func testBackLeavesAnOpenDeckWhenTheLibraryCannotBeRead() async throws {
-        let dir = try directory(), db = DeckImporter(dir:dir), file = dir.appendingPathComponent("words.tsv")
-        try "chat\tcat".write(to:file,atomically:true,encoding:.utf8)
+    func testADeckStaysOpenThroughEachChangeOfItsNameLanguagesAndWords() async throws {
+        let session = DeckImportSession(dir:try directory())
+        var told = 0
+        session.changed = { told += 1 }
+        let deck = try await opened(session)
+        XCTAssertEqual([deck.words.count,told],[2,1])
+        session.rename()
+        session.newName = "  "
+        session.saveName()
+        XCTAssertEqual(session.message,t("Введите название колоды"))
+        session.newName = " К субботе "
+        try await edited(session) { session.saveName() }
+        XCTAssertEqual(session.deck?.family.name,"К субботе")
+        XCTAssertNil(session.newName)
+        try await edited(session) { session.setLanguage(.from,"en") }
+        XCTAssertEqual(session.deck?.pair,LanguagePair(learned:"sr",translation:"en"))
+        try await edited(session) { session.setLanguage(.learn,"en") }
+        XCTAssertEqual(session.deck?.pair,LanguagePair(learned:"en",translation:"sr"),"the language of the other side trades places")
+        session.openWord(deck.words[0])
+        XCTAssertFalse(session.unsaved)
+        session.edit?.meaning = "дом; здание"
+        XCTAssertTrue(session.unsaved)
+        try await edited(session) { session.saveWord() }
+        XCTAssertEqual(session.deck?.words.map(\.meaning),["дом; здание","окно"])
+        XCTAssertEqual(session.message,t("Изменения сохранены"))
+        XCTAssertNil(session.edit)
+        session.openWord(deck.words[0])
+        session.edit?.word = " "
+        try await edited(session) { session.saveWord() }
+        XCTAssertEqual(session.message,t("Впишите и слово, и перевод"))
+        XCTAssertEqual(session.edit?.word," ","what was typed stays")
+        try await edited(session) { session.removeWord() }
+        XCTAssertEqual(session.deck?.words.map(\.word),["prozor"])
+        session.openWord(deck.words[1])
+        try await edited(session) { session.askRemoval { _,_ in XCTFail("the last word is not asked about") } }
+        XCTAssertEqual(session.message,DeckImportSession.error(AnkiError("lastWord")))
+        XCTAssertEqual(session.view,.deck)
+        XCTAssertEqual(told,6)
+    }
+
+    func testAChangeMadeMeanwhileIsShownInsteadOfBeingOverwritten() async throws {
+        let dir = try directory(), session = DeckImportSession(dir:dir), db = DeckImporter(dir:dir)
+        let deck = try await opened(session)
+        try db.rename(deck.family.id,name:"Чужое",revision:db.catalogue().revision)
+        session.openWord(deck.words[0])
+        session.edit?.word = "dom"
+        try await edited(session) { session.saveWord() }
+        XCTAssertEqual(session.message,t("Колода изменилась. Откройте её снова."))
+        XCTAssertEqual(session.deck?.family.name,"Чужое")
+        XCTAssertEqual(session.edit?.word,"dom","what was typed stays")
+        try await edited(session) { session.saveWord() }
+        XCTAssertEqual(session.deck?.words.first?.word,"dom")
+    }
+
+    func testWordsAreAddedToADeckFromADraftOfItsOwn() async throws {
+        let dir = try directory(), session = DeckImportSession(dir:dir), pair = LanguagePair(learned:"sr",translation:"ru")
+        let deck = try await opened(session)
+        session.openList(pair)
+        XCTAssertEqual(session.draft.deck,deck.family.id)
+        session.draft.text = "Kuća – жилище\nmačka – кошка"
+        session.addWords([])
+        XCTAssertEqual(session.draft.rows.map(\.row.word),["mačka"])
+        XCTAssertEqual(session.message,t("Уже есть в колоде: %d",1))
+        XCTAssertTrue(session.back())
+        XCTAssertEqual(session.view,.deck)
+        XCTAssertTrue(session.back())
+        session.openList(pair)
+        XCTAssertFalse(session.draft.unsaved,"a new list does not take the words for a deck")
+        XCTAssertTrue(session.back())
+        let next = DeckImportSession(dir:dir)
+        next.start(nil)
+        try await waitUntil { !next.busy }
+        next.open(deck.family)
+        try await waitUntil { !next.busy }
+        next.openList(pair)
+        XCTAssertEqual(next.draft.rows.map(\.row.word),["mačka"])
+        next.saveList([])
+        try await waitUntil { !next.busy }
+        XCTAssertEqual(next.message,t("Добавлено слов: %d",1))
+        XCTAssertEqual(next.deck?.words.map(\.word),["kuća","prozor","mačka"])
+        next.openList(pair)
+        XCTAssertFalse(next.draft.unsaved,"the draft went with the words")
+    }
+
+    func testADeckDeletedTakesItsDraftAlong() async throws {
+        let dir = try directory(), session = DeckImportSession(dir:dir)
+        let deck = try await opened(session)
+        session.openList(deck.pair)
+        session.draft.text = "mačka – кошка"
+        session.keepTexts()
+        XCTAssertNotNil(ListDrafts(base:dir).read(deck.pair,deck:deck.family.id))
+        XCTAssertTrue(session.back())
+        var counts: DeckImpact?
+        try await edited(session) { session.askDeletion { counts = $0 } }
+        let shown = try XCTUnwrap(counts)
+        XCTAssertEqual([shown.cards,shown.stars,shown.studied],[2,0,0])
+        try await edited(session) { session.delete(shown) }
+        XCTAssertEqual(session.view,.decks)
+        XCTAssertTrue(session.families.isEmpty)
+        XCTAssertNil(ListDrafts(base:dir).read(deck.pair,deck:deck.family.id))
+        session.keepTexts()
+        XCTAssertNil(ListDrafts(base:dir).read(deck.pair,deck:deck.family.id),"nor is it written again")
+    }
+
+    func testACorrectionUnderWayIsOnScreenAgainInTheNextSession() async throws {
+        let dir = try directory(), session = DeckImportSession(dir:dir)
+        let deck = try await opened(session)
+        session.query = "окн"
+        XCTAssertEqual(session.found.map(\.word),["prozor"])
+        session.openWord(deck.words[1])
+        session.edit?.meaning = "окошко"
+        session.keepTexts()
+        let next = DeckImportSession(dir:dir)
+        next.start(nil)
+        try await waitUntil { !next.busy }
+        XCTAssertEqual(next.view,.deck)
+        XCTAssertEqual([next.query,next.edit?.meaning],["окн","окошко"])
+        XCTAssertTrue(next.unsaved)
+        next.endEdit()
+        next.keepTexts()
+        let last = DeckImportSession(dir:dir)
+        last.start(nil)
+        try await waitUntil { !last.busy }
+        XCTAssertEqual(last.view,.decks,"nothing is left to go back to")
+    }
+
+    func testAChangeIsToldEvenIfTheDecksCannotBeReadAfterIt() async throws {
+        let dir = try directory(), db = DeckImporter(dir:dir)
         var broken = false
         let session = DeckImportSession(dir:dir,catalogue:{
             if broken { throw IntakeFailure.read }
             return try db.catalogue()
         })
-        session.start(nil)
-        try await waitUntil { !session.busy }
-        session.receive(file)
-        try await waitUntil { !session.busy }
-        try await session.preview()
-        session.learned = "fr"; session.translation = "en"
-        session.save { _ in }
-        try await waitUntil { !session.busy }
-        session.open(try XCTUnwrap(session.families.first))
+        _ = try await opened(session)
+        session.changed = { broken = true }
+        try await edited(session) { session.setLanguage(.from,"en") }
+        XCTAssertEqual(session.view,.decks)
+        XCTAssertFalse(session.loaded)
+        XCTAssertTrue(session.message.hasPrefix(t("Изменения сохранены")) && session.message != t("Изменения сохранены"),session.message)
+        broken = false
+        try await edited(session) { session.reload() }
+        XCTAssertTrue(session.loaded)
+        XCTAssertEqual(session.families.map(\.translation),["en"])
+        session.open(session.families[0])
         XCTAssertTrue(session.back(),"no step while the deck is read")
         try await waitUntil { !session.busy }
-        XCTAssertNotNil(session.editing)
-        broken = true
+        XCTAssertEqual(session.view,.deck)
         XCTAssertTrue(session.back())
-        XCTAssertTrue(session.back(),"a second press at once leaves nothing")
-        try await waitUntil { !session.busy }
-        XCTAssertNil(session.editing)
-        XCTAssertFalse(session.message.isEmpty)
+        XCTAssertEqual(session.view,.decks)
         XCTAssertFalse(session.back())
     }
 
@@ -276,62 +386,56 @@ final class DeckHostTests: XCTestCase {
         XCTAssertTrue(session.back())
         XCTAssertNil(session.form)
         XCTAssertTrue(session.textFile)
+        XCTAssertTrue(session.unread)
         XCTAssertTrue(session.back())
         XCTAssertNil(session.job)
     }
 
-    func testTheExercisesFollowAnUpdateOfTheirDeck() async throws {
+    func testTheExercisesFollowTheChangesOfTheirDeck() async throws {
         let dir = try directory(), importer = DeckImporter(dir:dir)
-        let profiles = try XCTUnwrap(Bundle.main.url(forResource:"anki-languages",withExtension:"json"))
-        func save(_ text: String, revision: Int) throws {
-            let file = dir.appendingPathComponent("words\(revision).tsv")
-            try ("#guid column:1\n#columns:GUID\tWord\tMeaning\n" + text).write(to:file,atomically:true,encoding:.utf8)
-            let doc = try ImportDocument(file:file)
-            let review = try importer.review(doc,mappings:doc.defaults,sections:Set(doc.sections.keys),profiles:profiles,family:nil)
-            _ = try importer.save(review,name:"Test",learned:"sr",translation:"ru",family:"f",revision:revision,job:"j\(revision)",impact:nil)
-        }
-        try save("a\tkuća\tдом\nb\tprozor\tокно",revision:0)
+        func rows(_ text: String) -> [SchoolList.Row] { SchoolList.rowsOf(SchoolList.splitWords(text,"sr"),[:],"sr") }
+        let id = try importer.saveList(rows("kuća – дом\nprozor – окно"),name:"Test",pair:LanguagePair(learned:"sr",translation:"ru"))
+        let words = try importer.words(id)
         LockDeck.loadTables()
         let store = Store(dir:dir)
         store.switchDeck("sr-ru")
         let model = AppModel(studyStore:store), repo = model.repo
         func asked() async -> Set<String> {
-            var run = SchoolExercises.Run(await model.drillDecks.deck("f",model),.spelling,seed:1), out = Set<String>()
+            var run = SchoolExercises.Run(await model.drillDecks.deck(id,model),.spelling,seed:1), out = Set<String>()
             while let q = run.question { out.insert(q.prompt); run.next() }
             return out
         }
         let before = await asked()
         XCTAssertEqual(before,["дом","окно"])
-        try save("a\tkuća\tдом\nb\tprozor\tокошко\nc\tmačka\tкошка",revision:1)
+        _ = try importer.revise(id,DeckEdits(changed:[.init(id:words[1].id,meaning:"окошко")],added:rows("mačka – кошка")),revision:1)
         model.importedDecksChanged()
         XCTAssertTrue(model.repo === repo,"the repository is the same object")
         let after = await asked()
         XCTAssertEqual(after,["дом","окошко","кошка"])
-        try save("a\tkuća\tздание\nb\tprozor\tокошко\nc\tmačka\tкошка",revision:2)
+        _ = try importer.revise(id,DeckEdits(changed:[.init(id:words[0].id,meaning:"здание")]),revision:2)
         model.importedDecksChanged()
         let corrected = await asked()
         XCTAssertEqual(corrected,["здание","окошко","кошка"],"the same cards, one translation changed")
     }
 
     func testAnUnsavedListIsReadByTheNextSessionUntilItIsSaved() async throws {
-        let dir = try directory(), deck = try XCTUnwrap(Decks.available.first { $0.target == "sr" && $0.native == "ru" })
-        let pair = deck.pair
+        let dir = try directory(), pair = LanguagePair(learned:"sr",translation:"ru")
         let first = DeckImportSession(dir:dir)
         first.openList(pair)
         first.draft.name = "Черновик"
         first.draft.text = "kuća – дом"
-        first.addWords([],lang:"sr")
+        first.addWords([])
         first.draft.text = "molim – прошу"
-        first.keepDraft()
+        first.keepTexts()
         let next = DeckImportSession(dir:dir)
         next.openList(pair)
         XCTAssertEqual([next.draft.name,next.draft.text],["Черновик","molim – прошу"])
         XCTAssertEqual(next.draft.rows.map(\.row),first.draft.rows.map(\.row))
         XCTAssertEqual(next.draft.rows.map(\.text),["дом"])
-        next.saveList([],deck:deck) {}
+        next.saveList([])
         try await waitUntil { !next.busy }
-        XCTAssertNotNil(next.savedList)
-        next.keepDraft()
+        XCTAssertEqual(next.deck?.family.name,"Черновик")
+        next.keepTexts()
         let last = DeckImportSession(dir:dir)
         last.openList(pair)
         XCTAssertFalse(last.draft.unsaved)
@@ -362,7 +466,7 @@ final class DeckHostTests: XCTestCase {
         try await session.preview()
         session.learned = "fr"; session.translation = "en"
         saved = true
-        session.save { _ in }
+        session.save()
         try await waitUntil { !session.busy }
         XCTAssertTrue(session.message.contains(t("Изменения сохранены")))
         XCTAssertNil(session.mail)
@@ -413,11 +517,24 @@ final class DeckHostTests: XCTestCase {
         let session = DeckImportSession(dir:dir)
         session.start(pending)
         try await waitUntil { !session.busy }
-        XCTAssertTrue(session.awaitingRecovery)
+        XCTAssertNotNil(session.unfinished)
+        XCTAssertEqual(session.view,.decks)
         session.recover()
         try await waitUntil { !session.busy }
+        XCTAssertEqual(session.view,.file)
         XCTAssertEqual(session.link,"https://example.invalid/words.apkg")
         XCTAssertEqual(session.message,t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз."))
+        XCTAssertTrue(session.back())
+        XCTAssertEqual(session.unfinished?.id,pending.id,"it waits in the first view again")
+        XCTAssertNil(session.job)
+        session.openFile()
+        XCTAssertEqual(session.link,"")
+        session.preparePicker {}
+        try await waitUntil { !session.busy }
+        session.cancelPicker()
+        XCTAssertTrue(FileManager.default.fileExists(atPath:pending.dir.path),"another import leaves it alone")
+        session.dropUnfinished()
+        XCTAssertFalse(FileManager.default.fileExists(atPath:pending.dir.path))
     }
 
     func testAbandonedPickerRequiresANewChoiceAndCancelRetiresIt() async throws {
@@ -426,7 +543,7 @@ final class DeckHostTests: XCTestCase {
         let session = DeckImportSession(dir:dir)
         session.start(pending)
         try await waitUntil { !session.busy }
-        XCTAssertFalse(session.awaitingRecovery)
+        XCTAssertNil(session.unfinished)
         XCTAssertEqual(session.message,t("Выберите файл APKG, CSV, TSV или TXT"))
         var opened = false
         session.preparePicker { opened = true }
@@ -474,8 +591,8 @@ final class DeckHostTests: XCTestCase {
     func testCancelDuringPastedLinkHandoffRemovesTheStagedAddress() async throws {
         let dir = try directory()
         var staged: DeckJob?, handoff: CheckedContinuation<Void,Never>?
-        let session = DeckImportSession(dir:dir,stageLink:{ base,target,address in
-            let job = try await DeckImportSession.stageAddress(base,target,address)
+        let session = DeckImportSession(dir:dir,stageLink:{ base,address in
+            let job = try await DeckImportSession.stageAddress(base,address)
             staged = job
             await withCheckedContinuation { handoff = $0 }
             return job
@@ -496,7 +613,7 @@ final class DeckHostTests: XCTestCase {
     func testAFullDiskIsNamedAndAnotherFailureToKeepTheLinkOffersAMail() async throws {
         let dir = try directory()
         var failure = CocoaError.Code.fileWriteOutOfSpace
-        let session = DeckImportSession(dir:dir,stageLink:{ _,_,_ in throw CocoaError(failure) })
+        let session = DeckImportSession(dir:dir,stageLink:{ _,_ in throw CocoaError(failure) })
         session.start(nil)
         try await waitUntil { !session.busy }
         session.link = "https://example.invalid/deck.apkg?key=private"

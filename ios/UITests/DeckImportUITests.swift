@@ -46,7 +46,7 @@ final class DeckImportUITests: XCTestCase {
     }
     private func openLibrary() {
         openMyDecks()
-        XCTAssertTrue(app.buttons["importFile"].appears(within:uiWait))
+        app.shown(app.buttons["fromFile"]).tap(.shows(app.buttons["importFile"]))
     }
     private func preview(learned: String = "fr") {
         let button = app.buttons["previewImport"]
@@ -140,33 +140,22 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertEqual(field.value as? String, url)
         tap("downloadImport")
         preview()
-        tap("saveImport")
-        let family = app.buttons["importFamily"]
+        let title = app.staticTexts["deckTitle"], family = app.buttons["importFamily"]
+        app.shown(app.buttons["saveImport"]).tap(.shows(title))
+        XCTAssertTrue(app.staticTexts["Карточек: 7, звёзд: 0, с прогрессом: 0"].exists)
+        let name = title.label
+        tap("importBack"); tap("importBack"); tap("myDecks")
         XCTAssertTrue(family.appears(within:uiWait))
-        family.tap()
-        let name = app.textFields["deckName"]
-        XCTAssertTrue(eventually { name.isHittable })
-        name.tap(); name.typeText(" ABC\n")
-        tap("Переименовать")
-        XCTAssertTrue(eventually { family.exists && family.label.contains("ABC") })
-        family.tap()
-        XCTAssertTrue(eventually { name.isHittable })
-        choose("learnedLanguage","de")
-        tap("Изменить языки")
-        let dialog = app.alerts.firstMatch
-        XCTAssertTrue(dialog.staticTexts["Карточек: 7, звёзд: 0, с прогрессом: 0"].appears(within:uiWait))
-        dialog.buttons["Изменить"].tap()
-        XCTAssertTrue(eventually { family.isHittable && family.label.contains("de → en") })
+        XCTAssertEqual(family.label,name + ", французский → английский · Карточек: 7")
+        family.tap(.shows(title))
+        let delete = app.buttons["deleteDeck"], ask = app.alerts.firstMatch
+        app.shown(delete).tap(.shows(ask))
+        XCTAssertTrue(ask.staticTexts["Карточек: 7, звёзд: 0, с прогрессом: 0"].exists,ask.debugDescription)
+        ask.buttons["Отмена"].tap(.hides(ask))
+        app.shown(delete).tap(.shows(ask))
+        ask.buttons["Удалить колоду"].tap(.shows(app.staticTexts["noDecks"]))
         tap("importBack"); tap("myDecks")
-        XCTAssertTrue(eventually { family.isHittable && family.label.contains("de → en") })
-        family.tap()
-        XCTAssertTrue(eventually { name.isHittable })
-        tap("Удалить колоду")
-        let confirm = app.alerts.buttons["Удалить колоду"]
-        XCTAssertTrue(confirm.appears(within:uiWait)); confirm.tap()
-        XCTAssertTrue(eventually { !name.exists && !family.exists && app.buttons["importFile"].isHittable })
-        tap("importBack"); tap("myDecks")
-        XCTAssertTrue(app.buttons["importFile"].appears(within:uiWait))
+        XCTAssertTrue(app.staticTexts["noDecks"].appears(within:uiWait))
         XCTAssertFalse(family.exists)
     }
 
@@ -228,10 +217,10 @@ final class DeckImportUITests: XCTestCase {
         relaunchKeepingTheImport()
         openMyDecks()
         XCTAssertTrue(app.staticTexts["Незавершённый импорт"].appears(within:uiWait))
-        let importFile = app.buttons["importFile"]
-        app.shown(app.buttons["dropImport"]).tap(.shows(importFile))
+        let drop = app.buttons["dropImport"]
+        app.shown(drop).tap(.hides(drop))
         tap("importBack"); tap("myDecks")
-        XCTAssertTrue(importFile.appears(within:uiWait))
+        XCTAssertTrue(app.staticTexts["noDecks"].appears(within:uiWait))
         XCTAssertFalse(app.buttons["resumeImport"].exists)
         XCTAssertFalse(app.buttons["importMail"].exists)
     }
@@ -298,8 +287,7 @@ final class DeckImportUITests: XCTestCase {
         try launch("file", contents: "#columns:Word\tMeaning\tExample\nšljokica\ta sequin\tHaljina i resica.\nresica\ta tassel\t\n")
         openMyDecks()
         preview(learned: "sr")
-        tap("saveImport")
-        XCTAssertTrue(app.buttons["importFamily"].firstMatch.appears(within: uiWait))
+        app.shown(app.buttons["saveImport"]).tap(.shows(app.staticTexts["deckTitle"]))
         relaunchKeepingTheImport()
         XCTAssertTrue(app.firstScreen())
         let field = app.textFields["searchField"]
@@ -337,31 +325,6 @@ final class DeckImportUITests: XCTestCase {
             let row = app.shown(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Голос")).firstMatch)
             XCTAssertTrue(row.label.contains(speaks ? "Немецкий" : "Нет голоса этого языка на устройстве"), row.label)
         }
-    }
-
-    func testPickerUpdateWithReversedFieldsKeepsBothFamilies() throws {
-        app.launchEnvironment["RECI_IMPORT_PICKER"] = "1"
-        try launch()
-        openLibrary()
-        XCTAssertTrue(app.descendants(matching:.any)["importIntroduction"].firstMatch.appears(within:uiWait))
-        tap("importFile")
-        preview()
-        tap("saveImport")
-        let rows = app.buttons.matching(identifier:"importFamily")
-        XCTAssertTrue(rows.firstMatch.appears(within:uiWait))
-        rows.firstMatch.tap()
-        XCTAssertTrue(eventually { app.textFields["deckName"].isHittable })
-        tap("importFile")
-        let sample = app.staticTexts["Word — French"].firstMatch
-        app.shown(app.buttons["Поменять поля местами"].firstMatch).tap(.shows(sample))
-        tap("previewImport")
-        let warning = app.staticTexts["Обратное направление будет сохранено в новой колоде без прогресса."]
-        XCTAssertTrue(warning.appears(within:uiWait))
-        tap("saveImport")
-        XCTAssertTrue(eventually { rows.count == 2 })
-        let labels = rows.allElementsBoundByIndex.map(\.label)
-        XCTAssertTrue(labels.contains { $0.contains("fr → en") })
-        XCTAssertTrue(labels.contains { $0.contains("en → fr") })
     }
 
     func testOpenInCopiesTheProviderFileBeforeReview() throws {
@@ -442,11 +405,11 @@ final class DeckImportUITests: XCTestCase {
         XCTAssertTrue(listMessage("Впишите перевод или уберите слова без перевода"))
         let remove = app.buttons["listRemove-nepoznato drugo"]
         inList(remove).tap(.hides(remove))
-        let family = app.buttons["importFamily"]
-        app.shown(app.buttons["saveList"]).tap(.shows(family))
-        XCTAssertTrue(eventually { family.label == "К пятнице · sr → ru" }, family.label)
+        let title = app.staticTexts["deckTitle"]
+        app.shown(app.buttons["saveList"]).tap(.shows(title))
+        XCTAssertEqual(title.label,"К пятнице")
         XCTAssertTrue(listMessage("Изменения сохранены"))
-        app.shown(family).tap(.shows(app.staticTexts["Карточек: 3, звёзд: 0, с прогрессом: 0"]))
+        XCTAssertTrue(app.staticTexts["Карточек: 3, звёзд: 0, с прогрессом: 0"].exists)
     }
 
     func testWiktionaryIsAskedOnlyForTheConfirmedWordsWithoutATranslation() throws {
@@ -608,11 +571,10 @@ final class DeckImportUITests: XCTestCase {
         app.shown(app.buttons["makeList"]).tap(.shows(words))
         // Words still in the box go into the list with the others.
         type(app.textFields["listName"],"Дом\n")
-        let family = app.buttons["importFamily"]
-        app.shown(app.buttons["saveList"]).tap(.shows(family))
-        app.shown(family).tap(.shows(app.staticTexts["Карточек: 1, звёзд: 0, с прогрессом: 0"]))
+        let title = app.staticTexts["deckTitle"]
+        app.shown(app.buttons["saveList"]).tap(.shows(title))
         // Nothing is left to lose: no question.
-        back.tap(.hides(app.textFields["deckName"]))
+        back.tap(.hides(title))
         back.tap(.hides(back))
         tap("myDecks")
         app.shown(app.buttons["makeList"]).tap(.shows(words))
@@ -650,7 +612,8 @@ final class DeckImportUITests: XCTestCase {
         type(words,"око")
         type(name,"Черновик\n")
         let link = app.textFields["importURL"]
-        app.shown(app.buttons["listBack"]).tap(.shows(link))
+        app.buttons["importBack"].tap(.hides(words))
+        app.shown(app.buttons["fromFile"]).tap(.shows(link))
         app.shown(link).takeFocus()
         link.typeText(url + "\n")
         tap("downloadImport")
@@ -679,7 +642,7 @@ final class DeckImportUITests: XCTestCase {
         type(app.descendants(matching:.any)["listWords"].firstMatch,"ђак")
         type(name,"\n")
         addWords()
-        app.shown(app.buttons["listBack"]).tap(.shows(app.buttons["makeList"]))
+        app.buttons["importBack"].tap(.shows(app.buttons["makeList"]))
         app.shown(app.buttons["makeList"]).tap(.shows(name))
         XCTAssertEqual(name.value as? String,"Пусто")
         checkRow("ђак","школьник; ученик","Из словаря")

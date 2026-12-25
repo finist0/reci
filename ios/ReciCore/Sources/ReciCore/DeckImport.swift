@@ -365,8 +365,8 @@ public struct DeckImporter {
         guard !name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw AnkiError("invalidMapping") }
         try ImportLibrary(dir:dir,create:false).rename(id,name:name,expected:revision)
     }
-    public func correct(_ id: String, learned: String, translation: String, revision: Int, impact: DeckImpact) throws {
-        try ImportLibrary(dir:dir,create:false).correct(id,learned:learned,translation:translation,expected:revision,impact:impact)
+    public func correct(_ id: String, learned: String, translation: String, revision: Int) throws {
+        try ImportLibrary(dir:dir,create:false).correct(id,learned:learned,translation:translation,expected:revision)
     }
     public func delete(_ id: String, revision: Int, impact: DeckImpact) throws {
         try ImportLibrary(dir:dir,create:false).delete(id,expected:revision,impact:impact)

@@ -217,7 +217,7 @@ final class DeckImportTests: XCTestCase {
         _ = try db.update(candidate.id,before:ReciCore.Progress(),after:p)
         for action in [
             { try self.importer.delete("first",revision:1,impact:impact) },
-            { try self.importer.correct("first",learned:"de",translation:"en",revision:1,impact:impact) },
+            { try self.importer.correct("first",learned:"de",translation:"en",revision:1) },
             { _ = try self.save(r,revision:1,learned:"de",impact:impact) }
         ] {
             XCTAssertThrowsError(try action()) { XCTAssertEqual(($0 as? AnkiError)?.code,"staleRevision") }

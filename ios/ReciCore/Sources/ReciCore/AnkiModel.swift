@@ -2,7 +2,7 @@ import Foundation
 
 public struct AnkiError: Error, Equatable {
     public let code: String
-    init(_ code: String) { self.code = code }
+    public init(_ code: String) { self.code = code }
 }
 
 // Foundation reports a full disk by its own code or by the POSIX one, which may be inside another error.

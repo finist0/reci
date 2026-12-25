@@ -33,7 +33,7 @@ final class CatalogueUITests: XCTestCase {
         app.launchArguments = fresh
         app.launch()
         app.openSettingsRoot()
-        app.shown(app.buttons["myDecks"].firstMatch).tap(.shows(app.buttons["importFile"]))
+        app.shown(app.buttons["myDecks"].firstMatch).tap(.shows(app.buttons["fromFile"]))
     }
     private func tap(_ id: String, _ effect: Effect) { app.shown(app.buttons[id].firstMatch).tap(effect) }
     private func text(_ part: String) -> XCUIElement {
@@ -57,6 +57,15 @@ final class CatalogueUITests: XCTestCase {
         tap(id, .shows(app.buttons["choice:head"]))
         entry(label).tap(Effect(what: "\(label) in \(id)") { field.exists && field.label.hasSuffix(", " + label) })
     }
+    // The deck saved opens; one of the catalogue is not offered for it. Then back to the first view.
+    private func saveKnown(_ title: String) {
+        let head = app.staticTexts["deckTitle"]
+        tap("saveImport", .shows(head))
+        XCTAssertEqual(head.label, title)
+        XCTAssertTrue(app.shown(app.buttons["deleteDeck"]).exists)
+        XCTAssertFalse(app.buttons["offerThis"].exists, "it is in the catalogue")
+        app.buttons["importBack"].tap(.hides(head))
+    }
     private func type(_ field: XCUIElement, _ text: String) {
         app.shown(field).takeFocus()
         field.typeText(text)
@@ -71,7 +80,7 @@ final class CatalogueUITests: XCTestCase {
         XCTAssertTrue(text("Автор: Ana · Лицензия: CC BY 4.0").exists)
         XCTAssertTrue(app.shown(app.buttons["deckFile:sr-ru-hand"]).exists)
         XCTAssertFalse(app.buttons["deckGet:sr-ru-hand"].exists)
-        app.buttons["importBack"].tap(.shows(app.buttons["importFile"]))
+        app.buttons["importBack"].tap(.shows(app.buttons["fromFile"]))
     }
 
     func testThePageOfADeckStandsBesideItsTitleAndTheFlagBesideItsMainButton() throws {
@@ -138,10 +147,7 @@ final class CatalogueUITests: XCTestCase {
         tap("deckGet:sr-ru-words", .shows(app.staticTexts["pain — bread"]))
         tap("previewImport", .shows(review))
         XCTAssertEqual(app.shown(app.textFields["deckName"]).value as? String, "Deck of Ana")
-        let family = app.buttons["importFamily"].firstMatch
-        tap("saveImport", .shows(family))
-        XCTAssertEqual(family.label, "Deck of Ana · sr → ru")
-        XCTAssertFalse(app.buttons["offerThis"].exists, "it is in the catalogue")
+        saveKnown("Deck of Ana")
         openCatalogue()
         XCTAssertTrue(app.staticTexts["deckAdded:sr-ru-words"].exists)
         XCTAssertFalse(app.staticTexts["deckAdded:sr-ru-hand"].exists)
@@ -153,9 +159,7 @@ final class CatalogueUITests: XCTestCase {
         tap("deckFile:sr-ru-hand", .shows(fields))
         tap("previewImport", .shows(review))
         XCTAssertEqual(app.shown(app.textFields["deckName"]).value as? String, "Deck of Boris")
-        let family = app.buttons["importFamily"].firstMatch
-        tap("saveImport", .shows(family))
-        XCTAssertFalse(app.buttons["offerThis"].exists)
+        saveKnown("Deck of Boris")
     }
 
     // A new start that keeps the files of the app.
@@ -177,8 +181,7 @@ final class CatalogueUITests: XCTestCase {
             if !sample.isEmpty { XCTAssertTrue(app.shown(app.staticTexts[sample]).exists) }
             tap("previewImport", .shows(review))
             XCTAssertEqual(app.shown(app.textFields["deckName"]).value as? String, title)
-            tap("saveImport", .shows(app.buttons["importFamily"].firstMatch))
-            XCTAssertFalse(app.buttons["offerThis"].exists, "it is in the catalogue")
+            saveKnown(title)
             openCatalogue()
         }
     }
@@ -204,7 +207,7 @@ final class CatalogueUITests: XCTestCase {
         XCTAssertTrue(text("по ссылке больше нет").exists)
         report.tap(.shows(app.buttons["problem:dead"]))
         XCTAssertTrue(app.buttons["problem:dead"].isSelected)
-        tap("formBack", .shows(app.staticTexts["deck:sr-ru-words"]))
+        app.buttons["importBack"].tap(.shows(app.staticTexts["deck:sr-ru-words"]))
         XCTAssertFalse(told.exists)
         tap("deckGet:sr-ru-words", .shows(report))
         XCTAssertFalse(told.exists, "counted once")
@@ -253,10 +256,11 @@ final class CatalogueUITests: XCTestCase {
         app.shown(other).tap(.selected(other))
         type(app.textFields["catalogueEmail"], "ana@\n")
         tap("catalogueSend", Effect(what: "the wrong address named") { error.exists && error.label == "Проверьте адрес почты" })
-        tap("formBack", .shows(app.staticTexts["deck:sr-ru-words"]))
+        app.buttons["importBack"].tap(.shows(app.staticTexts["deck:sr-ru-words"]))
     }
 
     private func addOwn() {
+        tap("fromFile", .shows(app.buttons["importFile"]))
         tap("importFile", .shows(fields))
         tap("previewImport", .shows(review))
         for id in ["learnedLanguage", "translationLanguage"] {
@@ -266,14 +270,14 @@ final class CatalogueUITests: XCTestCase {
             field.typeText(id == "learnedLanguage" ? "fr" : "en")
             app.buttons["languageCode"].tap(.hides(field))
         }
-        tap("saveImport", .shows(app.buttons["offerThis"]))
+        tap("saveImport", .shows(app.staticTexts["deckTitle"]))
     }
 
     func testBackTakesOneStepThroughEveryViewOfMyDecks() throws {
         try launch()
         addOwn()
-        let back = app.buttons["importBack"], file = app.buttons["importFile"], deck = app.staticTexts["deck:sr-en-hand"]
-        let filter = app.buttons["filter:from"], name = app.textFields["deckName"], words = app.descendants(matching: .any)["listWords"].firstMatch
+        let back = app.buttons["importBack"], file = app.buttons["importFile"], first = app.buttons["fromFile"], deck = app.staticTexts["deck:sr-en-hand"]
+        let filter = app.buttons["filter:from"], words = app.descendants(matching: .any)["listWords"].firstMatch
         // The preview, then the fields, then where the file was chosen.
         func backFromAFile(_ id: String, _ from: XCUIElement) {
             tap(id, .shows(fields))
@@ -282,6 +286,14 @@ final class CatalogueUITests: XCTestCase {
             back.tap(.hides(fields))
             XCTAssertTrue(app.shown(from).exists)
         }
+        let link = app.textFields["offerLink"]
+        tap("offerThis", .shows(link))
+        back.tap(.hides(link))
+        tap("addToDeck", .shows(words))
+        back.tap(.hides(words))
+        XCTAssertTrue(app.shown(app.buttons["offerThis"]).exists)
+        back.tap(.shows(app.buttons["importFamily"].firstMatch))
+
         tap("openCatalogue", .shows(app.buttons["ankiWebFile"]))
         pick("filter:from", "английский (1)")
         tap("deckFlag:sr-en-hand", .shows(app.buttons["problem:other"]))
@@ -290,31 +302,52 @@ final class CatalogueUITests: XCTestCase {
         backFromAFile("deckFile:sr-en-hand", deck)
         XCTAssertTrue(app.shown(filter).label.hasSuffix(", английский (1)"), "at the same filters")
         back.tap(.hides(filter))
-        XCTAssertTrue(app.shown(file).exists)
 
-        tap("importFamily", .shows(name))
-        let link = app.textFields["offerLink"]
-        tap("offerThis", .shows(link))
-        back.tap(.hides(link))
-        XCTAssertTrue(app.shown(name).exists)
-        backFromAFile("importFile", name)
-        back.tap(.hides(name))
-
+        tap("fromFile", .shows(file))
+        backFromAFile("importFile", file)
+        back.tap(.hides(file))
         tap("makeList", .shows(words))
         back.tap(.hides(words))
-        backFromAFile("importFile", file)
+        XCTAssertTrue(app.shown(first).exists)
         back.tap(.hides(back))
         XCTAssertTrue(app.buttons["myDecks"].firstMatch.exists)
     }
 
-    func testADeckOfOnesOwnIsOfferedAfterItsImportByTheButtonAlone() throws {
+    func testADeckOfOnesOwnIsOfferedInItsLanguagesByTheButtonAlone() throws {
         try launch()
         addOwn()
         let link = app.textFields["offerLink"], error = app.staticTexts["catalogueError"]
         tap("offerThis", .shows(link))
+        XCTAssertTrue(app.shown(app.buttons["offerLearned"]).label.hasSuffix(", французский"))
+        XCTAssertTrue(app.buttons["offerTranslation"].label.hasSuffix(", английский"))
         tap("catalogueSend", .shows(error))
         type(link, "https://github.com/me/deck\n")
         tap("catalogueSend", .shows(app.descendants(matching: .any)["sentToast"].firstMatch))
-        XCTAssertTrue(app.buttons["importFile"].exists)
+        XCTAssertTrue(app.shown(app.buttons["offerThis"]).exists)
+    }
+
+    func testADeckOfALanguageTheListLacksIsOfferedByTheNameTyped() throws {
+        try launch()
+        openCatalogue()
+        let link = app.textFields["offerLink"], error = app.staticTexts["catalogueError"], other = app.textFields["offerOtherLearned"]
+        tap("offerDeck", .shows(link))
+        XCTAssertTrue(text("даже если его нет в приложении").exists)
+        for id in ["offerLearned", "offerTranslation"] { XCTAssertTrue(app.shown(app.buttons[id]).label.hasSuffix(", Выберите язык"), id) }
+        type(link, "https://github.com/me/deck\n")
+        tap("catalogueSend", .shows(error))
+        XCTAssertEqual(error.label, "Не указан язык: Учу, Перевод на")
+        tap("offerTranslation", .shows(app.buttons["choice:head"]))
+        let search = app.textFields["choice:search"]
+        search.takeFocus()
+        search.typeText("немец\n")
+        XCTAssertTrue(eventually { app.buttons["offerTranslation"].exists && app.buttons["offerTranslation"].label.hasSuffix(", немецкий") })
+        XCTAssertFalse(error.exists, "a language picked takes the reason away")
+        tap("offerLearned", .shows(app.buttons["choice:head"]))
+        // In sight under the list, wherever that is scrolled to.
+        app.buttons["choice:other"].tap(.shows(other))
+        tap("catalogueSend", .shows(error))
+        XCTAssertEqual(error.label, "Не указан язык: Учу")
+        type(other, "Клингонский\n")
+        tap("catalogueSend", .shows(app.descendants(matching: .any)["sentToast"].firstMatch))
     }
 }

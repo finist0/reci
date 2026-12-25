@@ -18,7 +18,7 @@ struct CatalogueView: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let course = model.deck.pair, listed = Catalogue.listed(browsing.decks,browsing.filter,names:byName)
+        let listed = Catalogue.listed(browsing.decks,browsing.filter,names:byName)
         Section(t("Каталог колод")) {
             Text(t("Ещё больше колод есть на сайте AnkiWeb. Выберите там нужную, скачайте файл и откройте его здесь."))
             Link(t("Открыть AnkiWeb"),destination:Catalogue.ankiWeb).accessibilityIdentifier("ankiWeb").traceAddress(Catalogue.ankiWeb)
@@ -39,8 +39,7 @@ struct CatalogueView: View {
         ForEach(listed) { deck in row(deck) }
         Section {
             Text(t("Знаете хорошую колоду или сделали свою? Расскажите нам."))
-            Button(t("Предложить колоду")) { session.openForm(.offer(link:"",course)) }.accessibilityIdentifier("offerDeck")
-            Button(t("Мои колоды")) { _ = session.back() }.accessibilityIdentifier("catalogueBack")
+            Button(t("Предложить колоду")) { session.openForm(.offer(link:"",LanguagePair(learned:"",translation:""))) }.accessibilityIdentifier("offerDeck")
         }
     }
 
@@ -111,7 +110,9 @@ struct CatalogueFormView: View {
     @State private var comment = ""
     @State private var email: String
     @State private var error = ""
-    @State private var language: DeckLanguage?
+    // What a language is called that the list lacks.
+    @State private var otherLearned = ""
+    @State private var otherTranslation = ""
 
     init(model: AppModel, session: DeckImportSession, form: CatalogueForm) {
         self.model = model
@@ -150,27 +151,26 @@ struct CatalogueFormView: View {
             rest("Подробнее, если нужно",goes:"название и ссылка колоды, версия приложения, устройство и настройки")
         case .offer:
             Section(t("Предложить колоду")) {
+                Text(t("Предложить можно колоду для любого языка, даже если его нет в приложении."))
                 Text(t("Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию."))
-                    .sheet(item:$language) { choice in
-                        DeckLanguagePicker(learned:choice.learned,preferred:choice.learned ? learned : translation) { tag in
-                            if choice.learned { learned = tag } else { translation = tag }
-                            language = nil
-                        }
-                    }
                 TextField(t("Ссылка HTTPS"),text:$link).keyboardType(.URL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("offerLink")
                     .onChange(of:link) { old,now in link = MessageLimit.fit(old:old,new:now,limit:Catalogue.longest) }
-                languageButton("Учу",learned,true)
-                languageButton("Перевод на",translation,false)
+                LanguageRow(languages:session.languages,pair:LanguagePair(learned:learned,translation:translation),other:true,ids:("offerLearned","offerTranslation")) { side,tag in
+                    error = ""
+                    if side == .learn { learned = tag } else { translation = tag }
+                }
+                .listRowInsets(EdgeInsets(top:10,leading:10,bottom:10,trailing:10))
+                if learned == DeckLanguages.other { otherField("Учу",$otherLearned,"offerOtherLearned") }
+                if translation == DeckLanguages.other { otherField("Перевод на",$otherTranslation,"offerOtherTranslation") }
             }
             rest("Коротко о колоде",goes:"ссылка и языки колоды, версия приложения, устройство и настройки")
         }
     }
 
-    private func languageButton(_ title: String, _ value: String, _ learned: Bool) -> some View {
-        Button { language = DeckLanguage(learned:learned) } label: {
-            DeckLanguageLabel(model:model,title:t(title),value:value)
-        }.accessibilityIdentifier(learned ? "offerLearned" : "offerTranslation")
+    private func otherField(_ title: String, _ text: Binding<String>, _ id: String) -> some View {
+        TextField(t("%s: какой язык?",t(title)),text:text).accessibilityIdentifier(id)
+            .onChange(of:text.wrappedValue) { old,now in text.wrappedValue = MessageLimit.fit(old:old,new:now,limit:Catalogue.longestLanguage) }
     }
 
     @ViewBuilder private func rest(_ label: String, goes: String) -> some View {
@@ -184,7 +184,6 @@ struct CatalogueFormView: View {
         Section {
             if !error.isEmpty { Text(error).foregroundStyle(markDontKnow).accessibilityIdentifier("catalogueError") }
             Button(t("Отправить")) { send() }.accessibilityIdentifier("catalogueSend")
-            Button(t(session.browsing != nil ? "Назад к каталогу" : "Назад")) { _ = session.back() }.accessibilityIdentifier("formBack")
         }
     }
 
@@ -196,7 +195,11 @@ struct CatalogueFormView: View {
             text = Catalogue.flagText(deck,problem,comment)
         case .offer:
             guard let address = try? DeckJob.address(link).absoluteString else { error = DeckImportSession.error(IntakeFailure.invalidURL); return }
-            text = Catalogue.offerText(address,learn:learned,from:translation,comment)
+            func named(_ tag: String, _ typed: String) -> String { tag == DeckLanguages.other ? Catalogue.languageText(typed) : tag }
+            let learn = named(learned,otherLearned), from = named(translation,otherTranslation)
+            let missing = [learn.isEmpty ? t("Учу") : nil,from.isEmpty ? t("Перевод на") : nil].compactMap { $0 }
+            guard missing.isEmpty else { error = t("Не указан язык: %s",missing.joined(separator:", ")); return }
+            text = Catalogue.offerText(address,learn:learn,from:from,comment)
         }
         guard mail.isEmpty || Telemetry.isEmail(mail) else { error = t("Проверьте адрес почты"); return }
         model.sendFeedback(kind:"app",text:text,card:nil,email:mail)

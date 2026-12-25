@@ -346,15 +346,18 @@ struct Header: View {
     var wrap = false
     // At the right end: a round button like the one of the way back.
     var trailing: AnyView?
+    // A screen with views of its own goes one of them back; without this the screen closes.
+    var back: (() -> Void)?
+    var id = "back"
 
     var body: some View {
         HStack(spacing: 12) {
-            Button { dismiss() } label: {
+            Button { if let back { back() } else { dismiss() } } label: {
                 Image(systemName: "arrow.left").font(.ui(18, .semibold)).foregroundStyle(model.palette.text)
                     .frame(width: 44, height: 44).background(Circle().fill(model.palette.card))
             }
             .accessibilityLabel(t("Назад"))
-            .accessibilityIdentifier("back")
+            .accessibilityIdentifier(id)
             titleText
             Spacer()
             if let trailing { trailing }

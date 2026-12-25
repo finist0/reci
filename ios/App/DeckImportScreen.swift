@@ -70,8 +70,8 @@ struct DeckImportScreen: View {
     @State private var pickedDocument = false
     @State private var language: DeckLanguage?
     @State private var confirmWiktionary = false
-    @State private var confirmLeaving = false
-    @State private var leavingFor: String?
+    @State private var question: Question?
+    @State private var asking = false
     let pending: DeckJob?
     @Environment(\.locale) private var locale
     let model: AppModel
@@ -82,85 +82,31 @@ struct DeckImportScreen: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        NavigationStack {
-            Form {
-                if !session.message.isEmpty && !session.listing { Text(session.message).accessibilityIdentifier("importMessage") }
-                if let mail = session.mail, !session.listing { ImportMailOffer(text:mail) }
-                if session.counted {
-                    Text(t("Мы узнаем об этом: номер колоды в каталоге и код ошибки уйдут с анонимной статистикой.")).accessibilityIdentifier("deadDeck")
-                }
-                if let page = session.changedPage {
-                    Link(t("Страница колоды"),destination:page).accessibilityIdentifier("changedPage")
-                }
-                if let flag = session.flag {
-                    Button(t("Сообщить о проблеме")) { session.openForm(flag) }.accessibilityIdentifier("flagFailed")
-                }
-                if studying { ProgressView() }
-                else if session.busy && !session.asking {
-                    if let deck = session.loading {
-                        Text(deck.title).font(.headline)
-                        Text(t("Загрузка колоды…"))
-                    }
-                    ProgressView()
-                    if !session.previewCount.isEmpty { Text(t("Подготовка предпросмотра…") + " " + session.previewCount) }
-                    if !session.saving { Button(t("Отмена")) { session.cancel() } }
-                } else if session.awaitingRecovery {
-                    Text(t("Незавершённый импорт"))
-                    Button(t("Продолжить")) { session.recover() }.accessibilityIdentifier("resumeImport")
-                    Button(t("Отмена")) { session.discard() }.accessibilityIdentifier("dropImport")
-                } else if let review = session.review {
-                    confirmation(review)
-                } else {
-                    if let id = session.savedList { columnsButton(id) }
-                    if let savedStudy { Button(t("Продолжить")) { study(savedStudy) } }
-                    if session.textFile { textOptions }
-                    if let document = session.document {
-                        DeckMappingForm(document:document, session:session).listRowBackground(model.palette.panel)
-                        Button(t("Предпросмотр")) { session.work { try await session.preview() } }
-                            .disabled(session.selected.isEmpty || session.maps.isEmpty)
-                            .accessibilityIdentifier("previewImport")
-                        Button(t("Отмена")) { _ = session.back() }
-                    } else if session.listing {
-                        listDraft
-                    } else if let form = session.form {
-                        CatalogueFormView(model:model,session:session,form:form)
-                    } else if let browsing = session.browsing {
-                        CatalogueView(model:model,session:session,browsing:browsing,pick:pick)
-                    } else {
-                        library
-                    }
-                }
-            }
-            .scrollContentBackground(.hidden)
-            // On a small screen the button that goes on is below the edge, which may fall right
-            // between two rows: the indicator tells that there is more.
-            .scrollIndicatorsFlash(trigger:step)
-            .background(model.palette.bg)
-            .tint(model.palette.accent)
-            .overlay(alignment:.bottom) { ImportToast(model:model) }
-            .navigationTitle(t("Мои колоды"))
-            .toolbar {
-                ToolbarItem(placement:.cancellationAction) {
-                    Button { if !session.back() { leave() } } label: { Image(systemName:"chevron.backward") }.accessibilityLabel(t("Назад")).accessibilityIdentifier("importBack").disabled(session.busy || studying)
-                }
-            }
-        }
+        page
+        .background(model.palette.bg)
+        .tint(model.palette.accent)
+        .overlay(alignment:.bottom) { ImportToast(model:model) }
         .choiceHost()
         .environmentObject(model)
-        .interactiveDismissDisabled(session.busy || session.draft.unsaved || studying || picker || language != nil)
+        .interactiveDismissDisabled(session.busy || session.draft.unsaved || session.unsaved || studying || picker || language != nil)
         .onDisappear {
             // Saving and studying an import closes the screen over an unsaved list too.
-            session.keepDraft()
-            if !session.busy && !studying && !picker && language == nil { session.discard() }
+            session.keepTexts()
+            if !session.busy && !studying && !picker && language == nil { session.close() }
         }
-        .onChange(of:phase) { if phase != .active { session.keepDraft() } }
+        .onChange(of:phase) { if phase != .active { session.keepTexts() } }
+        // A field of the view left would keep the keyboard.
+        .onChange(of:session.view) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),to:nil,from:nil,for:nil) }
+        .onChange(of:session.message) { if !session.message.isEmpty { UIAccessibility.post(notification:.announcement,argument:session.message) } }
         .task {
             session.course = first ? [] : [model.deck.target, model.deck.native]
             session.site = model.dict.get
             session.telemetry = model.telemetry
+            session.changed = model.importedDecksChanged
+            session.nameLanguages(model.locale)
             session.start(pending)
         }
-        .modifier(ListAlerts(session:session,source:source,lang:model.deck.target,asking:$confirmWiktionary,leaving:$confirmLeaving,leave:close))
+        .modifier(ListAlerts(session:session,source:source,asking:$confirmWiktionary))
         .sheet(isPresented:$picker,onDismiss:{
             if !pickedDocument { session.cancelPicker() }
         }) {
@@ -188,14 +134,99 @@ struct DeckImportScreen: View {
                 language = nil
             }
         }
-        .alert(t("Удалить колоду вместе с её прогрессом и избранным?"),isPresented:$session.confirmDelete) {
+        .alert(question?.text ?? "",isPresented:$asking,presenting:question) { q in
             Button(t("Отмена"),role:.cancel) {}
-            Button(t("Удалить колоду"),role:.destructive) { session.edit(.delete,done:model.importedDecksChanged) }
-        } message: { Text(impact) }
-        .alert(t("Изменить языки"),isPresented:$session.confirmCorrection) {
-            Button(t("Отмена"),role:.cancel) {}
-            Button(t("Изменить")) { session.edit(.correct,done:model.importedDecksChanged) }
-        } message: { Text(impact) }
+            Button(q.yes,role:.destructive) { q.act() }
+        } message: { q in if !q.more.isEmpty { Text(q.more) } }
+    }
+
+    private var page: some View {
+        let open = session.view == .deck && !studying
+        return VStack(spacing:0) {
+            Header(title:t("Мои колоды"),back:goBack,id:"importBack").disabled(session.busy || studying).padding(.top,6)
+                .overlay(alignment:.trailing) { if open && session.busy { ProgressView().padding(.trailing,20) } }
+            // Over the words of a deck, which stay where they are scrolled to.
+            if open {
+                VStack(alignment:.leading,spacing:8) {
+                    if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
+                    if let savedStudy { Button(t("Продолжить")) { study(savedStudy) } }
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,20)
+            }
+            ZStack {
+                // It stays under a view over it, or it would begin at its top again.
+                if let deck = session.deck {
+                    DeckView(model:model,session:session,deck:deck,first:first,ask:ask) { id in leave { columns(id) } }
+                        .opacity(open ? 1 : 0).allowsHitTesting(open).accessibilityHidden(!open)
+                }
+                if !open { form.id(session.view) }
+            }
+            .scrollContentBackground(.hidden)
+        }
+    }
+
+    private var form: some View {
+        let panel = model.palette.panel
+        return Form {
+            Group { notes }.listRowBackground(panel)
+            if studying { ProgressView() }
+            else if session.busy && !session.asking { Group { working }.listRowBackground(panel) }
+            else {
+                if savedStudy != nil && session.review == nil { again.listRowBackground(panel) }
+                if session.textFile && (session.view == .fields || session.unread) { textOptions.listRowBackground(panel) }
+                content
+            }
+        }
+        // On a small screen the button that goes on is below the edge, which may fall right
+        // between two rows: the indicator tells that there is more.
+        .scrollIndicatorsFlash(trigger:step)
+    }
+    // What the last action told, with what is offered for it.
+    @ViewBuilder private var notes: some View {
+        if session.view != .list {
+            if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
+            if let mail = session.mail { ImportMailOffer(text:mail) }
+        }
+        if session.counted {
+            Text(t("Мы узнаем об этом: номер колоды в каталоге и код ошибки уйдут с анонимной статистикой.")).accessibilityIdentifier("deadDeck")
+        }
+        if let page = session.changedPage {
+            Link(t("Страница колоды"),destination:page).accessibilityIdentifier("changedPage")
+        }
+        if let flag = session.flag {
+            Button(t("Сообщить о проблеме")) { session.openForm(flag) }.accessibilityIdentifier("flagFailed")
+        }
+    }
+    @ViewBuilder private var working: some View {
+        if let deck = session.loading {
+            Text(deck.title).font(.headline)
+            Text(t("Загрузка колоды…"))
+        }
+        ProgressView()
+        if !session.previewCount.isEmpty { Text(t("Подготовка предпросмотра…") + " " + session.previewCount) }
+        if !session.saving { Button(t("Отмена")) { session.cancel() } }
+    }
+    // A deck saved but not opened for study.
+    @ViewBuilder private var again: some View {
+        if let savedStudy { Button(t("Продолжить")) { study(savedStudy) } }
+    }
+    @ViewBuilder private var content: some View {
+        let panel = model.palette.panel
+        switch session.view {
+        case .preview: if let review = session.review { confirmation(review).listRowBackground(panel) }
+        case .fields:
+            if let document = session.document {
+                DeckMappingForm(document:document,session:session).listRowBackground(panel)
+                Button(t("Предпросмотр")) { session.work { try await session.preview() } }
+                    .disabled(session.selected.isEmpty || session.maps.isEmpty)
+                    .accessibilityIdentifier("previewImport").listRowBackground(panel)
+            }
+        case .form: if let form = session.form { CatalogueFormView(model:model,session:session,form:form).listRowBackground(panel) }
+        case .list: listDraft.listRowBackground(panel)
+        case .catalogue: if let browsing = session.browsing { CatalogueView(model:model,session:session,browsing:browsing,pick:pick).listRowBackground(panel) }
+        case .file: FileView(model:model,session:session,pick:pick)
+        case .decks: DecksView(model:model,session:session,first:first)
+        case .deck: EmptyView()
+        }
     }
 
     // What the form asks now; none while it works.
@@ -208,22 +239,28 @@ struct DeckImportScreen: View {
     // The first start still asks for the languages: no deck is learned yet, so nothing here goes by
     // its languages, and an import is studied at once.
     private var first: Bool { model.intro == .pair }
-    private var impact: String {
-        guard let n = session.impact else { return "" }
-        return t("Карточек: %d, звёзд: %d, с прогрессом: %d",n.cards,n.stars,n.studied)
+    private func ask(_ q: Question) {
+        question = q
+        asking = true
     }
-    private func leave(for family: String? = nil) {
-        leavingFor = family
-        if session.draft.unsaved { confirmLeaving = true } else { close() }
+    // One step, and out of the first view. What was typed into the open deck is lost only by a yes.
+    private func goBack() {
+        if session.view == .deck && session.unsaved {
+            ask(Question(text:t("Исправление не сохранено. Закрыть без него?"),yes:t("Закрыть")) { session.endEdit() })
+        } else if !session.back() { leave {} }
     }
-    // Nothing to lose, or its loss is confirmed.
-    private func close() {
-        session.dropDraft()
-        if let leavingFor { columns(leavingFor) }
-        dismiss()
-    }
-    private func columnsButton(_ family: String) -> some View {
-        Button(t("Учить столбиком")) { leave(for:family) }.accessibilityIdentifier("studyColumns")
+    // Closes the screen, `then` told first. What waits in the open deck and in a list is lost only by a
+    // yes, one for both: a question asked as another goes away may never be shown.
+    private func leave(_ then: @escaping () -> Void) {
+        let texts = [session.unsaved ? t("Исправление не сохранено. Закрыть без него?") : nil,
+                     session.draft.unsaved ? t(session.draft.deck != nil ? "Слова не добавлены. Закрыть и потерять их?" : "Список не сохранён. Закрыть и потерять его?") : nil].compactMap { $0 }
+        let go = {
+            session.endEdit()
+            session.dropDraft()
+            then()
+            dismiss()
+        }
+        if texts.isEmpty { go() } else { ask(Question(text:texts.joined(separator:"\n"),yes:t("Закрыть"),act:go)) }
     }
     private var titleField: some View {
         TextField(t("Название колоды"),text:$session.name).accessibilityIdentifier("deckName")
@@ -255,49 +292,6 @@ struct DeckImportScreen: View {
         }
     }
 
-    @ViewBuilder private var library: some View {
-        if let family = session.editing {
-            Section(family.name) {
-                Text(impact)
-                // The columns read the cards of the pair being learned.
-                if !first && family.learned == model.deck.target && family.translation == model.deck.native { columnsButton(family.id) }
-                titleField
-                Button(t("Переименовать")) { session.edit(.rename,done:model.importedDecksChanged) }
-                    .disabled(session.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                languageButton(true)
-                languageButton(false)
-                Button(t("Изменить языки")) { session.confirm(.correct) }
-                Button(t("Удалить колоду"),role:.destructive) { session.confirm(.delete) }
-                Button(t("Назад")) { _ = session.back() }
-            }
-        }
-        if let offer = session.offer {
-            Button(t("Предложить эту колоду в каталог")) { session.openForm(offer) }.accessibilityIdentifier("offerThis")
-        }
-        if session.editing == nil && session.families.isEmpty { Section { Label(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),systemImage:"rectangle.stack").accessibilityIdentifier("importIntroduction") } }
-        Section(t(session.editing == nil ? "Импортировать" : "Обновить эту колоду")) {
-            Button(t("Выбрать файл")) { pick(nil) }.accessibilityIdentifier("importFile")
-            TextField(t("Ссылка HTTPS"),text:$session.link).keyboardType(.URL)
-                .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("importURL")
-            Button(t("Скачать и проверить")) { session.acquire(file:nil) }
-                .disabled(session.link.isEmpty).accessibilityIdentifier("downloadImport")
-        }
-        if session.editing == nil {
-            ForEach(session.families) { family in
-                Button { session.discard(); session.open(family) } label: {
-                    LabeledContent(family.name,value:family.learned + " → " + family.translation)
-                }.accessibilityLabel(family.name + " · " + family.learned + " → " + family.translation)
-                .accessibilityIdentifier("importFamily")
-            }
-            if session.job == nil && !first { Button(t("Создать список")) { session.openList(model.deck.pair) }.accessibilityIdentifier("makeList") }
-            if session.job == nil {
-                Section(t("Каталог колод")) {
-                    Text(t("Готовые колоды Anki, которые сделали другие люди."))
-                    Button(t("Открыть каталог")) { session.openCatalogue() }.accessibilityIdentifier("openCatalogue")
-                }
-            }
-        }
-    }
     private func pick(_ deck: CatalogueDeck?) {
         session.preparePicker(deck) {
             #if DEBUG
@@ -311,15 +305,17 @@ struct DeckImportScreen: View {
     }
 
     private static let origins: [SchoolList.Origin:String] = [.deck:"Из словаря",.own:"Свой перевод",.privateCard:"Из моей колоды",.wiki:"Викисловарь"]
-    private var source: Wiktionary.Source? { Wiktionary.source(model.deck.target,model.deck.native) }
+    private var source: Wiktionary.Source? { session.draft.pair.flatMap { Wiktionary.source($0.learned,$0.translation) } }
+    // Our dictionary and the favourites are of the pair learned; a deck may be in other languages.
+    private var ownPair: Bool { !first && session.draft.pair == model.deck.pair }
+    private var words: [Word] { ownPair ? model.repo.words : [] }
     @ViewBuilder private var listDraft: some View {
         Group { listWords }.disabled(session.asking)
         // The lookup, the message and the save button stand together, below a long list.
         if let source { wiktionary(source) }
         Section {
             if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
-            Button(t("Сохранить список")) { session.saveList(model.repo.words,deck:model.deck,done:model.importedDecksChanged) }.accessibilityIdentifier("saveList")
-            Button(t("Мои колоды")) { _ = session.back() }.accessibilityIdentifier("listBack")
+            Button(t(session.draft.deck != nil ? "Сохранить в колоду" : "Сохранить список")) { session.saveList(words) }.accessibilityIdentifier("saveList")
         }.disabled(session.asking)
     }
     @ViewBuilder private func wiktionary(_ source: Wiktionary.Source) -> some View {
@@ -337,21 +333,25 @@ struct DeckImportScreen: View {
         }
     }
     @ViewBuilder private var listWords: some View {
-        let deck = model.deck
-        Section(t("Новый список")) {
-            Text(verbatim:deck.target + " → " + deck.native)
-            TextField(t("Название списка"),text:$session.draft.name).accessibilityIdentifier("listName")
+        let deck = session.draft.deck != nil ? session.deck : nil
+        Section(t(deck != nil ? "Добавить слова" : "Новый список")) {
+            if let deck { Text(verbatim:deck.family.name).font(.headline).accessibilityIdentifier("listDeck") }
+            if let pair = session.draft.pair { Text(verbatim:session.pairText(pair)) }
+            if let section = deck?.lastSection { Text(t("Слова войдут в раздел «%s».",section)).accessibilityIdentifier("listSection") }
+            if deck == nil { TextField(t("Название списка"),text:$session.draft.name).accessibilityIdentifier("listName") }
         }
         Section(t("Слова")) {
             Text(t("По слову в строке или через запятую. Перевод можно дать после тире."))
             TextEditor(text:$session.draft.text).frame(minHeight:110)
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .accessibilityLabel(t("Слова")).accessibilityIdentifier("listWords")
-            Button(t("Добавить слова")) { session.addWords(model.repo.words,lang:deck.target) }.accessibilityIdentifier("addListWords")
-            Button(t("Добавить избранное")) {
-                let repo = model.repo
-                session.addFavourites(repo.words.filter { repo.inCategory($0,"M:fav") },lang:deck.target)
-            }.accessibilityIdentifier("addListFavourites")
+            Button(t("Добавить слова")) { session.addWords(words) }.accessibilityIdentifier("addListWords")
+            if ownPair {
+                Button(t("Добавить избранное")) {
+                    let repo = model.repo
+                    session.addFavourites(repo.words.filter { repo.inCategory($0,"M:fav") })
+                }.accessibilityIdentifier("addListFavourites")
+            }
         }
         if !session.draft.rows.isEmpty { Text(t("Слов: %d",session.draft.rows.count)).font(.headline) }
         ForEach(session.draft.rows) { item in
@@ -372,7 +372,6 @@ struct DeckImportScreen: View {
         return [t("Определено автоматически"), guess.tag.map { locale.localizedString(forIdentifier:$0) ?? $0 }, confidence].compactMap { $0 }.joined(separator:" · ")
     }
     @ViewBuilder private func confirmation(_ r: DeckReview) -> some View {
-        let counts = session.previewCounts(r)
         Section(t("Предпросмотр")) {
             Text(t("Карточек: %d",r.count))
             if r.skipped[0] > 0 { Text(t("Пропущены задания с пропусками: %d",r.skipped[0])) }
@@ -387,32 +386,20 @@ struct DeckImportScreen: View {
                     Text((r.samples[id] ?? []).joined(separator:"\n"))
                 }
             }
-            Text(t("Новых: %d, изменено: %d, сохранено прежних: %d",counts.added,counts.changed,counts.retained))
-            Text(t("Без изменений: %d",counts.unchanged))
-            if r.comparison.direction == .reversed { Text(t("Обратное направление будет сохранено в новой колоде без прогресса.")) }
-            if r.comparison.direction == .uncertain { Text(t("Поля изменились. Карточки будут сохранены в новой колоде без прогресса.")) }
         }
         Section {
-            if session.needsSeparateFamily && r.comparison.direction == .same { Text(t("Выбранные разделы будут сохранены в новой колоде без прогресса.")) }
             titleField
             Text(detected(r.learned)); languageButton(true)
             Text(detected(r.translation)); languageButton(false)
-            if let f = session.editing, !session.needsSeparateFamily,
-               session.learned != f.learned || session.translation != f.translation { Text(impact) }
             Group {
                 if !first { Button(t("Сохранить колоду")) { save(study:false) }.accessibilityIdentifier("saveImport") }
                 Button(t("Сохранить и учить")) { save(study:true) }.accessibilityIdentifier("studyImport")
             }.disabled(r.count == 0 || session.learned.isEmpty || session.translation.isEmpty || session.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-            Button(t("Выбор полей")) { _ = session.back() }
         }
     }
     private func save(study: Bool) {
-        session.save { publication in
-            savedStudy = nil
-            if study {
-                self.study(publication)
-            } else { model.importedDecksChanged() }
-        }
+        savedStudy = nil
+        if study { session.save { self.study($0) } } else { session.save() }
     }
     private func study(_ publication: DeckPublication) {
         guard !studying else { return }
@@ -432,26 +419,19 @@ struct DeckImportScreen: View {
     }
 }
 
-// What a word list asks before it sends words away and before it is lost.
+// What a word list asks before it sends words away.
 private struct ListAlerts: ViewModifier {
     @ObservedObject var session: DeckImportSession
     let source: Wiktionary.Source?
-    let lang: String
     @Binding var asking: Bool
-    @Binding var leaving: Bool
-    let leave: () -> Void
 
     func body(content: Content) -> some View {
         let missing = session.untranslated
         content
             .alert(source.map { t("Отправить эти слова на %s?",$0.host) } ?? "",isPresented:$asking,presenting:source) { source in
                 Button(t("Отмена"),role:.cancel) {}
-                Button(t("Отправить")) { session.findMissing(missing,lang:lang,in:source) }
+                Button(t("Отправить")) { session.findMissing(missing,in:source) }
             } message: { _ in Text(verbatim:missing.map(\.row.word).joined(separator:"\n")) }
-            .alert(t("Список не сохранён. Закрыть и потерять его?"),isPresented:$leaving) {
-                Button(t("Отмена"),role:.cancel) {}
-                Button(t("Закрыть"),role:.destructive) { leave() }
-            }
     }
 }
 
