@@ -1414,8 +1414,11 @@ export function step(delta) {
     prefs.cardCount++;
     const next = pickNext(cur);
     exhausted = !next;
-    // A fresh showing of a card takes a fresh answer.
-    if (next) answers.delete(next.key);
+    // A fresh showing of a card takes a fresh answer, also after a reload.
+    if (next) {
+        answers.delete(next.key);
+        if (prefs.pendingAnswer?.key === next.key) setPref("pendingAnswer", null);
+    }
     const keep = new Set([...history, next?.key]);
     for (const k of [...answers.keys()]) if (!keep.has(k)) answers.delete(k);
     setPrefs({ cardCount: prefs.cardCount, currentKey: next?.key ?? null });

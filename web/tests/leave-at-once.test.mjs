@@ -61,3 +61,13 @@ test("the only word comes again as a card of its own and is answered anew", asyn
     assert.deepEqual(R.shownProgress(w), first, "the second answer goes on from the first");
     assert.equal(R.answerOf(w), S.KNOWN);
 });
+
+test("the answer of a card that comes straight back is not kept for a reload", async () => {
+    await start(["воз"]);
+    const w = R.current();
+    assert.equal(await R.answer(w, S.KNOWN), true);
+    assert.equal(S.prefs.pendingAnswer.key, w.key);
+    R.step(1);
+    assert.equal(R.current().key, w.key);
+    assert.equal(S.prefs.pendingAnswer, null);
+});
