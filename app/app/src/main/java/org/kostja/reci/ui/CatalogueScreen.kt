@@ -20,7 +20,6 @@ import java.text.Collator
 // The catalogue of decks in My decks, and the forms of its two messages.
 @Composable
 internal fun CatalogueView(s: ImportSession, b: Browsing, pick: (CatalogueDeck?) -> Unit) {
-    val course = Decks.current
     val names = remember(I18n.locale) {
         val alphabet = Collator.getInstance(I18n.locale)
         Comparator<String> { x, y -> alphabet.compare(languageName(x),languageName(y)) }
@@ -34,7 +33,7 @@ internal fun CatalogueView(s: ImportSession, b: Browsing, pick: (CatalogueDeck?)
     }
     if (!b.failed) {
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            for ((side,title) in listOf(DeckSide.LEARN to "Учу",DeckSide.FROM to "Перевод на")) {
+            for ((side,title) in DeckLanguages.SIDES) {
                 val counts = Catalogue.languages(b.decks,side,b.filter,names).toMap()
                 MenuColumn(t(title),"filter:$side",counts.keys.toList(),side.of(b.filter),
                     { tag -> (if (tag == Catalogue.ANY) t("любой") else languageName(tag)) + " (${counts[tag]})" },Modifier.weight(1f)) { b.filter = side.put(b.filter,it) }
@@ -46,7 +45,7 @@ internal fun CatalogueView(s: ImportSession, b: Browsing, pick: (CatalogueDeck?)
     }
     Block("catalogueEnd") {
         Text(t("Знаете хорошую колоду или сделали свою? Расскажите нам."))
-        TextButton(onClick={ s.openForm(CatalogueForm.Offer("",course.target,course.native)) }) { Text(t("Предложить колоду")) }
+        TextButton(onClick={ s.openForm(CatalogueForm.Offer("","","")) }) { Text(t("Предложить колоду")) }
         TextButton(onClick={ s.back() }) { Text(t("Мои колоды")) }
     }
 }
@@ -116,18 +115,34 @@ internal fun CatalogueFormView(s: ImportSession, form: CatalogueForm) {
             val link = rememberTextFieldState(form.link.take(Catalogue.LONGEST))
             var learned by rememberSaveable { mutableStateOf(form.learned) }
             var translation by rememberSaveable { mutableStateOf(form.translation) }
+            // What a language is called that the list lacks.
+            val names = mapOf(DeckSide.LEARN to rememberTextFieldState(),DeckSide.FROM to rememberTextFieldState())
+            val choices = remember(I18n.locale,s.families) {
+                DeckLanguages.choices(s.families.flatMap { listOf(it.learned,it.translation) },I18n.locale,other=true)
+            }
             Text(t("Предложить колоду"),style=MaterialTheme.typography.titleMedium)
+            Text(t("Предложить можно колоду для любого языка, даже если его нет в приложении."))
             Text(t("Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию."))
             OutlinedTextField(link,inputTransformation=remember { MessageLimit(Catalogue.LONGEST) },modifier=Modifier.fillMaxWidth().testTag("offerLink"),lineLimits=TextFieldLineLimits.SingleLine,
                 label={ Text(t("Ссылка HTTPS")) })
-            Language(t("Учу"),learned) { learned = it }
-            Language(t("Перевод на"),translation) { translation = it }
+            val pair = LanguagePair(learned,translation)
+            LanguageRow(pair,choices) { side,tag ->
+                error = ""
+                if (side == DeckSide.LEARN) learned = tag else translation = tag
+            }
+            for ((side,title) in DeckLanguages.SIDES) if (side.of(pair) == DeckLanguages.OTHER)
+                OutlinedTextField(names.getValue(side),inputTransformation=remember { MessageLimit(60) },modifier=Modifier.fillMaxWidth().testTag("otherLanguage:$side"),
+                    lineLimits=TextFieldLineLimits.SingleLine,label={ Text(t("%s: какой язык?",t(title))) })
             label = t("Коротко о колоде")
             goes = t("ссылка и языки колоды, версия приложения, устройство и настройки")
             text = {
                 val address = runCatching { s.coordinator.address(link.text.trim().toString()).toASCIIString() }.getOrNull()
+                fun named(side: DeckSide) = side.of(pair).let { if (it == DeckLanguages.OTHER) Catalogue.languageText(names.getValue(side).text.toString()) else it }
+                val missing = DeckLanguages.SIDES.filter { (side) -> named(side).isEmpty() }
                 if (address == null) error = s.errorText("invalidURL")
-                address?.let { Catalogue.offerText(it,learned,translation,comment.text.toString()) }
+                else if (missing.isNotEmpty()) error = t("Не указан язык: %s",missing.joinToString(", ") { (_,title) -> t(title) })
+                if (address == null || missing.isNotEmpty()) null
+                else Catalogue.offerText(address,named(DeckSide.LEARN),named(DeckSide.FROM),comment.text.toString())
             }
         }
     }
