@@ -532,29 +532,47 @@ final class DeckImportUITests: XCTestCase {
         try launch()
         let words = ["дом; здание":"кућа","дочь":"ћерка","карман":"џеп","пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)":"молим"]
         openDrill("Змейка из букв")
-        let word = try XCTUnwrap(words[app.staticTexts["drillPrompt"].label])
-        let letters = word.map { String($0) }
-        let field = SnakeOnScreen(app), names = field.cells().map(\.name), grid = names.map { String($0.prefix { $0 != "," }) }
-        let size = Int(Double(grid.count).squareRoot())
-        let start = try XCTUnwrap(names.firstIndex { $0.contains("Начало слова") })
-        func walk(_ path: [Int]) -> [Int]? {
-            if path.count == letters.count { return path }
-            let last = path[path.count - 1]
-            for i in grid.indices where !path.contains(i) && grid[i] == letters[path.count] {
-                if abs(last / size - i / size) + abs(last % size - i % size) == 1, let done = walk(path + [i]) { return done }
+        let field = SnakeOnScreen(app), verdict = app.staticTexts["drillVerdict"], next = app.buttons["Дальше"]
+        for question in 1...4 {
+            let word = try XCTUnwrap(words[app.staticTexts["drillPrompt"].label])
+            let letters = word.map { String($0) }
+            let before = field.cells(), names = before.map(\.name), grid = names.map { String($0.prefix { $0 != "," }) }
+            let size = Int(Double(grid.count).squareRoot())
+            let start = try XCTUnwrap(names.firstIndex { $0.contains("Начало слова") })
+            func walk(_ path: [Int]) -> [Int]? {
+                if path.count == letters.count { return path }
+                let last = path[path.count - 1]
+                for i in grid.indices where !path.contains(i) && grid[i] == letters[path.count] {
+                    if abs(last / size - i / size) + abs(last % size - i % size) == 1, let done = walk(path + [i]) { return done }
+                }
+                return nil
             }
-            return nil
+            XCTAssertEqual(grid[start],letters[0])
+            XCTAssertFalse(before.contains { $0.on || $0.tried },"a new field")
+            let path = try XCTUnwrap(walk([start]),"\(word): \(grid)")
+            // The first two letters by taps, the rest by a drag, as on the card.
+            for i in path.prefix(2) {
+                field.tap(i)
+                XCTAssertTrue(eventually { field.cells()[i].on },"cell \(i) of \(grid)")
+            }
+            field.draw(Array(path.dropFirst()))
+            XCTAssertTrue(verdict.appears(within:uiWait))
+            XCTAssertEqual(verdict.label,"Верно: " + word)
+            // The word stays green in its place, and the button is in reach without scrolling.
+            let after = field.cells()
+            XCTAssertEqual(after.map(\.frame),before.map(\.frame))
+            XCTAssertEqual(after.indices.filter { after[$0].on },path.sorted())
+            XCTAssertTrue(next.isHittable,"\(next.frame)")
+            if question == 1 {
+                // A double tap goes on by one question.
+                next.doubleTap()
+                XCTAssertTrue(eventually { !verdict.exists })
+                XCTAssertEqual(app.staticTexts["drillCount"].label,"2 / 4")
+            } else if question < 4 { nextQuestion("\(question + 1) / 4") }
         }
-        XCTAssertEqual(grid[start],letters[0])
-        let path = try XCTUnwrap(walk([start]),"\(word): \(grid)"), verdict = app.staticTexts["drillVerdict"]
-        // The first two letters by taps, the rest by a drag, as on the card.
-        for i in path.prefix(2) {
-            field.tap(i)
-            XCTAssertTrue(eventually { field.cells()[i].on },"cell \(i) of \(grid)")
-        }
-        field.draw(Array(path.dropFirst()))
-        XCTAssertTrue(verdict.appears(within:uiWait))
-        XCTAssertEqual(verdict.label,"Верно: " + word)
+        let result = app.staticTexts["drillResult"]
+        next.tap(.shows(result))
+        XCTAssertEqual(result.label,"Правильно: 4 из 4")
     }
 
     func testAnUnsavedListIsLeftOnlyAfterAQuestion() throws {

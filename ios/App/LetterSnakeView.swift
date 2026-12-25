@@ -8,8 +8,8 @@ import SwiftUI
 private let greenTime = 0.8
 private let missedTime = 0.6
 
-// A field on the screen. lang: the language of the letters; letter: how one is shown; over: what
-// follows the whole word.
+// A field on the screen. lang: the language of the letters; letter: how one is shown; waits:
+// whether the whole line is seen before `over`, what follows it.
 @MainActor
 final class SnakeBoard: ObservableObject {
     @Published private(set) var state: LetterSnake.State
@@ -20,12 +20,14 @@ final class SnakeBoard: ObservableObject {
     private var misses = 0
     let lang: String
     let letter: (String) -> String
+    private let waits: Bool
     private let over: @MainActor (LetterSnake.State) -> Void
 
-    init(_ state: LetterSnake.State, lang: String, letter: @escaping (String) -> String = { $0 }, over: @escaping @MainActor (LetterSnake.State) -> Void) {
+    init(_ state: LetterSnake.State, lang: String, letter: @escaping (String) -> String = { $0 }, waits: Bool = true, over: @escaping @MainActor (LetterSnake.State) -> Void) {
         self.state = state
         self.lang = lang
         self.letter = letter
+        self.waits = waits
         self.over = over
     }
 
@@ -83,6 +85,7 @@ final class SnakeBoard: ObservableObject {
             return say(t("Не подходит"))
         }
         guard after.done else { return say(letter(LetterSnake.built(after))) }
+        guard waits else { return over(after) }
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: UInt64(landedTime(greenTime) * 1e9))
             over(after)

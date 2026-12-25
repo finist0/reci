@@ -250,7 +250,10 @@ struct DrillScreen: View {
             Text(verbatim: verdict(ok) + word).font(.ui(17, .semibold)).foregroundStyle(ok ? p.known : p.titleRed)
                 .accessibilityIdentifier("drillVerdict")
                 .onAppear { AccessibilityNotification.Announcement(verdict(ok) + word).post() }
-            PrimaryButton(title: t("Дальше")) { self.run?.next() }
+            PrimaryButton(title: t("Дальше")) {
+                self.run?.next()
+                TapShield.stepped()
+            }
         }
     }
 
@@ -285,13 +288,14 @@ struct DrillScreen: View {
     }
 }
 
-// The field of a question «Змейка из букв», as that of a card.
+// The field of a question «Змейка из букв», as that of a card. The verdict and the button come under
+// it with the last letter, and the word stays green in it.
 private struct DrillSnake: View {
     @StateObject private var board: SnakeBoard
     private let room: CGSize
 
     init(snake: SchoolExercises.Snake, lang: String, prefs: Prefs, room: CGSize, done: @escaping (Bool) -> Void) {
-        _board = StateObject(wrappedValue: SnakeBoard(LetterSnake.fromField(snake, lang: lang), lang: lang, letter: { prefs.primary($0) }) { done($0.slips == 0) })
+        _board = StateObject(wrappedValue: SnakeBoard(LetterSnake.fromField(snake, lang: lang), lang: lang, letter: { prefs.primary($0) }, waits: false) { done($0.slips == 0) })
         self.room = room
     }
 
