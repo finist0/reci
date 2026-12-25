@@ -27,6 +27,21 @@ final class ListDraftsTests: XCTestCase {
         XCTAssertNil(later.read(ru))
     }
 
+    func testTheWordsForADeckAreKeptApartFromAListWhateverItsLanguages() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let drafts = ListDrafts(base: base), pair = LanguagePair(learned: "sr", translation: "ru")
+        let list = ListDrafts.Draft(name: "К пятнице", text: "", rows: []), words = ListDrafts.Draft(name: "", text: "риба", rows: [])
+        try drafts.write(list, pair)
+        try drafts.write(words, pair, deck: "a/../b")
+        XCTAssertEqual(drafts.read(pair), list)
+        XCTAssertEqual(drafts.read(LanguagePair(learned: "ru", translation: "sr"), deck: "a/../b"), words)
+        XCTAssertNil(drafts.read(pair, deck: "other"))
+        drafts.delete(pair, deck: "a/../b")
+        XCTAssertNil(drafts.read(pair, deck: "a/../b"))
+        XCTAssertEqual(drafts.read(pair), list)
+    }
+
     func testARecordThatCannotBeReadGivesNoListAndIsReplaced() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: base) }
