@@ -27,7 +27,6 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -106,7 +105,10 @@ class ProgressViewTest {
             pick(period)
             val lines = mutableListOf<TextLayoutResult>()
             compose.onNodeWithText(period).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(lines) }
-            assertFalse("$period is cut", lines.single().hasVisualOverflow)
+            // Not by hasVisualOverflow: see ShareAppLayoutTest.assertWhole.
+            val l = lines.single()
+            val whole = (0 until l.lineCount).none { l.isLineEllipsized(it) || l.getLineRight(it) - l.getLineLeft(it) > l.size.width }
+            assertTrue("$period is cut", whole && !l.didOverflowHeight)
         }
         val panel = compose.onNodeWithTag("row:Выучено по дням").getUnclippedBoundsInRoot()
         for (tag in listOf("learnedBars", "row:Дни с карточками")) {
