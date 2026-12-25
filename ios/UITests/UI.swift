@@ -233,11 +233,13 @@ private func screenRecord() -> String {
     return (lines.prefix(60) + (covers.isEmpty ? [] : ["  ... and further down:"] + covers)).joined(separator: "\n")
 }
 
-// The part of a form that shows its rows, where the form stands in a sheet smaller than the window,
-// as on an iPad: past its edges is the dimmed page, and a tap there closes the sheet. Its navigation
-// bar, one of [bars], lies over its top. Nil for a form as wide as the window or down to its bottom.
-func sheetRoom(_ form: CGRect, bars: [CGRect], window: CGRect) -> CGRect? {
-    guard !form.isEmpty, form.width < window.width - 1, form.maxY < window.maxY - 1 else { return nil }
+// The part of a form that shows its rows. In a sheet smaller than the window, as on an iPad, past its
+// edges is the dimmed page, and a tap there closes the sheet. On a phone the title of the screen
+// stands over it: a row scrolled up under the title is still in the tree, and a tap there goes to the
+// title. Its navigation bar, one of [bars], lies over its top. Nil for a narrower form down to the
+// bottom of the window.
+func formRoom(_ form: CGRect, bars: [CGRect], window: CGRect) -> CGRect? {
+    guard !form.isEmpty, form.width >= window.width - 1 || form.maxY < window.maxY - 1 else { return nil }
     let own = bars.filter { abs($0.minY - form.minY) <= 1 && $0.minX < form.maxX && $0.maxX > form.minX && $0.maxY < form.maxY }
     let top = own.map(\.maxY).max() ?? form.minY
     return CGRect(x: form.minX, y: top, width: form.width, height: form.maxY - top)
@@ -245,7 +247,7 @@ func sheetRoom(_ form: CGRect, bars: [CGRect], window: CGRect) -> CGRect? {
 
 extension XCUIElementSnapshot {
     // The frames of the scroll views this element is in, the outermost first; nil if not in [tree].
-    // A form is a collection view: in a sheet it counts too, by its sheetRoom. One in a scroll view
+    // A form is a collection view, which counts by its formRoom. One in a scroll view
     // is a row of pages, as that of the themes, and does not.
     func scrolls(in tree: XCUIElementSnapshot) -> [CGRect]? {
         func bars(_ s: XCUIElementSnapshot) -> [CGRect] {
@@ -254,7 +256,7 @@ extension XCUIElementSnapshot {
         func room(_ s: XCUIElementSnapshot, _ above: [CGRect]) -> CGRect? {
             if s.elementType == .scrollView { return s.frame }
             guard s.elementType == .collectionView, above.isEmpty else { return nil }
-            return sheetRoom(s.frame, bars: bars(tree), window: tree.frame)
+            return formRoom(s.frame, bars: bars(tree), window: tree.frame)
         }
         func find(_ s: XCUIElementSnapshot, _ above: [CGRect]) -> [CGRect]? {
             if s.elementType == elementType && s.identifier == identifier && s.label == label && s.frame == frame {
@@ -429,7 +431,7 @@ extension XCUIElement {
             for c in s.children { walk(c) }
         }
         walk(tree)
-        // A form as wide as the window is none of those: it counts for what the keyboard covers.
+        // A form with no formRoom counts for what the keyboard covers.
         func form(_ s: XCUIElementSnapshot) -> CGRect? {
             if s.elementType == .collectionView && s.frame.contains(CGPoint(x: f.midX, y: f.midY)) { return s.frame }
             return s.children.lazy.compactMap(form).first

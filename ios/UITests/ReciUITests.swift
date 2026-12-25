@@ -92,7 +92,7 @@ extension XCUIApplication {
     func shown(_ el: XCUIElement) -> XCUIElement {
         let screen = windows.firstMatch.frame
         // Not in the tree, moved between the two snapshots, or at a frame inside these scroll views and
-        // the form of a sheet.
+        // forms.
         enum Seen { case gone, moving, at(CGRect, [CGRect]) }
         func look() -> (seen: Seen, tree: XCUIElementSnapshot?) {
             guard let tree = try? snapshot() else { return (.moving, nil) }
@@ -119,9 +119,8 @@ extension XCUIApplication {
             return widest.map { screen.intersection($0) } ?? screen
         }
         var column = span(around)
-        // Once the element comes into the tree, its own scroll views tell the column: a form as wide
-        // as the screen is none, and the widest of all in it may be one inside a row, narrower than
-        // the element.
+        // Once the element comes into the tree, its own scroll views tell the column: the widest of
+        // all may be one inside a row, narrower than the element.
         func lookAgain() {
             (seen, tree) = look()
             if case let .at(_, scrolls) = seen { column = span(scrolls) }
