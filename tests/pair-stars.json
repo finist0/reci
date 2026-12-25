@@ -1,5 +1,5 @@
 {
-  "comment": "Each language pair keeps its own favourites. The decks of one language learned share one progress record per word, and the record keeps the star of each translation in favs. A record without an entry for a translation, as 2.15 saved them all, has the star of fav there. A star set or taken off on a card writes the entry of the current translation only; fav stays. Imported cards belong to one pair and keep the plain fav. read: the star each translation sees; toggles: the record after a tap on the star with that translation; deck: a run through two decks of one language learned. Checked by web/tests/decks.test.mjs, PairStarsTest.kt and PairStarsTests.swift.",
+  "comment": "Each language pair keeps its own favourites. The decks of one language learned share one progress record per word, and the record keeps the star of each translation in favs. A record without an entry for a translation, as 2.15 saved them all, has the star of fav there. A star set or taken off on a card writes the entry of the current translation only; fav stays. Imported cards belong to one pair and keep the plain fav. read: the star each translation sees; toggles: the record after a tap on the star with that translation; clear: the button under the favourites, where listed are the cards the list shows, records those of the dictionary and cards those of imported decks, both by key, with what is left of them in expect; deck: a run through two decks of one language learned. Checked by web/tests/decks.test.mjs, clear-favourites.test.mjs, PairStarsTest.kt and PairStarsTests.swift.",
   "read": [
     {"name": "no star", "record": {"fav": false}, "stars": {"ru": false, "en": false}},
     {"name": "a star of 2.15 is in every pair", "record": {"fav": true}, "stars": {"ru": true, "en": true}},
@@ -11,6 +11,21 @@
     {"name": "a star of 2.15 is taken off for this translation only", "record": {"fav": true}, "native": "ru", "expect": {"fav": true, "favs": {"ru": false}}},
     {"name": "a star of this translation is taken off", "record": {"fav": false, "favs": {"en": true}}, "native": "en", "expect": {"fav": false, "favs": {"en": false}}},
     {"name": "the entry of the other translation stays", "record": {"fav": false, "favs": {"en": true}}, "native": "ru", "expect": {"fav": false, "favs": {"en": true, "ru": true}}}
+  ],
+  "clear": [
+    {"name": "only the star of this translation goes, the progress stays", "native": "ru", "listed": ["кућа"],
+     "records": {"кућа": {"fav": false, "favs": {"en": true, "ru": true}, "state": 3, "phase": 3, "seen": 7, "ivl": 12, "due": 1900000000000}},
+     "expect": {"records": {"кућа": {"fav": false, "favs": {"en": true, "ru": false}, "state": 3, "phase": 3, "seen": 7, "ivl": 12, "due": 1900000000000}}}},
+    {"name": "a star of 2.15 goes from this translation and stays in the other", "native": "ru", "listed": ["вода"],
+     "records": {"вода": {"fav": true}},
+     "expect": {"records": {"вода": {"fav": true, "favs": {"ru": false}}}}},
+    {"name": "a card of an imported deck loses its plain star together with the words", "native": "ru", "listed": ["кућа", "I:a"],
+     "records": {"кућа": {"fav": false, "favs": {"ru": true}}},
+     "cards": {"I:a": {"fav": true, "seen": 2, "state": 1}, "I:b": {"fav": false, "seen": 4}},
+     "expect": {"records": {"кућа": {"fav": false, "favs": {"ru": false}}}, "cards": {"I:a": {"fav": false, "seen": 2, "state": 1}, "I:b": {"fav": false, "seen": 4}}}},
+    {"name": "a word the search of the list leaves out keeps its star", "native": "ru", "listed": ["кућа"],
+     "records": {"кућа": {"fav": false, "favs": {"ru": true}}, "вода": {"fav": false, "favs": {"ru": true}}},
+     "expect": {"records": {"кућа": {"fav": false, "favs": {"ru": false}}, "вода": {"fav": false, "favs": {"ru": true}}}}}
   ],
   "deck": {"key": "кућа", "first": "sr-ru", "second": "sr-en", "legacyKey": "вода"}
 }

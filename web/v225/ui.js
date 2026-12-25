@@ -1977,15 +1977,20 @@ function learnedTick(w, title, tour = false) {
 const tickDot = state => (state === DONT_KNOW || state === UNSURE
     ? `<span class="dot" style="background:var(${state === UNSURE ? "--unsure" : "--red"})"></span>` : "");
 
-function listResults(e) {
+// The cards of a list on the screen: those its search leaves.
+function listWords(e) {
     const q = norm((e.q ?? "").trim());
     // The words in a list of marks (starred, «Знаю», «Не знаю») when it opened keep their rows
     // until it is opened again, whatever unstars or unticks them meanwhile, so a slip of the
     // finger is undone in place.
     if (e.arg.startsWith("M:")) e.opened ??= new Set(R.words.filter(w => R.inCategory(w, e.arg)).map(w => w.key));
     const all = R.words.filter(w => R.inCategory(w, e.arg) || e.opened?.has(w.key));
-    const shown = !q ? all : all.filter(w => norm(w.cyr).includes(q) || D.toLatin(norm(w.cyr)).includes(q) ||
+    return !q ? all : all.filter(w => norm(w.cyr).includes(q) || D.toLatin(norm(w.cyr)).includes(q) ||
         w.meanings.some(m => norm(m).includes(q) || D.toLatin(norm(m)).includes(q)));
+}
+
+function listResults(e) {
+    const shown = listWords(e);
     // The tour points at the tick of the first word and the star of the first row.
     const tick = shown.find(w => !R.isArticle(w))?.key;
     return shown.map((w, i) => {
@@ -2003,7 +2008,7 @@ function listResults(e) {
         const star = e.arg !== "M:fav" ? "" : `<button class="row-star ${fav ? "on" : ""}" ${act("rowfav", w.key)} aria-pressed="${fav}" aria-label="${esc(t("Избранное: %s", title))}"${i ? "" : ' data-tour="fav.star"'}>${icon(fav ? "star" : "star_border")}</button>`;
         if (article && !star) return row;
         return `<div class="mark-row ${star ? "fav-row" : ""}">${row}${article ? "" : learnedTick(w, title, w.key === tick)}${star}</div>`;
-    }).join("");
+    }).join("") + (e.arg === "M:fav" && shown.some(R.starred) ? `<button class="clear-fav" ${act("clearfav")}>${t("Очистить")}</button>` : "");
 }
 
 function listScreen(e) {
@@ -2012,8 +2017,15 @@ function listScreen(e) {
         ${searchField("list", t("найти в списке"), e.q, "inset")}
         <div class="scroll list" data-scroll="list" data-results>${listResults(e)}</div>
         ${e.arg === "M:fav" ? learnFavButton(n) : ""}
+        ${e.confirm ? clearFavDialog(e.confirm.length) : ""}
     </div>`;
 }
+
+const clearFavDialog = n => `<div class="modal"><div class="dialog">
+    <div class="dialog-title">${t("Убрать из избранного %d %s?", n, plural(n, "карточку", "карточки", "карточек"))}</div>
+    <div class="dialog-text">${t("Прогресс останется.")}</div>
+    <div class="dialog-buttons"><button ${act("cancel")}>${t("Отмена")}</button><button ${act("doclearfav")}>${t("Очистить")}</button></div>
+</div></div>`;
 
 // While the favourites alone are learned, the button is the way back to the sections before them,
 // even with no favourite left. Chosen by hand they replaced nothing that was kept.
@@ -3405,6 +3417,24 @@ const actions = {
         const on = w.family ? undefined : R.progress(w).state !== KNOWN;
         afterStudy(R.setLearned(w,on),saved => {
             if (saved && show?.key === arg) show.answered = R.answerOf(w);
+        });
+    },
+    // Asked about and cleared are the same cards, whatever is starred meanwhile.
+    clearfav: () => {
+        const e = top();
+        e.confirm = listWords(e).filter(R.starred).map(w => w.key);
+        schedule();
+    },
+    doclearfav: () => {
+        const e = top(), keys = e.confirm;
+        e.confirm = null;
+        schedule();
+        afterStudy(R.clearFavs(keys), saved => {
+            if (!saved) return;
+            // The rows go at once: a slip was asked about.
+            e.opened = null;
+            schedule();
+            announce(`${categoryName(e.arg)} · ${R.words.filter(R.starred).length}`);
         });
     },
     // The starred cards are a list of one's own: it is learnt on its own straight from the list.

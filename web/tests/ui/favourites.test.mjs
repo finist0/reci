@@ -292,6 +292,71 @@ test("the star leaves room for a long word and for the title of an article on a 
     assert.deepEqual(page.errors, []);
 });
 
+const question = page => page.eval("document.querySelector('.modal .dialog-title')?.textContent ?? null");
+
+test("the favourites are cleared from the end of the list after a question with their number", async t => {
+    const { page, a, b, c } = await favourites(t);
+    const progress = await page.eval(`Promise.all([import('./v225/repo.js'), import('./v225/store.js')]).then(([R, S]) => {
+        R.setLearned(R.word(${JSON.stringify(a)}), true);
+        S.putProgress(${JSON.stringify(b)}, { ...S.getProgress(${JSON.stringify(b)}), favs: { ru: true, en: true } });
+        return R.progress(R.word(${JSON.stringify(a)})).state;
+    })`);
+    assert.ok(await page.eval("document.querySelector('[data-results]').lastElementChild.matches('.clear-fav')"));
+    for (const close of [() => page.tap(".modal button", "Отмена"), () => page.eval("history.back()")]) {
+        await page.tap(".clear-fav", "Очистить");
+        await page.waitFor("document.querySelector('.modal')");
+        assert.equal(await question(page), "Убрать из избранного 3 карточки?");
+        await close();
+        await page.waitFor("!document.querySelector('.modal')");
+        await countIs(page, 3);
+    }
+    await page.tap(".clear-fav");
+    await page.waitFor("document.querySelector('.modal')");
+    await page.tap(".modal button", "Очистить");
+    await countIs(page, 0);
+    assert.deepEqual(await page.eval("[...document.querySelectorAll('.row, .clear-fav, .learn-fav, .modal')].length"), 0);
+    for (const key of [a, b, c]) assert.equal(await fav(page, key), false);
+    const kept = await page.eval(`import('./v225/store.js').then(S => [S.getProgress(${JSON.stringify(a)}).state, S.getProgress(${JSON.stringify(b)}).favs])`);
+    assert.deepEqual(kept, [progress, { ru: false, en: true }], "the progress and the star of the other pair stay");
+    assert.deepEqual(page.errors, []);
+});
+
+test("with a search in the list only the words it shows are cleared", async t => {
+    const { page, a, b, c } = await favourites(t);
+    const word = await page.eval(`import('./v225/repo.js').then(R => R.word(${JSON.stringify(b)}).cyr)`);
+    await page.eval(`(() => { const i = document.querySelector('[data-input="list"]'); i.value = ${JSON.stringify(word)}; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
+    await page.waitFor("document.querySelectorAll('.row').length === 1");
+    await page.tap(".clear-fav");
+    await page.waitFor("document.querySelector('.modal')");
+    assert.equal(await question(page), "Убрать из избранного 1 карточку?");
+    await page.tap(".modal button", "Очистить");
+    await countIs(page, 2);
+    assert.deepEqual(await Promise.all([a, b, c].map(key => fav(page, key))), [true, false, true]);
+    assert.ok(!(await has(page, ".clear-fav")));
+});
+
+test("cleared while they alone are learned, the favourites still lead back to the sections before", async t => {
+    const { page } = await favourites(t);
+    const before = await learnt(page);
+    await page.tap(".learn-fav");
+    await onCard(page);
+    await page.longPress(".star");
+    await countIs(page, 3);
+    await page.tap(".clear-fav");
+    await page.waitFor("document.querySelector('.modal')");
+    await page.tap(".modal button", "Очистить");
+    await countIs(page, 0);
+    assert.equal(await learnButton(page), "Вернуть прежние слова");
+    await back(page);
+    await page.waitFor("document.querySelector('.screen.card .star:not(.on)')");
+    await page.longPress(".star");
+    await countIs(page, 0);
+    await page.tap(".learn-fav");
+    await onCard(page);
+    assert.deepEqual(await learnt(page), before);
+    assert.deepEqual(page.errors, []);
+});
+
 test("other word lists have no stars", async t => {
     const { page } = await favourites(t);
     await back(page);

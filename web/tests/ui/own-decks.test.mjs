@@ -177,6 +177,28 @@ test("a correction not saved is not lost by a step back or another word without 
     assert.deepEqual(await words(page), list.words);
 });
 
+test("clearing the favourites takes the star off a word of one's own deck too and keeps its progress", async t => {
+    const page = await app(t, [list]);
+    await page.eval(`import("./v225/repo.js").then(R => R.toggleFav(R.word("молим")))`);
+    await page.tap("dialog header button");
+    await page.waitFor('!document.querySelector("dialog")');
+    await page.tap('[data-act="back"]');
+    await page.waitFor("document.querySelector('.screen.card .star')");
+    await page.longPress(".star");
+    await page.waitFor("/Избранное · 2/.test(document.querySelector('.head h1').textContent)");
+    // Its own page has the star as well.
+    await page.tap(".row", "кућа");
+    await page.waitFor("document.querySelector('.screen.detail .star.on')");
+    await page.tap('[data-act="back"]');
+    await page.tap(".clear-fav");
+    await page.waitFor("document.querySelector('.modal')");
+    await page.tap(".modal button", "Очистить");
+    await page.waitFor("/Избранное · 0/.test(document.querySelector('.head h1').textContent)");
+    assert.deepEqual((await library(page))[0].cards.map(c => c.slice(3)), [[false, 2], [false, 0], [false, 0]]);
+    assert.equal(await page.eval(`import("./v225/repo.js").then(R => R.starred(R.word("молим")))`), false);
+    assert.deepEqual(page.errors, []);
+});
+
 test("a word is removed after a question that tells what goes with it, and the last one stays", async t => {
     const page = await app(t, [list]);
     await open(page, "К пятнице");

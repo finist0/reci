@@ -77,6 +77,60 @@ test("a list made from pasted words and the favourites is saved as a private dec
     await page.waitFor(`import("./v225/repo.js").then(R => R.importedSections.some(([,name]) => name === "К пятнице"))`);
 });
 
+test("words found in the search become a list by way of the favourites, which are then cleared for the next one",async t => {
+    const page = await app(t);
+    await page.tap('[data-act="search"]');
+    for (const word of ["кућа","молим"]) {
+        await page.waitFor("document.querySelector('.screen.search [data-input=search]')");
+        await type(page,"document.querySelector('[data-input=search]')",word);
+        await page.waitFor(`document.querySelector('.row[data-arg="${word}"]')`);
+        await page.tap(`.row[data-arg="${word}"]`);
+        await page.waitFor("document.querySelector('.screen.detail .star')");
+        await page.tap(".screen.detail .star");
+        await page.waitFor("document.querySelector('.screen.detail .star.on')");
+        await page.tap('[data-act="back"]');
+    }
+    await page.waitFor("document.querySelector('.screen.search')");
+    await page.tap('[data-act="back"]');
+    await page.waitFor("document.querySelector('.screen.card')");
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await button(page,"Создать новый список");
+    await type(page,labelled("Название списка"),"Урок 5");
+    await button(page,"Добавить избранное");
+    assert.deepEqual((await rows(page)).map(([word]) => word).sort(),["кућа","молим"]);
+    await button(page,"Сохранить список");
+    await opened(page,"Урок 5");
+    await back(page);
+    await page.waitFor('document.querySelector("dialog .deck-door")');
+    await back(page);
+    await page.waitFor('!document.querySelector("dialog") && document.querySelector(".screen.settings")');
+    await page.tap('[data-act="back"]');
+    await page.waitFor("document.querySelector('.screen.card .star')");
+
+    await page.longPress(".star");
+    await page.waitFor("/Избранное · 2/.test(document.querySelector('.head h1').textContent)");
+    await page.tap(".clear-fav");
+    await page.waitFor("document.querySelector('.modal')");
+    assert.equal(await page.eval("document.querySelector('.modal .dialog-title').textContent"),"Убрать из избранного 2 карточки?");
+    await page.tap(".modal button","Очистить");
+    await page.waitFor("/Избранное · 0/.test(document.querySelector('.head h1').textContent)");
+    await page.tap('[data-act="back"]');
+    await page.waitFor("document.querySelector('.screen.card')");
+
+    await openSettings(page);
+    await page.tap('[data-act="importdeck"]');
+    await page.waitFor('document.querySelector("dialog fieldset:enabled .deck-door")');
+    await page.tap("dialog .deck-door","Урок 5");
+    await opened(page,"Урок 5");
+    assert.deepEqual((await page.eval('[...document.querySelectorAll("dialog .deck-word b")].map(b => b.textContent)')).sort(),["кућа","молим"]);
+    await back(page);
+    await button(page,"Создать новый список");
+    await button(page,"Добавить избранное");
+    assert.equal(await status(page),"В избранном нет слов для этой пары языков");
+    assert.deepEqual(page.errors,[]);
+});
+
 test("a list keeps its name and words when it cannot be saved yet",async t => {
     const page = await app(t);
     await openSettings(page);

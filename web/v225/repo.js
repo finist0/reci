@@ -970,6 +970,28 @@ export function toggleFav(w) {
     if (categories().includes("M:fav")) queueKey = "";
 }
 
+// The star off the cards with these keys, for the pair learned only; the progress stays. The own
+// decks come first: a library that refuses the write leaves every star as it was.
+export function clearFavs(keys) {
+    const native = Decks.current().native, own = keys.filter(k => word(k)?.family);
+    const shared = keys.filter(k => word(k) && !word(k).family);
+    const clearShared = () => {
+        Store.putRecords(shared.map(k => [k, withStar({ ...emptyProgress, ...getProgress(k) }, native, false)]));
+        queueKey = "";
+        return true;
+    };
+    if (!own.length) return clearShared();
+    const source = library, deck = Decks.current().id;
+    return privateWrite(async () => {
+        if (library !== source || Decks.current().id !== deck) return false;
+        await source.clearStars(own);
+        for (const k of own) if (snapshot.progress.has(k)) snapshot.progress.set(k, { ...snapshot.progress.get(k), fav: false });
+        clearShared();
+        await Store.prefsWritten();
+        return true;
+    });
+}
+
 // A list with ticks opened: a tap there takes back only what was tapped since.
 export const listOpened = () => ticked.clear();
 

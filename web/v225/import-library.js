@@ -538,6 +538,15 @@ export class ImportLibrary {
             return merged;
         });
     }
+    // The star off these cards, all or none; a card deleted meanwhile has no record.
+    clearStars(ids) {
+        return this.studyWrite(async s => {
+            for (const id of ids) {
+                const saved = await request(s.progress.get(id));
+                if (saved?.fav) s.progress.put({...saved,fav:false},id);
+            }
+        });
+    }
     initializeSelection(learned, translation, initial) {
         return this.studyWrite(async s => {
             const key = [learned,translation];

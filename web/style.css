@@ -914,6 +914,9 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
     color: var(--faint);
 }
 
+/* After the last starred card, apart from it and quieter than the button under the list. */
+.clear-fav { display: block; min-height: 48px; margin: 12px auto 16px; padding: 0 24px; border-radius: 24px; color: var(--accent); font-size: 16px; }
+
 .row-top { display: flex; align-items: center; gap: 10px; }
 .row-word { flex: 1; font: 600 18px var(--serif); color: var(--word); }
 .row-level { font-size: 11px; color: var(--faint); }

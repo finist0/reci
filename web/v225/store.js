@@ -535,8 +535,10 @@ export function useDeck(id) {
     changed();
 }
 
-export function putProgress(key, p) {
-    progress.set(key, sparse(p));
+export const putProgress = (key, p) => putRecords([[key, p]]);
+
+export function putRecords(records) {
+    for (const [key, p] of records) progress.set(key, sparse(p));
     // A burst of updates (a new active set) is written once.
     if (!saveTimer) saveTimer = setTimeout(saveProgress, 300);
     changed();
