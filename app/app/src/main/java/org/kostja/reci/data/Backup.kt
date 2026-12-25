@@ -103,7 +103,7 @@ object Backup {
         val list = lists.getJSONArray(lang)
         val days = List(list.length()) { (list.get(it) as Int).toLong() }
         val from = (firsts.get(lang) as Int).toLong()
-        require(days.isNotEmpty() && from in 0..days[0] && days.zipWithNext().all { (a, b) -> a < b }) { "not a journal" }
+        require(days.isNotEmpty() && days[0] >= 0 && from >= 0 && days.zipWithNext().all { (a, b) -> a < b }) { "not a journal" }
         return StudyDays.Journal(days, from).takeIf { lang == tag }
     }
 

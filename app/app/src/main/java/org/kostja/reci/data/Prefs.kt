@@ -411,22 +411,21 @@ object Prefs {
     // The cards shown on a day (Repo.today): the count kept is that of the day of the last one.
     fun shownOn(day: Int): Int = if (int("today_date", 0) == day) int("today_count", 0) else 0
 
-    // The journal of the language learned: the numbers of the days with an answer, in order, and the
-    // first day it was kept. A language has none until its first answer.
+    // The journal of the language learned. A language has none until its first answer; a pair that
+    // does not read is none as well.
     internal fun studyJournal(deck: Deck = Decks.current): StudyDays.Journal? {
-        val from = Decks.scoped("study_days_from", deck)
-        if (!sp.contains(from)) return null
-        val days = sp.getString(Decks.scoped("study_days", deck), null).orEmpty().split(',').mapNotNull { it.toLongOrNull() }
-        return StudyDays.Journal(days, sp.getInt(from, 0).toLong())
+        val saved = sp.all
+        val from = saved[Decks.scoped("study_days_from", deck)] as? Int ?: return null
+        val days = (saved[Decks.scoped("study_days", deck)] as? String ?: return null).split(',').map { it.toLongOrNull() ?: return null }
+        return StudyDays.Journal(days, from.toLong())
     }
 
     // The main thread answers, another one resets.
     @Synchronized
-    internal fun keepStudyDay(day: Long, deck: Deck = Decks.current) {
-        val kept = studyJournal(deck) ?: StudyDays.Journal(emptyList(), day)
-        // With the clock set back the day is before the journal, where the records tell the days.
-        if (day in kept.days || day < kept.from) return
-        sp.edit { putStudyDays(this, StudyDays.Journal((kept.days + day).sorted(), kept.from), deck) }
+    internal fun keepStudyDay(day: Long, records: () -> Set<Long>) {
+        val kept = studyJournal()
+        if (kept != null && kept.days.last() == day && kept.from <= day) return
+        sp.edit { putStudyDays(this, StudyDays.answered(kept, day, records), Decks.current) }
         changed()
     }
 

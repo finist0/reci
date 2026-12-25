@@ -5,7 +5,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import android.util.JsonReader
 import java.text.Collator
-import java.time.Instant
 import java.time.ZoneId
 import java.util.Calendar
 import java.util.Locale
@@ -622,7 +621,8 @@ object Repo {
         // An answer is meant: a tick after it starts from it, not from before it.
         val undo = historyUndo(w)
         ticked.remove(w.key)
-        Prefs.keepStudyDay(Instant.ofEpochMilli(now()).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay())
+        val zone = ZoneId.systemDefault()
+        Prefs.keepStudyDay(StudyDays.dayOf(now(), zone)) { StudyDays.recorded(cardRecords(), zone) }
         update(w,undo) { cur ->
             val before = answers[w.key]?.before ?: cur
             answers[w.key] = Answer(before, a, learned)
@@ -905,7 +905,9 @@ object Repo {
 
     // Its pictures, of the articles too: a day with an article alone is a day with cards.
     fun progressDays(zone: ZoneId = ZoneId.systemDefault()): StudyDays =
-        StudyDays.of(words.map { progress(it) to isArticle(it) }, Prefs.studyJournal(), now(), zone)
+        StudyDays.of(cardRecords(), Prefs.studyJournal(), now(), zone)
+
+    private fun cardRecords() = words.map { progress(it) to isArticle(it) }
 
     private var queueKey: List<Any> = emptyList()
     private var queueCache: List<Word> = emptyList()
