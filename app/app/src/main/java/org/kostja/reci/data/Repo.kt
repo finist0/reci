@@ -1177,8 +1177,11 @@ object Repo {
         Prefs.bumpCardCount()
         val next = pickNext(cur)
         exhausted.value = next == null
-        // A fresh showing of a card takes a fresh answer.
-        next?.let { answers.remove(it.key) }
+        // A fresh showing of a card takes a fresh answer, also after a restart.
+        next?.let {
+            answers.remove(it.key)
+            if (pendingKey() == it.key) Prefs.pendingAnswer = ""
+        }
         answers.keys.retainAll(history.toSet() + listOfNotNull(next?.key))
         Prefs.setCurrent(0, next?.key, next?.let(::snapshot))
     }
