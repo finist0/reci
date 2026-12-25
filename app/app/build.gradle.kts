@@ -14,8 +14,8 @@ android {
         applicationId = "org.kostja.reci"
         minSdk = 28
         targetSdk = 37
-        versionCode = 44
-        versionName = "2.24"
+        versionCode = 45
+        versionName = "2.25"
         testInstrumentationRunner = "org.kostja.reci.ReciTestRunner"
         // A UI test that hangs fails with its stack instead of holding the whole run.
         testInstrumentationRunnerArguments["timeout_msec"] = "300000"
