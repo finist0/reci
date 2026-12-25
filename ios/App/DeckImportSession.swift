@@ -197,6 +197,8 @@ final class DeckImportSession: ObservableObject {
     }
     @Published var browsing: Browsing?
     @Published private(set) var form: CatalogueForm?
+    // What is filled into the form.
+    @Published var filled = MessageEdit()
     // The report offered after a deck of the catalogue failed, and whether we learn of it anyway.
     @Published private(set) var flag: CatalogueForm?
     @Published private(set) var counted = false
@@ -421,8 +423,17 @@ final class DeckImportSession: ObservableObject {
     }
     func openForm(_ form: CatalogueForm?) {
         self.form = form
+        let email = telemetry?.state.email ?? ""
+        switch form {
+        case .flag(let deck,let problem)?: filled = MessageEdit(deck:deck.id,problem:problem,email:email)
+        case .offer(let link,let pair)?:
+            filled = MessageEdit(link:MessageLimit.fit(old:"",new:link,limit:Catalogue.longest),learned:pair.learned,translation:pair.translation,email:email)
+        case nil: filled = MessageEdit()
+        }
         forgetMessage()
     }
+    // A message filled in and not sent.
+    var unsent: Bool { form != nil && filled.changed }
     // Text typed into the open deck and not saved.
     var unsaved: Bool {
         edit?.changed == true || newName.map { $0.trimmingCharacters(in:.whitespacesAndNewlines) != deck?.family.name } == true
@@ -734,9 +745,9 @@ final class DeckImportSession: ObservableObject {
     func keepTexts() {
         keepDraft()
         guard started, loaded else { return }
-        if unsaved, let deck {
+        if unsaved || unsent {
             typedRead = true
-            try? drafts.write(ListDrafts.Typed(deck:deck.family.id,query:query,shown:shown,name:newName,edit:edit))
+            try? drafts.write(ListDrafts.Typed(deck:deck?.family.id,query:query,shown:shown,name:newName,edit:edit,message:form == nil ? nil : filled))
         } else if typedRead { drafts.deleteTyped() }
     }
     // Until what was typed before is on screen again, its file is not deleted for the lack of it.
@@ -744,12 +755,22 @@ final class DeckImportSession: ObservableObject {
     private func restoreTyped() async throws {
         typedRead = true
         guard let typed = drafts.typed() else { return }
-        try await load(typed.deck)
-        guard let deck else { return }
-        enterDeck()
-        query = typed.query; shown = max(typed.shown,Self.portion)
-        newName = typed.name
-        edit = typed.edit.flatMap { e in deck.words.contains { $0.id == e.id } ? e : nil }
+        if let id = typed.deck { try await load(id) }
+        if let deck {
+            enterDeck()
+            query = typed.query; shown = max(typed.shown,Self.portion)
+            newName = typed.name
+            edit = typed.edit.flatMap { e in deck.words.contains { $0.id == e.id } ? e : nil }
+        }
+        guard let message = typed.message else { return }
+        if let id = message.deck {
+            // A deck no longer in the catalogue has no problem to tell of.
+            guard let deck = await knownDeck(nil,id:id) else { return }
+            form = .flag(deck,problem:message.fields.problem)
+        } else {
+            form = .offer(link:message.fields.link,LanguagePair(learned:message.fields.learned,translation:message.fields.translation))
+        }
+        filled = message
     }
     private func keepDraft() {
         guard let pair = draft.pair else { return }

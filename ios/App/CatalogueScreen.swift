@@ -103,32 +103,9 @@ struct CatalogueFormView: View {
     let model: AppModel
     @ObservedObject var session: DeckImportSession
     let form: CatalogueForm
-    @State private var problem: String?
-    @State private var link: String
-    @State private var learned: String
-    @State private var translation: String
-    @State private var comment = ""
-    @State private var email: String
     @State private var error = ""
-    // What a language is called that the list lacks.
-    @State private var otherLearned = ""
-    @State private var otherTranslation = ""
 
-    init(model: AppModel, session: DeckImportSession, form: CatalogueForm) {
-        self.model = model
-        self.session = session
-        self.form = form
-        _email = State(initialValue:model.telemetry.state.email)
-        var pair = LanguagePair(learned:"",translation:""), address = "", chosen: String?
-        switch form {
-        case .flag(_,let problem): chosen = problem
-        case .offer(let from,let languages): address = from; pair = languages
-        }
-        _problem = State(initialValue:chosen)
-        _link = State(initialValue:MessageLimit.fit(old:"",new:address,limit:Catalogue.longest))
-        _learned = State(initialValue:pair.learned)
-        _translation = State(initialValue:pair.translation)
-    }
+    private var fields: MessageEdit.Fields { session.filled.fields }
 
     var body: some View {
         switch form {
@@ -136,16 +113,16 @@ struct CatalogueFormView: View {
             Section(t("Проблема с колодой")) { Text(deck.title) }
             Section(t("Что не так?")) {
                 ForEach(Catalogue.problems,id:\.0) { item in
-                    Button { problem = item.0 } label: {
+                    Button { session.filled.fields.problem = item.0 } label: {
                         HStack {
                             Text(t(item.1))
                             Spacer()
-                            if problem == item.0 { Image(systemName:"checkmark") }
+                            if fields.problem == item.0 { Image(systemName:"checkmark") }
                         }.contentShape(Rectangle())
                     }
                     .accessibilityLabel(t(item.1))
                     .accessibilityIdentifier("problem:" + item.0)
-                    .accessibilityAddTraits(problem == item.0 ? .isSelected : [])
+                    .accessibilityAddTraits(fields.problem == item.0 ? .isSelected : [])
                 }
             }
             rest("Подробнее, если нужно",goes:"название и ссылка колоды, версия приложения, устройство и настройки")
@@ -153,16 +130,16 @@ struct CatalogueFormView: View {
             Section(t("Предложить колоду")) {
                 Text(t("Предложить можно колоду для любого языка, даже если его нет в приложении."))
                 Text(t("Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию."))
-                TextField(t("Ссылка HTTPS"),text:$link).keyboardType(.URL)
+                TextField(t("Ссылка HTTPS"),text:$session.filled.fields.link).keyboardType(.URL)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("offerLink")
-                    .onChange(of:link) { old,now in link = MessageLimit.fit(old:old,new:now,limit:Catalogue.longest) }
-                LanguageRow(languages:session.languages,pair:LanguagePair(learned:learned,translation:translation),other:true,ids:("offerLearned","offerTranslation")) { side,tag in
+                    .onChange(of:fields.link) { old,now in session.filled.fields.link = MessageLimit.fit(old:old,new:now,limit:Catalogue.longest) }
+                LanguageRow(languages:session.languages,pair:LanguagePair(learned:fields.learned,translation:fields.translation),other:true,ids:("offerLearned","offerTranslation")) { side,tag in
                     error = ""
-                    if side == .learn { learned = tag } else { translation = tag }
+                    if side == .learn { session.filled.fields.learned = tag } else { session.filled.fields.translation = tag }
                 }
                 .listRowInsets(EdgeInsets(top:10,leading:10,bottom:10,trailing:10))
-                if learned == DeckLanguages.other { otherField("Учу",$otherLearned,"offerOtherLearned") }
-                if translation == DeckLanguages.other { otherField("Перевод на",$otherTranslation,"offerOtherTranslation") }
+                if fields.learned == DeckLanguages.other { otherField("Учу",$session.filled.fields.otherLearned,"offerOtherLearned") }
+                if fields.translation == DeckLanguages.other { otherField("Перевод на",$session.filled.fields.otherTranslation,"offerOtherTranslation") }
             }
             rest("Коротко о колоде",goes:"ссылка и языки колоды, версия приложения, устройство и настройки")
         }
@@ -175,9 +152,9 @@ struct CatalogueFormView: View {
 
     @ViewBuilder private func rest(_ label: String, goes: String) -> some View {
         Section {
-            TextField(t(label),text:$comment,axis:.vertical).lineLimit(3...8).accessibilityIdentifier("catalogueComment")
-                .onChange(of:comment) { old,now in comment = MessageLimit.fit(old:old,new:now,limit:Catalogue.longest) }
-            TextField(t("Почта для ответа, если нужен ответ"),text:$email).keyboardType(.emailAddress)
+            TextField(t(label),text:$session.filled.fields.comment,axis:.vertical).lineLimit(3...8).accessibilityIdentifier("catalogueComment")
+                .onChange(of:fields.comment) { old,now in session.filled.fields.comment = MessageLimit.fit(old:old,new:now,limit:Catalogue.longest) }
+            TextField(t("Почта для ответа, если нужен ответ"),text:$session.filled.fields.email).keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().accessibilityIdentifier("catalogueEmail")
             Text(t("Вместе с сообщением уйдёт: %s.",t(goes))).font(.footnote)
         }
@@ -188,18 +165,18 @@ struct CatalogueFormView: View {
     }
 
     private func send() {
-        let text: String, mail = email.trimmingCharacters(in:.whitespacesAndNewlines)
+        let text: String, mail = fields.email.trimmingCharacters(in:.whitespacesAndNewlines)
         switch form {
         case .flag(let deck,_):
-            guard let problem else { error = t("Выберите, что не так"); return }
-            text = Catalogue.flagText(deck,problem,comment)
+            guard let problem = fields.problem else { error = t("Выберите, что не так"); return }
+            text = Catalogue.flagText(deck,problem,fields.comment)
         case .offer:
-            guard let address = try? DeckJob.address(link).absoluteString else { error = DeckImportSession.error(IntakeFailure.invalidURL); return }
+            guard let address = try? DeckJob.address(fields.link).absoluteString else { error = DeckImportSession.error(IntakeFailure.invalidURL); return }
             func named(_ tag: String, _ typed: String) -> String { tag == DeckLanguages.other ? Catalogue.languageText(typed) : tag }
-            let learn = named(learned,otherLearned), from = named(translation,otherTranslation)
+            let learn = named(fields.learned,fields.otherLearned), from = named(fields.translation,fields.otherTranslation)
             let missing = [learn.isEmpty ? t("Учу") : nil,from.isEmpty ? t("Перевод на") : nil].compactMap { $0 }
             guard missing.isEmpty else { error = t("Не указан язык: %s",missing.joined(separator:", ")); return }
-            text = Catalogue.offerText(address,learn:learn,from:from,comment)
+            text = Catalogue.offerText(address,learn:learn,from:from,fields.comment)
         }
         guard mail.isEmpty || Telemetry.isEmail(mail) else { error = t("Проверьте адрес почты"); return }
         model.sendFeedback(kind:"app",text:text,card:nil,email:mail)

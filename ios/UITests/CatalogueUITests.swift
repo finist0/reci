@@ -256,7 +256,24 @@ final class CatalogueUITests: XCTestCase {
         app.shown(other).tap(.selected(other))
         type(app.textFields["catalogueEmail"], "ana@\n")
         tap("catalogueSend", Effect(what: "the wrong address named") { error.exists && error.label == "Проверьте адрес почты" })
-        app.buttons["importBack"].tap(.shows(app.staticTexts["deck:sr-ru-words"]))
+        leave("Отмена", .hides(app.alerts.firstMatch))
+        XCTAssertTrue(app.shown(other).isSelected)
+        // Ended without a question, the app has the message again.
+        app.comeBack()
+        relaunch()
+        tap("myDecks", .shows(other))
+        XCTAssertTrue(app.staticTexts["Deck of Ana"].exists)
+        XCTAssertTrue(app.shown(other).isSelected)
+        XCTAssertEqual(app.shown(app.textFields["catalogueEmail"]).value as? String, "ana@")
+        leave("Закрыть", .shows(app.buttons["fromFile"]))
+    }
+    // Back from a message with something in it, by this answer to the question.
+    private func leave(_ button: String, _ effect: Effect) {
+        let ask = app.alerts.firstMatch
+        app.buttons["importBack"].tap(.shows(ask))
+        XCTAssertEqual(ask.label, "Сообщение не отправлено. Закрыть без него?")
+        ask.buttons[button].tap(effect)
+        XCTAssertTrue(eventually { !ask.exists })
     }
 
     private func addOwn() {

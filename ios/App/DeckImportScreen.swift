@@ -88,7 +88,7 @@ struct DeckImportScreen: View {
         .overlay(alignment:.bottom) { ImportToast(model:model) }
         .choiceHost()
         .environmentObject(model)
-        .interactiveDismissDisabled(session.busy || session.draft.unsaved || session.unsaved || studying || picker || language != nil)
+        .interactiveDismissDisabled(session.busy || session.draft.unsaved || session.unsaved || session.unsent || studying || picker || language != nil)
         .onDisappear {
             // Saving and studying an import closes the screen over an unsaved list too.
             session.keepTexts()
@@ -243,10 +243,13 @@ struct DeckImportScreen: View {
         question = q
         asking = true
     }
-    // One step, and out of the first view. What was typed into the open deck is lost only by a yes.
+    // One step, and out of the first view. What was typed into the open deck or a message is lost only
+    // by a yes.
     private func goBack() {
         if session.view == .deck && session.unsaved {
             ask(Question(text:t("Исправление не сохранено. Закрыть без него?"),yes:t("Закрыть")) { session.endEdit() })
+        } else if session.view == .form && session.unsent {
+            ask(Question(text:t("Сообщение не отправлено. Закрыть без него?"),yes:t("Закрыть")) { _ = session.back() })
         } else if !session.back() { leave {} }
     }
     // Closes the screen, `then` told first. What waits in the open deck and in a list is lost only by a

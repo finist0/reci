@@ -64,7 +64,7 @@ final class ListDraftsTests: XCTestCase {
         XCTAssertNil(drafts.typed())
         var edit = WordEdit(DeckWord(id: "I:1", word: "кућа", meaning: "дом"))
         edit.meaning = "дом\nздание"
-        let typed = ListDrafts.Typed(deck: "deck", query: "ку", shown: 100, name: "Имя", edit: edit)
+        let typed = ListDrafts.Typed(deck: "deck", query: "ку", shown: 100, name: "Имя", edit: edit, message: nil)
         let list = ListDrafts.Draft(name: "К пятнице", text: "", rows: [])
         try drafts.write(list, pair)
         try drafts.write(typed)
@@ -73,5 +73,37 @@ final class ListDraftsTests: XCTestCase {
         drafts.deleteTyped()
         XCTAssertNil(drafts.typed())
         XCTAssertEqual(drafts.read(pair), list)
+    }
+
+    func testAMessageIsReadBackWithWhatItWasOpenedWith() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let drafts = ListDrafts(base: base)
+        var problem = MessageEdit(deck: "sr-ru-words", problem: "dead", email: "ana@example.com")
+        XCTAssertFalse(problem.changed)
+        problem.fields.problem = "other"
+        try drafts.write(ListDrafts.Typed(deck: nil, query: "", shown: 0, name: nil, edit: nil, message: problem))
+        var left = try XCTUnwrap(ListDrafts(base: base).typed()?.message)
+        XCTAssertEqual(left, problem)
+        XCTAssertTrue(left.changed)
+        left.fields.problem = "dead"
+        XCTAssertFalse(left.changed)
+    }
+
+    func testAMessageIsChangedByEveryFieldButNotBySpacesAround() {
+        let opened = MessageEdit(link: "https://example.com/deck", learned: "fr", translation: "en", email: "ana@example.com")
+        let fields: [WritableKeyPath<MessageEdit.Fields, String>] = [\.link, \.email, \.comment, \.otherLearned, \.otherTranslation]
+        for field in fields {
+            var edit = opened
+            edit.fields[keyPath: field] = " " + edit.fields[keyPath: field] + "\n"
+            XCTAssertFalse(edit.changed, "\(field)")
+            edit.fields[keyPath: field] += "x"
+            XCTAssertTrue(edit.changed, "\(field)")
+        }
+        for side in [\MessageEdit.Fields.learned, \.translation] {
+            var edit = opened
+            edit.fields[keyPath: side] = "de"
+            XCTAssertTrue(edit.changed, "\(side)")
+        }
     }
 }

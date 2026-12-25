@@ -1,5 +1,33 @@
 import Foundation
 
+// The form of a message about the catalogue, as it is filled in and as it was opened.
+public struct MessageEdit: Codable, Equatable, Sendable {
+    public struct Fields: Codable, Equatable, Sendable {
+        public var link: String, learned: String, translation: String, problem: String?, email: String
+        // The last two: what a language is called that the list lacks.
+        public var comment = "", otherLearned = "", otherTranslation = ""
+
+        fileprivate var filled: [String?] {
+            [link, email, comment, otherLearned, otherTranslation].map { Optional($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                + [learned, translation, problem]
+        }
+    }
+
+    // The deck of the catalogue with the problem, nil for an offer.
+    public let deck: String?
+    private let opened: Fields
+    public var fields: Fields
+
+    public init(deck: String? = nil, problem: String? = nil, link: String = "", learned: String = "", translation: String = "", email: String = "") {
+        self.deck = deck
+        opened = Fields(link: link, learned: learned, translation: translation, problem: problem, email: email)
+        fields = opened
+    }
+
+    // Whether something was typed or chosen.
+    public var changed: Bool { fields.filled != opened.filled }
+}
+
 // The unsaved word lists of My decks, a file for each pair of languages and for each deck words are
 // added to, so that a list outlives its screen and the app and never opens under another pair or
 // deck. The system backup leaves them out.
@@ -16,17 +44,19 @@ public struct ListDrafts: Sendable {
     }
 
     // What was typed into an open deck and not saved: its new name or a word being corrected, with the
-    // search and the number of words shown, by which the word is in sight again.
+    // search and the number of words shown, by which the word is in sight again. And a message not
+    // sent, which may stand over a deck or over none.
     public struct Typed: Codable, Equatable, Sendable {
-        public var deck: String, query: String, shown: Int
-        public var name: String?, edit: WordEdit?
+        public var deck: String?, query: String, shown: Int
+        public var name: String?, edit: WordEdit?, message: MessageEdit?
 
-        public init(deck: String, query: String, shown: Int, name: String?, edit: WordEdit?) {
+        public init(deck: String?, query: String, shown: Int, name: String?, edit: WordEdit?, message: MessageEdit?) {
             self.deck = deck
             self.query = query
             self.shown = shown
             self.name = name
             self.edit = edit
+            self.message = message
         }
     }
 

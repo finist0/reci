@@ -347,6 +347,44 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(last.view,.decks,"nothing is left to go back to")
     }
 
+    // A message stands over a deck or over none, and a file that came first does not lose it.
+    func testAMessageNotSentIsOnScreenAgainInTheNextSession() async throws {
+        let dir = try directory(), session = DeckImportSession(dir:dir), offer = CatalogueForm.offer(link:"",LanguagePair(learned:"fr",translation:"en"))
+        let deck = try await opened(session)
+        func reopened(_ pending: DeckJob? = nil) async throws -> DeckImportSession {
+            let next = DeckImportSession(dir:dir)
+            next.start(pending)
+            try await waitUntil { !next.busy }
+            return next
+        }
+        session.openForm(offer)
+        XCTAssertFalse(session.unsent)
+        session.keepTexts()
+        let untouched = try await reopened()
+        XCTAssertNil(untouched.form)
+        session.filled.fields.comment = "Моя"
+        XCTAssertTrue(session.unsent)
+        session.keepTexts()
+
+        let file = try DeckJob.stage(base:dir) { try $0.stage(link:"https://example.com/deck.apkg") }
+        let busy = try await reopened(file)
+        XCTAssertNil(busy.form)
+        busy.keepTexts()
+        busy.close()
+
+        let next = try await reopened()
+        XCTAssertEqual(next.view,.form)
+        XCTAssertEqual(next.form,offer)
+        XCTAssertEqual(next.filled.fields.comment,"Моя")
+        XCTAssertTrue(next.unsent)
+        XCTAssertTrue(next.back())
+        XCTAssertEqual(next.deck?.family.id,deck.family.id)
+        XCTAssertFalse(next.unsent)
+        next.keepTexts()
+        let last = try await reopened()
+        XCTAssertNil(last.form)
+    }
+
     func testAChangeIsToldEvenIfTheDecksCannotBeReadAfterIt() async throws {
         let dir = try directory(), db = DeckImporter(dir:dir)
         var broken = false
