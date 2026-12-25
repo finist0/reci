@@ -770,7 +770,7 @@ function judge(w, verdict) {
 
 // --- The word from tiles («Буквами на экране», letter-tiles.js) ---
 
-const FRESH_MS = 300, FLY_MS = 220, HELD_MS = 700;
+const FRESH_MS = 300, FLY_MS = 400, HELD_MS = 700;
 
 // Some words of the deck, for the letters of a language without a table of its own.
 let tilePool = { words: null, list: [] };
@@ -864,7 +864,8 @@ function flyTile(el) {
     root.querySelector(".screen").append(copy);
     const by = `translate(${b.left + b.width / 2 - a.left - a.width / 2}px, ${b.top + b.height / 2 - a.top - a.height / 2}px) scale(.8)`;
     const over = () => copy.remove();
-    copy.animate([{ transform: "none" }, { transform: by, opacity: 0.3 }], { duration: FLY_MS, easing: "ease-out" }).finished.then(over, over);
+    // It fades only at the word, to be seen on its way.
+    copy.animate([{ transform: "none", opacity: 1 }, { opacity: 1, offset: 0.8 }, { transform: by, opacity: 0.3 }], { duration: FLY_MS, easing: "ease-out" }).finished.then(over, over);
 }
 
 function tapTile(id) {
@@ -887,9 +888,16 @@ function tapTile(id) {
     redrawTiles(s);
     if (!Tiles.done(after)) return void announce(Tiles.built(after));
     // The last tile lands before the card opens.
-    setTimeout(() => {
-        if (show === s && !s.revealed) judge(R.word(s.key), Tiles.verdict(s.tiles));
-    }, calm() ? 0 : FLY_MS);
+    setTimeout(() => show === s && openBuilt(), calm() ? 0 : FLY_MS);
+}
+
+// Opens the card on screen if its word is put together and still seen before that. A button pressed
+// meanwhile does this too: it would leave the word without its answer.
+function openBuilt() {
+    const letters = show && !show.revealed && (show.board?.snake ?? show.tiles);
+    if (!letters || !Tiles.done(letters)) return false;
+    judge(R.word(show.key), Tiles.verdict(letters));
+    return true;
 }
 
 let heldTimer = 0;
@@ -921,7 +929,7 @@ function typeLetter(letter) {
 // --- The word drawn through a field of letters, letter-snake.js: «Змейкой из букв» of a card and
 // «Змейка из букв» of the exercises ---
 
-const LANDED_MS = 350, MISSED_MS = 600;
+const LANDED_MS = 800, MISSED_MS = 600;
 
 // A board is a field on the screen: snake, its state; stroke, the line under the finger; held, the
 // letters typed; tag, the language; letter, how a letter is shown; done, what follows the whole word,
@@ -935,7 +943,7 @@ function startSnake(w, s) {
 }
 
 const cardBoard = (w, s, snake) => ({ snake, stroke: null, held: "", tag: learnedTag(w), letter: text => text,
-    done: snake => show === s && !s.revealed && judge(R.word(s.key), Snake.verdict(snake)) });
+    done: () => show === s && openBuilt() });
 
 // The one that takes strokes now, if any.
 function board() {
@@ -3377,7 +3385,7 @@ const actions = {
         schedule();
     },
     check: () => checkTyped(show.typed ?? ""),
-    giveup: () => checkTyped(""),
+    giveup: () => void (openBuilt() || checkTyped("")),
     // A tile that has just come lets no tap through that was meant for the one before it.
     tile: arg => {
         if (!(performance.now() < show?.fresh?.get(Number(arg)))) tapTile(Number(arg));
@@ -3385,13 +3393,19 @@ const actions = {
     // From the keyboard and a screen reader: a finger and a mouse draw.
     cell: arg => {
         const b = board();
-        if (b && !Snake.done(b.snake)) liftLine(b, Snake.pressCell(b.snake, Number(arg)));
+        if (!b || Snake.done(b.snake)) return;
+        // A letter typed before waits no more, as under a finger.
+        clearTimeout(heldTimer);
+        b.held = "";
+        liftLine(b, Snake.pressCell(b.snake, Number(arg)));
     },
     prev: () => {
+        if (openBuilt()) return;
         R.step(-1);
         turned = true;
     },
     next: () => {
+        if (openBuilt()) return;
         R.step(1);
         turned = true;
         const w = R.current();

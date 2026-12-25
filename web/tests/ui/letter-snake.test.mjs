@@ -202,6 +202,23 @@ test("a word drawn just before another screen opens is answered", async t => {
     await page.waitFor("document.querySelector('.verdict.right') && document.querySelector('.mark.on')");
 });
 
+test("a whole line is held for a while, and a button pressed meanwhile opens the card with its answer", async t => {
+    for (const act of [null, "next", "giveup"]) {
+        const page = await app(t), { trail } = await way(page);
+        await page.eval(`window.waits = [], (set => { window.setTimeout = (run, ms, ...rest) => { window.waits.push(ms); return set(run, ms, ...rest); }; })(window.setTimeout),
+            void new MutationObserver((_, o) => {
+                if (!document.querySelector(".letter-snake.done")) return;
+                o.disconnect();
+                ${act ? `document.querySelector('[data-act="${act}"]').click();` : ""}
+            }).observe(document.querySelector(".letter-snake"), { attributes: true })`);
+        await page.draw(trail.map(cell));
+        await page.waitFor("document.querySelector('.verdict.right') && document.querySelector('.mark.on')");
+        assert.equal(await answer(page), KNOWN, String(act));
+        assert.equal(await page.eval("import('./v224/repo.js').then(R => R.current().key)"), WORD, String(act));
+        assert.ok(await page.eval("window.waits.includes(800)"));
+    }
+});
+
 test("the keyboard draws by letters, and by the arrows and Enter", async t => {
     const page = await app(t), { trail } = await way(page);
     const press = async (key, text) => {
@@ -222,6 +239,21 @@ test("the keyboard draws by letters, and by the arrows and Enter", async t => {
     for (const letter of "будити") await press(letter, letter);
     await page.waitFor("document.querySelector('.verdict.right')");
     assert.equal(await answer(page), KNOWN);
+});
+
+test("a letter typed before the word is finished by Enter takes nothing more", async t => {
+    const word = "експлодирати", page = await app(t, { currentKey: word }), { trail, all } = await way(page, word), last = trail.at(-1);
+    assert.ok([...all[last]].length > 1, "its last cell waits for a second letter");
+    await page.draw(trail.slice(0, -1).map(cell));
+    await page.waitFor(`document.querySelector('.built > span').textContent === ${JSON.stringify(word.slice(0, -all[last].length))}`);
+    await page.eval(`document.querySelector(${JSON.stringify(cell(last))}).focus()`);
+    const text = all[last][0];
+    for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: text, text: type === "keyDown" ? text : undefined });
+    await page.enter();
+    // The card opens later than the letter would have been looked for.
+    await page.waitFor("document.querySelector('.verdict.right')");
+    assert.equal(await answer(page), KNOWN);
+    assert.deepEqual(page.errors, []);
 });
 
 test("the setting is one of four, and a word of three letters gets the tiles", async t => {

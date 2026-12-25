@@ -25,8 +25,13 @@ async function app(t, prefs = {}, size) {
     return page;
 }
 
-// A tile is no button for a moment after it has come.
-const still = page => page.waitFor("[...document.querySelectorAll('.letter-tile')].every(e => !e.getAnimations().length)");
+// A tile that has just come takes no tap for a moment (FRESH_MS). It fades in meanwhile, but not
+// with less motion asked for, so its age counts, from the first look that finds it.
+const still = page => page.waitFor(`(() => {
+    const now = performance.now(), seen = window.tilesSeen ??= {};
+    return [...document.querySelectorAll('.letter-tiles .letter-tile[data-arg]')].map(e => now - (seen[e.dataset.arg] ??= now) >= 300).every(Boolean) &&
+        [...document.querySelectorAll('.letter-tile')].every(e => !e.getAnimations().length);
+})()`);
 
 async function take(page, right, word = WORD) {
     await still(page);
@@ -82,6 +87,41 @@ test("the word built without a mistake is «Знаю», and only the tile taken 
     assert.equal(await has(page, ".letter-tiles"), false);
     await page.enter();
     await page.waitFor(`import('./v224/repo.js').then(R => R.current().key !== ${JSON.stringify(WORD)})`);
+});
+
+// The tiles in the air, as [letters, how long the flight is, the opacity along it].
+const FLIGHTS = `[...document.querySelectorAll(".letter-tile.flying")].map(e => {
+    const { effect } = e.getAnimations()[0];
+    return [e.textContent, effect.getTiming().duration, effect.getKeyframes().map(k => [k.computedOffset, Number(k.opacity)])];
+})`;
+
+test("a letter flies in sight, and the next one is taken with others still in the air", async t => {
+    const page = await app(t);
+    // Taps of one moment, on the tiles that stood there from the start: one that has just come takes none.
+    const [line, flights] = await page.eval(`(() => {
+        const old = [...document.querySelectorAll(".letter-tiles .letter-tile")].map(e => e.dataset.arg), built = () => document.querySelector(".built").textContent;
+        for (let next; (next = [...document.querySelectorAll(".letter-tiles .letter-tile")].find(e => old.includes(e.dataset.arg) &&
+            ${JSON.stringify(WORD)}.startsWith(built() + e.textContent)));) next.click();
+        return [built(), ${FLIGHTS}];
+    })()`);
+    assert.ok(flights.length >= 2, `${line}: ${flights.length}`);
+    assert.equal(flights.map(([text]) => text).join(""), line);
+    for (const [, ms, seen] of flights) assert.deepEqual([ms, seen], [400, [[0, 1], [0.8, 1], [1, 0.3]]]);
+    await page.waitFor("!document.querySelector('.letter-tile.flying')");
+    await finish(page);
+    await page.waitFor("document.querySelector('.verdict.right')");
+});
+
+test("less motion asked for: no letter flies and the card opens at once", async t => {
+    const page = await app(t);
+    await page.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-motion", value: "reduce" }] });
+    await take(page, true);
+    assert.deepEqual(await page.eval(FLIGHTS), []);
+    // The time the last letter is waited for, as the page asks for it.
+    await page.eval(`window.waits = [], (set => { window.setTimeout = (run, ms, ...rest) => { window.waits.push(ms); return set(run, ms, ...rest); }; })(window.setTimeout), null`);
+    await finish(page);
+    await page.waitFor("document.querySelector('.verdict.right')");
+    assert.equal(await page.eval("window.waits.includes(400)"), false);
 });
 
 test("one wrong tile leaves the answer to the user", async t => {
