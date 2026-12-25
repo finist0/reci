@@ -945,11 +945,12 @@ public final class Repo {
         store.prefs = p
         let next = pickNext(cur)
         exhausted = next == nil
-        // A fresh showing of a card takes a fresh answer.
+        // A fresh showing of a card takes a fresh answer, also after a restart.
         if let next { answers[next.key] = nil }
         let keep = Set(history + [next?.key].compactMap { $0 })
         for k in answers.keys where !keep.contains(k) { answers[k] = nil }
         p = prefs
+        if p.pendingAnswer?.key == next?.key { p.pendingAnswer = nil }
         p.currentKey = next?.key
         prefs = p
     }
