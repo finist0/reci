@@ -100,6 +100,7 @@ davati vetar u leđa	davati vjetar u leđa
 debelo crevo	debelo crijevo	
 deca	djeca	djece,djeci,djeco,djecom,djecu
 delatnost	djelatnost	djelatnosti,djelatnostima,djelatnošću
+delimičan	djelimičan	
 delimično	djelomično	
 deliti	dijeliti	dijele,dijeleći,dijeli,dijelim,dijelimo,dijelite,dijeliće,dijelićemo,dijelićete,dijelićeš,dijeliću,dijeliš,dijeljah,dijeljahu,dijeljasmo,dijeljaste,dijeljaše,dijeljenje
 deliti se na delove	dijeliti se na dijelove	
@@ -435,6 +436,7 @@ nameravati	namjeravati	namjerava,namjeravah,namjeravahu,namjeravaj,namjeravajmo,
 namerno	namjerno	
 namestiti	namjestiti	namjeste,namjesti,namjestih,namjestim,namjestimo,namjestismo,namjestiste,namjestite,namjestiće,namjestićemo,namjestićete,namjestićeš,namjestiću,namjestiš,namjestiše
 nameštaj	namještaj	namještaja,namještajem,namještaju
+nameštaljka	namještaljka	
 nameštati	namještati	
 napiti se do besvesti	napiti se do besvijesti	
 naposletku	naposljetku	
@@ -915,6 +917,7 @@ slatke reči	slatke riječi
 sledbenik	sljedbenik	sljedbenici,sljedbenicima,sljedbenika,sljedbenike,sljedbenikom,sljedbeniku,sljedbeniče
 sledeći	sljedeći	sljedeća,sljedeće,sljedećeg,sljedećega,sljedećem,sljedećemu,sljedećih,sljedećim,sljedećima,sljedećoj,sljedećom,sljedeću
 slediti	slijediti	slijede,slijedeći,slijedi,slijedim,slijedimo,slijedite,slijediće,slijedićemo,slijedićete,slijedićeš,slijediću,slijediš,slijeđah,slijeđahu,slijeđasmo,slijeđaste,slijeđaše,slijeđenje
+sledovanje	sljedovanje	
 slep	slijep	slijepa,slijepe,slijepi,slijepih,slijepim,slijepima,slijepo,slijepog,slijepoga,slijepoj,slijepom,slijepome,slijepomu,slijepu
 slepa ulica	slijepa ulica	
 slepac	slijepac	slijepaca,slijepca,slijepce,slijepcem,slijepci,slijepcima,slijepcu,slijepče
@@ -1211,6 +1214,7 @@ zapovedati	zapovijedati	zapovijeda,zapovijedah,zapovijedahu,zapovijedaj,zapovije
 zapovednik	zapovjednik	zapovjednici,zapovjednicima,zapovjednika,zapovjednike,zapovjednikom,zapovjedniku,zapovjedniče
 zaseda	zasjeda	zasjedama,zasjede,zasjedi,zasjedo,zasjedom,zasjedu
 zasedanje	zasjedanje	zasjedanja,zasjedanjem,zasjedanjima,zasjedanju
+zatrudneti	zatrudnjeti	zatrudnio,zatrudnjela,zatrudnjele,zatrudnjeli,zatrudnjelo
 zauvek	zauvijek	
 zauvek tvoja	zauvijek tvoja	
 zavera	zavjera	zavjerama,zavjere,zavjeri,zavjero,zavjerom,zavjeru

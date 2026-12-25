@@ -33,6 +33,7 @@ poverenik povjerenik;predosećati predosjećati;premeštati premještati;prispet
 razdeljak razdjeljak;seckati sjeckati;sletanje slijetanje;sleteti sletjeti;streljački strjeljački
 upreti uprijeti;uslediti uslijediti;uteha utjeha;utešno utješno;zanovetati zanovijetati
 zaposesti zaposjesti;zašuteti zašutjeti
+delimičan djelimičan;nameštaljka namještaljka;sledovanje sljedovanje;zatrudneti zatrudnjeti
 """.replace("\n", ";").strip(";").split(";"))
 
 # Spellings that are a form of another card too (dijeta, prije), yet mostly these words.
