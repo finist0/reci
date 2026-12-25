@@ -82,6 +82,8 @@ struct SettingsScreen: View {
     var lockGuide = false
     var page: SettingsPage = .root
     @State private var previewTheme = 0
+    // The period of «Выучено по дням», of StudyDays.periods.
+    @State private var period = 1
     @State private var editingTheme = false
     @State private var message: String?
     // The glass slider under the finger and its value, shown by the slider and the preview at once
@@ -469,6 +471,7 @@ struct SettingsScreen: View {
     // Rows of numbers in words, the counterpart of SettingsProgress in SettingsScreen.kt.
     @ViewBuilder private var progressContent: some View {
         let s = model.repo.progressStats()
+        let days = model.repo.progressDays()
         let shown = s.hard.prefix(Self.hardShown).compactMap { hard in model.repo.word(hard.key).map { ($0, hard.lapses) } }
         Group {
             GroupTitle(text: Decks.name(model.deck.target))
@@ -481,6 +484,12 @@ struct SettingsScreen: View {
                 Line()
                 numberRow(t("Ещё не начато"), "\(s.fresh)")
             }
+            GroupTitle(text: t("Выучено по дням"))
+            learnedPanel(days, dated: s.known - s.undated, undated: s.undated)
+            GroupTitle(text: t("Дни с карточками"))
+            daysPanel(days)
+        }
+        Group {
             GroupTitle(text: t("Проверки"))
             Panel {
                 if let r = s.reviews {
@@ -504,16 +513,6 @@ struct SettingsScreen: View {
             }
         }
         Group {
-            GroupTitle(text: t("Когда выучено"))
-            Panel {
-                numberRow(t("За последние 5 дней"), "\(s.recent)")
-                Line()
-                numberRow(t("Раньше"), "\(s.earlier)")
-                if s.undated > 0 {
-                    Line()
-                    numberRow(t("Дата неизвестна"), "\(s.undated)", t("Выучены до того, как приложение стало запоминать день"))
-                }
-            }
             GroupTitle(text: t("Трудные слова"))
             Panel {
                 ForEach(shown.indices, id: \.self) { i in
@@ -527,6 +526,60 @@ struct SettingsScreen: View {
                 } else if s.hard.count > shown.count {
                     note(t("Показано %d из %d", shown.count, s.hard.count))
                 }
+            }
+        }
+    }
+
+    // dated: the known words whose day is known.
+    private func learnedPanel(_ days: StudyDays, dated: Int, undated: Int) -> some View {
+        let p = model.palette
+        let counts = days.learned[period]
+        let total = counts.reduce(0, +)
+        return Panel {
+            VStack(alignment: .leading, spacing: 8) {
+                Picker(t("За какое время"), selection: $period) {
+                    Text(t("7 дней")).tag(0)
+                    Text(t("30 дней")).tag(1)
+                    Text(t("12 месяцев")).tag(2)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("period")
+                HStack(alignment: .lastTextBaseline) {
+                    Text("\(total)").font(.serif(40, .semibold)).foregroundStyle(p.word)
+                    Text(t("выучено за это время")).font(.ui(15)).foregroundStyle(p.secondary)
+                }
+                .padding(.top, 6)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("learnedTotal")
+                LearnedBars(counts: counts, months: period == StudyDays.periods.count - 1, today: days.today)
+            }
+            .padding(.horizontal, 18).padding(.vertical, 12)
+            .layoutRow("Выучено по дням")
+            Line()
+            numberRow(t("Раньше"), "\(dated - total)")
+            if undated > 0 {
+                Line()
+                numberRow(t("Дата неизвестна"), "\(undated)", t("Выучены до того, как приложение стало запоминать день"))
+            }
+        }
+    }
+
+    private func daysPanel(_ days: StudyDays) -> some View {
+        let today = days.weeks.contains { $0.on && $0.number == days.today }
+        return Panel {
+            if days.row > 0 {
+                numberRow(t("Дней подряд"), days.rowAtLeast ? t("не меньше %d", days.row) : "\(days.row)", today ? nil : t("По вчерашний день"))
+                Line()
+            } else if let last = days.last {
+                numberRow(t("Последний день с карточками"), DayNames.named(last, "dMMMM", model.locale))
+                Line()
+            }
+            DayWeeks(weeks: days.weeks, today: days.today)
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                .layoutRow("Дни с карточками")
+            if days.weeksAtLeast {
+                note(t("Карточка помнит только последний показ, поэтому дней с карточками могло быть больше."))
             }
         }
     }
