@@ -96,7 +96,7 @@ Manage translations → Add your own translations.
 РУССКИЙ
 
 • Почти 9 000 слов с ударениями, формами и примерами.
-• 490 разборов похожих слов и заметок о языке и обычаях.
+• 510 разборов похожих слов и заметок о языке и обычаях.
 • Больше 19 000 примеров с переводом.
 
 В ОБОИХ ЯЗЫКАХ
@@ -186,7 +186,7 @@ Manage translations → Add your own translations.
 РУСКИ
 
 • Скоро 9.000 речи са акцентима, облицима и примерима.
-• 490 поређења сличних речи и белешки о језику и обичајима: „идти или ехать?“
+• 510 поређења сличних речи и белешки о језику и обичајима: „идти или ехать?“
 • Више од 19.000 примера са преводом.
 • Приручник руске граматике на српском: 25 тема са табелама.
 
@@ -283,7 +283,7 @@ SERBIAN WITH ENGLISH TRANSLATIONS
 RUSSIAN WITH ENGLISH TRANSLATIONS
 
 • Almost 9,000 words with stress marks, forms and examples.
-• 380 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
+• 400 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
 • Over 18,000 examples with translations.
 
 ALSO INSIDE
@@ -370,7 +370,7 @@ Ruski liči na srpski, i ta sličnost često vara. Ruske kartice sa prevodom na 
 RUSKI
 
 • Skoro 9.000 reči sa akcentima, oblicima i primerima.
-• 490 poređenja sličnih reči i beleški o jeziku i običajima: „идти ili ехать?“
+• 510 poređenja sličnih reči i beleški o jeziku i običajima: „идти ili ехать?“
 • Više od 19.000 primera sa prevodom.
 • Priručnik ruske gramatike na srpskom: 25 tema sa tabelama.
 
