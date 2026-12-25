@@ -132,6 +132,11 @@ The text of both is written to be read on a phone:
 reports Latin letters in Serbian text, Russian-only letters (ы э ъ ё щ), a missing
 `[headword]` mark, bad pos or topic values, and invalid JSON.
 
+A refused card stops the build of its deck, `--deck` any of the four, and nothing is written. So
+does a card the built deck has and the sources have no more. To take a card out on purpose, name
+its key in the `was` of the card that takes its place, or write the key and the reason into
+`data/removed-keys.tsv`.
+
 ## Example notes (`data/example-notes/<deck>.jsonl`)
 
 A note says why one example is built the way it is: a tense, a case, a numeral, an aspect, the

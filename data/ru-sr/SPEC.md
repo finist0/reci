@@ -172,4 +172,4 @@ Russian idioms and set phrases a Serb would not guess or would translate word fo
 
 From the repository root:
 `../reci.serbian.local/venv/bin/python data/scripts/build_json.py --deck ru-sr --check --files <your files>`
-reports every problem; fix them until it reports 0 rejected.
+reports every problem; fix them until it passes.

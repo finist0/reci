@@ -7,6 +7,9 @@ of sr-ru and ru-sr and the English side of each card from data/en/sr/ and data/e
 
 Levels are assigned here from the frequency order of the accepted words, so the
 generated entries only carry the frequency rank of their source candidate.
+
+A refused card, or one the deck had before and has no more, stops the build before it writes
+anything, and makes --check fail: see lost_cards() for how a card is taken out on purpose.
 """
 import difflib
 import functools
@@ -692,8 +695,7 @@ def to_en(e, o):
         return None, None
     same = lambda a, b: unstressed(a) == unstressed(b)
     ex = [x for x in e["examples"]]
-    if [x[t] for x in ex] != [x[t] for x in o.get("examples", [])] and not all(
-            same(a[t], b[t]) for a, b in zip(ex, o.get("examples", []))):
+    if len(ex) != len(o.get("examples", [])) or not all(same(a[t], b[t]) for a, b in zip(ex, o["examples"])):
         return None, "examples changed since the translation"
     rel = e.get("related", [])
     if len(rel) != len(o.get("related", [])) or not all(same(a[t], b[t]) for a, b in zip(rel, o["related"])):
@@ -783,8 +785,30 @@ def set_levels(cards):
             i += 1
 
 
+def lost_cards(before, after, refused, en):
+    """What to say of each card the deck had before (its keys) and has not now: the reason it was
+    refused, or that nothing tells it was taken out. A card goes on purpose when another names it in
+    "was", when its English side is a "skip", or when its line is gone from the sources and
+    data/removed-keys.tsv has its key; a refused card is no such one."""
+    keys = {e["key"] for e in after}
+    merged = {k for e in after for k in e.get("was", [])}
+    lines = (ROOT / build_patches.REMOVED).read_text(encoding="utf-8").splitlines()
+    removed = {line.split("\t")[0] for line in lines if line.strip()}
+    said = []
+    for k in before:
+        if k in keys or k in merged or en.get(k, {}).get("skip"):
+            continue
+        if k in refused:
+            said.append(f"{k}: {'; '.join(refused[k])}")
+        elif k not in removed:
+            said.append(f'{k}: no card in the sources, none naming it in "was", no line in {build_patches.REMOVED}')
+    return said
+
+
 def main():
-    words, where = {}, {}
+    if "--files" in sys.argv and "--check" not in sys.argv:
+        sys.exit("--files goes with --check: a deck built of some files only would lose the other cards")
+    words, where, refused = {}, {}, {}
     bad = 0
     en = load_en() if "en" in DECK else {}
     untranslated = {}
@@ -806,15 +830,19 @@ def main():
             for err in errs:
                 print(f"{path.name}:{n}: {e.get('key')}: {err}", file=sys.stderr)
             if errs:
+                refused[e.get("key")] = errs
                 bad += 1
                 continue
             if e["key"] in words:
                 print(f"{path.name}:{n}: duplicate key {e['key']}", file=sys.stderr)
+                bad += 1
                 continue
             if "en" in DECK:
-                e, why = to_en(e, en.get(e["key"]))
+                key = e["key"]
+                e, why = to_en(e, en.get(key))
                 if why:
                     untranslated[why] = untranslated.get(why, 0) + 1
+                    refused[key] = [why]
                 if e is None:
                     continue
             split_stress(e)
@@ -871,16 +899,23 @@ def main():
             for err in errs:
                 print(f"{where[key]}: {key}: {err}", file=sys.stderr)
         out = [e for e in out if e["key"] not in rejected]
+        refused |= rejected
         bad += len(rejected)
     # After the braces, which the Russian words of a Serbian translation keep in "recall" too.
     # A check of the cards alone can do without it.
     if MORPH:
         mark_recall(out)
     out = [{"key": e["key"], **{f: e[f] for f in FIELDS if f in e}} for e in out]
+    # A check of some files only has not got the whole deck.
+    before = json.loads(OUT.read_text(encoding="utf-8")) if OUT.exists() and "--files" not in sys.argv else []
+    if lost := lost_cards([e["key"] for e in before], out, refused, en):
+        sys.exit("The deck would lose these cards, so it is not built:\n" + "\n".join(lost))
+    if bad:
+        sys.exit(f"{bad} errors, see above: the deck is not built")
     if "--check" not in sys.argv:
         OUT.parent.mkdir(parents=True, exist_ok=True)
         OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"{len(out)} words ok, {bad} rejected, {mismatches} nouns differ in gender from their translation")
+    print(f"{len(out)} words ok, {mismatches} nouns differ in gender from their translation")
     for why, n in sorted(untranslated.items()):
         print(f"left out: {n} cards: {why}", file=sys.stderr)
     if "--check" not in sys.argv and DECK["target"] == "sr" and DECK["native"] == "ru":
