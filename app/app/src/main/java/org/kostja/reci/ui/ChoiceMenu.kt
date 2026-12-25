@@ -135,19 +135,19 @@ private val LINE = 44.dp
 // the values of a text, the best first. It is called on any thread.
 internal class MenuSearch<T>(val label: String, val none: String, val kept: T?, val find: (String) -> List<T>)
 
-// The lowest line of the window of a view that neither the keyboard nor a bar covers. The insets
+// The part of the window of a view that neither the keyboard nor a bar covers. The insets
 // a view is handed do not tell it where the window itself keeps clear of the bars.
-private fun View.uncovered(): Int {
+private fun View.uncovered(): ScreenRect {
     val seen = ScreenRect().also { getWindowVisibleDisplayFrame(it) }
     val screen = IntArray(2).also { getLocationOnScreen(it) }
     val window = IntArray(2).also { getLocationInWindow(it) }
-    return seen.bottom - (screen[1] - window[1])
+    return seen.apply { offset(window[0] - screen[0], window[1] - screen[1]) }
 }
 
-// The first line of the box lies on the field: Popup is told the place of the field.
-private object OverTheField : PopupPositionProvider {
+// The first line of the box lies on the field, or [up] higher: Popup is told the place of the field.
+private class OverTheField(private val up: Int) : PopupPositionProvider {
     override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset =
-        anchorBounds.topLeft
+        anchorBounds.topLeft - IntOffset(0, up)
 }
 
 // Measured, but neither drawn nor read out, and of no height.
@@ -210,10 +210,11 @@ private fun SearchLine(typed: TextFieldState, label: String, tag: String, go: ()
         cursorBrush = SolidColor(p.accent),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go),
         onKeyboardAction = { go() },
-        modifier = Modifier.fillMaxWidth().testTag("$tag:search").heightIn(min = LINE).padding(horizontal = START, vertical = 6.dp),
-        // Inside the field, so that TalkBack names an empty one by it.
+        modifier = Modifier.fillMaxWidth().testTag("$tag:search"),
+        // The margins too are of the field, for the finger and TalkBack, which names an empty one by
+        // the text inside.
         decorator = { field ->
-            Box(contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.fillMaxWidth().heightIn(min = LINE).padding(horizontal = START, vertical = 6.dp), contentAlignment = Alignment.CenterStart) {
                 if (typed.text.isEmpty()) Text(label, style = style.copy(color = p.secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 field()
             }
@@ -221,9 +222,10 @@ private fun SearchLine(typed: TextFieldState, label: String, tag: String, go: ()
     )
 }
 
-// What a long menu has under its first line: the search, the entries in sight and the one kept.
+// What a long menu has under its first line: the search, the entries in sight and the one kept,
+// which with little room, [tight], is the last of the list.
 @Composable
-private fun <T> LongRows(others: List<T>, search: MenuSearch<T>?, value: T, label: (T) -> String, tag: String, modifier: Modifier, pick: (T) -> Unit) {
+private fun <T> LongRows(others: List<T>, search: MenuSearch<T>?, value: T, label: (T) -> String, tag: String, tight: Boolean, modifier: Modifier, pick: (T) -> Unit) {
     val typed = remember { TextFieldState() }
     val query by remember { derivedStateOf { typed.text.trim().toString() } }
     val rows = rememberLazyListState()
@@ -232,20 +234,27 @@ private fun <T> LongRows(others: List<T>, search: MenuSearch<T>?, value: T, labe
     LaunchedEffect(query) { rows.scrollToItem(0) }
     // The first search gathers the names of all languages: they are at hand before a letter is typed.
     if (search != null) LaunchedEffect(search) { withContext(Dispatchers.Default) { search.find("-") } }
+    val kept = search?.kept?.takeIf { it != value }
     Column(modifier) {
         if (search != null) SearchLine(typed, search.label, tag) { if (found != null) seen.firstOrNull()?.let(pick) }
         LazyColumn(Modifier.weight(1f, fill = false).testTag("$tag:rows"), rows) {
             item { ChoiceEdge() }
             items(seen) { ChoiceRow(it, label, tag, false, pick) }
+            // The value chosen is in the first line: found, it is not said to be missing.
+            if (search != null && found?.isEmpty() == true) item {
+                Text(
+                    search.none, fontSize = 16.sp, color = LocalPalette.current.secondary,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("$tag:none").padding(horizontal = START, vertical = 10.dp),
+                )
+            }
+            if (tight && kept != null) item {
+                ChoiceEdge()
+                ChoiceRow(kept, label, tag, false, pick)
+            }
         }
-        // The value chosen is in the first line: found, it is not said to be missing.
-        if (search != null && found?.isEmpty() == true) Text(
-            search.none, fontSize = 16.sp, color = LocalPalette.current.secondary,
-            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("$tag:none").padding(horizontal = START, vertical = 10.dp),
-        )
-        search?.kept?.takeIf { it != value }?.let {
+        if (!tight && kept != null) {
             ChoiceEdge()
-            ChoiceRow(it, label, tag, false, pick)
+            ChoiceRow(kept, label, tag, false, pick)
         }
     }
 }
@@ -290,9 +299,9 @@ private fun <T> ChoiceField(
     // Too many to compose at once: the box takes the room there is and draws the entries in sight.
     val long = lead == null && others.size > LONG
     val screen = LocalWindowInfo.current.containerSize
+    var uncovered by remember { mutableStateOf<ScreenRect?>(null) }
     // The lowest the box may reach in the window.
-    var uncovered by remember { mutableIntStateOf(Int.MAX_VALUE) }
-    val bottom = with(density) { minOf(screen.height - WindowInsets.systemBars.getBottom(density), uncovered) - EDGE.roundToPx() }
+    val bottom = with(density) { minOf(screen.height - WindowInsets.systemBars.getBottom(density), uncovered?.bottom ?: Int.MAX_VALUE) - EDGE.roundToPx() }
     // Where the field ends in the window; followed only while the box is open.
     var under by remember { mutableIntStateOf(0) }
     fun LayoutCoordinates.end() = positionInWindow().y.roundToInt() + size.height
@@ -319,7 +328,7 @@ private fun <T> ChoiceField(
             view.viewTreeObserver.addOnGlobalLayoutListener(measure)
             onDispose {
                 view.viewTreeObserver.removeOnGlobalLayoutListener(measure)
-                uncovered = Int.MAX_VALUE
+                uncovered = null
             }
         }
         val lowest by rememberUpdatedState(bottom)
@@ -371,7 +380,12 @@ private fun <T> ChoiceField(
                 if (picked != value) onSelect(picked)
             }
         }
-        Popup(OverTheField, onDismissRequest = { fold(value) }, properties = PopupProperties(focusable = true)) {
+        // On a phone on its side the keyboard leaves no room under the field: the box goes up over the
+        // top of the page, as far as the search and one entry need.
+        val line = LINE * density.fontScale.coerceAtLeast(1f)
+        val lack = if (search == null) 0 else with(density) { (line * 2 + 1.dp).roundToPx() } - room()
+        val up = lack.coerceAtMost(under - at.size.height - (uncovered?.top ?: 0)).coerceAtLeast(0)
+        Popup(remember(up) { OverTheField(up) }, onDismissRequest = { fold(value) }, properties = PopupProperties(focusable = true)) {
             // A window of its own has the density of the device, not the larger one of the tablet layout.
             CompositionLocalProvider(LocalDensity provides density) {
                 val keyboard = LocalSoftwareKeyboardController.current
@@ -402,8 +416,8 @@ private fun <T> ChoiceField(
                                     folded[0] = whole.height - seen
                                     layout(whole.width, seen) { whole.place(0, 0) }
                                 }
-                                .heightIn(max = with(density) { room().toDp() }.coerceAtLeast(if (search != null) LINE else 0.dp))
-                            if (long) LongRows(others, search, value, label, tag, unrolled, ::fold)
+                                .heightIn(max = with(density) { (room() + up).coerceAtLeast(0).toDp() })
+                            if (long) LongRows(others, search, value, label, tag, tight = with(density) { room().toDp() } < line * 4, unrolled, ::fold)
                             else Column(unrolled.verticalScroll(rememberScrollState())) { ChoiceRows(others, label, tag, lead != null, ::fold) }
                         }
                     }

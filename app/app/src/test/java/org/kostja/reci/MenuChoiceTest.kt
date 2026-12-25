@@ -225,7 +225,7 @@ class MenuChoiceTest {
         val line = bounds("a:search")
         assertEquals(bounds("a:field"), head)
         assertTrue("$line right under $head", line.top - head.bottom in 0f..2 * compose.density.density)
-        assertTrue("no lower than a finger needs", line.height >= with(compose.density) { 44.dp.toPx() } - 1)
+        assertTrue("no lower than a finger needs: $line", line.height >= with(compose.density) { 44.dp.toPx() } - 1)
         compose.onNodeWithTag("a:search").assert(hasText("Найти")).assertIsNotFocused()
         compose.onNodeWithTag("a:0").assertIsDisplayed()
         assertTrue(bounds("a:menu").bottom <= low)
@@ -262,6 +262,33 @@ class MenuChoiceTest {
         assertEquals(0, chosen)
         tap("a")
         assertEquals("the entry kept is not there twice", 1, compose.onAllNodesWithTag("a:0").fetchSemanticsNodes().size)
+    }
+
+    // A phone on its side with the keyboard open: 200dp are left, and a header stands over the page.
+    @Test
+    @Config(qualifiers = "w569dp-h200dp")
+    fun withLittleRoomTheSearchAndAnEntryAreStillInSight() {
+        val search = MenuSearch("Найти", "Нет такого", 0) { text -> (1..300).filter { text in "$it" } }
+        compose.setContent {
+            Column(Modifier.fillMaxSize()) {
+                Spacer(Modifier.height(80.dp))
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    Spacer(Modifier.height(300.dp))
+                    MenuColumn("Язык", "a", (1..300).toList(), 7, { "Язык $it" }, Modifier, search) {}
+                    Spacer(Modifier.height(2000.dp))
+                }
+            }
+        }
+        compose.onNodeWithTag("a").performScrollTo()
+        tap("a")
+        val box = bounds("a:menu")
+        val line = bounds("a:search")
+        val rows = bounds("a:rows")
+        val finger = with(compose.density) { 44.dp.toPx() } - 1
+        assertTrue("on the screen: $box", box.top >= 0 && box.bottom <= with(compose.density) { 200.dp.toPx() })
+        assertTrue("$line and $rows in $box", line.height >= finger && rows.height >= finger && rows.bottom <= box.bottom + 1)
+        compose.onNodeWithTag("a:rows").performScrollToNode(hasTestTag("a:0"))
+        compose.onNodeWithTag("a:0").assertIsDisplayed()
     }
 
     @Test
