@@ -171,7 +171,13 @@ private struct SnakeCell: View {
                     p.surface(shape).shadow(color: .black.opacity(0.08), radius: 2, y: 1)
                 }
             }
-            .overlay { if cell == board.state.first { shape.strokeBorder(p.buttonFill, lineWidth: 3) } }
+            .overlay {
+                if on {
+                    shape.strokeBorder(board.state.done ? p.finishedEdge : p.chosenEdge, lineWidth: 1.5)
+                } else if cell == board.state.first {
+                    shape.strokeBorder(p.buttonFill, lineWidth: 3)
+                }
+            }
             .modifier(Shake(animatableData: shakes))
             .opacity(tried && !on && !missed ? 0.5 : 1)
             .padding(3)

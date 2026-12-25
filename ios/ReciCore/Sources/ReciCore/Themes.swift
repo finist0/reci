@@ -39,6 +39,20 @@ public struct ThemeColors: Equatable {
     }
     // On the green of Know, and on the grey of an article to read later.
     public var markLabel: UInt32 { dark ? bg : 0xFFFFFF }
+    // The edges of a chosen cell of the letter snake and of a finished one: the fill, taken three
+    // fifths of the way to the colour of words, so darker than the fill in a light theme and lighter
+    // in a dark one.
+    public var chosenEdge: UInt32 { edge(buttonFill) }
+    public var finishedEdge: UInt32 { edge(known) }
+
+    private func edge(_ fill: UInt32) -> UInt32 {
+        func channel(_ shift: UInt32) -> UInt32 {
+            let f = (fill >> shift) & 0xFF, w = (word >> shift) & 0xFF
+            return ((2 * f + 3 * w + 2) / 5) << shift
+        }
+        return channel(16) | channel(8) | channel(0)
+    }
+
     // The edge of a tip of a tour: the divider of a dark theme is lost on the dimmed screen.
     public var tourEdge: UInt32 { dark ? faint : divider }
     public var divider: UInt32 { dark ? 0x2B2E35 : 0xEAE3D8 }

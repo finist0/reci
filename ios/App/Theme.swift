@@ -14,6 +14,7 @@ struct Palette {
     let name: String
     let bg, card, accent, word, highlight: Color
     let buttonFill, buttonLabel: Color
+    let chosenEdge, finishedEdge: Color
     let tourEdge: Color
     let divider: Color
     let faint: Color
@@ -37,6 +38,8 @@ struct Palette {
         highlight = Color(hex: c.highlight)
         buttonFill = Color(hex: c.buttonFill)
         buttonLabel = Color(hex: c.buttonLabel)
+        chosenEdge = Color(hex: c.chosenEdge)
+        finishedEdge = Color(hex: c.finishedEdge)
         tourEdge = Color(hex: c.tourEdge)
         divider = Color(hex: c.divider)
         faint = Color(hex: c.faint)

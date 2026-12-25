@@ -108,6 +108,16 @@ final class ThemeTests: XCTestCase {
         }
     }
 
+    func testTheEdgesOfTheCellsOfTheSnakeAreTheSharedOnesAndStandOut() {
+        let all = themePalettes + [WinterTheme.palette]
+        let snake = fixture["snake"] as! [[String: String]]
+        XCTAssertEqual(all.map(\.name), snake.map { $0["name"]! })
+        for (p, o) in zip(all, snake) {
+            XCTAssertEqual([hex(p.chosenEdge), hex(p.finishedEdge)], [o["chosen"]!, o["finished"]!], p.name)
+            for (edge, fill) in [(p.chosenEdge, p.buttonFill), (p.finishedEdge, p.known)] { XCTAssertGreaterThanOrEqual(contrast(edge, fill), 1.5, p.name) }
+        }
+    }
+
     // The faint text (a mark that is off, a hint) on the dark card of the winter themes.
     func testWinterFaintTextReadsOnTheCard() {
         let p = WinterTheme.palette
