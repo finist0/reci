@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
@@ -134,6 +135,8 @@ class SchoolScreensTest {
     private fun next() {
         compose.onNodeWithText("Дальше").performScrollTo().performClick()
         compose.waitForIdle()
+        // Past the time in which a tap at the same place is taken for the second of a double one.
+        compose.mainClock.advanceTimeBy(400)
     }
 
     @Test
@@ -235,17 +238,27 @@ class SchoolScreensTest {
                 val field = compose.onNodeWithTag("letterSnake").performScrollTo()
                 val corner = field.fetchSemanticsNode().boundsInRoot.topLeft
                 val points = path.map { compose.onNodeWithTag("cell:$it").fetchSemanticsNode().boundsInRoot.center - corner }
+                val place = field.fetchSemanticsNode().boundsInRoot
+                compose.mainClock.autoAdvance = false
                 field.performTouchInput {
                     down(points[0])
                     for (p in points.drop(1)) moveTo(p)
                     up()
                 }
+                // The button is there with the last letter, and the word stays green in its place.
+                repeat(4) { compose.mainClock.advanceTimeByFrame() }
+                compose.onNodeWithText("Дальше").assertExists()
+                assertEquals(place, field.fetchSemanticsNode().boundsInRoot)
+                for (cell in path) compose.onNodeWithTag("cell:$cell").assert(isSelected())
+                compose.mainClock.autoAdvance = true
             }
             waitText("Дальше")
             val verdict = if (slipped) "Ошибка" else "Верно"
             assertEquals("$verdict: ${letters.joinToString("")}", text("drillVerdict"))
-            next()
+            // A double tap goes on by one question.
+            compose.onNodeWithText("Дальше").performScrollTo().performTouchInput { click(); click() }
+            compose.waitForIdle()
         }
-        waitText("Правильно: ")
+        waitText("Правильно: 2 из 3")
     }
 }

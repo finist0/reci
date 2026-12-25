@@ -35,6 +35,7 @@ import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -56,6 +57,8 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -64,12 +67,15 @@ import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.ImportLibrary
 import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.SchoolList
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.WordJson
 import org.kostja.reci.ui.CardScreen
 import org.kostja.reci.ui.CardText
+import org.kostja.reci.ui.DrillScreen
 import org.kostja.reci.ui.KeyboardLanguage
 import org.kostja.reci.ui.ReciTheme
 import org.kostja.reci.ui.SearchScreen
@@ -380,6 +386,49 @@ class CardLayoutTest {
                 val b = text.getUnclippedBoundsInRoot()
                 assertTrue("$what: a text at $b beside $field", b.top >= phone.top && b.bottom <= end && (c.second > 480 || b.right <= field.left))
             }
+        }
+    }
+
+    // The snake of the exercises on the smallest phone: its button comes under the field, which stays
+    // where it was, and is in reach at once.
+    @Test
+    fun theButtonAfterASnakeOfTheExercisesIsInReachOnTheSmallestPhone() {
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
+        val rows = SchoolList.rowsOf(SchoolList.splitWords("kuća, ćerka, džep", "sr"), SchoolList.dictionaryIndex(Repo.words, "sr"), "sr")
+        val family = ImportLibrary(ctx).use { it.commit("Урок", "sr", "ru", SchoolList.previewOf(rows, "Урок")) }
+        try {
+            Repo.refreshLibrary()
+            waitIo()
+            compose.setContent {
+                Phone(320, 568, fontScale) {
+                    ReciTheme { Box(Modifier.requiredSize(320.dp, 568.dp).testTag("phone")) { DrillScreen("snake", family) {} } }
+                }
+            }
+            for ((i, scale) in listOf(1f, 1.6f).withIndex()) {
+                fontScale = scale
+                compose.waitUntil(60_000) { compose.onAllNodesWithText("${i + 1} / 3").fetchSemanticsNodes().isNotEmpty() }
+                val prompt = compose.onNodeWithTag("drillPrompt").fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+                val word = mapOf("дом; здание" to "кућа", "дочь" to "ћерка", "карман" to "џеп").getValue(prompt)
+                val size = if (word.length == 5) 4 else 3
+                val names = List(size * size) { compose.onNodeWithTag("cell:$it").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single() }
+                fun walk(trail: List<Int>): List<Int>? = if (trail.size == word.length) trail else names.indices.firstNotNullOfOrNull {
+                    val near = abs(trail.last() / size - it / size) + abs(trail.last() % size - it % size) == 1
+                    if (near && it !in trail && names[it].substringBefore(",") == word[trail.size].toString()) walk(trail + it) else null
+                }
+                val left = compose.onNodeWithTag("letterSnake").getUnclippedBoundsInRoot().left
+                for (c in checkNotNull(walk(listOf(names.indexOfFirst { "Начало слова" in it }))) { "no $word in $names" })
+                    compose.onNodeWithTag("cell:$c").performSemanticsAction(SemanticsActions.OnClick)
+                compose.waitForIdle()
+                assertEquals(left, compose.onNodeWithTag("letterSnake").getUnclippedBoundsInRoot().left)
+                val button = compose.onNodeWithText("Дальше").performScrollTo().assertIsDisplayed().getUnclippedBoundsInRoot()
+                val phone = compose.onNodeWithTag("phone").getUnclippedBoundsInRoot()
+                assertTrue("$button in $phone at $scale", button.top >= phone.top && button.bottom <= phone.bottom)
+                compose.onNodeWithText("Дальше").performClick()
+            }
+        } finally {
+            ImportLibrary(ctx).use { it.delete(family, it.revision) }
+            Repo.refreshLibrary()
+            waitIo()
         }
     }
 

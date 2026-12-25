@@ -31,7 +31,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -52,7 +51,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.kostja.reci.data.Decks
@@ -251,18 +249,23 @@ fun DrillScreen(type: String, family: String, back: () -> Unit) {
         }.value
     }
     val q = remember(pass, run.at) { pass?.takeIf { run.at < it.total }?.get(run.at) }
-    Column(Modifier.fillMaxSize().background(p.bg).systemBarsPadding()) {
+    val second = remember { SecondTap() }
+    Column(Modifier.fillMaxSize().background(p.bg).drops(second).systemBarsPadding()) {
         Header(drillName(type), back, action = if (q == null) null else ({
             Text("${run.at + 1} / ${pass?.total}", Modifier.testTag("drillCount"), fontSize = 14.sp, color = p.secondary)
         }))
         Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 26.dp, end = 26.dp, top = 12.dp, bottom = 24.dp),
+            // As wide as its button from the start, or that would move the field as it comes.
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 26.dp, end = 26.dp, top = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             if (q != null) {
                 Question(type, q, run) { run = it }
-                if (run.ok != null) PrimaryButton(t("Дальше")) { run = run.next() }
+                if (run.ok != null) PrimaryButton(t("Дальше")) {
+                    run = run.next()
+                    second.stepped()
+                }
             } else if (pass != null) {
                 Text(t("Правильно: %d из %d", run.right, pass.total), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     fontSize = 19.sp, color = p.text)
@@ -323,7 +326,6 @@ private fun SnakeGrid(q: SchoolExercises.Snake, run: DrillRun, update: (DrillRun
         t("Найдите слово: начните с выделенной буквы и идите по соседним клеткам"),
         fontSize = 14.sp, color = LocalPalette.current.secondary, textAlign = TextAlign.Center,
     )
-    val now by rememberUpdatedState(run)
     val keep = letterKeep()
     val board = remember(q, run.seed, run.at) {
         val lang = Decks.current.target
@@ -332,10 +334,8 @@ private fun SnakeGrid(q: SchoolExercises.Snake, run: DrillRun, update: (DrillRun
     }
     val screen = LocalConfiguration.current
     SnakeField(board, snakeSide(board, screen.screenWidthDp.dp - 52.dp, screen.screenHeightDp.dp - 200.dp))
-    if (board.done && run.ok == null) LaunchedEffect(board) {
-        delay(LANDED_MS.toLong())
-        update(now.settled(q.key, board.slips == 0))
-    }
+    // The verdict and the button come under the field at once; the word stays green in it.
+    if (board.done && run.ok == null) LaunchedEffect(board) { update(run.settled(q.key, board.slips == 0)) }
 }
 
 // An option: right, wrong, or neither.
