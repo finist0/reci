@@ -1,7 +1,7 @@
 # Описание для App Store
 
 Готовые тексты и ответы для страницы приложения в App Store Connect, четыре локализации,
-тексты для версии 2.18. Ограничения Apple указаны в скобках, длина каждого текста проверена
+тексты для версии 2.25. Ограничения Apple указаны в скобках, длина каждого текста проверена
 скриптом (таблица после текстов). Как собирается и загружается сама сборка, написано в
 [ios.md](ios.md).
 
@@ -13,8 +13,10 @@
 - тексты обновляются с каждым выпуском, где появилось что-то новое для человека; описание
   меняется только вместе с новой версией, рекламный текст в любое время;
 - не обещаем работу без интернета и не пишем, что приложение ничего не отправляет;
-- описание каждой локализации начинается с того, что приложение в первую очередь для
-  сербского и русского, но учить можно любой язык, если загрузить свои карточки Anki.
+- описание каждой локализации начинается с языков: сербский и русский уже готовы, любой
+  другой учат по своим спискам, колодам Anki и колодам из каталога. Рядом сказано, что есть
+  только у сербского и русского;
+- затем крупные функции, те же и в том же порядке, что в README; мелкие можно пропустить.
 
 ## Языки страницы
 
@@ -110,18 +112,39 @@
 ### Описание (до 4000 символов)
 
 ```
-НЕРодная речь помогает учить языки по карточкам на экране блокировки. В первую очередь приложение рассчитано на сербский и русский: для них есть готовые карточки. Но учить можно любой язык, если загрузить свои карточки Anki.
+НЕРодная речь помогает учить языки по карточкам на экране блокировки. Для сербского и русского всё уже готово, а любой другой язык можно учить по своим спискам слов, колодам Anki и колодам из каталога.
 
-Переводы есть на сербский, русский и английский. Поиск по слову и по переводу работает как словарь.
+Вы берёте телефон в руки десятки раз в день, и каждый раз на экране блокировки ждёт слово с переводом. Десять секунд, и слово остаётся с вами.
 
-Вы берёте телефон в руки десятки раз в день. Приложение превращает каждый такой момент в маленький урок: виджет на экране блокировки показывает слово с переводом, а круглые виджеты «Знаю» и «Не знаю» отвечают прямо оттуда. Десять секунд, и слово остаётся с вами.
+КАКИЕ ЯЗЫКИ МОЖНО УЧИТЬ
+
+• Сербский и русский уже внутри: сербский с переводом на русский или английский, русский с переводом на сербский или английский.
+• Любой другой язык, например английский, немецкий или испанский: возьмите колоду из каталога, загрузите свою колоду Anki или составьте список слов.
+• Для любого языка работают карточки на экране блокировки, повторение, поиск, все способы ответа и упражнения. Слова читает голос телефона, если он есть для этого языка.
+• Только для сербского и русского: ударения, таблицы форм, справочник по грамматике и разборы похожих слов.
+
+ГЛАВНОЕ
+
+• Карточка на экране блокировки: виджеты с кнопками «Знаю» и «Не знаю» или обои с карточкой. Приложение показывает шаги настройки для вашей версии iOS.
+• Каталог готовых колод Anki для разных языков.
+• Импорт своей колоды: файл Anki (.apkg), таблица CSV, TSV, TXT или ссылка на файл. Аудио и картинки не импортируются.
+• Свои списки слов: недостающий перевод на русский или английский приложение ищет в Викисловаре.
+• Слова своих колод и списков можно исправлять, убирать и добавлять.
+• Упражнения к уроку: столбик, выбор перевода и написания, змейка из букв, пропуск в примере.
+• Четыре способа ответить: кнопками, буквами на экране, змейкой из букв или с клавиатуры.
+• Поиск как в словаре: по слову и по переводу, во встроенных и в своих колодах.
+• Большой словарь: больше 12 000 сербских и около 9 000 русских слов, выражения, идиомы и примеры с переводом.
+• Грамматика: склонение, спряжение и справочник с таблицами.
+• Разборы похожих слов и заметки о языке и обычаях.
+• «Мой прогресс»: выученное по дням, дни подряд, проверки впереди, трудные слова.
+• Резервная копия одним файлом: колоды, избранное и прогресс.
 
 ПОЧЕМУ ЭТО РАБОТАЕТ
 
-• Не нужно выкраивать время. Карточка уже на экране блокировки, учёба встраивается в ваш обычный день.
-• Сначала самое нужное. Слова идут в том порядке, в каком они чаще всего звучат в живой речи.
-• Вспоминать, а не перечитывать. После знакомства слово нужно вспомнить по переводу. Выученное возвращается на проверку сначала через неделю, потом всё реже, до раза в год; слово, которое забывается, приходит чаще.
-• Забыли — повторим сразу. Слово с ответом «Не знаю» вернётся через пять карточек, пока оно ещё свежее.
+• Не нужно выкраивать время: карточка уже на экране блокировки.
+• Во встроенных колодах сначала самые частые слова живой речи.
+• Новое слово нужно вспомнить по переводу, а не просто прочитать.
+• Интервальное повторение: выученное слово возвращается на проверку сначала через неделю, потом всё реже, а то, которое вы забываете, приходит чаще.
 
 ЛОВУШКИ ДЛЯ ТЕХ, КТО ГОВОРИТ ПО-РУССКИ
 
@@ -131,67 +154,20 @@
 • Похожие слова: русскому «договору» соответствует «уговор», а «договор» значит устную договорённость.
 • Род не совпадает: «проблем» мужского рода, хотя «проблема» женского.
 
-СЕРБСКИЙ
-
-• 16 600 карточек: 12 900 слов, 2 600 выражений и идиом, 380 разборов похожих слов, 690 заметок о языке.
-• Больше 30 000 примеров с переводом, синонимы, антонимы, связанные слова.
-• Справочник по грамматике: 27 тем с таблицами склонений и спряжений.
-
-РУССКИЙ
-
-• Почти 9 000 слов с ударениями, формами и примерами.
-• 510 разборов похожих слов и заметок о языке и обычаях.
-• Больше 19 000 примеров с переводом.
-
-В ОБОИХ ЯЗЫКАХ
-
-• Ударения и таблицы форм: склонение и спряжение.
-• Уровни от A1 до C1 и 30 тем: еда, транспорт, работа, семья и другие.
-
-ЧЕТЫРЕ ПАРЫ ЯЗЫКОВ
-
-• Сербский с переводом на русский или английский.
-• Русский с переводом на сербский или английский.
-• Выученное слово остаётся выученным и с другим переводом.
-• Интерфейс на русском, сербском или английском.
-
-СВОИ КОЛОДЫ НА ЛЮБОМ ЯЗЫКЕ
-
-• Импорт колод Anki (.apkg) и таблиц CSV, TSV, TXT: английский, немецкий и любой другой язык.
-• Свои карточки повторяются так же, как встроенные, и находятся в поиске.
-• Слова читает голос телефона, если он есть для этого языка.
-• Свой список слов: недостающие переводы ищутся в Викисловаре, учить можно столбиком и упражнениями.
-• Слова можно исправлять, убирать и добавлять.
-• Каталог готовых колод Anki.
-• Аудио и картинки из колод не импортируются.
-
-ЭКРАН БЛОКИРОВКИ
-
-• Виджеты: широкий с карточкой и круглые «Знаю» и «Не знаю». Ответ сразу показывает следующее слово.
-• Или обои: действие для «Быстрых команд» рисует текущую карточку картинкой, автоматизация ставит её на экран блокировки.
-• Приложение показывает шаги настройки для вашей версии iOS и подсказывает, работают ли обои.
-
 УДОБНО
 
-• Сербский кириллицей или латиницей, подпись другим алфавитом.
-• Произношение голосом телефона.
-• Ответ: кнопками, буквами на экране, змейкой из букв или с клавиатуры.
-• Долгое нажатие на «Знаю» сразу отмечает знакомое слово выученным.
-• Ошиблись — кнопка «назад» вернёт карточку, и ответ можно поменять.
-• Режимы «только перевод» и «только слово».
-• Поиск по слову и по переводу, сербские слова находятся и по иекавскому написанию.
-• «Мой прогресс»: выученное по дням, дни подряд, проверки впереди, трудные слова.
-• Избранное.
-• Восемь цветовых тем, светлые и тёмные.
-• Исправления карточек приходят сами, без обновления приложения.
+• Интерфейс на русском, сербском или английском.
+• Сербский кириллицей или латиницей.
+• Уровни, темы и избранное: учите то, что нужно сейчас.
+• Светлые, тёмные и зимние темы.
+• Исправления встроенных карточек приходят сами, без обновления приложения.
 • Работает и на iPad.
-• Прогресс можно сохранить в файл и перенести на другой телефон или компьютер.
 
 ЧЕСТНО
 
 • Без регистрации и смс.
 • Анонимную статистику можно отключить в настройках.
-• Открытый исходный код: github.com/finist0/reci
+• Открытый код: github.com/finist0/reci
 ```
 
 ## Srpski (Croatian)
@@ -229,18 +205,39 @@ ruski,srpski,rečnik,rječnik,reči,riječi,učiti,početnike,akcenat,ćirilica,
 ### Opis (do 4000 znakova)
 
 ```
-Nerodna reč pomaže da učite jezike pomoću kartica na zaključanom ekranu. Aplikacija je pre svega namenjena ruskom i srpskom: za njih ima gotove kartice. Ali možete da učite bilo koji jezik ako učitate svoje Anki kartice.
+Nerodna reč pomaže da učite jezike pomoću kartica na zaključanom ekranu. Za ruski i srpski sve je već spremno, a bilo koji drugi jezik možete da učite iz svojih spiskova reči, Anki špilova i špilova iz kataloga.
 
-Prevodi su na srpski, ruski i engleski. Pretraga po reči i po prevodu radi kao rečnik. Na ruskom se aplikacija zove „НЕРодная речь“, što znači „nematernji govor“.
+Telefon uzmete u ruke desetine puta dnevno, i svaki put na zaključanom ekranu čeka vas reč sa prevodom. Deset sekundi, i reč ostaje s vama. Na ruskom se aplikacija zove „НЕРодная речь“, što znači „nematernji govor“.
 
-Telefon uzmete u ruke desetine puta dnevno. Aplikacija svaki taj trenutak pretvara u kratak čas: vidžet na zaključanom ekranu pokazuje reč sa prevodom, a okrugli vidžeti „Znam“ i „Ne znam“ odgovaraju pravo odatle. Deset sekundi, i reč ostaje s vama.
+KOJE JEZIKE MOŽETE DA UČITE
+
+• Ruski i srpski su već unutra: ruski sa prevodom na srpski ili engleski, srpski sa prevodom na ruski ili engleski.
+• Bilo koji drugi jezik, na primer engleski, nemački ili španski: uzmite špil iz kataloga, učitajte svoj Anki špil ili sastavite spisak reči.
+• Za svaki jezik rade kartice na zaključanom ekranu, ponavljanje, pretraga, svi načini odgovora i vežbe. Reči čita glas telefona, ako ga ima za taj jezik.
+• Samo za ruski i srpski: akcenti, tabele oblika, priručnik gramatike i poređenja sličnih reči.
+
+GLAVNE MOGUĆNOSTI
+
+• Kartica na zaključanom ekranu: vidžeti sa dugmadima „Znam“ i „Ne znam“ ili pozadina sa karticom. Aplikacija pokazuje korake podešavanja za vašu verziju iOS-a.
+• Katalog gotovih Anki špilova za razne jezike.
+• Uvoz vašeg špila: Anki datoteka (.apkg), tabela CSV, TSV, TXT ili link do datoteke. Zvuk i slike se ne uvoze.
+• Vaši spiskovi reči: prevod na ruski ili engleski koji nedostaje aplikacija traži u Vikirečniku.
+• Reči svojih špilova i spiskova možete da ispravljate, uklanjate i dodajete.
+• Vežbe za čas: kolona, izbor prevoda i pisanja, zmijica od slova, prazno mesto u primeru.
+• Četiri načina da odgovorite: dugmadima, slovima na ekranu, zmijicom od slova ili s tastature.
+• Pretraga kao u rečniku: po reči i po prevodu, u ugrađenim i u vašim špilovima.
+• Veliki rečnik: oko 9.000 ruskih i više od 12.000 srpskih reči, izrazi, idiomi i primeri sa prevodom.
+• Gramatika: deklinacija, konjugacija i priručnik sa tabelama.
+• Poređenja sličnih reči, „идти или ехать?“, i beleške o jeziku i običajima.
+• „Moj napredak“: naučeno po danima, dani zaredom, koliko provera predstoji, najteže reči.
+• Rezervna kopija u jednoj datoteci: špilovi, omiljeno i napredak.
 
 ZAŠTO TO FUNKCIONIŠE
 
-• Ne morate da odvajate vreme. Kartica je već na zaključanom ekranu, učenje se uklapa u vaš običan dan.
-• Prvo ono najpotrebnije. Reči idu redom kojim se najčešće čuju u živom govoru.
-• Prisećanje, a ne ponovno čitanje. Novu reč treba da se setite po prevodu. Naučene reči se vraćaju na proveru prvo posle nedelju dana, zatim sve ređe, do jednom godišnje; reč koju zaboravljate vraća se češće.
-• Zaboravili ste? Reč na koju odgovorite „Ne znam“ vraća se posle pet kartica, dok je još sveža.
+• Ne morate da odvajate vreme: kartica je već na zaključanom ekranu.
+• U ugrađenim špilovima prvo dolaze najčešće reči živog govora.
+• Nove reči treba da se setite po prevodu, a ne samo da je pročitate.
+• Ponavljanje u razmacima: naučena reč se vraća na proveru prvo posle nedelju dana, zatim sve ređe, a reč koju zaboravljate vraća se češće.
 
 ZAMKE ZA ONE KOJI GOVORE SRPSKI
 
@@ -251,61 +248,14 @@ Ruski liči na srpski, i ta sličnost često vara. Ruske kartice sa prevodom na 
 • Slične reči: srpski „sto“ je ruski „стол“, srpska „stolica“ je „стул“, a ruska „столица“ je prestonica.
 • U ruskom nema „je“ u sadašnjem vremenu: „Он врач.“ znači „On je lekar.“
 
-RUSKI
-
-• Skoro 9.000 reči sa akcentima, oblicima i primerima.
-• 510 poređenja sličnih reči i beleški o jeziku i običajima: „идти ili ехать?“
-• Više od 19.000 primera sa prevodom.
-• Priručnik ruske gramatike na srpskom: 25 tema sa tabelama.
-
-SRPSKI
-
-• 16.600 kartica: 12.900 reči, 2.600 izraza i idioma.
-• Priručnik srpske gramatike na ruskom i engleskom.
-
-U OBA JEZIKA
-
-• Sinonimi, antonimi i srodne reči, sve sa akcentima.
-• Tabele oblika: deklinacija i konjugacija.
-• Nivoi od A1 do C1 i 30 tema: hrana, prevoz, posao, porodica i druge.
-
-ČETIRI JEZIČKA PARA
-
-• Ruski sa prevodom na srpski ili engleski.
-• Srpski sa prevodom na ruski ili engleski.
-• Naučena reč ostaje naučena i sa drugim prevodom.
-• Interfejs na srpskom, ruskom ili engleskom.
-
-VAŠI ŠPILOVI, ZA BILO KOJI JEZIK
-
-• Uvoz Anki špilova (.apkg) i tabela CSV, TSV, TXT: engleski, nemački, španski ili bilo koji drugi jezik.
-• Vaše kartice se ponavljaju isto kao ugrađene, i pretraga ih nalazi.
-• Reči čita glas telefona, ako ga ima za taj jezik.
-• Vaš spisak reči: prevode koji nedostaju aplikacija traži u Vikirečniku, a uči se u koloni i kroz vežbe.
-• Reči možete da ispravljate, uklanjate i dodajete.
-• Katalog gotovih Anki špilova za razne jezike.
-• Zvuk i slike iz špilova se ne uvoze.
-
-ZAKLJUČANI EKRAN
-
-• Vidžeti: široki sa karticom i okrugli „Znam“ i „Ne znam“. Odgovor odmah pokazuje sledeću reč.
-• Ili pozadina: radnja za aplikaciju Shortcuts crta trenutnu karticu kao sliku, a automatizacija je stavlja na zaključani ekran.
-• Aplikacija pokazuje korake podešavanja za vašu verziju iOS-a i govori da li pozadina radi.
-
 PRAKTIČNO
 
+• Interfejs na srpskom, ruskom ili engleskom.
 • Srpski tekst ćirilicom ili latinicom.
-• Izgovor glasom telefona.
-• Odgovor: dugmadima, slovima na ekranu, zmijicom od slova ili s tastature.
-• Dug pritisak na „Znam“ odmah označava poznatu reč kao naučenu.
-• Pogrešili ste? Dugme „nazad“ vraća karticu, i odgovor može da se promeni.
-• Pretraga po reči i po prevodu, srpske reči se nalaze i po ijekavskom obliku.
-• „Moj napredak“: naučeno po danima, dani zaredom, koliko provera predstoji, koje su reči najteže.
-• Omiljeno.
-• Osam tema boja, svetle i tamne.
-• Ispravke kartica stižu same, bez ažuriranja aplikacije.
+• Nivoi, teme i omiljeno: učite ono što vam sada treba.
+• Svetle, tamne i zimske teme.
+• Ispravke ugrađenih kartica stižu same, bez ažuriranja aplikacije.
 • Radi i na iPad-u.
-• Napredak može da se sačuva u datoteku i prenese na drugi telefon ili računar.
 
 POŠTENO
 
@@ -348,72 +298,48 @@ serbian,russian,language,dictionary,vocabulary,cyrillic,beginners,phrases,widget
 ### Description (up to 4000 characters)
 
 ```
-Nerodnaya Rech helps you learn languages with flashcards on your lock screen. It is made first of all for Serbian and Russian, with ready-made cards for both. You can learn any other language too: just load your own Anki cards.
+Nerodnaya Rech helps you learn languages with flashcards on your lock screen. Serbian and Russian are ready to learn, and any other language can be learned from your own word lists, Anki decks and decks from the catalog.
 
-Translations are into Serbian, Russian and English. Search by word or by translation works as a dictionary. The name is Russian for "non-native speech".
+You pick up your phone dozens of times a day, and each time a word with its translation waits for you. Ten seconds, and the word stays with you. The name is Russian for "non-native speech".
 
-You pick up your phone dozens of times a day. The app turns each of those moments into a short lesson: a widget on the lock screen shows a word with its translation, and the round "Know" and "Don't know" widgets answer right from there. Ten seconds, and the word stays with you.
+LANGUAGES YOU CAN LEARN
+
+• Serbian and Russian are built in: Serbian with English or Russian translations, Russian with English or Serbian translations.
+• Any other language, such as Spanish, German or French: take a deck from the catalog, load your own Anki deck or make a word list.
+• For any language: cards on the lock screen, repetition, search, all ways to answer and exercises. The phone's voice reads the words if it has one for the language.
+• Only for Serbian and Russian: stress marks, tables of forms and comparisons of similar words. The grammar reference in English is for Serbian.
+
+MAIN FEATURES
+
+• A card on the lock screen: widgets with "Know" and "Don't know", or a wallpaper with the card. The app shows the setup steps for your iOS version.
+• A catalog of ready-made Anki decks for different languages.
+• Import of your own deck: an Anki file (.apkg), a CSV, TSV or TXT table, or a link to a file. Audio and pictures are not imported.
+• Your own word lists: the app looks up a missing English or Russian translation in Wiktionary.
+• Correct, remove and add the words of your decks and lists.
+• Exercises for a lesson: a column, choosing the translation and the spelling, a letter snake, a gap in an example.
+• Four ways to answer: buttons, letters on the screen, a letter snake or the keyboard.
+• Search as in a dictionary: by word and by translation, in the built-in decks and in your own.
+• A large dictionary: over 12,000 Serbian and about 9,000 Russian words, phrases, idioms and examples with translations.
+• Grammar: declension and conjugation tables, and a reference with tables.
+• Comparisons of similar words, such as уговор or договор, идти or ехать, and notes on the language and customs.
+• "My progress": words learned by day, days in a row, checks to come, the hardest words.
+• A backup in one file: decks, favorites and progress.
 
 WHY IT WORKS
 
-• No time to set aside. The card is already on your lock screen, so learning fits into your day.
-• The most useful words first. Words come in the order in which they are most common in everyday speech.
-• Recall, not reread. You recall each new word from its translation. Learned words come back for a check first after a week, then less and less often, up to once a year; a word you keep forgetting comes back sooner.
-• Forgot it? A word you answer "Don't know" returns five cards later, while it is still fresh.
-
-SERBIAN WITH ENGLISH TRANSLATIONS
-
-• 16,600 cards: 12,900 words, 2,600 phrases and idioms.
-• 380 comparisons of similar words, such as уговор or договор.
-• 650 short notes on the language and customs.
-• Over 30,000 examples with translations.
-• A grammar reference in English: 27 topics with tables.
-• Cyrillic or Latin script.
-
-RUSSIAN WITH ENGLISH TRANSLATIONS
-
-• Almost 9,000 words with stress marks, forms and examples.
-• 400 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
-• Over 18,000 examples with translations.
-
-ALSO INSIDE
-
-• Serbian with Russian translations and Russian with Serbian translations.
-• A learned word stays learned with any translation.
-• Interface in English, Serbian or Russian.
-• Levels from A1 to C1 and 30 topics: food, transport, work, family and more.
-• Synonyms, antonyms and related words, all stressed.
-• Tables of forms: declension and conjugation.
-
-YOUR OWN DECKS, ANY LANGUAGE
-
-• Import Anki decks (.apkg) and CSV, TSV or TXT tables: Spanish, German, French or any other language.
-• Your cards are repeated like the built-in ones, and the search finds them.
-• The phone's voice reads the words if it has one for the language.
-• Your own word list: the app looks up missing translations in Wiktionary, and you study it as a column or with exercises.
-• Correct, remove and add the words of your decks and lists.
-• A catalog of ready-made Anki decks for different languages.
-• Audio and pictures of a deck are not imported.
-
-LOCK SCREEN
-
-• Widgets: a wide one with the card and the round "Know" and "Don't know". An answer shows the next word at once.
-• Or a wallpaper: an action for the Shortcuts app draws the current card as a picture, and an automation puts it on the lock screen.
-• The app shows the setup steps for your iOS version and tells you whether the wallpaper works.
+• No time to set aside: the card is already on your lock screen.
+• In the built-in decks, the most common words of everyday speech come first.
+• Recall, not reread: you recall each new word from its translation.
+• Spaced repetition: a learned word comes back for a check after a week, then less and less often, and a word you keep forgetting comes back sooner.
 
 HANDY
 
-• Pronunciation in the phone's voice.
-• Four ways to answer: buttons, letters on the screen, a letter snake or the keyboard.
-• A long press on "Know" marks a word you already know as learned.
-• Answered by mistake? The back button brings the card back, and the answer can be changed.
-• Search by word or by translation; Serbian words are found by their Ijekavian spelling too.
-• "My progress": words learned by day, days in a row, checks to come, the hardest words.
-• Favorites.
-• Eight color themes, light and dark.
-• Card fixes arrive by themselves, without an app update.
+• Interface in English, Serbian or Russian.
+• Serbian in Cyrillic or Latin script.
+• Levels, topics and favorites: learn what you need now.
+• Light, dark and winter color themes.
+• Corrections of the built-in cards arrive by themselves, without an app update.
 • Works on iPad too.
-• Save your progress to a file and move it to another phone or a computer.
 
 HONEST
 
@@ -479,7 +405,7 @@ color → colour, catalog → catalogue.
 | Подзаголовок | 30 символов | 29 | 29 | 30 | 30 |
 | Рекламный текст | 170 символов | 153 | 147 | 164 | 164 |
 | Ключевые слова | 100 байт | 99 | 100 | 98 | 93 |
-| Описание | 4000 символов | 3999 | 3999 | 3849 | 3845 |
+| Описание | 4000 символов | 3214 | 3372 | 3070 | 3061 |
 
 ## Что ещё понадобится в App Store Connect
 
