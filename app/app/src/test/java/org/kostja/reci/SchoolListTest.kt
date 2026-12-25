@@ -129,7 +129,7 @@ class SchoolListTest {
             // The card of a row with its sections, by the identity the row gives it.
             fun card(guid: String) = lib.readableDatabase.rawQuery("SELECT c.id,c.word,c.meaning,group_concat(s.source || ':' || s.name) FROM cards c " +
                 "JOIN memberships m ON m.card=c.id JOIN sections s ON s.id=m.section WHERE c.family=? AND c.source=? GROUP BY c.id", arrayOf(family, "g:$guid"))
-                .use { c -> assertTrue(guid, c.moveToFirst()); List(c.columnCount, c::getString) }
+                .use { c -> assertTrue(guid, c.moveToFirst()); List(c.columnCount) { requireNotNull(c.getString(it)) } }
             val cards = expected.map { card(it[0]) }
             assertEquals(expected.map { it[1] }, cards.map { it[1] })
             assertEquals(listOf("list:$name"), cards.map { it[3] }.distinct())

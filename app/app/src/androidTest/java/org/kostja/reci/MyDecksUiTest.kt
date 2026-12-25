@@ -247,7 +247,8 @@ class MyDecksUiTest {
         val id = add(listOf(row("kuca", "дом"), row("voda", "вода")))
         fun openedAgain() {
             scenario!!.close()
-            scenario = ActivityScenario.launch(ImportActivity::class.java)
+            // As the app opens it. Launched by its class alone it gets an action, which it takes for a file.
+            scenario = ActivityScenario.launch(Intent(ctx, ImportActivity::class.java))
         }
         open()
         word("kuca")

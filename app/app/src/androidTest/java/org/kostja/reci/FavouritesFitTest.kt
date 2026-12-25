@@ -78,7 +78,7 @@ class FavouritesFitTest {
             CompositionLocalProvider(LocalConfiguration provides conf, LocalDensity provides Density(LocalDensity.current.density, 2f)) {
                 ReciTheme {
                     Box(Modifier.requiredSize(320.dp, 568.dp).testTag("screen")) {
-                        if (page) DetailScreen(word.key, back = {}) {} else WordListScreen("M:fav", open = {}, back = {})
+                        if (page) DetailScreen(word.key, back = {}) {} else WordListScreen("M:fav", open = {}, back = {}, home = {})
                     }
                 }
             }
