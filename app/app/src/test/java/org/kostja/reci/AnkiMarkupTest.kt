@@ -1,7 +1,5 @@
 package org.kostja.reci
 
-import android.content.Context
-import androidx.test.core.app.ApplicationProvider
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -49,50 +47,7 @@ class AnkiMarkupTest {
         }
     }
 
-    @Test fun theSameDeckReadAgainLeavesEveryCardUnchangedANoteItHoldsTwiceIncluded() {
-        // stan links to a note after it: the first pass over the deck already knows its headword.
-        val names = """{"t":["Front","Back","Example",null,"Notes"]}"""
-        ImportLibrary(ApplicationProvider.getApplicationContext<Context>()).use { library ->
-            val family = library.commit("Deck", "sr", "en", AnkiReader.map(source, mapOf("t" to mapping)), expected = library.revision, mapping = names)
-            val comparison = ImportComparison(library, family, names)
-            val twice = deckOf(notes + notes.single { it.text("id") == fixture.getString("repeated") })
-            AnkiReader.map(twice, mapOf("t" to mapping)) { _, card -> comparison.add(card!!) }
-            assertEquals(MappingChange.SAME, comparison.change)
-            assertEquals(Triple(0, 0, 0), comparison.changes)
-            assertEquals(notes.size, comparison.unchanged)
-        }
-    }
-
     private fun strings(o: JSONObject, name: String) = strings(o.getJSONArray(name))
-
-    @Test fun theFormattingOfATextDoesNotChangeTheDirectionAStoredDeckTeaches() {
-        val updates = fixture.getJSONObject("updates")
-        fun rows(a: JSONArray) = (0 until a.length()).map { strings(a.getJSONArray(it)) }
-        fun preview(rows: List<List<String>>, each: (AnkiCard) -> Unit = {}) = AnkiReader.map(AnkiSource(
-            rows.map { AnkiNote(it[0], "t", it.drop(1), listOf(AnkiSection("s", "Deck"))) },
-            mapOf("t" to AnkiType("t", "t", listOf("1", "2"))), true), mapOf("t" to AnkiMapping(0, 1))) { _, card -> each(card!!) }
-        ImportLibrary(ApplicationProvider.getApplicationContext<Context>()).use { library ->
-            for ((i, c) in objects(updates.getJSONArray("cases")).withIndex()) {
-                val names = c.optJSONArray("names") ?: JSONArray("""[["Front","Back"],["Word","Meaning"]]""")
-                fun mapping(i: Int) = JSONObject().put("t", names.getJSONArray(i)).toString()
-                val stored = rows(c.optJSONArray("stored") ?: updates.getJSONArray("stored"))
-                // The stored texts are those of the fixture, not as this version reads them.
-                val cards = ArrayList<AnkiCard>()
-                val read = preview(stored) { card -> stored[cards.size].let { cards += card.copy(word = it[1], meaning = it[2]) } }
-                val older = AnkiPreview(cards.size, cards, read.types, 0, 0, 0, 0, 0) { each -> cards.forEach { each(it, null) } }
-                val family = library.commit("Deck $i", "sr", "en", older, expected = library.revision, mapping = mapping(0))
-                val comparison = ImportComparison(library, family, mapping(1))
-                val front = strings(c, "front")
-                val back = strings(c, "back")
-                preview(stored.indices.map { listOf(stored[it][0], front[it], back[it]) }, comparison::add)
-                assertEquals(c.toString(), c.getString("direction"), comparison.change.name.lowercase())
-                c.optJSONArray("counts")?.let { n ->
-                    assertEquals(c.toString(), (0 until n.length()).map(n::getInt),
-                        listOf(comparison.changes.first, comparison.changes.second, comparison.unchanged))
-                }
-            }
-        }
-    }
 
     @Test fun aFieldWithoutFormattingIsStoredAsBeforeAndOneWithoutANoteIdStaysPlain() {
         // The reader's own control characters never come in from a deck, not even as references.

@@ -8,8 +8,6 @@ import org.json.JSONObject
 import java.io.Closeable
 import java.util.UUID
 
-internal enum class MappingChange { SAME, REVERSED, UNCERTAIN }
-
 internal data class ImportFamily(val id: String, val name: String, val learned: String, val translation: String)
 
 // What a report of an imported card offers to send: the source identity of its note, its deck,
@@ -46,7 +44,7 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
     private fun SQLiteDatabase.rows(sql: String, vararg args: String) = rawQuery(sql, arrayOf(*args)).use { c ->
         buildList { while (c.moveToNext()) add(List(c.columnCount) { c.getString(it).orEmpty() }) }
     }
-    private fun SQLiteDatabase.run(sql: String, vararg args: String) = execSQL(sql, arrayOf(*args))
+    private fun SQLiteDatabase.run(sql: String, vararg args: String?) = execSQL(sql, arrayOf(*args))
     val revision get() = readableDatabase.rows("SELECT revision FROM library").single()[0].toLong()
 
     private fun change(expected: Long?, job: String? = null, block: SQLiteDatabase.() -> Unit) {
@@ -75,29 +73,13 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
 
 
     fun commit(name: String, learned: String, translation: String, preview: AnkiPreview,
-               family: String = UUID.randomUUID().toString(), expected: Long = revision, confirmedPair: Boolean = false, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null, origin: String? = null,
-               sameLanguages: Boolean = false): String {
+               family: String = UUID.randomUUID().toString(), expected: Long = revision, mapping: String? = null, job: String? = null, origin: String? = null): String {
         val requested = LanguagePair(inputLanguageTag(learned),inputLanguageTag(translation))
         require(preview.count in 1..50000) { "limit" }
-        var moved: Pair<String,Set<String>>? = null
         // The notes stay only if the library change does.
         ImportNotes(context).use { kept -> kept.write { notes -> change(expected,job) {
             val pair = residentPair(requested)
-            checkImpact(family,expected,impact)
-            run("INSERT OR IGNORE INTO families(id,name,learned,translation) VALUES(?,?,?,?)", family, name, pair.learned, pair.translation)
-            val check = mapping?.let { ImportComparison(this@ImportLibrary,family,it).also { c -> c.sameLanguages = sameLanguages } }
-            if (mapping != null) {
-                val prior = this@ImportLibrary.mapping(family)
-                val history = org.json.JSONObject(prior ?: mapping)
-                val confirmed = org.json.JSONObject(mapping)
-                for (type in preview.types.keys) {
-                    confirmed.optJSONArray(type)?.let { history.put(type,it) }
-                }
-                val merged = history.toString()
-                run("UPDATE families SET mapping=? WHERE id=? AND mapping IS NOT ?",merged,family,merged)
-            }
-            if (confirmedPair) moved = rebase(family,pair.learned)
-            if (confirmedPair) run("UPDATE families SET name=?,learned=?,translation=? WHERE id=? AND (name,learned,translation) != (?,?,?)", name, pair.learned, pair.translation, family,name,pair.learned,pair.translation)
+            run("INSERT OR IGNORE INTO families(id,name,learned,translation,mapping) VALUES(?,?,?,?,?)", family, name, pair.learned, pair.translation, mapping)
             require(rows("SELECT learned,translation FROM families WHERE id=?", family).single() == listOf(pair.learned, pair.translation)) { "pairMismatch" }
             if (!origin.isNullOrEmpty()) notes.origin(family, origin)
             // Repeated notes are recognised by digests, so this map stays small.
@@ -113,8 +95,6 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
                 val id = rows("SELECT id FROM cards WHERE family=? AND source=?", family, source).firstOrNull()?.first()
                     ?: "I:"+UUID.randomUUID()
                 if (old == null) {
-                    // Compared before its row changes; a repeat has the same fields.
-                    check?.add(c)
                     run("INSERT OR IGNORE INTO cards(id,family,source,word,meaning,example,gloss,note) VALUES(?,?,?,?,?,?,?,?)",
                         id, family, source, *fields.toTypedArray())
                     run("UPDATE cards SET word=?,meaning=?,example=?,gloss=?,note=? WHERE id=? AND (word,meaning,example,gloss,note) != (?,?,?,?,?)", *fields.toTypedArray(), id,*fields.toTypedArray())
@@ -131,11 +111,9 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
                     run("INSERT OR IGNORE INTO memberships(card,section) VALUES(?,?)", id, section)
                 }
             }
-            require(check == null || check.change == MappingChange.SAME) { "reversedMapping" }
             checkTextSize()
             checkCatalogueSize()
         } } }
-        moved?.let { (old,ids) -> Prefs.clearMovedCursor(old,ids) }
         return family
     }
     private fun SQLiteDatabase.checkTextSize() {
@@ -256,11 +234,10 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
         return LanguagePair(spelling("learned",requested.learned),spelling("translation",requested.translation))
     }
 
-    fun correct(family: String, learned: String, translation: String, expected: Long, impact: Triple<Int,Int,Int>? = null) {
+    fun correct(family: String, learned: String, translation: String, expected: Long) {
         var moved: Pair<String,Set<String>>? = null
         change(expected) {
             require(rows("SELECT id FROM families WHERE id=?", family).isNotEmpty()) { "missingFamily" }
-            checkImpact(family,expected,impact)
             val pair = residentPair(LanguagePair(inputLanguageTag(learned),inputLanguageTag(translation)))
             moved = rebase(family,pair.learned)
             run("UPDATE families SET learned=?,translation=? WHERE id=?", pair.learned, pair.translation, family)
@@ -268,17 +245,15 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
         }
         moved?.let { (old,ids) -> Prefs.clearMovedCursor(old,ids) }
     }
-    fun delete(family: String, expected: Long, impact: Triple<Int,Int,Int>? = null) {
+    // shown: the counts a yes was given to, which studying on the lock screen may have changed since.
+    fun delete(family: String, expected: Long, shown: Triple<Int,Int,Int>? = null) {
         change(expected) {
-            checkImpact(family,expected,impact)
+            if (shown != null) require(affected(family,expected) == shown) { "staleRevision" }
             run("DELETE FROM families WHERE id=?", family)
         }
         ImportNotes(context).use { it.forget(family) }
     }
 
-    private fun checkImpact(family: String, expected: Long, shown: Triple<Int,Int,Int>?) {
-        if (shown != null) require(affected(family,expected) == shown) { "staleRevision" }
-    }
     fun clearProgress(learned: String) = change(null) {
         run("DELETE FROM progress WHERE card IN (SELECT c.id FROM cards c JOIN families f ON f.id=c.family WHERE f.learned=?)", learned)
     }
@@ -326,10 +301,6 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
 
     fun mapping(family: String): String? = readableDatabase.rows(
         "SELECT mapping FROM families WHERE id=?",family).firstOrNull()?.first()?.takeIf { it.isNotEmpty() }
-
-    // Seeded families can predate stored field names.
-    fun legacy(family: String) = readableDatabase.rows("SELECT name FROM sqlite_master WHERE name='legacyMappings'").isNotEmpty() &&
-        readableDatabase.rows("SELECT family FROM legacyMappings WHERE family=?",family).isNotEmpty()
 
     // How many cards each deck has.
     fun sizes() = readableDatabase.rows("SELECT family,count(*) FROM cards GROUP BY family").associate { it[0] to it[1].toInt() }
@@ -387,113 +358,9 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
     }
 }
 
-// Compares converted cards one at a time with the family they update: whether
-// the fields still teach the same direction, and which cards are new, changed
-// or unchanged. Without a library every card is new.
-internal class ImportComparison(private val library: ImportLibrary?, private val family: String, next: String) {
-    private val known = library?.mapping(family)?.let { JSONObject(it) }
-    private val selections = JSONObject(next)
-    private val legacy = library?.legacy(family) == true
-    private val size = library?.size(family) ?: 0
-    private val ambiguous = HashMap<String, Boolean>()
-    private val otherWord = HashSet<String>()
-    private val needsEvidence = HashSet<String>()
-    // The types whose word and meaning fields kept their names.
-    private val keptNames = HashSet<String>()
-    // Set once both columns of the file read as the languages of the family (sameLanguages below).
-    var sameLanguages = false
-    // Per note type: the cards that keep a side in its place, those with both sides changed and, for
-    // a word field of another name or a number, how many more cards keep their word than change it.
-    private class Sides(var kept: Int = 0, var lost: Int = 0, var words: Int = 0)
-    private val sides = HashMap<String, Sides>()
-    // The types with a stored card.
-    private val met = HashSet<String>()
-    private var swapped = false
-    private var reversedCard = false
-    // Per source digest: null when the family lacks it, else whether it is unchanged so far.
-    private val keys = HashMap<String, Boolean?>()
-
-    fun add(card: AnkiCard) {
-        val type = card.notetypeId
-        val weak = ambiguous.getOrPut(type) {
-            val old = known?.optJSONArray(type)
-            val incoming = selections.optJSONArray(type)
-            if (old != null && incoming != null && old.optString(0) != old.optString(1) &&
-                old.optString(0) == incoming.optString(1) && old.optString(1) == incoming.optString(0)) swapped = true
-            // A field without a name of its own shows nothing: a text file numbers its columns.
-            fun numbered(i: Int) = incoming!!.isNull(i) || incoming.getString(i).all { it in '0'..'9' }
-            if (old == null || incoming == null || old.optString(0) != incoming.optString(0) || numbered(0)) otherWord += type
-            if (old != null && incoming != null && !legacy && old.optString(0) != old.optString(1) &&
-                (0..1).all { !old.isNull(it) && !incoming.isNull(it) && old.getString(it).isNotEmpty() && old.getString(it) == incoming.getString(it) }) keptNames += type
-            (old == null || incoming == null || old.optString(0) == old.optString(1) ||
-                old.optString(0) != incoming.optString(0) || old.optString(1) != incoming.optString(1) || numbered(0) || numbered(1)).also {
-                // A new identity cannot show that a renamed mapping of an existing
-                // type still teaches the old direction.
-                if (it && (legacy || (known?.has(type) ?: (size > 0)))) needsEvidence += type
-            }
-        }
-        val fields = listOf(card.word, card.meaning, card.example.orEmpty(), card.exampleTranslation.orEmpty(), card.note.orEmpty())
-        val source = ImportLibrary.sourceKey(card, fields)
-        val row = library?.card(family, source)
-        val before = row?.drop(1)
-        if (before != null) {
-            met += type
-            // An earlier version stored some texts otherwise: without their formatting, a table
-            // without its dots or a plural with the quote of its deck. One equal side is enough to see
-            // that the sides were not exchanged.
-            // An author may write a card anew: the cards that keep a side outvote those.
-            val (stored, meaning) = before.map(AnkiMarkup::plain)
-            val word = AnkiReader.umlautPlural(stored)
-            val incoming = AnkiMarkup.plain(card.meaning)
-            // The author may exchange the texts under names that stay.
-            if (word != meaning && word == AnkiReader.umlautPlural(incoming) && meaning == card.word) reversedCard = true
-            else if (weak) {
-                val s = sides.getOrPut(type) { Sides() }
-                if (word != card.word && meaning != incoming) s.lost++ else if (word != meaning) s.kept++
-                // Under another name, or a mere number, the word may be that of another language:
-                // the cards tell.
-                if (word != meaning && type in otherWord) s.words += if (word == card.word) 1 else -1
-            }
-        }
-        val key = ImportLibrary.digest(source)
-        if (row == null) { keys.putIfAbsent(key, null); return }
-        val state = keys[key]
-        if (state == false) return
-        val sections = library?.memberships(row[0]).orEmpty()
-        keys[key] = (state == true || before == fields) && card.sections.all { sections[it.id] == it.name }
-    }
-
-    // New cards alone show nothing of the direction, their languages do. They are read off the whole
-    // file, so they speak for its only note type, and under the names it had.
-    private fun vouched(type: String) = sameLanguages && ambiguous.size == 1 && type in keptNames && type !in met
-
-    val change get() = when {
-        swapped || reversedCard -> MappingChange.REVERSED
-        needsEvidence.any { (sides[it]?.kept ?: 0) == 0 && !vouched(it) } || sides.values.any { it.lost > it.kept || it.words < 0 } -> MappingChange.UNCERTAIN
-        else -> MappingChange.SAME
-    }
-    // New, changed and kept cards; a different direction starts a new family.
-    val changes: Triple<Int, Int, Int> get() {
-        if (change != MappingChange.SAME) return Triple(keys.size, 0, 0)
-        val matched = keys.values.count { it != null }
-        return Triple(keys.size - matched, matched - unchanged, size - matched)
-    }
-    val unchanged get() = if (change != MappingChange.SAME) 0 else keys.values.count { it == true }
-}
-
 // A named HTML reference can decode to two Unicode scalars.
 internal const val MAX_CLEAN_FIELD_BYTES = 2 * 65536
 private val tag = Regex("(?:[A-Za-z]{2,3}|[A-Za-z]{5,8})(?:-[A-Za-z]{4})?(?:-(?:[A-Za-z]{2}|[0-9]{3}))?(?:-(?:[A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(?:-[0-9A-WY-Za-wy-z](?:-[A-Za-z0-9]{2,8})+)*(?:-[Xx](?:-[A-Za-z0-9]{1,8})+)?|[Xx](?:-[A-Za-z0-9]{1,8})+")
-
-// What the languages of the two columns read as. A column not recognised vouches for nothing, nor do two
-// columns of one language: exchanged, they read the same.
-internal fun sameLanguages(guess: AnkiLanguages.Languages, family: ImportFamily): Boolean {
-    fun primary(tag: String) = languageIdentity(tag).substringBefore('-')
-    return primary(family.learned) != primary(family.translation) &&
-        listOf(guess.learned.tag to family.learned, guess.translation.tag to family.translation).all { (read, own) ->
-            read != null && primary(read) == primary(own)
-        }
-}
 
 internal fun languageIdentity(tag: String): String {
     val primary = tag.substringBefore('-')
