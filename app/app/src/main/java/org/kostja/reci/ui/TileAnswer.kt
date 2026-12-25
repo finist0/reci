@@ -3,7 +3,7 @@ package org.kostja.reci.ui
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -29,6 +29,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,7 +75,7 @@ import org.kostja.reci.data.t
 
 // How long a tile that has come lets no tap through, and how long a taken one flies.
 private const val FRESH_MS = 300
-const val FLY_MS = 220
+const val FLY_MS = 400
 
 fun asksLetters(w: Word) = (Prefs.letterTiles || Prefs.letterSnake) && !Prefs.typeAnswer && TypedAnswer.typeable(w.cyr, w.pos, w.learnedTag)
 
@@ -154,10 +155,11 @@ class TileGame private constructor(state: LetterTiles.State, private val keep: (
     var arrived = emptySet<Int>()
         private set
 
-    // Where the next letter goes and what the places are measured in, for the flight of a tile.
+    // Where the next letter goes and what the places are measured in, for the flight of a tile, and
+    // the tiles in the air: the next one is taken without a wait for them.
     var slot: LayoutCoordinates? = null
     var home: LayoutCoordinates? = null
-    var flight by mutableStateOf<Flight?>(null)
+    val flights = mutableStateListOf<Flight>()
 
     class Flight(val text: String, val from: Rect, val to: Rect)
 
@@ -172,7 +174,7 @@ class TileGame private constructor(state: LetterTiles.State, private val keep: (
         val home = home
         val slot = slot
         if (home?.isAttached == true && slot?.isAttached == true && at?.isAttached == true) {
-            flight = Flight(tile.text, home.localBoundingBoxOf(at), home.localBoundingBoxOf(slot))
+            flights += Flight(tile.text, home.localBoundingBoxOf(at), home.localBoundingBoxOf(slot))
         }
         return how
     }
@@ -313,7 +315,7 @@ private fun RowScope.TileButton(game: TileGame, tile: LetterTiles.Tile?, columns
 private fun TileText(text: String, k: Float, color: Color) =
     Text(text, Modifier.clearAndSetSemantics {}, fontFamily = Serif, fontSize = fixed(22f * k), fontWeight = FontWeight.SemiBold, color = color, maxLines = 1, softWrap = false)
 
-// The tile taken on its way to the word, over all the screen.
+// The tiles taken on their way to the word, over all the screen.
 @Composable
 fun FlyingTile(game: TileGame) = key(game) {
     // The game outlives a turn of the phone, and the places would hold the screen before it.
@@ -321,17 +323,21 @@ fun FlyingTile(game: TileGame) = key(game) {
         onDispose {
             game.home = null
             game.slot = null
+            game.flights.clear()
         }
     }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { game.home = it }) { game.flight?.let { Flying(game, it) } }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { game.home = it }) { for (flight in game.flights) key(flight) { Flying(game, flight) } }
 }
+
+// As the tile slows down on the web and on the iPhone.
+private val SLOWING = CubicBezierEasing(0f, 0f, 0.58f, 1f)
 
 @Composable
 private fun Flying(game: TileGame, flight: TileGame.Flight) {
     val way = remember(flight) { Animatable(0f) }
     LaunchedEffect(flight) {
-        way.animateTo(1f, tween(FLY_MS, easing = LinearOutSlowInEasing))
-        if (game.flight === flight) game.flight = null
+        way.animateTo(1f, tween(FLY_MS, easing = SLOWING))
+        game.flights -= flight
     }
     val density = LocalDensity.current
     val from = flight.from
@@ -344,9 +350,11 @@ private fun Flying(game: TileGame, flight: TileGame.Flight) {
                 translationY = (flight.to.center.y - from.center.y) * way.value
                 scaleX = 1f - 0.2f * way.value
                 scaleY = scaleX
-                alpha = 1f - 0.7f * way.value
+                // It fades only at the word, to be seen on its way.
+                alpha = 1f - 0.7f * ((way.value - 0.8f) / 0.2f).coerceAtLeast(0f)
             }
-            .tileFace(),
+            .tileFace()
+            .testTag("flying"),
         contentAlignment = Alignment.Center,
     ) {
         TileText(flight.text, minOf(letterScale(), 1.35f), LocalPalette.current.word)

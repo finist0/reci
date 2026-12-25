@@ -140,6 +140,25 @@ class LetterTilesUiTest {
     }
 
     @Test
+    fun theNextLetterIsTakenWithOthersInTheAirAndTheWordKeepsItsAnswer() {
+        open()
+        val old = tiles().map { it.tag }
+        // One moment: the clock stands but for the frames that draw what a tap did.
+        compose.mainClock.autoAdvance = false
+        repeat(2) {
+            val rest = WORD.drop(built().length)
+            compose.onNodeWithTag(tiles().first { it.tag in old && rest.startsWith(it.text) }.tag).performClick()
+            repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        }
+        compose.onAllNodesWithTag("flying").assertCountEquals(2)
+        compose.mainClock.autoAdvance = true
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("flying").fetchSemanticsNodes().isEmpty() }
+        assertTrue(built().isNotEmpty())
+        finish()
+        assertEquals(State.KNOWN, answer())
+    }
+
+    @Test
     fun oneWrongTileLeavesTheAnswerToTheUser() {
         Prefs.useMarks = false
         open()

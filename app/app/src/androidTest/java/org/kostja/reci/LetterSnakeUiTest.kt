@@ -181,6 +181,26 @@ class LetterSnakeUiTest {
     }
 
     @Test
+    fun aButtonPressedWhileTheWholeWordIsHeldOpensTheCardWithItsAnswer() {
+        for (button in listOf("Дальше", "Не помню")) {
+            open()
+            val way = Way()
+            compose.mainClock.autoAdvance = false
+            draw(way.trail)
+            repeat(2) { compose.mainClock.advanceTimeByFrame() }
+            compose.onNodeWithTag("letterSnake").assertExists()
+            compose.onNodeWithText(button).performClick()
+            compose.mainClock.autoAdvance = true
+            shown()
+            compose.onNodeWithText("Верно").assertExists()
+            assertEquals(button, WORD to State.KNOWN, Repo.current()!!.key to answer())
+            activity!!.close()
+            Repo.resetAll()
+            waitIo()
+        }
+    }
+
+    @Test
     fun aLineBegunBesideTheMarkedLetterTakesNothing() {
         open()
         val way = Way()

@@ -48,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
@@ -188,11 +189,22 @@ fun CardScreen(
         }
     }
 
-    if (building && built != null) LaunchedEffect(w?.key, showId) {
-        // The last letter lands before the card opens.
-        delay(built.landing.toLong())
+    // Opens the card if its word is put together and still seen before that. A button pressed
+    // meanwhile does this too: it would leave the word without its answer.
+    fun openBuilt(): Boolean {
+        val whole = game?.takeIf { building && !revealed && it.done } ?: return false
         revealed = true
-        TypedAnswer.knows(built.verdict().kind)?.let { onAnswer(if (it) State.KNOWN else State.DONT_KNOW, false) }
+        TypedAnswer.knows(whole.verdict().kind)?.let { onAnswer(if (it) State.KNOWN else State.DONT_KNOW, false) }
+        return true
+    }
+    val toPrevious: () -> Unit = { if (!openBuilt()) Repo.step(-1) }
+    val toNext: () -> Unit = { if (!openBuilt()) onNext() }
+
+    if (building && built != null) LaunchedEffect(w?.key, showId) {
+        // The last letter lands before the card opens. No tile flies on a phone without animations.
+        val still = coroutineContext[MotionDurationScale]?.scaleFactor == 0f
+        if (!still || built !is TileGame) delay(built.landing.toLong())
+        openBuilt()
     }
 
     val backdrop = remember { WinterBackdrop() }
@@ -267,8 +279,10 @@ fun CardScreen(
                                         onReveal = { revealed = true },
                                         typing = if (building) ({
                                             BuiltWord(game) {
-                                                revealed = true
-                                                onAnswer(State.DONT_KNOW, false)
+                                                if (!openBuilt()) {
+                                                    revealed = true
+                                                    onAnswer(State.DONT_KNOW, false)
+                                                }
                                             }
                                         }) else if (!typing) null else ({
                                             TypingField(w, turned) { text ->
@@ -299,7 +313,7 @@ fun CardScreen(
                     SnakeField(snake, snakeSide(snake, maxWidth - 52.dp, maxHeight - 290.dp))
                 }
                 if (w != null && tiles != null && lying()) {
-                    OneRow(onPrev = { Repo.step(-1) }, onNext = onNext) { TileRows(tiles, w, Modifier.weight(1f)) }
+                    OneRow(onPrev = toPrevious, onNext = toNext) { TileRows(tiles, w, Modifier.weight(1f)) }
                 } else if (short() && marks && w != null) {
                     // The lock card drops «›» here: «✓» shows the next word and closes the card.
                     OneRow(onPrev = { Repo.step(-1) }, onNext = onDone ?: onNext, done = onDone != null) {
@@ -310,7 +324,7 @@ fun CardScreen(
                     if (marks && w != null) {
                         MarksRow(answered, Repo.isArticle(w), Modifier.padding(horizontal = 14.dp, vertical = 4.dp), check = due, onAnswer = onAnswer)
                     }
-                    BottomNav(onPrev = { Repo.step(-1) }, onNext = onNext, onDone = onDone)
+                    BottomNav(onPrev = toPrevious, onNext = toNext, onDone = onDone)
                 }
             }
             if (building && game is TileGame) FlyingTile(game)

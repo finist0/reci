@@ -61,7 +61,7 @@ import org.kostja.reci.data.t
 // из букв» of the exercises.
 
 // How long the whole line is seen before what follows, and a wrong letter red.
-const val LANDED_MS = 350
+const val LANDED_MS = 800
 private const val MISSED_MS = 600
 
 // A field on the screen. tag: the language of the letters; letter: how one is shown; keep: told of
