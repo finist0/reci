@@ -3604,6 +3604,14 @@
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
   "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или линк до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
  },
+ "На экране «Мой прогресс» видно, сколько слов вы выучили по дням за 7 или 30 дней и по месяцам за год.": {
+  "en": "The screen “My progress” shows how many words you learned by day over 7 or 30 days and by month over a year.",
+  "sr": "На екрану „Мој напредак” види се колико сте речи научили по данима за 7 или 30 дана и по месецима за годину."
+ },
+ "Там же отмечены дни, в которые вы отвечали на карточки, и сколько их подряд. Дни до обновления могут быть отмечены не все.": {
+  "en": "It also marks the days on which you answered cards and tells how many go in a row. Some days before the update may be missing.",
+  "sr": "Ту су означени и дани када сте одговарали на картице и колико их је заредом. Неки дани пре ажурирања можда нису означени."
+ },
  "В сербских колодах 72 новых частых слова, например «музички», «спољни» и «пропусница».": {
   "en": "The Serbian decks have 72 new common words, such as “музички”, “спољни” and “пропусница”.",
   "sr": "Шпилови за српски имају 72 нове честе речи, на пример „музички”, „спољни” и „пропусница”."
@@ -4041,6 +4049,10 @@
  "В Настройках → «Мой прогресс»: сколько слов выучено и сколько в работе, сколько проверок в ближайшие дни и какие слова даются труднее всего.": {
   "en": "In Settings → “My progress”: how many words are learned and in progress, how many checks are due in the next few days and which words are the hardest.",
   "sr": "У Подешавањима → „Мој напредак”: колико је речи научено, а колико се учи, колико провера долази наредних дана и које су речи најтеже."
+ },
+ "Там же видно, сколько слов выучено по дням за 7 или 30 дней и по месяцам за год, в какие дни вы отвечали на карточки и сколько дней подряд.": {
+  "en": "It also shows how many words you learned by day over 7 or 30 days and by month over a year, on which days you answered cards and how many days in a row.",
+  "sr": "Ту се види и колико је речи научено по данима за 7 или 30 дана и по месецима за годину, којих дана сте одговарали на картице и колико дана заредом."
  },
  "Считаются карточки языков, выбранных сейчас, вместе с вашими колодами.": {
   "en": "It counts the cards of the languages chosen now, your own decks included.",
