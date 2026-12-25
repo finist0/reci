@@ -188,19 +188,26 @@ struct DeckImportScreen: View {
     }
     private var form: some View {
         let panel = model.palette.panel
-        return Form {
-            Group { notes }.listRowBackground(panel)
-            if studying { ProgressView() }
-            else if session.busy && !session.asking { Group { working }.listRowBackground(panel) }
-            else {
-                if savedStudy != nil && session.review == nil { again.listRowBackground(panel) }
-                if session.textFile && (session.view == .fields || session.unread) { textOptions.listRowBackground(panel) }
-                content
+        return ScrollViewReader { page in
+            Form {
+                Group { notes }.listRowBackground(panel)
+                if studying { ProgressView() }
+                else if session.busy && !session.asking { Group { working }.listRowBackground(panel) }
+                else {
+                    if savedStudy != nil && session.review == nil { again.listRowBackground(panel) }
+                    if session.textFile && (session.view == .fields || session.unread) { textOptions.listRowBackground(panel) }
+                    content
+                }
+            }
+            // On a small screen the button that goes on is below the edge, which may fall right
+            // between two rows: the indicator tells that there is more.
+            .scrollIndicatorsFlash(trigger:step)
+            // What a lookup found makes the list longer and pushes its message below the edge.
+            .onChange(of:session.asking) { _,asking in
+                guard !asking, !session.message.isEmpty else { return }
+                DispatchQueue.main.async { withAnimation { page.scrollTo("told") } }
             }
         }
-        // On a small screen the button that goes on is below the edge, which may fall right
-        // between two rows: the indicator tells that there is more.
-        .scrollIndicatorsFlash(trigger:step)
     }
     // What the last action told, with what is offered for it.
     @ViewBuilder private var notes: some View {
@@ -338,7 +345,7 @@ struct DeckImportScreen: View {
         // The lookup, the message and the save button stand together, below a long list.
         if let source { wiktionary(source) }
         Section {
-            if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
+            if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage").id("told") }
             Button(t(session.draft.deck != nil ? "Сохранить в колоду" : "Сохранить список")) { session.saveList(words) }.accessibilityIdentifier("saveList")
         }.disabled(session.asking)
     }
