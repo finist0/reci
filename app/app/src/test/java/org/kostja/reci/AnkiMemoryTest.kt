@@ -65,6 +65,7 @@ class AnkiMemoryTest {
         System.gc()
         val base = used()
         var peak = 0L
+        var family = ""
         val running = java.util.concurrent.atomic.AtomicBoolean(true)
         val sampler = Thread {
             while (running.get()) {
@@ -75,16 +76,16 @@ class AnkiMemoryTest {
         }.apply { start() }
         try {
             val source = c.read(file)
-            val mappings = c.mappings(source, null)
+            val mappings = c.mappings(source)
             val review = c.review(source, mappings)
             assertEquals(notes, review.preview.count)
             assertEquals("wobble 1", review.preview.first.first().meaning.lines().first())
-            c.commit(review, "Synthetic", "sr", "en", "synthetic", 0, c.mappingNames(source, mappings))
+            family = c.commit(review, "Synthetic", "sr", "en", c.mappingNames(source, mappings))
         } finally {
             running.set(false)
             sampler.join()
         }
-        assertEquals(notes, ImportLibrary(ctx).use { it.size("synthetic") })
+        assertEquals(notes, ImportLibrary(ctx).use { it.size(family) })
         // The raw fields alone take over 40 MiB.
         assertTrue("peak ${peak shr 20} MiB", peak < 16L shl 20)
     }

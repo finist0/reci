@@ -113,13 +113,14 @@ class CatalogueUiTest {
         tap((hasText(text) and hasClickAction() and isEnabled()).let { if (inside == null) it else it and inside })
     // The page or the flag of a deck, an icon.
     private fun tapIcon(name: String, id: String) = tap(hasContentDescription(name) and hasClickAction() and row(id))
+    private fun tapIcon(name: String) = tap(hasContentDescription(name) and hasClickAction())
     private fun tap(button: SemanticsMatcher) {
         compose.waitUntil(60_000) { compose.onAllNodes(button).fetchSemanticsNodes().size == 1 }
         compose.onNode(button).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
     }
     private fun catalogue() {
-        tap("Открыть каталог")
+        tap("Выбрать колоду из готового каталога")
         compose.waitUntil(60_000) { compose.onAllNodesWithTag("deck:sr-ru-words").fetchSemanticsNodes().isNotEmpty() }
     }
     // A filter unfolds from its field, which then shows what was chosen.
@@ -131,6 +132,22 @@ class CatalogueUiTest {
         unfold(side, tag)
         compose.onNodeWithTag("filter:$side:$tag").performClick()
         compose.waitForIdle()
+    }
+    // My decks from a view one step from them.
+    private fun toDecks() {
+        compose.onNodeWithContentDescription("Назад").performClick()
+        await("Выбрать колоду из готового каталога")
+    }
+    // The end of an open deck exists once it is scrolled to.
+    private fun inDeck(text: String) = compose.waitUntil(60_000) {
+        runCatching { compose.onNodeWithTag("deck").performScrollToNode(hasText(text)) }.isSuccess
+    }
+    private fun language(side: DeckSide, tag: String) {
+        compose.onNodeWithTag("language:$side").performScrollTo().performClick()
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:$side:rows").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithTag("language:$side:rows").performScrollToNode(hasTestTag("language:$side:$tag"))
+        compose.onNodeWithTag("language:$side:$tag").performClick()
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:$side:menu").fetchSemanticsNodes().isEmpty() }
     }
     private fun session(use: (ImportSession) -> Unit) = scenario!!.onActivity { use(it.onRetainCustomNonConfigurationInstance() as ImportSession) }
     // The file the system picker would give.
@@ -154,7 +171,7 @@ class CatalogueUiTest {
 
     // The panels share both edges, and the round corner is clear of the text.
     @Test fun thePanelsOfAPageHaveOneWidthAndRoomInside() {
-        await("Открыть каталог")
+        await("Выбрать колоду из готового каталога")
         fun together(tags: List<String>) {
             val first = bounds(tags.first())
             for (tag in tags) bounds(tag).let { assertEquals(tag, first.left to first.right, it.left to it.right) }
@@ -163,9 +180,14 @@ class CatalogueUiTest {
             val at = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
             assertTrue("$text in $tag", at.left - bounds(tag).left >= 15.dp && at.top - bounds(tag).top >= 9.dp)
         }
-        together(listOf("libraryIntro", "libraryImport", "libraryDecks", "libraryCatalogue"))
-        inside("Каталог колод", "libraryCatalogue")
-        inside("Создать список", "libraryDecks")
+        val plates = listOf("newList", "fromFile", "fromCatalogue")
+        together(plates)
+        for (tag in plates) bounds(tag).let { assertEquals(tag, bounds("newList").run { bottom - top }.value, (it.bottom - it.top).value, 1f) }
+        assertTrue(shown("Своих колод и списков пока нет."))
+        tap("Загрузить колоду из файла")
+        await("Скачать и проверить")
+        inside("Выбрать файл", "fileImport")
+        toDecks()
         catalogue()
         together(listOf("ankiWeb", "deck:sr-ru-words", "deck:sr-ru-hand", "catalogueEnd"))
         inside("Открыть AnkiWeb", "ankiWeb")
@@ -191,7 +213,7 @@ class CatalogueUiTest {
         assertEquals(tops.sorted(), tops)
         // Back leaves the catalogue for My decks.
         compose.onNodeWithContentDescription("Назад").performClick()
-        await("Открыть каталог")
+        await("Выбрать колоду из готового каталога")
         assertTrue(asked.isEmpty())
     }
 
@@ -260,7 +282,9 @@ class CatalogueUiTest {
         session { assertEquals(listOf("Deck of Ana", "sr", "ru"), listOf(it.name, it.learned, it.translation)) }
         tap("Сохранить колоду")
         await("Изменения сохранены")
+        inDeck("Удалить колоду")
         assertFalse(shown("Предложить эту колоду в каталог"))
+        toDecks()
         catalogue()
         compose.onNode(hasText("Эта колода уже есть в «Моих колодах»") and row("sr-ru-words")).assertExists()
         compose.onNode(hasText("Эта колода уже есть в «Моих колодах»") and row("sr-ru-hand")).assertDoesNotExist()
@@ -273,8 +297,7 @@ class CatalogueUiTest {
         await("Сохранить колоду")
         session { assertEquals(listOf("Deck of Boris", "sr-ru-hand"), listOf(it.name, it.coordinator.deck(it.job!!))) }
         tap("Сохранить колоду")
-        tap("Deck of Boris · sr → ru")
-        await("Удалить колоду")
+        inDeck("Удалить колоду")
         assertFalse(shown("Предложить эту колоду в каталог"))
         assertTrue(asked.isEmpty())
     }
@@ -296,10 +319,10 @@ class CatalogueUiTest {
             assertTrue(bounds("ankiWeb").top < bounds("filter:LEARN").top)
             tap("Открыть AnkiWeb")
             compose.waitUntil(60_000) { links.size == 1 }
-            tap("Мои колоды")
+            toDecks()
             DictUpdate.get = { null }
             copy.delete()
-            tap("Открыть каталог")
+            tap("Выбрать колоду из готового каталога")
             await("Каталог не загрузился")
             assertFalse(shown("Ничего не найдено"))
             tap("Открыть AnkiWeb")
@@ -318,7 +341,7 @@ class CatalogueUiTest {
         catalogue()
         val coordinator = ImportActivity.createCoordinator(ctx)
         val dir = coordinator.newJob().also(prepare)
-        val state = Bundle().apply { putString("job", dir.name); putString("family", "family") }
+        val state = Bundle().apply { putString("job", dir.name) }
         lateinit var s: ImportSession
         inst.runOnMainSync { s = ImportSession(ctx, coordinator); s.start(null, state) }
         try {
@@ -346,7 +369,7 @@ class CatalogueUiTest {
                 if (origin == raw) assertEquals(mapOf("Basic" to ("Back" to "Front"), "Basic (and reversed card)" to ("Back" to "Front"),
                     "Vocabulary" to ("Back" to "Front"), "Cloze" to ("Text" to "Back Extra"), "Image Occlusion" to ("Occlusion" to "Image")), fields)
                 scenario!!.onActivity { a -> (a.onRetainCustomNonConfigurationInstance() as ImportSession).back() }
-                await("Открыть каталог")
+                await("Выбрать колоду из готового каталога")
             }
     }
 
@@ -394,6 +417,12 @@ class CatalogueUiTest {
         scenario!!.recreate()
         await("https://github.com/me/deck")
         assertFalse("another form starts empty", shown("Половина карточек пустая"))
+        language(DeckSide.LEARN, DeckLanguages.OTHER)
+        compose.onNodeWithTag("otherLanguage:LEARN").performTextReplacement("Язык жестов")
+        language(DeckSide.FROM, "de")
+        scenario!!.recreate()
+        await("Язык жестов")
+        assertTrue(shown("немецкий"))
     }
 
     @Test fun aDeadLinkIsToldOfByItselfAndAMessageHasTheAnswerChosen() {
@@ -453,45 +482,76 @@ class CatalogueUiTest {
         tap("Отправить")
         await("Проверьте адрес почты")
         assertTrue(FakeServer.of("feedback").isEmpty())
-        tap("Назад к каталогу")
+        compose.onNodeWithContentDescription("Назад").performClick()
         await("Deck of Boris")
     }
 
     @Test fun aDeckOfOnesOwnIsOfferedAfterItsImportByTheButtonAlone() {
-        await("Открыть каталог")
+        await("Выбрать колоду из готового каталога")
         choose(null)
         tap("Предпросмотр")
         await("Сохранить колоду")
         session { it.name = "Mine"; it.learned = "fr"; it.translation = "ar" }
         compose.waitForIdle()
         tap("Сохранить колоду")
+        inDeck("Предложить эту колоду в каталог")
         tap("Предложить эту колоду в каталог")
-        tap("Назад")
-        tap("Mine · fr → ar")
+        await("Коротко о колоде")
+        compose.onNodeWithContentDescription("Назад").performClick()
+        inDeck("Предложить эту колоду в каталог")
         tap("Предложить эту колоду в каталог")
+        // The languages of the deck are there from the start.
+        await("французский")
+        assertFalse(shown("Выберите язык"))
         tap("Отправить")
         await("Введите прямую ссылку HTTPS")
         compose.onNodeWithTag("offerLink").performTextReplacement("https://github.com/me/deck")
         assertTrue(FakeServer.of("feedback").isEmpty())
         tap("Отправить")
         assertEquals("Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: fr → ar", message().getString("text"))
-        await("Удалить колоду")
+        inDeck("Удалить колоду")
+    }
+
+    @Test fun aDeckOfAnyLanguageIsOfferedAndTheLanguageMissingIsNamed() {
+        catalogue()
+        tap("Предложить колоду")
+        await("Предложить можно колоду для любого языка")
+        assertEquals("neither language is chosen", 2, compose.onAllNodesWithText("Выберите язык").fetchSemanticsNodes().size)
+        compose.onNodeWithTag("offerLink").performTextReplacement("https://github.com/me/deck")
+        tap("Отправить")
+        await("Не указан язык: Учу, Перевод на")
+        language(DeckSide.FROM, "de")
+        tap("Отправить")
+        await("Не указан язык: Учу")
+        assertFalse(shown("Не указан язык: Учу, "))
+        language(DeckSide.LEARN, DeckLanguages.OTHER)
+        await("Учу: какой язык?")
+        tap("Отправить")
+        await("Не указан язык: Учу")
+        assertTrue(FakeServer.of("feedback").isEmpty())
+        compose.onNodeWithTag("otherLanguage:LEARN").performTextReplacement(" Язык   жестов ")
+        tap("Отправить")
+        assertEquals("Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: Язык жестов → de", message().getString("text"))
+        await("Deck of Ana")
     }
 
     @Test fun backTakesOneStepThroughEveryViewOfMyDecks() {
-        await("Открыть каталог")
+        await("Выбрать колоду из готового каталога")
         choose(null)
         tap("Предпросмотр")
         await("Сохранить колоду")
         session { it.name = "Mine"; it.learned = "fr"; it.translation = "ar" }
         compose.waitForIdle()
         tap("Сохранить колоду")
+        inDeck("Удалить колоду")
+        toDecks()
         for (arrow in listOf(true, false)) {
             fun back(view: String) {
                 if (arrow) compose.onNodeWithContentDescription("Назад").performClick()
                 else scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
                 await(view)
             }
+            fun deck() { compose.waitUntil(60_000) { compose.onAllNodesWithTag("deck").fetchSemanticsNodes().isNotEmpty() } }
             // The preview, then the fields, then where the file was chosen, without the import.
             fun backFromAFile(deck: String?, from: String) {
                 choose(deck)
@@ -501,7 +561,7 @@ class CatalogueUiTest {
                 back(from)
                 session { assertNull(it.job) }
             }
-            await("Mine · fr → ar")
+            await("Mine")
             catalogue()
             pick("FROM", "en")
             tapIcon("Сообщить о проблеме", "sr-en-hand")
@@ -509,19 +569,37 @@ class CatalogueUiTest {
             back("Deck of Vera")
             backFromAFile("sr-en-hand", "Deck of Vera")
             assertFalse("at the same filters", shown("Deck of Ana"))
-            back("Открыть каталог")
+            back("Выбрать колоду из готового каталога")
 
-            tap("Mine · fr → ar")
+            tap("Mine")
+            inDeck("Предложить эту колоду в каталог")
             tap("Предложить эту колоду в каталог")
             await("Коротко о колоде")
-            back("Удалить колоду")
-            backFromAFile(null, "Удалить колоду")
-            back("Открыть каталог")
+            back("Mine")
+            deck()
+            compose.onNodeWithTag("deck").performScrollToIndex(0)
+            backFromAFile(null, "Добавить слова")
+            deck()
+            tap("Добавить слова")
+            await("Сохранить в колоду")
+            back("Mine")
+            deck()
+            tapIcon("Переименовать")
+            compose.waitUntil(60_000) { compose.onAllNodesWithTag("deckName").fetchSemanticsNodes().isNotEmpty() }
+            back("Mine")
+            deck()
+            compose.onNodeWithTag("deckName").assertDoesNotExist()
+            back("Выбрать колоду из готового каталога")
 
-            tap("Создать список")
+            tap("Загрузить колоду из файла")
+            await("Скачать и проверить")
+            backFromAFile(null, "Скачать и проверить")
+            back("Выбрать колоду из готового каталога")
+
+            tap("Создать новый список")
             await("Новый список")
-            back("Открыть каталог")
-            backFromAFile(null, "Открыть каталог")
+            back("Выбрать колоду из готового каталога")
+            backFromAFile(null, "Выбрать колоду из готового каталога")
         }
         scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(60_000) { scenario!!.state == Lifecycle.State.DESTROYED }
@@ -543,7 +621,7 @@ class CatalogueUiTest {
             return end
         }
         toMyDecks().countDown()
-        await("Открыть каталог")
+        await("Выбрать колоду из готового каталога")
         session { assertEquals("", it.message); assertNull(it.flag) }
         toMyDecks()
         back()
@@ -560,11 +638,11 @@ class CatalogueUiTest {
             get(url)
         }
         try {
-            tap("Открыть каталог")
+            tap("Выбрать колоду из готового каталога")
             assertTrue(asked.await(60, TimeUnit.SECONDS))
             await("Отмена")
             compose.onNodeWithContentDescription("Назад").performClick()
-            await("Открыть каталог")
+            await("Выбрать колоду из готового каталога")
             session {
                 assertEquals("", it.message)
                 assertNull(it.flag)
@@ -592,13 +670,13 @@ class CatalogueUiTest {
 
     @Test fun theListKeptFromBeforeStandsInForOneThatDoesNotCome() {
         catalogue()
-        tap("Мои колоды")
+        toDecks()
         DictUpdate.get = { null }
         catalogue()
         assertTrue(shown("Показан тот, что загрузился раньше"))
-        tap("Мои колоды")
+        toDecks()
         copy.delete()
-        tap("Открыть каталог")
+        tap("Выбрать колоду из готового каталога")
         await("Каталог не загрузился")
     }
 }

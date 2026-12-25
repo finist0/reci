@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.sync.withLock
@@ -14,6 +15,9 @@ import org.kostja.reci.data.*
 import java.io.File
 import java.util.UUID
 import kotlin.coroutines.resume
+
+// How many words of a deck are drawn at once: a deck may have thousands.
+internal const val PORTION = 50
 
 // The catalogue on screen: its decks, the origins of the decks in the library and the two filters.
 // failed: the list did not come, and the way to AnkiWeb stands alone.
@@ -26,6 +30,24 @@ internal sealed interface CatalogueForm {
     data class Flag(val deck: CatalogueDeck, val problem: String?) : CatalogueForm
     // With what a deck of the library brings: the link it came by, "" for a file, and its languages.
     data class Offer(val link: String, val learned: String, val translation: String) : CatalogueForm
+}
+
+// The views of My decks, one on the screen at a time. The first five are places; the others lie over
+// the place they were opened from, and Back returns to it.
+internal enum class MyDecks { DECKS, FILE, CATALOGUE, LIST, DECK, FORM, FIELDS, PREVIEW }
+
+// An import begun before and neither saved nor given up: its files, and the name of the file or the
+// link it is of.
+internal class Unfinished(val dir: File, val name: String)
+
+// A word of the open deck being corrected: its two fields and the texts they were opened with.
+internal class WordEdit(val id: String, private val word: String, private val meaning: String) {
+    val wordField = TextFieldState(word)
+    val meaningField = TextFieldState(meaning)
+    // What was typed. A text left as it was is none, so that it keeps its formatting.
+    val typedWord get() = wordField.text.toString().takeIf { it != word }
+    val typedMeaning get() = meaningField.text.toString().takeIf { it != meaning }
+    val changed get() = typedWord != null || typedMeaning != null
 }
 
 internal class ImportSession(val context: Context, val coordinator: ImportCoordinator) {
@@ -49,15 +71,20 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     private var step: String? = null
     var learnedChosen = false
     var translationChosen = false
-    var mappingChange by mutableStateOf(MappingChange.SAME)
-    val reverse get() = mappingChange != MappingChange.SAME
-    val changingPair get() = !reverse && editing?.let { it.learned != learned || it.translation != translation } == true
     var samples by mutableStateOf(emptyList<Pair<String,Pair<Int,String>>>())
-    var unchanged by mutableIntStateOf(0)
-    private var impact by mutableStateOf<Pair<Pair<String,Long>,Triple<Int,Int,Int>>?>(null)
-    val affected get() = impact?.takeIf { it.first == (editing?.id to revision) }?.second
+    // The view an import or a form is opened from and comes back to.
+    var place by mutableStateOf(MyDecks.DECKS)
+        private set
+    val view get() = when {
+        review != null -> MyDecks.PREVIEW
+        source != null -> MyDecks.FIELDS
+        form != null -> MyDecks.FORM
+        else -> place
+    }
     var browsing by mutableStateOf<Browsing?>(null)
+        private set
     var form by mutableStateOf<CatalogueForm?>(null)
+        private set
     // The report offered after a deck of the catalogue failed, and whether we learn of it anyway.
     var flag by mutableStateOf<CatalogueForm.Flag?>(null)
         private set
@@ -65,9 +92,6 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         private set
     // The page of a deck whose file is no longer the one checked.
     var changedPage by mutableStateOf<String?>(null)
-        private set
-    // The deck just imported or open, if it may be offered for the catalogue.
-    var offer by mutableStateOf<CatalogueForm.Offer?>(null)
         private set
     var loading by mutableStateOf<CatalogueDeck?>(null)
         private set
@@ -82,8 +106,30 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     private var delivered: DeckInput? = null
     var pendingDocument: String? = null
     var pendingMime: String? = null
+    // Whether the decks could be read; how many cards each has.
+    var loaded by mutableStateOf(false)
+        private set
     var families by mutableStateOf(emptyList<ImportFamily>())
-    var editing by mutableStateOf<ImportFamily?>(null)
+        private set
+    var sizes by mutableStateOf(emptyMap<String,Int>())
+        private set
+    private var revision = 0L
+    // The open deck, with its new name and the word being corrected while there are such.
+    var deck by mutableStateOf<OpenDeck?>(null)
+        private set
+    var renaming by mutableStateOf<TextFieldState?>(null)
+        private set
+    var edit by mutableStateOf<WordEdit?>(null)
+        private set
+    // The field just opened, until the view has gone to it.
+    private var opened: Any? = null
+    fun reached(field: Any) = (opened === field).also { if (it) opened = null }
+    // The words looked for in the open deck, and how many are drawn of those found.
+    val queryField = TextFieldState()
+    var query by queryField
+    private var portion by mutableStateOf("" to PORTION)
+    val shown get() = portion.takeIf { it.first == query }?.second ?: PORTION
+    fun showMore() { portion = query to shown + PORTION }
     var sectionNames by mutableStateOf(emptyMap<String,String>())
     var branches by mutableStateOf(emptyMap<String,Set<String>>())
     var examples by mutableStateOf(emptyMap<String,Pair<Int,List<String>>>())
@@ -99,15 +145,13 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     var name by nameField
     var learned by mutableStateOf("")
     var translation by mutableStateOf("")
-    var changes by mutableStateOf(Triple(0,0,0))
-    var revision by mutableLongStateOf(0L)
-    var abandoned by mutableStateOf<File?>(null)
+    var unfinished by mutableStateOf<Unfinished?>(null)
+        private set
+    // The files of an unfinished import whose link is on the screen again.
+    private var taken: File? = null
     var job: File? = null
-    var family = UUID.randomUUID().toString()
     var draft by mutableStateOf<ListDraft?>(null)
-    var listing by mutableStateOf(false)
-    // The list just saved, offered for study until the next action.
-    var savedList by mutableStateOf<String?>(null)
+        private set
     private var lookup: Pair<List<Word>,Map<String,Word>>? = null
     // The words a confirmation asks to send to Wiktionary, while it is open.
     var wikiWords by mutableStateOf<List<String>?>(null)
@@ -116,8 +160,6 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         if (busy) return
         busy = true
         forgetMessage()
-        savedList = null
-        if (editing == null) offer = null
         step = null
         scope.launch {
             working = coroutineContext.job
@@ -132,7 +174,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
                 // Work given up may end with an error of its own, which nobody waits for.
                 ensureActive()
                 val code = ImportMail.errorCode(e)
-                message = if (message == t("Изменения сохранены")) message + ". " + errorText(code) else errorText(code)
+                message = errorText(code)
                 offerMail(code)
             }
             finally {
@@ -163,41 +205,71 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         mail = ImportMail.draft(ImportMail.Report(triedName,triedSize,triedLink,at,error,
             Telemetry.appVersion,"android, " + Telemetry.osName,facts))
     }
-    private suspend fun catalogue() {
-        val (version, rows) = withContext(Dispatchers.IO) { coordinator.catalogue() }
+    // Reads the decks, and the words of the one with this id. Without it none is open.
+    private suspend fun load(id: String? = deck?.family?.id) {
+        val (version,rows) = withContext(Dispatchers.IO) { coordinator.catalogue() }
+        val counts = withContext(Dispatchers.IO) { coordinator.sizes() }
+        val open = rows.firstOrNull { it.id == id }?.let { f -> withContext(Dispatchers.IO) { coordinator.contents(f,version) } }
         revision = version
         families = rows
+        sizes = counts
+        loaded = true
+        if (open == null) closeDeck()
+        else {
+            deck = open
+            if (open.words.none { it.id == edit?.id }) edit = null
+        }
+    }
+    fun reload() = work { load() }
+    private fun closeDeck() {
+        deck = null
+        endEdit()
+        if (place == MyDecks.DECK || place == MyDecks.LIST && draft?.deck != null) place = MyDecks.DECKS
+    }
+    private fun enterDeck() {
+        endEdit()
+        query = ""
+        portion = "" to PORTION
+        place = MyDecks.DECK
+    }
+    // A change is in the library whatever happens now: when the decks cannot be read after it, the
+    // message says so and the first view offers to read them again.
+    private suspend fun stored(id: String?, text: String = t("Изменения сохранены")) {
+        val open = deck?.family?.id
+        try {
+            load(id)
+            if (deck == null) place = MyDecks.DECKS
+            else if (open == id) place = MyDecks.DECK
+            else enterDeck()
+            message = text
+        } catch (e: Exception) {
+            currentCoroutineContext().ensureActive()
+            closeDeck()
+            place = MyDecks.DECKS
+            loaded = false
+            message = text + ". " + errorText(ImportMail.errorCode(e))
+        }
     }
     fun start(input: DeckInput?, state: Bundle?, error: String? = null) {
         pendingMime = state?.getString("mime") ?: (input as? DeckInput.Document)?.mime
         pendingDocument = state?.getString("document") ?: (input as? DeckInput.Document)?.uri?.toString()
         url = state?.getString("url") ?: (input as? DeckInput.Link)?.address.orEmpty()
+        if (input is DeckInput.Link) place = MyDecks.FILE
         // The system may end the process while the document picker is open, and its answer comes
         // before anything else here.
         picking = state?.getString("picking")?.let { Catalogue.known(coordinator.keptCatalogue(),null,it) }
         work {
             // Also when given up at once: "My decks" without them would look empty.
-            withContext(NonCancellable) { catalogue() }
+            withContext(NonCancellable) { load(state?.getString("deck")) }
             if (error != null) {
                 message = errorText(error)
                 step = "open"
                 offerMail(error)
                 step = null
             }
-            if (state?.getBoolean("list") == true) {
-                openDraft()
-                listing = true
-            }
+            if (state != null) restore(state)
             val orphan = withContext(Dispatchers.IO) { coordinator.abandoned() }
-            if (input == null && state == null) abandoned = orphan
-            state?.getString("family")?.let { id ->
-                choose(families.firstOrNull { it.id == id })
-                family = id
-                if (state.getBoolean("editing") && editing == null) {
-                    choose(null)
-                    message = t("Исходная колода удалена. Подтвердите новый импорт.")
-                }
-            }
+            if (input == null && state?.getString("job") == null && orphan != null) unfinished = withContext(Dispatchers.IO) { left(orphan) }
             val existing = state?.getString("job")?.let { UUID.fromString(it).toString() }
             if (existing != null) {
                 val dir = File(File(context.cacheDir,"anki-intake"),existing)
@@ -217,7 +289,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
                 val pending = withContext(Dispatchers.IO) {
                     job?.resolve("download")?.takeIf { it.isFile }?.readText()
                 }
-                if (pending != null) { url = pending; message = t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз."); return@work }
+                if (pending != null) { askLink(pending); return@work }
             }
             when (input) {
                 is DeckInput.Link -> url = coordinator.address(input.address).toASCIIString()
@@ -226,60 +298,85 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             }
         }
     }
+    // What was on the screen when the system ended the process. The catalogue is not asked for anew.
+    private suspend fun restore(state: Bundle) {
+        val was = state.getString("place")?.let { name -> MyDecks.entries.firstOrNull { it.name == name } }
+        val open = deck
+        if (was == MyDecks.FILE) place = was
+        if (open != null) {
+            enterDeck()
+            query = state.getString("query").orEmpty()
+            portion = query to state.getInt("shown",PORTION)
+            state.getString("name")?.let { renaming = TextFieldState(it) }
+            open.words.firstOrNull { it.id == state.getString("card") }?.let { word ->
+                edit = editOf(word).also {
+                    it.wordField.setTextAndPlaceCursorAtEnd(state.getString("word").orEmpty())
+                    it.meaningField.setTextAndPlaceCursorAtEnd(state.getString("meaning").orEmpty())
+                }
+            }
+        }
+        if (was == MyDecks.LIST && (open != null || !state.getBoolean("words"))) {
+            openDraft(open?.family)
+            place = MyDecks.LIST
+        }
+    }
+    fun save(out: Bundle) {
+        out.putString("mime",pendingMime)
+        out.putString("document",pendingDocument)
+        out.putString("url",url)
+        out.putString("picking",picking?.id)
+        out.putString("job",job?.name)
+        out.putString("place",place.name)
+        out.putBoolean("words",draft?.deck != null)
+        val open = deck ?: return
+        out.putString("deck",open.family.id)
+        out.putString("query",query)
+        out.putInt("shown",shown)
+        out.putString("name",renaming?.text?.toString())
+        edit?.let {
+            out.putString("card",it.id)
+            out.putString("word",it.wordField.text.toString())
+            out.putString("meaning",it.meaningField.text.toString())
+        }
+    }
+
+    private fun left(dir: File) = Unfinished(dir,coordinator.origin(dir) ?: dir.resolve("download").takeIf { it.isFile }?.readText().orEmpty())
+    // A link whose download did not end stands in its field again.
+    private fun askLink(link: String) {
+        url = link
+        place = MyDecks.FILE
+        message = t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")
+    }
     fun recover(keep: Boolean) = work {
-        val dir = requireNotNull(abandoned)
-        abandoned = null
+        val dir = requireNotNull(unfinished).dir
         withContext(Dispatchers.IO) { coordinator.claim(dir) }
+        unfinished = null
         if (!keep) { withContext(Dispatchers.IO) { coordinator.discard(dir) }; return@work }
         job = dir
         if (finishPublished(dir)) return@work
-        val request = withContext(Dispatchers.IO) {
-            org.json.JSONObject(dir.resolve("request").readText())
-        }
-        val id = request.getString("family")
-        choose(families.firstOrNull { it.id == id })
-        family = id
-        if (request.optBoolean("editing") && editing == null) {
-            choose(null)
-            message = t("Исходная колода удалена. Подтвердите новый импорт.")
-        }
         val staged = withContext(Dispatchers.IO) { dir.listFiles()?.singleOrNull { it.name.startsWith("source.") } }
-        if (staged != null) resume(staged)
-        else {
-            url = withContext(Dispatchers.IO) { dir.resolve("download").takeIf { it.exists() }?.readText().orEmpty() }
-            message = if (url.isEmpty()) t("Выберите файл APKG, CSV, TSV или TXT") else t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")
-        }
+        if (staged != null) { resume(staged); return@work }
+        val link = withContext(Dispatchers.IO) { dir.resolve("download").takeIf { it.exists() }?.readText().orEmpty() }
+        taken = dir
+        askLink(link)
+        if (link.isEmpty()) message = t("Выберите файл APKG, CSV, TSV или TXT")
     }
 
     private suspend fun finishPublished(dir: File): Boolean {
         if (!withContext(Dispatchers.IO) { coordinator.published(dir.name) }) return false
         discardFile()
-        choose(null)
-        message = t("Изменения сохранены")
-        catalogue()
+        stored(null)
         return true
     }
 
-    fun choose(f: ImportFamily?, retryImpact: Boolean = true) {
-        editing = f
-        offer = null
-        mappingChange = MappingChange.SAME
-        loadImpact(f,retryImpact)
-        learnedChosen = f != null
-        translationChosen = f != null
-        family = f?.id ?: UUID.randomUUID().toString()
-        name = f?.name.orEmpty()
-        learned = f?.learned.orEmpty()
-        translation = f?.translation.orEmpty()
-    }
     fun openFamily(f: ImportFamily) = work {
-        catalogue()
-        choose(families.firstOrNull { it.id == f.id })
-        offer = editing?.let { offerOf(it) }
+        load(f.id)
+        if (deck != null) enterDeck()
     }
-    private suspend fun offerOf(f: ImportFamily) = withContext(Dispatchers.IO) {
-        runCatching { Catalogue.own(coordinator.keptCatalogue(),coordinator.origins()[f.id]) }.getOrNull()
-    }?.let { CatalogueForm.Offer(it,f.learned,f.translation) }
+    fun openFile() {
+        forgetMessage()
+        place = MyDecks.FILE
+    }
 
     fun openCatalogue() = work {
         message = t("Загрузка каталога…")
@@ -287,6 +384,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         val list = CoroutineScope(Dispatchers.IO).async { coordinator.loadCatalogue() }.await()
         val origins = withContext(Dispatchers.IO) { coordinator.origins() }
         message = ""
+        place = MyDecks.CATALOGUE
         if (list == null) {
             browsing = Browsing(emptyList(),emptySet(),Catalogue.NO_FILTER,failed=true)
             throw AnkiError("catalogueList")
@@ -306,14 +404,14 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         forgetMessage()
         coordinator.cancelRead()
         // A file given up before its fields were read is not wanted.
-        if (job != null && source == null) dropImport()
-        // The deletion reads the counts of the open deck anew, and they may be missing now.
-        else if (affected == null) loadImpact(editing)
+        if (job != null && source == null) discardFile()
     }
-    // The import in hand is on screen: its fields, or its text options alone when it could not be read.
-    private val importing get() = source != null || textFile != null && !listing
+    // The text options of a file that could not be read stand over the place it was chosen in.
+    val unread get() = textFile != null && source == null && place in listOf(MyDecks.DECKS,MyDecks.FILE,MyDecks.CATALOGUE)
     // Whether a step back leads to another view of this screen.
-    val inside get() = importing || form != null || browsing != null || listing || editing != null
+    val inside get() = view != MyDecks.DECKS || unread
+    // Text typed into the open deck and not saved.
+    val unsaved get() = edit?.changed == true || renaming?.let { it.text.trim().toString() != deck?.family?.name } == true
     // One step back; false when the screen itself is to be left. Saving ends by itself; any other
     // work is given up first. Until that has ended no view is drawn, so nothing new is begun, but
     // the steps go on: it may never end.
@@ -325,47 +423,30 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         }
         if (!inside) return false
         forgetMessage()
-        if (review != null) review = null
-        // Over the text options of a file that could not be read.
-        else if (form != null && source == null) form = null
-        else if (importing) dropImport()
-        else if (browsing != null) {
-            // A file that could not be read is of the catalogue, and would hide its button in My decks.
-            discardFile()
-            browsing = null
-        }
-        else if (listing) listing = false
-        else {
-            discardFile()
-            choose(null)
+        when (view) {
+            MyDecks.PREVIEW -> review = null
+            MyDecks.FIELDS -> discardFile()
+            MyDecks.FORM -> form = null
+            MyDecks.LIST -> place = if (draft?.deck != null) MyDecks.DECK else MyDecks.DECKS
+            MyDecks.DECK -> if (edit != null || renaming != null) endEdit() else closeDeck()
+            else -> if (unread) discardFile() else {
+                setAside()
+                discardFile()
+                browsing = null
+                place = MyDecks.DECKS
+            }
         }
         return true
     }
-
-    private fun loadImpact(f: ImportFamily?, retry: Boolean = true) {
-        impact = null
-        val version = revision
-        if (f != null) scope.launch {
-            val counts = try { withContext(Dispatchers.IO) { coordinator.affected(f.id,version) } }
-            catch (e: CancellationException) { throw e }
-            catch (e: Exception) {
-                if (editing == f && revision == version) {
-                    if (retry && e.message == "staleRevision" && source == null && !saving) {
-                        val updated = try { withContext(Dispatchers.IO) { coordinator.catalogue() } }
-                        catch (cancel: CancellationException) { throw cancel }
-                        catch (failure: Exception) { message = errorText(failure.message); return@launch }
-                        if (editing != f || revision != version || source != null || saving) return@launch
-                        revision = updated.first
-                        families = updated.second
-                        choose(families.firstOrNull { it.id == f.id },retryImpact=false)
-                    }
-                    message = errorText(e.message)
-                }
-                return@launch
-            }
-            if (editing == f && revision == version) impact = (f.id to version) to counts
-        }
+    // An import left from before waits in the first view again until it is given up there.
+    private fun setAside() {
+        val dir = job?.takeIf { it == taken } ?: return
+        coordinator.release(dir)
+        unfinished = left(dir)
+        job = null
+        url = ""
     }
+
     fun take(input: DeckInput) {
         if (input is DeckInput.Document) { pendingDocument = input.uri.toString(); pendingMime = input.mime }
         if (busy) delivered = input else work { acquire(input) }
@@ -374,11 +455,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         triedLink = link
         triedName = java.net.URI(link).path?.substringAfterLast('/')
     }
-    // The deck of the catalogue an import is of. An update of a deck here keeps that deck's own name,
-    // languages and fields.
+    // The deck of the catalogue an import is of.
     private suspend fun knownDeck(address: String?, id: String? = null): CatalogueDeck? =
-        if (editing != null) null
-        else withContext(Dispatchers.IO) { Catalogue.known(coordinator.keptCatalogue(),address,id) }
+        withContext(Dispatchers.IO) { Catalogue.known(coordinator.keptCatalogue(),address,id) }
     // An import taken up after the process ended, perhaps before its file was checked.
     private suspend fun resume(file: File) {
         val dir = requireNotNull(file.parentFile)
@@ -430,13 +509,11 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         if (!retry) discardFile()
         triedDeck = input.deck
         triedReason = null
-        if (editing == null) {
-            name = ""
-            learned = ""
-            translation = ""
-            learnedChosen = false
-            translationChosen = false
-        }
+        name = ""
+        learned = ""
+        translation = ""
+        learnedChosen = false
+        translationChosen = false
         val dir = if (retry) requireNotNull(previous) else withContext(Dispatchers.IO) { coordinator.newJob() }
         job = dir
         val file = try { receive(input,dir) } catch (e: Exception) {
@@ -450,7 +527,6 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
             throw if (code != "network") e else AnkiError(if (triedReason != null) "deadLink" else "catalogueNetwork")
         } finally { loading = null }
         pendingDocument = null
-        abandoned = null
         show(file)
         nameDeck()
         url = ""
@@ -458,7 +534,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     private suspend fun receive(input: DeckInput, dir: File): File {
         if (input is DeckInput.Link) loading = input.deck
         val file = runInterruptible(Dispatchers.IO) {
-            dir.resolve("request").writeText(org.json.JSONObject().put("family",family).put("editing",editing != null).toString())
+            coordinator.request(dir)
             coordinator.setDeck(dir,input.deck?.id)
             when (input) {
                 is DeckInput.Document -> coordinator.document(input.uri,dir,input.mime) { name,size -> triedName = name; triedSize = size }
@@ -496,7 +572,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         }
         selected = sectionNames.keys
         val deck = triedDeck
-        mappings = withContext(Dispatchers.IO) { coordinator.mappings(parsed,editing) }.mapValues { (id,m) ->
+        mappings = withContext(Dispatchers.IO) { coordinator.mappings(parsed) }.mapValues { (id,m) ->
             deck?.let { Catalogue.mapping(it,parsed.types.getValue(id).fields) } ?: m
         }
         source = parsed
@@ -504,7 +580,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     }
 
     private fun suggestName() {
-        if (editing != null || (name.isNotBlank() && name != suggestedName)) return
+        if (name.isNotBlank() && name != suggestedName) return
         val common = commonDeckName(selected.mapNotNull(sectionNames::get))
         suggestedName = common.takeUnless { it.isEmpty() || it == "Imported deck" } ?: t("Импортированная колода")
         name = suggestedName
@@ -519,20 +595,10 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         suggestName()
         val map = mappings
         previewCount = "0"
-        val f = editing
         val course = if (first) emptyList() else listOf(Decks.current.target, Decks.current.native)
         val result = runInterruptible(Dispatchers.Default) {
-            coordinator.review(parsed,map,selected,f?.id,course) { done,total -> previewCount = "$done/$total" }
+            coordinator.review(parsed,map,selected,course) { done,total -> previewCount = "$done/$total" }
         }
-        val change = result.change
-        if (change != mappingChange && f != null) {
-            val swapped = change == MappingChange.REVERSED
-            learned = if (swapped) f.translation else f.learned
-            translation = if (swapped) f.learned else f.translation
-        }
-        mappingChange = change
-        changes = result.changes
-        unchanged = result.unchanged
         samples = result.preview.types.map { (id,type) ->
             val (count,c) = type
             parsed.types.getValue(id).name to (count to (c.word.take(100) + " — " + senseLine(c.meaning).take(100)))
@@ -544,144 +610,179 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     fun commit(study: (() -> Unit)? = null) = work {
         saving = true
         step = "save"
-        val id = if (reverse) UUID.randomUUID().toString() else family
-        try { withContext(Dispatchers.IO) {
-            val impact = if (changingPair) requireNotNull(affected) { "staleRevision" } else null
-            coordinator.commit(requireNotNull(review),name,learned,translation,id,revision,
-                coordinator.mappingNames(requireNotNull(source),mappings),requireNotNull(job).name,impact)
-        } } catch (e: Exception) {
-            if (e.message != "staleRevision") throw e
-            catalogue()
-            if (editing != null && families.none { it.id == family }) {
-                choose(null)
-                review = null
-                message = t("Исходная колода удалена. Подтвердите новый импорт.")
-            } else {
-                val latest = families.firstOrNull { it.id == family }
-                if (latest != null && !reverse) choose(latest) else {
-                    editing = latest
-                    loadImpact(latest)
-                }
-                buildPreview()
-                message = t("Колода изменилась. Проверьте обновлённый предпросмотр.")
-            }
-            return@work
+        val id = withContext(Dispatchers.IO) {
+            coordinator.commit(requireNotNull(review),name,learned,translation,
+                coordinator.mappingNames(requireNotNull(source),mappings),requireNotNull(job).name)
         }
         step = null
         discardFile()
-        choose(null)
-        message = t("Изменения сохранены")
-        val sections = withContext(Dispatchers.IO) { ImportLibrary(context).use { it.sectionIds(id) } }
-        val updated = withContext(Dispatchers.IO) { coordinator.catalogue() }
-        val pair = updated.second.first { it.id == id }
+        browsing = null
         Repo.refreshLibrary()
-        if (study != null) {
-            Repo.afterLoad {
-                android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    val next = Decks.pick(pair.learned,pair.translation)
-                    val ready = {
-                        Repo.setCategories(sections)
-                        if (!Prefs.intro.pairAsked) Intro.choose(context,next.id)
-                        study()
-                    }
-                    if (Prefs.deck == next.id) ready() else Repo.switchDeck(next.id,ready)
+        stored(id)
+        if (study != null) deck?.let { studyDeck(it.family,study) }
+    }
+    private suspend fun studyDeck(family: ImportFamily, study: () -> Unit) {
+        val sections = withContext(Dispatchers.IO) { ImportLibrary(context).use { it.sectionIds(family.id) } }
+        Repo.afterLoad {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                val next = Decks.pick(family.learned,family.translation)
+                val ready = {
+                    Repo.setCategories(sections)
+                    if (!Prefs.intro.pairAsked) Intro.choose(context,next.id)
+                    study()
                 }
+                if (Prefs.deck == next.id) ready() else Repo.switchDeck(next.id,ready)
             }
         }
-        families = updated.second
-        revision = updated.first
-        browsing = null
-        message = t("Изменения сохранены")
-        offer = offerOf(pair)
-    }
-    fun confirmDeletion(show: () -> Unit) = work {
-        val family = requireNotNull(editing)
-        catalogue()
-        val latest = families.firstOrNull { it.id == family.id }
-        if (latest != family) {
-            choose(latest)
-            message = errorText("staleRevision")
-            return@work
-        }
-        impact = null
-        val counts = withContext(Dispatchers.IO) { coordinator.affected(family.id,revision) }
-        impact = (family.id to revision) to counts
-        show()
     }
 
-    fun rename() = write { coordinator.rename(requireNotNull(editing),name,revision) }
-    fun correct() = write {
-        require(affected != null) { "staleRevision" }
-        coordinator.correct(requireNotNull(editing),learned,translation,revision,requireNotNull(affected))
-    }
-    fun delete() = write {
-        require(affected != null) { "staleRevision" }
-        coordinator.delete(requireNotNull(editing),revision,requireNotNull(affected))
-    }
-    private fun write(action: () -> Unit) = work { writing(action) }
-    private suspend fun writing(action: suspend () -> Unit) {
+    // Does a change of the library; null when the decks were changed meanwhile, which are then read
+    // anew and shown.
+    private suspend fun <T : Any> writing(store: suspend () -> T): T? {
         saving = true
-        try { withContext(Dispatchers.IO) { action() } }
+        return try { withContext(Dispatchers.IO) { store() } }
         catch (e: Exception) {
             if (e.message != "staleRevision") throw e
-            val id = editing?.id
-            catalogue()
-            choose(families.firstOrNull { it.id == id })
-            message = errorText(e.message)
-            return
+            load()
+            message = errorText("staleRevision")
+            null
         }
+    }
+    // A change of the open deck, which stays on the screen. What was typed for it goes by `done`,
+    // only once it is stored.
+    private fun change(done: () -> Unit = {}, action: (ImportFamily,Long) -> Unit) = work {
+        val family = requireNotNull(deck).family
+        val version = revision
+        writing { action(family,version) } ?: return@work
+        done()
         Repo.refreshLibrary()
-        discardFile()
-        choose(null)
-        message = t("Изменения сохранены")
-        catalogue()
+        stored(family.id)
     }
+    fun rename() {
+        forgetMessage()
+        renaming = TextFieldState(requireNotNull(deck).family.name).also { opened = it }
+    }
+    fun saveName() {
+        val text = requireNotNull(renaming).text.trim().toString()
+        forgetMessage()
+        if (text.isEmpty()) message = t("Введите название колоды")
+        else if (text == deck?.family?.name) renaming = null
+        else change({ renaming = null }) { f,version -> coordinator.rename(f,text,version) }
+    }
+    // The cards keep their progress in other languages. The language of the other side trades places.
+    fun setLanguage(side: DeckSide, tag: String) {
+        val now = requireNotNull(deck).family.let { LanguagePair(it.learned,it.translation) }
+        val other = if (side == DeckSide.LEARN) DeckSide.FROM else DeckSide.LEARN
+        val chosen = side.put(now,tag)
+        val next = if (languageIdentity(tag) == languageIdentity(other.of(now))) other.put(chosen,side.of(now)) else chosen
+        change { f,version -> coordinator.correct(f,next.learned,next.translation,version) }
+    }
+    private fun editOf(w: DeckWord) = WordEdit(w.id,SchoolList.squeeze(w.word),w.shownMeaning)
+    fun openWord(w: DeckWord) {
+        forgetMessage()
+        edit = editOf(w).also { opened = it }
+        renaming = null
+    }
+    fun saveWord() {
+        val now = requireNotNull(edit)
+        if (!now.changed) { forgetMessage(); edit = null; return }
+        val typed = DeckEdits(changed=listOf(DeckEdits.Changed(now.id,now.typedWord,now.typedMeaning)))
+        change({ edit = null }) { f,version -> coordinator.revise(f,typed,version) }
+    }
+    // The word being corrected is taken out after a question, which show asks: whether its star or
+    // progress goes too. The last word stays.
+    fun askRemoval(show: (Boolean) -> Unit) = work {
+        val id = requireNotNull(edit).id
+        require(requireNotNull(deck).words.size > 1) { "lastWord" }
+        show(withContext(Dispatchers.IO) { coordinator.begun(id) })
+    }
+    fun removeWord() {
+        val gone = DeckEdits(removed=setOf(requireNotNull(edit).id))
+        change({ edit = null }) { f,version -> coordinator.revise(f,gone,version) }
+    }
+    fun endEdit() {
+        edit = null
+        renaming = null
+    }
+    // The question of the deletion tells the counts of now: the lock screen changes them too.
+    fun askDeletion(show: (Triple<Int,Int,Int>) -> Unit) = work {
+        val family = requireNotNull(deck).family
+        load()
+        val open = deck
+        if (open?.family != family) message = errorText("staleRevision") else show(open.counts)
+    }
+    fun delete(counts: Triple<Int,Int,Int>) = work {
+        val family = requireNotNull(deck).family
+        writing { coordinator.delete(family,revision,counts) } ?: return@work
+        if (draft?.deck == family.id) draft = null
+        ListDrafts.delete(context,LanguagePair(family.learned,family.translation),family.id)
+        Repo.refreshLibrary()
+        stored(null)
+    }
+
+    // The draft of a new list, or of the words to add to the open deck.
     fun openList() {
+        val family = deck?.family
+        forgetMessage()
         scope.launch {
-            openDraft()
-            listing = true
+            openDraft(family)
+            // Not over a view gone to meanwhile.
+            if (draft?.deck == deck?.family?.id && view in listOf(MyDecks.DECKS,MyDecks.DECK)) place = MyDecks.LIST
         }
     }
-    // The pair is settled once the cards are loaded, and may change while the screen is open: the
-    // deck that gave it can be deleted here.
-    private suspend fun openDraft() {
-        loadedWords()
-        val pair = Decks.current.pair
-        if (draft?.pair == pair) return
+    // The pair of a new list is settled once the cards are loaded, and may change while the screen is
+    // open: the deck that gave it can be deleted here.
+    private suspend fun openDraft(family: ImportFamily?) {
+        if (family == null) loadedWords()
+        val pair = family?.let { LanguagePair(it.learned,it.translation) } ?: Decks.current.pair
+        if (draft?.let { it.pair == pair && it.deck == family?.id } == true) return
         keepDraft()
-        draft = ListDrafts.read(context,pair)
+        draft = ListDrafts.read(context,pair,family?.id)
     }
     fun keepDraft() { draft?.let { ListDrafts.write(context,it) } }
     fun dropDraft() {
-        val pair = draft?.pair ?: return
-        listing = false
+        val d = draft ?: return
+        if (place == MyDecks.LIST) place = if (d.deck != null) MyDecks.DECK else MyDecks.DECKS
         draft = null
-        ListDrafts.delete(context,pair)
+        ListDrafts.delete(context,d.pair,d.deck)
     }
+    // Whether the app has the cards of these languages loaded: the columns, our dictionary and the
+    // favourites at hand are of the pair learned.
+    fun learning(pair: LanguagePair) = !first && Decks.current.pair == pair
     // A shared file can open the screen before the dictionary is loaded.
     private suspend fun loadedWords() = suspendCancellableCoroutine<List<Word>> { c -> Repo.afterLoad { c.resume(Repo.words) } }
-    private suspend fun dictionary(): Map<String,Word> {
+    private suspend fun dictionary(d: ListDraft): Map<String,Word> {
+        if (d.deck != null && !learning(d.pair)) return emptyMap()
         val words = loadedWords()
         val cached = lookup
         if (cached != null && cached.first === words) return cached.second
         val lang = Decks.current.target
         return withContext(Dispatchers.Default) { SchoolList.dictionaryIndex(words,lang) }.also { lookup = words to it }
     }
-    fun addWords() = work { addTyped(requireNotNull(draft)) }
-    private suspend fun addTyped(d: ListDraft) {
+    fun addWords() = work { message = repeats(addTyped(requireNotNull(draft))) }
+    private suspend fun addTyped(d: ListDraft): Int {
         val lang = d.pair.learned
-        val index = dictionary()
-        d.rows = withContext(Dispatchers.Default) {
-            SchoolList.merge(d.rows,SchoolList.rowsOf(SchoolList.splitWords(d.text,lang),index,lang),lang)
-        }
-        d.text = ""
+        val index = dictionary(d)
+        val rows = withContext(Dispatchers.Default) { SchoolList.rowsOf(SchoolList.splitWords(d.text,lang),index,lang) }
+        return add(d,rows).also { d.text = "" }
     }
+    // Gives how many of the rows the deck has already.
+    private suspend fun add(d: ListDraft, rows: List<SchoolList.Row>): Int {
+        val lang = d.pair.learned
+        val words = deck?.takeIf { it.family.id == d.deck }?.words.orEmpty()
+        val fresh = withContext(Dispatchers.Default) {
+            val has = words.mapTo(HashSet()) { SearchCore.fold(it.word,lang) }
+            rows.filter { SearchCore.fold(it.word,lang) !in has }
+        }
+        d.rows = SchoolList.merge(d.rows,fresh,lang)
+        return rows.size - fresh.size
+    }
+    private fun repeats(n: Int) = if (n > 0) t("Уже есть в колоде: %d",n) else ""
     fun addFavourites() = work {
-        val d = requireNotNull(draft)
         val (rows,skipped) = SchoolList.favouriteRows(loadedWords().filter { Repo.inCategory(it,"M:fav") })
-        d.rows = withContext(Dispatchers.Default) { SchoolList.merge(d.rows,rows,d.pair.learned) }
+        val had = add(requireNotNull(draft),rows)
         message = if (rows.isEmpty()) t("В избранном нет слов для этой пары языков")
-            else if (skipped > 0) t("Пропущены сравнения и заметки: %d",skipped) else ""
+            else listOf(repeats(had),if (skipped > 0) t("Пропущены сравнения и заметки: %d",skipped) else "").filter { it.isNotEmpty() }.joinToString(". ")
     }
     fun askWiktionary() {
         wikiWords = requireNotNull(draft).rows.filter { it.meanings.isEmpty() }.map { it.word }
@@ -725,35 +826,34 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         // From the first moment: a list being saved can no longer be given up.
         saving = true
         val d = requireNotNull(draft)
-        if (d.text.isNotBlank()) addTyped(d)
+        val had = if (d.text.isNotBlank()) addTyped(d) else 0
         val title = d.name.trim()
         val problem = when {
-            title.isEmpty() -> "Введите название списка"
-            d.rows.isEmpty() -> "Добавьте в список хотя бы одно слово"
-            SchoolList.needsTranslation(d.rows) > 0 -> "Впишите перевод или уберите слова без перевода"
+            d.deck == null && title.isEmpty() -> t("Введите название списка")
+            d.rows.isEmpty() -> repeats(had).ifEmpty { t("Добавьте в список хотя бы одно слово") }
+            SchoolList.needsTranslation(d.rows) > 0 -> t("Впишите перевод или уберите слова без перевода")
             else -> null
         }
-        if (problem != null) { message = t(problem); return@work }
-        val preview = SchoolList.previewOf(d.rows,title)
-        writing {
+        if (problem != null) { message = problem; return@work }
+        val family = deck?.family
+        val version = revision
+        val (id,text) = writing {
             ListDrafts.saving.withLock {
-                savedList = coordinator.commitList(title,d.pair,preview)
+                val result = if (d.deck == null) coordinator.commitList(title,d.pair,SchoolList.previewOf(d.rows,title)) to t("Изменения сохранены")
+                    else d.deck to t("Добавлено слов: %d",coordinator.revise(requireNotNull(family),DeckEdits(added=d.rows),version))
                 // On the main thread, where the draft is kept, or it could be written again after
                 // the deletion; also when the screen is closed meanwhile, as the list is saved by now.
                 withContext(NonCancellable + Dispatchers.Main) { dropDraft() }
+                result
             }
-        }
-    }
-    // An open deck gets back its name and languages, which the import may have changed on screen.
-    private fun dropImport() {
-        discardFile()
-        val offered = offer
-        editing?.let { choose(it) }
-        offer = offered
+        } ?: return@work
+        Repo.refreshLibrary()
+        stored(id,text)
     }
     fun discardFile() {
         job?.let { dir -> cleanup.launch { coordinator.discard(dir) } }
         job = null
+        taken = null
         textFile = null
         separator = null
         header = false
@@ -786,6 +886,8 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         "invalidLanguage","invalidMapping","needsTwoColumns" -> "Проверьте языки и поля слова и перевода"
         "quota" -> "Недостаточно места. Освободите место и повторите импорт."
         "staleRevision" -> "Колода изменилась. Откройте её снова."
+        "emptyWord" -> "Впишите и слово, и перевод"
+        "lastWord" -> "В колоде должно остаться хотя бы одно слово. Ненужную колоду можно удалить целиком."
         "invalidArchive","invalidCollection","invalidEncoding","invalidQuoting","missingCollection" -> "Не удалось прочитать формат колоды"
         else -> "Не удалось прочитать или сохранить колоду"
     })
@@ -828,16 +930,7 @@ class ImportActivity : ComponentActivity() {
     }
     override fun onRetainCustomNonConfigurationInstance(): Any? = if (::session.isInitialized) session else null
     override fun onSaveInstanceState(out: Bundle) {
-        if (::session.isInitialized) {
-            out.putString("mime",session.pendingMime)
-            out.putString("document",session.pendingDocument)
-            out.putString("url",session.url)
-            out.putString("picking",session.picking?.id)
-            out.putString("job",session.job?.name)
-            out.putBoolean("editing",session.editing != null)
-            out.putString("family",session.family)
-            out.putBoolean("list",session.listing)
-        }
+        if (::session.isInitialized) session.save(out)
         super.onSaveInstanceState(out)
     }
     // The launcher icon finishes this screen without a question, and the system may end the process

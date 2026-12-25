@@ -20,31 +20,31 @@ class ImportCoordinatorTest {
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
     private val fixtures = File("../../tests/anki")
 
-    @Test fun filePreviewCorrectionUpdateAndDelete() {
+    @Test fun filePreviewCorrectionAndDelete() {
         val c = ImportCoordinator(ctx)
         val dir = c.newJob()
         try {
-            val (start, _) = c.catalogue()
+            assertTrue(c.catalogue().second.isEmpty())
+            assertTrue(c.sizes().isEmpty())
             assertFalse(ctx.getDatabasePath("import-library.db").exists())
             val file = File(fixtures,"modern.apkg").inputStream().use { c.stage("modern.apkg",it,dir) }
             val source = c.read(file)
             val review = c.review(source,source.types.mapValues { AnkiReader.suggest(it.value.fields) })
             assertEquals(2, review.preview.cloze)
             val mapping = source.types.mapValues { AnkiReader.suggest(it.value.fields) }
-            c.commit(review,"School","ja","ru","school",start,c.mappingNames(source,mapping))
-            val (revision, families) = c.catalogue()
-            val family = families.single()
-            assertEquals(mapping,c.mappings(source,family))
-            c.commit(review,"School","ja","ru","school",revision,c.mappingNames(source,mapping),"completed")
-            assertEquals(revision,c.catalogue().first)
+            val names = c.mappingNames(source,mapping)
+            val id = c.commit(review,"School","ja","ru",names,"completed")
+            val family = c.catalogue().second.single()
+            assertEquals(ImportFamily(id,"School","ja","ru"),family)
+            ImportLibrary(ctx).use { assertEquals(names,it.mapping(id)) }
             assertTrue(c.published("completed"))
-            c.commit(review,"School","ja","ru","school",revision,c.mappingNames(source,mapping),dir.name)
+            // The same file taken once more is a deck of its own.
+            val again = c.commit(review,"School","ja","ru",names,dir.name)
             assertFalse(c.published("completed"))
             assertTrue(c.published(dir.name))
-            val reversed = mapping.mapValues { (_,m) -> m.copy(word=m.meaning,meaning=m.word) }
-            assertEquals("reversedMapping",runCatching {
-                c.commit(review,"School","ru","ja","school",revision,c.mappingNames(source,reversed))
-            }.exceptionOrNull()?.message)
+            assertEquals(mapOf(id to review.preview.count,again to review.preview.count),c.sizes())
+            c.delete(c.catalogue().second.last(),c.catalogue().first)
+            val revision = c.catalogue().first
             c.rename(family,"Lessons",revision)
             assertEquals("Lessons",c.catalogue().second.single().name)
             val pref = ctx.getSharedPreferences("prefs",Context.MODE_PRIVATE)
@@ -60,11 +60,8 @@ class ImportCoordinatorTest {
             assertFalse(pref.contains(Decks.scoped("current_key",course)))
             assertFalse(pref.contains(Decks.scoped("pending_answer",course)))
             ImportLibrary(ctx).use { lib ->
-                val ids = lib.cards("de").map { it.id }
-                c.commit(review,"Lessons","de","en","school",lib.revision)
-                assertEquals(ids,lib.cards("de").map { it.id })
                 assertEquals(20L,lib.cards("de").single { it.id == key }.progress!!.showAt)
-                c.commit(review,"Lessons","it","en","school",lib.revision)
+                c.correct(family,"it","en",lib.revision)
                 assertEquals(60L,lib.cards("it").single { it.id == key }.progress!!.showAt)
             }
             c.delete(family,c.catalogue().first)
@@ -90,40 +87,40 @@ class ImportCoordinatorTest {
         } finally { dir.deleteRecursively() }
     }
 
-    @Test fun subsetKeepsAbsentMappingAndRenamedColumnsCannotReverseALearnedGuid() {
+    @Test fun anOpenDeckHasItsWordsCountsAndLastSectionAndFindsAWordByEitherSide() {
         val c = ImportCoordinator(ctx)
-        val type = AnkiType("A","A",listOf("Term","Gloss"))
-        val types = listOf(type,type.copy(id="B")).associateBy { it.id }
-        val notes = types.keys.map { AnkiNote("g"+it,it,listOf("pain","bread"),listOf(AnkiSection(it,it))) }
-        val source = AnkiSource(notes,types,false)
-        val map = types.mapValues { AnkiMapping() }
-        c.commit(c.review(source,map),"Course","fr","en","course",0,c.mappingNames(source,map))
-        val partial = source.copy(types=mapOf("A" to type),notes=notes.take(1))
-        c.commit(c.review(partial,map.filterKeys { it == "A" }),"Course","fr","en","course",1,c.mappingNames(partial,map.filterKeys { it == "A" }))
+        fun card(guid: String, word: String, meaning: String, section: String) =
+            AnkiCard(null,"T",guid,listOf(AnkiSection(section,section)),word,meaning,null,null,null)
+        val two = AnkiPreview(listOf(card("1","кућа","дом, жилище","Prvi"),card("2","voda","вода","Drugi")),0,0,0,0)
+        val one = AnkiPreview(listOf(card("3","хлеб","хлеб","Hrana")),0,0,0,0)
+        ImportLibrary(ctx).use { lib ->
+            lib.commit("Two","sr","ru",two,"two")
+            lib.commit("One","sr","ru",one,"one")
+            lib.cards("sr").first().let { lib.update(it.id,Progress(),Progress(fav=true)) }
+        }
+        val (revision,families) = c.catalogue()
+        val open = c.contents(families[0],revision)
+        assertEquals(listOf("кућа","voda"),open.words.map { it.word })
+        assertEquals(Triple(2,1,0),open.counts)
+        assertEquals("Drugi",open.lastSection)
+        // A list has one section and nothing to say of it.
+        assertNull(c.contents(families[1],revision).lastSection)
+        for ((query,found) in listOf("" to listOf("кућа","voda"),"  " to listOf("кућа","voda"),"KUĆ" to listOf("кућа"),
+            "вод " to listOf("voda"),"жил" to listOf("кућа"),"нет" to emptyList()))
+            assertEquals(query,found,open.matching(query).map { it.word })
+        assertEquals(listOf(true,false),open.words.map { c.begun(it.id) })
+        assertEquals("staleRevision",assertThrows(IllegalArgumentException::class.java) { c.contents(families[0],revision-1) }.message)
+    }
+
+    @Test fun aDeckIsDeletedOnlyWithTheCountsAYesWasGivenTo() {
+        val card = AnkiCard(null,"T","1",listOf(AnkiSection("s","s")),"voda","water",null,null,null)
         ImportLibrary(ctx).use { library ->
-            assertTrue(org.json.JSONObject(library.mapping("course")!!).has("B"))
-            val renamed = source.copy(types=mapOf("B" to type.copy(id="B",fields=listOf("Definition","Expression"))),
-                notes=listOf(notes.last().copy(fields=listOf("bread","le pain"))))
-            val one = mapOf("B" to AnkiMapping())
-            val newcomers = renamed.copy(notes=renamed.notes.map { it.copy(guid="newGuid") })
-            val names = c.mappingNames(renamed,one)
-            assertThrows(IllegalArgumentException::class.java) {
-                c.commit(c.review(newcomers,one),"Course","fr","en","course",library.revision,names)
-            }
-            assertEquals("Term",org.json.JSONObject(library.mapping("course")!!).getJSONArray("B").getString(0))
-            assertThrows(IllegalArgumentException::class.java) {
-                c.commit(c.review(renamed,one),"Course","en","fr","course",library.revision,c.mappingNames(renamed,one))
-            }
-            val cards = library.cards("fr")
-            assertEquals("pain",cards.last().word)
+            library.commit("Course","sr","en",AnkiPreview(listOf(card),0,0,0,0),"course")
             val shown = library.affected("course",library.revision)
-            library.update(cards.first().id,Progress(),Progress(fav=true))
+            library.update(library.cards("sr").single().id,Progress(),Progress(fav=true))
             assertThrows(IllegalArgumentException::class.java) { library.delete("course",library.revision,shown) }
-            assertThrows(IllegalArgumentException::class.java) { library.correct("course","de","en",library.revision,shown) }
-            assertThrows(IllegalArgumentException::class.java) {
-                c.commit(c.review(source,map),"Course","de","en","course",library.revision,impact=shown)
-            }
-            assertEquals(shown.second+1,library.affected("course",library.revision).second)
+            library.delete("course",library.revision,shown.copy(second=1))
+            assertTrue(library.families().isEmpty())
         }
     }
 

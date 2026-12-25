@@ -58,9 +58,26 @@ private fun sharedLink(intent: Intent): DeckInput.Link {
 internal class RefusedDownload(val status: Int) : Exception("network")
 
 internal data class ImportReview(val preview: AnkiPreview, val learned: AnkiLanguages.Guess,
-                                 val translation: AnkiLanguages.Guess, val change: MappingChange,
-                                 val changes: Triple<Int,Int,Int>, val unchanged: Int,
-                                 val sameLanguages: Boolean = false)
+                                 val translation: AnkiLanguages.Guess)
+
+// A deck or a list as the library had it at one revision: its words, the numbers of its cards, stars
+// and cards with progress, the section new words go to if there are several, and what to offer it for
+// the catalogue with, if it may be offered.
+internal class OpenDeck(val family: ImportFamily, val words: List<DeckWord>, val counts: Triple<Int,Int,Int>,
+                        val lastSection: String?, val offer: CatalogueForm.Offer?) {
+    // Made at the first search: a deck may have thousands of words.
+    private val folded by lazy {
+        words.map { SearchCore.fold(it.word,family.learned) to SearchCore.fold(it.shownMeaning,family.translation) }
+    }
+    // The words with the text in them or in their translation.
+    fun matching(query: String): List<DeckWord> {
+        val text = query.trim()
+        if (text.isEmpty()) return words
+        val word = SearchCore.fold(text,family.learned)
+        val meaning = SearchCore.fold(text,family.translation)
+        return words.filterIndexed { i,_ -> folded[i].let { word in it.first || meaning in it.second } }
+    }
+}
 
 internal open class ImportCoordinator(private val ctx: Context, private val limits: AnkiLimits = AnkiLimits(),
                                  private val timeoutMillis: Long = 120_000,
@@ -69,14 +86,27 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         val json = JSONObject(ctx.assets.open("anki-languages.json").bufferedReader().use { it.readText() })
         AnkiLanguages(json.keys().asSequence().associateWith { json.getString(it) })
     }
-    open fun affected(id: String, revision: Long) = ImportLibrary(ctx).use { it.affected(id,revision) }
-
     fun published(job: String) = ctx.getDatabasePath("import-library.db").exists() && ImportLibrary(ctx).use { it.published(job) }
 
     open fun catalogue(): Pair<Long,List<ImportFamily>> {
         if (!ctx.getDatabasePath("import-library.db").exists()) return 0L to emptyList()
         return ImportLibrary(ctx).use { it.revision to it.families() }
     }
+
+    // How many cards each deck has.
+    fun sizes(): Map<String,Int> =
+        if (ctx.getDatabasePath("import-library.db").exists()) ImportLibrary(ctx).use { it.sizes() } else emptyMap()
+
+    // The counts are read last: they are refused if the library is no longer at this revision.
+    open fun contents(f: ImportFamily, revision: Long): OpenDeck = ImportLibrary(ctx).use { lib ->
+        val words = lib.words(f.id)
+        val last = lib.sectionNames(f.id).takeIf { it.size > 1 }?.last()
+        val link = runCatching { Catalogue.own(keptCatalogue(),origins()[f.id]) }.getOrNull()
+        OpenDeck(f,words,lib.affected(f.id,revision),last,link?.let { CatalogueForm.Offer(it,f.learned,f.translation) })
+    }
+
+    // Whether a card has a star or progress.
+    fun begun(card: String) = ImportLibrary(ctx).use { it.begun(card) }
 
     private val root get() = File(ctx.cacheDir,"anki-intake")
     companion object {
@@ -112,6 +142,9 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         owners[dir] = this
         AnkiReader.dropCopies(dir)
     }
+
+    // Marks a job as one to take up again later.
+    fun request(dir: File) { dir.resolve("request").createNewFile() }
 
     fun release(dir: File) { synchronized(owners) { if (owners[dir] === this) owners.remove(dir) } }
 
@@ -369,48 +402,20 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     fun read(file: File, separator: Char? = null, header: Boolean = false, facts: AnkiFacts = AnkiFacts()) =
         AnkiReader.read(file, requireNotNull(file.parentFile), separator, header, limits = limits, facts = facts)
 
-    // One pass over the notes gathers everything the review shows, family is
-    // the deck this import updates and course the pair learned now.
-    open fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null, family: String? = null,
+    // One pass over the notes gathers everything the review shows; course is the pair learned now.
+    open fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null,
                course: List<String> = emptyList(), progress: (Int,Int) -> Unit = { _,_ -> }): ImportReview {
         val sample = AnkiLanguages.Sample()
         val hints = AnkiLanguages.Hints(source, mappings)
-        val library = family?.let { ImportLibrary(ctx) }
-        try {
-            val comparison = ImportComparison(library, family.orEmpty(), mappingNames(source, mappings))
-            val preview = AnkiReader.map(source, mappings, limits, sections, progress) { note, card ->
-                hints.add(note)
-                if (card != null) {
-                    sample.add(card)
-                    comparison.add(card)
-                }
-            }
-            val languages = detector.pair(sample, hints.learned, hints.translation, course)
-            // Between close languages the columns are read as those of the family here, not of the course.
-            val own = library?.families()?.find { it.id == family }
-            comparison.sameLanguages = own != null &&
-                sameLanguages(detector.pair(sample, hints.learned, hints.translation, listOf(own.learned, own.translation)), own)
-            return ImportReview(preview, languages.learned, languages.translation, comparison.change, comparison.changes, comparison.unchanged,
-                comparison.sameLanguages)
-        } finally { library?.close() }
+        val preview = AnkiReader.map(source, mappings, limits, sections, progress) { note, card ->
+            hints.add(note)
+            if (card != null) sample.add(card)
+        }
+        val languages = detector.pair(sample, hints.learned, hints.translation, course)
+        return ImportReview(preview, languages.learned, languages.translation)
     }
 
-    fun mappings(source: AnkiSource, family: ImportFamily?): Map<String,AnkiMapping?> {
-        val saved = family?.let { ImportLibrary(ctx).use { db -> db.mapping(it.id) } }?.let { JSONObject(it) }
-        return source.types.mapValues { (id,type) ->
-            val fallback = AnkiReader.suggestType(source,type)
-            if (saved == null || !saved.has(id)) return@mapValues fallback
-            val fields = saved.optJSONArray(id) ?: return@mapValues null
-            val columns = (0 until 5).map { i ->
-                if (fields.isNull(i)) null else {
-                    val name = fields.getString(i)
-                    type.fields.indices.singleOrNull { type.fields[it] == name } ?: return@mapValues fallback
-                }
-            }
-            AnkiMapping(columns[0] ?: return@mapValues fallback,columns[1] ?: return@mapValues fallback,
-                columns[2],columns[3],columns[4])
-        }
-    }
+    fun mappings(source: AnkiSource): Map<String,AnkiMapping?> = source.types.mapValues { (_,type) -> AnkiReader.suggestType(source,type) }
 
     fun mappingNames(source: AnkiSource, mappings: Map<String,AnkiMapping?>): String {
         val result = JSONObject()
@@ -422,11 +427,11 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         return result.toString()
     }
 
-    fun commit(review: ImportReview, name: String, learned: String, translation: String, family: String, revision: Long, mapping: String? = null, job: String? = null, impact: Triple<Int,Int,Int>? = null) {
+    // Saves an import as a deck of its own and gives its id.
+    fun commit(review: ImportReview, name: String, learned: String, translation: String, mapping: String? = null, job: String? = null): String {
         require(name.isNotBlank() && review.preview.count > 0) { "invalidMapping" }
         val origin = job?.let { origin(root.resolve(it)) }
-        ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,family,revision,confirmedPair = true,mapping = mapping,job = job,impact = impact,origin = origin,
-            sameLanguages = review.sameLanguages) }
+        return ImportLibrary(ctx).use { it.commit(name.trim(),learned.trim(),translation.trim(),review.preview,mapping = mapping,job = job,origin = origin) }
     }
 
     // A new family cannot collide with a change of another one, so no revision is checked.
@@ -437,9 +442,10 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         require(name.isNotBlank()) { "invalidMapping" }
         ImportLibrary(ctx).use { it.rename(f.id,name.trim(),revision) }
     }
-    fun correct(f: ImportFamily, learned: String, translation: String, revision: Long, impact: Triple<Int,Int,Int>? = null) =
-        ImportLibrary(ctx).use { it.correct(f.id,learned.trim(),translation.trim(),revision,impact) }
-    fun delete(f: ImportFamily, revision: Long, impact: Triple<Int,Int,Int>? = null) = ImportLibrary(ctx).use { it.delete(f.id,revision,impact) }
+    fun correct(f: ImportFamily, learned: String, translation: String, revision: Long) =
+        ImportLibrary(ctx).use { it.correct(f.id,learned,translation,revision) }
+    open fun revise(f: ImportFamily, edits: DeckEdits, revision: Long) = ImportLibrary(ctx).use { it.revise(f.id,edits,revision) }
+    fun delete(f: ImportFamily, revision: Long, counts: Triple<Int,Int,Int>? = null) = ImportLibrary(ctx).use { it.delete(f.id,revision,counts) }
 }
 
 // The decks by id under each deck name and under the names of the decks above it. An unusually long

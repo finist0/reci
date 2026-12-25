@@ -331,6 +331,8 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
     fun legacy(family: String) = readableDatabase.rows("SELECT name FROM sqlite_master WHERE name='legacyMappings'").isNotEmpty() &&
         readableDatabase.rows("SELECT family FROM legacyMappings WHERE family=?",family).isNotEmpty()
 
+    // How many cards each deck has.
+    fun sizes() = readableDatabase.rows("SELECT family,count(*) FROM cards GROUP BY family").associate { it[0] to it[1].toInt() }
     fun size(family: String) = readableDatabase.rows("SELECT count(*) FROM cards WHERE family=?",family).single()[0].toInt()
 
     fun card(family: String, source: String) = readableDatabase.rows(
@@ -350,12 +352,20 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
                 if (rows.isNull(0)) continue
                 val p = Backup.decode(org.json.JSONObject(rows.getString(0)))
                 if (p.fav) stars++
-                if (p.seen > 0 || p.phase != 0 || p.state != State.NEW) studied++
+                if (begun(p)) studied++
             }
         }
         require(revision == expected) { "staleRevision" }
         return Triple(cards,stars,studied)
     }
+
+    private fun begun(p: Progress) = p.seen > 0 || p.phase != 0 || p.state != State.NEW
+    // Whether a card has a star or progress.
+    fun begun(card: String) = readableDatabase.rows("SELECT value FROM progress WHERE card=?", card).firstOrNull()
+        ?.let { Backup.decode(JSONObject(it[0])) }?.let { it.fav || begun(it) } == true
+
+    // The names of the sections of a deck in its order.
+    fun sectionNames(family: String) = readableDatabase.rows("SELECT name FROM sections WHERE family=? ORDER BY rowid", family).map { it[0] }
 
     fun sectionIds(family: String) = readableDatabase.rows("SELECT id FROM sections WHERE family=?", family)
         .map { it[0] }.toSet()

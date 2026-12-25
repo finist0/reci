@@ -22,10 +22,14 @@ import org.kostja.reci.ui.ImportActivity
 import org.kostja.reci.ui.ImportCoordinator
 import org.kostja.reci.ui.ImportSession
 import org.kostja.reci.ui.ListDrafts
+import org.kostja.reci.ui.MyDecks
+import org.kostja.reci.ui.languageName
 import java.net.HttpURLConnection
 
 @RunWith(AndroidJUnit4::class)
 class ImportRoutesTest {
+    // The last of the plates of the first view.
+    private val READY = "Выбрать колоду из готового каталога"
     @get:Rule val compose = createEmptyComposeRule()
     private val inst = InstrumentationRegistry.getInstrumentation()
     private val ctx = inst.targetContext
@@ -77,6 +81,24 @@ class ImportRoutesTest {
         waitText(text)
         compose.waitUntil(60000) { compose.onAllNodes(hasText(text) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         press(compose.onNodeWithText(text))
+    }
+    private fun newList() = tap("Создать новый список")
+    private fun openFile() {
+        tap("Загрузить колоду из файла")
+        waitText("Выбрать файл")
+    }
+    private fun waitDeck(name: String) = compose.waitUntil(60000) { shows(hasTestTag("deckTitle") and hasText(name)) }
+    // A deck of a few cards from French into English.
+    private fun seed(coordinator: ImportCoordinator, name: String): String {
+        val dir = coordinator.newJob()
+        try {
+            val file = inst.context.assets.open("anki/pair.tsv").use { coordinator.stage("pair.tsv",it,dir) }
+            val parsed = coordinator.read(file)
+            return coordinator.commit(coordinator.review(parsed,coordinator.mappings(parsed)),name,"fr","en")
+        } finally { coordinator.discard(dir) }
+    }
+    private fun forget(id: String) = org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+        if (db.families().any { it.id == id }) db.delete(id,db.revision)
     }
     private fun press(node: SemanticsNodeInteraction) {
         settleKeyboard()
@@ -338,10 +360,18 @@ class ImportRoutesTest {
             job.resolve("download").writeText(link)
             coordinator.release(job)
             launch()
+            waitText(link)
             tap("Продолжить")
             waitText("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")
             compose.onNodeWithText(link).assertExists()
             Assert.assertEquals(0,requests.get())
+            // Not given up by a step back: it waits in the first view again.
+            toDecks()
+            waitText("Незавершённый импорт")
+            Assert.assertTrue(job.isDirectory)
+            tap("Отмена")
+            compose.waitUntil(60000) { !shows(hasText("Незавершённый импорт")) }
+            Assert.assertFalse(job.exists())
         } finally { coordinator.discard(job) }
     }
 
@@ -365,7 +395,7 @@ class ImportRoutesTest {
         inst.addMonitor(monitor)
         try {
             launch()
-            waitText("Выбрать файл")
+            openFile()
             compose.onNodeWithText("Написать нам письмо").assertDoesNotExist()
             tap("Выбрать файл")
             tap("Написать нам письмо")
@@ -433,7 +463,7 @@ class ImportRoutesTest {
             addCategory(Intent.CATEGORY_OPENABLE)
             addDataType("*/*")
         },result,true)
-        try { launch(); tap("Выбрать файл"); preview() }
+        try { launch(); openFile(); tap("Выбрать файл"); preview() }
         finally { inst.removeMonitor(monitor) }
     }
     @Test fun bothImportEntrancesAreAvailable() {
@@ -461,13 +491,13 @@ class ImportRoutesTest {
             }
             compose.openSettings()
             tap("Мои колоды")
-            waitText("Выбрать файл")
+            waitText(READY)
             compose.onNodeWithContentDescription("Назад").performClick()
         }
     }
     private fun preparePaste(fresh: Boolean = true) {
         if (fresh) launch()
-        waitText("Ссылка HTTPS")
+        openFile()
         type(compose.onNodeWithText("Ссылка HTTPS"),"https://example.org/pair.tsv")
         tap("Скачать и проверить")
         if (fresh) preview() else {
@@ -515,16 +545,16 @@ class ImportRoutesTest {
     @Test fun pasteLink() {
         preparePaste()
         tap("Сохранить колоду")
-        tap("Routes fixture · fr → en")
-        tap("Удалить колоду")
+        waitDeck("Routes fixture")
+        press(reach(hasText("Удалить колоду")))
         val confirm = hasText("Удалить колоду") and hasAnyAncestor(isDialog())
         compose.waitUntil(60000) { compose.onAllNodes(confirm).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(confirm).performClick()
         waitText("Изменения сохранены")
         scenario?.close()
         launch()
-        waitText("Выбрать файл")
-        compose.onNodeWithText("Routes fixture · fr → en").assertDoesNotExist()
+        waitText(READY)
+        compose.onNodeWithText("Routes fixture").assertDoesNotExist()
     }
     @Test fun shareLinkWaitsForDownload() {
         launch(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"https://example.org/pair.tsv"))
@@ -542,7 +572,7 @@ class ImportRoutesTest {
     }
     @Test fun possibleGuessesAreSelectedAndKeepExplicitOverrides() {
         launch()
-        waitText("Выбрать файл")
+        waitText(READY)
         lateinit var session: org.kostja.reci.ui.ImportSession
         scenario!!.onActivity { session = it.onRetainCustomNonConfigurationInstance() as org.kostja.reci.ui.ImportSession }
         val section = org.kostja.reci.data.AnkiSection("child","Parent::Child")
@@ -578,206 +608,38 @@ class ImportRoutesTest {
         } finally { inst.runOnMainSync { session.close() } }
     }
 
-    @Test fun aFileOfNewWordsWithoutFieldNamesGoesIntoTheDeckWhoseLanguagesItHas() {
+    @Test fun aDeletionTellsTheCountsOfNowAndIsAskedAgainAfterAStar() {
         val coordinator = ImportCoordinator(ctx)
-        val cases = org.json.JSONObject(inst.context.assets.open("anki/new-words.json").use { it.reader().readText() }).getJSONArray("cases")
-        val families = ArrayList<String>()
-        try {
-            for (c in (0 until cases.length()).map(cases::getJSONObject)) {
-                val dir = coordinator.newJob()
-                try {
-                    val family = "Words-" + java.util.UUID.randomUUID()
-                    fun review(rows: String) = c.getJSONArray(rows).let { a ->
-                        val file = dir.resolve("source.tsv")
-                        file.writeText((0 until a.length()).joinToString("\n") { a.getJSONArray(it).let { r -> r.getString(0) + "\t" + r.getString(1) } })
-                        val parsed = coordinator.read(file)
-                        val mapping = coordinator.mappings(parsed,null)
-                        coordinator.review(parsed,mapping,family = family) to coordinator.mappingNames(parsed,mapping)
-                    }
-                    fun save(review: Pair<org.kostja.reci.ui.ImportReview,String>) = coordinator.commit(review.first,family,
-                        c.getString("learned"),c.getString("translation"),family,coordinator.catalogue().first,review.second)
-                    families += family
-                    save(review("stored"))
-                    val update = review("file")
-                    val about = c.getString("about")
-                    Assert.assertEquals(about,c.getString("direction"),update.first.change.name.lowercase())
-                    val counts = c.optJSONArray("counts")
-                    // The library compares again when it saves.
-                    if (counts == null) Assert.assertThrows(about,IllegalArgumentException::class.java) { save(update) }
-                    else {
-                        Assert.assertEquals(about,(0..2).map(counts::getInt),
-                            listOf(update.first.changes.first,update.first.changes.second,update.first.unchanged))
-                        save(update)
-                    }
-                    val stored = c.getJSONArray("stored").length()
-                    org.kostja.reci.data.ImportLibrary(ctx).use { Assert.assertEquals(about,stored + (counts?.getInt(0) ?: 0),it.size(family)) }
-                } finally { coordinator.discard(dir) }
-            }
-        } finally {
-            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
-                val known = db.families().map { it.id }.toSet()
-                families.filter { it in known }.forEach { db.delete(it,db.revision) }
-            }
-        }
-    }
-
-    @Test fun staleReviewKeepsItsSourceAndReversedMappingCreatesANewFamily() {
-        val counted = java.util.concurrent.CountDownLatch(1)
-        val coordinator = object : ImportCoordinator(ctx) {
-            override fun affected(id: String, revision: Long): Triple<Int,Int,Int> {
-                check(counted.await(60,java.util.concurrent.TimeUnit.SECONDS))
-                return super.affected(id,revision)
-            }
-        }
-        val dir = coordinator.newJob()
-        val file = dir.resolve("source.tsv")
-        inst.context.assets.open("anki/pair.tsv").use { input -> file.outputStream().use { input.copyTo(it) } }
-        val parsed = coordinator.read(file)
-        val mapping = coordinator.mappings(parsed,null)
-        val original = java.util.UUID.randomUUID().toString()
-        val review = coordinator.review(parsed,mapping)
-        val title = "Routes-" + original
-        coordinator.commit(review,title,"fr","en",original,coordinator.catalogue().first,coordinator.mappingNames(parsed,mapping))
-        val (revision,rows) = coordinator.catalogue()
-        val existing = rows.single { it.id == original }
-        val session = org.kostja.reci.ui.ImportSession(ctx,coordinator)
-        try {
-            inst.runOnMainSync {
-                session.revision = revision
-                session.choose(existing)
-                Assert.assertNull(session.affected)
-                session.job = dir
-                session.source = parsed
-                session.selected = parsed.notes.flatMap { it.sections }.map { it.id }.toSet()
-                session.mappings = mapping
-                session.preview()
-            }
-            counted.countDown()
-            compose.waitUntil(60000) { !session.busy && session.affected != null }
-            val count = review.preview.cards.distinctBy { org.kostja.reci.data.ImportLibrary.sourceKey(it) }.size
-            Assert.assertTrue(count > 0)
-            Assert.assertEquals(Triple(count,0,0),session.affected)
-            Assert.assertEquals(count,session.unchanged)
-            Assert.assertEquals(Triple(0,0,0),session.changes)
-            inst.runOnMainSync {
-                session.mappings = mapping.mapValues { (_,m) -> m?.copy(word=m.meaning,meaning=m.word) }
-                session.preview()
-            }
-            compose.waitUntil(60000) { !session.busy }
-            Assert.assertTrue(session.reverse)
-            coordinator.rename(existing,"New title",revision)
-            inst.runOnMainSync { session.commit() }
-            compose.waitUntil(60000) { !session.busy }
-            Assert.assertEquals(coordinator.catalogue().first,session.revision)
-            Assert.assertTrue(file.isFile)
-            Assert.assertTrue(session.reverse)
-            inst.runOnMainSync { session.commit() }
-            compose.waitUntil(60000) { !session.busy }
-            val after = coordinator.catalogue().second
-            Assert.assertEquals("New title",after.single { it.id == original }.name)
-            Assert.assertTrue(after.any { it.id != original && it.name == title && it.learned == "en" })
-        } finally {
-            counted.countDown()
-            inst.runOnMainSync { session.close() }
-            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
-                db.families().filter { it.id == original || it.name == title }.forEach { db.delete(it.id,db.revision) }
-            }
-        }
-    }
-
-    @Test fun deletionRequiresLoadedCountsAndAnotherConfirmationAfterAStar() {
-        val entered = java.util.concurrent.CountDownLatch(1)
-        val release = java.util.concurrent.CountDownLatch(1)
-        val coordinator = object : ImportCoordinator(ctx) {
-            override fun affected(id: String, revision: Long): Triple<Int,Int,Int> {
-                entered.countDown()
-                check(release.await(30,java.util.concurrent.TimeUnit.SECONDS))
-                return super.affected(id,revision)
-            }
-        }
         ImportActivity.createCoordinator = { coordinator }
-        val dir = coordinator.newJob()
-        val id = java.util.UUID.randomUUID().toString()
+        val id = seed(coordinator,"Count fixture")
+        val confirm = hasText("Удалить колоду") and hasAnyAncestor(isDialog())
+        fun star(card: Int) = org.kostja.reci.data.ImportLibrary(ctx).use { db ->
+            val sections = db.sectionIds(id)
+            db.update(db.cards("fr").filter { it.sections.any(sections::contains) }[card].id,
+                org.kostja.reci.data.Progress(),org.kostja.reci.data.Progress(fav=true))
+        }
+        fun ask(stars: Int) {
+            press(reach(hasText("Удалить колоду")))
+            compose.waitUntil(60000) { shows(confirm) }
+            compose.onNode(hasText("звёзд: $stars",substring=true) and hasAnyAncestor(isDialog())).assertExists()
+        }
         try {
-            val file = inst.context.assets.open("anki/pair.tsv").use { coordinator.stage("pair.tsv",it,dir) }
-            val parsed = coordinator.read(file)
-            coordinator.commit(coordinator.review(parsed,coordinator.mappings(parsed,null)),
-                "Count fixture","fr","en",id,coordinator.catalogue().first)
             launch()
-            tap("Count fixture · fr → en")
-            Assert.assertTrue(entered.await(30,java.util.concurrent.TimeUnit.SECONDS))
-            waitText("Удалить колоду")
-            compose.onNodeWithText("Удалить колоду").assertIsNotEnabled()
-            compose.onNodeWithText("Изменить языки").assertIsNotEnabled()
-            val (version,rows) = coordinator.catalogue()
-            coordinator.rename(rows.single { it.id == id },"Updated count fixture",version)
-            release.countDown()
-            waitText("Updated count fixture")
-            tap("Удалить колоду")
-            val confirm = hasText("Удалить колоду") and hasAnyAncestor(isDialog())
-            compose.waitUntil(60000) { compose.onAllNodes(confirm).fetchSemanticsNodes().isNotEmpty() }
-            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
-                val sections = db.sectionIds(id)
-                val card = db.cards("fr").first { it.sections.any(sections::contains) }
-                db.update(card.id,org.kostja.reci.data.Progress(),org.kostja.reci.data.Progress(fav=true))
-            }
+            tap("Count fixture")
+            waitDeck("Count fixture")
+            // As the lock screen does while My decks is open.
+            star(0)
+            ask(1)
+            star(1)
             compose.onNode(confirm).performClick()
             waitText("Колода изменилась. Откройте её снова.")
             Assert.assertTrue(coordinator.catalogue().second.any { it.id == id })
-            tap("Удалить колоду")
-            compose.waitUntil(60000) { compose.onAllNodes(confirm).fetchSemanticsNodes().isNotEmpty() }
+            ask(2)
             compose.onNode(confirm).performClick()
             waitText("Изменения сохранены")
+            waitText(READY)
             Assert.assertFalse(coordinator.catalogue().second.any { it.id == id })
-        } finally {
-            release.countDown()
-            coordinator.discard(dir)
-            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.delete(id,db.revision) }
-        }
-    }
-
-    @Test fun staleInPlaceUpdateReadsNewMetadataAndRequiresANewTargetAfterDeletion() {
-        val coordinator = ImportCoordinator(ctx)
-        val dir = coordinator.newJob()
-        val file = dir.resolve("source.tsv")
-        file.writeText("#separator:tab\n#guid column:3\npain\tbread\tg1\nlait\tmilk\tg2\n")
-        val parsed = coordinator.read(file)
-        val mapping = coordinator.mappings(parsed,null)
-        val family = java.util.UUID.randomUUID().toString()
-        coordinator.commit(coordinator.review(parsed,mapping),"Before","fr","en",family,
-            coordinator.catalogue().first,coordinator.mappingNames(parsed,mapping))
-        val session = org.kostja.reci.ui.ImportSession(ctx,coordinator)
-        try {
-            file.writeText(file.readText().replace("bread","loaf"))
-            inst.runOnMainSync { session.start(null,android.os.Bundle().apply {
-                putString("job",dir.name)
-                putString("family",family)
-                putBoolean("editing",true)
-            }) }
-            compose.waitUntil(60000) { !session.busy }
-            inst.runOnMainSync { session.preview() }
-            compose.waitUntil(60000) { !session.busy }
-            Assert.assertEquals(Triple(0,1,0),session.changes)
-            Assert.assertEquals(1,session.unchanged)
-            val target = requireNotNull(session.editing)
-            coordinator.rename(target,"Concurrent edit",session.revision)
-            inst.runOnMainSync { session.commit() }
-            compose.waitUntil(60000) { !session.busy }
-            Assert.assertEquals("Concurrent edit",session.name)
-            coordinator.delete(target,session.revision)
-            inst.runOnMainSync { session.commit() }
-            compose.waitUntil(60000) { !session.busy }
-            Assert.assertNull(session.editing)
-            Assert.assertNull(session.review)
-            Assert.assertNotEquals(family,session.family)
-            Assert.assertTrue(file.exists())
-            Assert.assertFalse(coordinator.catalogue().second.any { it.id == family })
-        } finally {
-            inst.runOnMainSync { session.close() }
-            org.kostja.reci.data.ImportLibrary(ctx).use { db ->
-                if (db.families().any { it.id == family }) db.delete(family,db.revision)
-            }
-        }
+        } finally { forget(id) }
     }
 
     @Test fun parentBranchReviewsEverySelectedTypeAndPublicationSurvivesRefreshFailure() {
@@ -790,16 +652,15 @@ class ImportRoutesTest {
         file.writeText("#separator:tab\n#deck column:3\n#notetype column:4\n" +
             "pain\tbread\tSchool::Food\tWords\nbonjour\thello\tSchool::Greetings\tGreetings\n" +
             "lait\tmilk\tOther\tWords\n")
-        val family = java.util.UUID.randomUUID().toString()
+        val title = "Routes-" + java.util.UUID.randomUUID()
         ImportActivity.createCoordinator = { coordinator }
         launch()
-        waitText("Выбрать файл")
+        waitText(READY)
         lateinit var session: org.kostja.reci.ui.ImportSession
         scenario!!.onActivity { session = it.onRetainCustomNonConfigurationInstance() as org.kostja.reci.ui.ImportSession }
         try {
             inst.runOnMainSync { session.start(null,android.os.Bundle().apply {
                 putString("job",dir.name)
-                putString("family",family)
             }) }
             compose.waitUntil(60000) { !session.busy }
             Assert.assertFalse("School" in session.sectionNames.values)
@@ -811,6 +672,7 @@ class ImportRoutesTest {
             compose.onNodeWithText("Words · Карточек: 1\npain — bread").performScrollTo().assertExists()
             compose.onNodeWithText("Greetings · Карточек: 1\nbonjour — hello").performScrollTo().assertExists()
             inst.runOnMainSync {
+                session.name = title
                 session.learned = "fr"
                 session.translation = "en"
                 failRefresh = true
@@ -821,11 +683,15 @@ class ImportRoutesTest {
             Assert.assertTrue(session.message.endsWith("Не удалось прочитать или сохранить колоду"))
             Assert.assertNull(session.review)
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
-                Assert.assertEquals(2,db.affected(family,db.revision).first)
+                Assert.assertEquals(2,db.size(db.families().single { it.name == title }.id))
             }
+            // The first view reads the decks once more by its button.
+            failRefresh = false
+            tap("Повторить")
+            waitText(title)
         } finally {
             inst.runOnMainSync { session.close() }
-            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.delete(family,db.revision) }
+            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.families().filter { it.name == title }.forEach { db.delete(it.id,db.revision) } }
         }
     }
 
@@ -878,13 +744,12 @@ class ImportRoutesTest {
         val coordinator = ImportCoordinator(ctx)
         val parsed = coordinator.read(source)
         val review = coordinator.review(parsed,parsed.types.mapValues { org.kostja.reci.data.AnkiReader.suggest(it.value.fields) })
-        val family = java.util.UUID.randomUUID().toString()
-        coordinator.commit(review,"Recovery","fr","en",family,coordinator.catalogue().first,job=dir.name)
+        val family = coordinator.commit(review,"Recovery","fr","en",job=dir.name)
         lateinit var session: org.kostja.reci.ui.ImportSession
         try {
             inst.runOnMainSync {
                 session = org.kostja.reci.ui.ImportSession(ctx,coordinator)
-                session.start(null,android.os.Bundle().apply { putString("job",dir.name); putString("family",family) })
+                session.start(null,android.os.Bundle().apply { putString("job",dir.name) })
             }
             compose.waitUntil(60000) { !session.busy }
             Assert.assertNull(session.source)
@@ -946,21 +811,18 @@ class ImportRoutesTest {
                 .putExtra("grant",grant).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
         val coordinator = ImportCoordinator(ctx)
-        val seed = java.util.UUID.randomUUID().toString()
-        val dir = coordinator.newJob()
+        val seed = seed(coordinator,"Seed")
         try {
-            val file = inst.context.assets.open("anki/pair.tsv").use { coordinator.stage("pair.tsv",it,dir) }
-            val parsed = coordinator.read(file)
-            coordinator.commit(coordinator.review(parsed,coordinator.mappings(parsed,null)),
-                "Seed","fr","en",seed,coordinator.catalogue().first)
             send(false)
             waitText("Не удалось прочитать или сохранить колоду")
             preparePaste(fresh=false)
             tap("Сохранить колоду")
-            waitText("Routes fixture · fr → en")
+            waitDeck("Routes fixture")
+            toDecks()
+            compose.onNodeWithText("Routes fixture").assertExists()
+            compose.onNodeWithText("Seed").assertExists()
             compose.onNodeWithContentDescription("Назад").performClick()
         } finally {
-            coordinator.discard(dir)
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
                 db.families().filter { it.id == seed || it.name == "Routes fixture" }.forEach { db.delete(it.id,db.revision) }
             }
@@ -972,7 +834,7 @@ class ImportRoutesTest {
         fun canRead() = ctx.checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
             Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         Assert.assertTrue(canRead())
-        for (view in listOf("Предпросмотр","Открыть каталог")) {
+        for (view in listOf("Предпросмотр",READY)) {
             compose.onNodeWithContentDescription("Назад").performClick()
             waitText(view)
         }
@@ -1032,7 +894,7 @@ class ImportRoutesTest {
         inst.runOnMainSync { Repo.toggleFav(requireNotNull(Repo.word("молим"))) }
         try {
             launch()
-            tap("Создать список")
+            newList()
             type(compose.onNodeWithText("Название списка"),"К пятнице")
             type(compose.onNodeWithText("Слова"),"kuća, molim\nnepoznato – neznano\nnepoznato drugo")
             tap("Добавить слова")
@@ -1057,7 +919,7 @@ class ImportRoutesTest {
             reach(hasText("Слов: 3"))
             translation("кућа").performTextReplacement("дом;  кућа-здание")
             saveList()
-            waitText("К пятнице · sr → ru")
+            waitDeck("К пятнице")
             waitText("Изменения сохранены")
 
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
@@ -1112,7 +974,7 @@ class ImportRoutesTest {
         }
         try {
             launch()
-            tap("Создать список")
+            newList()
             type(compose.onNodeWithText("Название списка"),"Вики")
             type(compose.onNodeWithText("Слова"),"кућа, pospanko, nepoznato")
             tap("Добавить слова")
@@ -1134,7 +996,7 @@ class ImportRoutesTest {
             reach(hasText("Викисловарь"))
             remove("nepoznato")
             saveList()
-            waitText("Вики · sr → ru")
+            waitDeck("Вики")
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
                 val family = db.families().single { it.name == "Вики" }
                 val section = db.sections("sr","ru").single { it.family == family.id }
@@ -1155,7 +1017,7 @@ class ImportRoutesTest {
         Repo.resetAll()
         waitIo()
         launch()
-        tap("Создать список")
+        newList()
         saveList()
         waitText("Введите название списка")
         type(reach(hasText("Название списка")),"Пусто")
@@ -1168,17 +1030,20 @@ class ImportRoutesTest {
         tap("Добавить слова")
         reach(hasText("Слов: 1"))
         toDecks()
-        tap("Создать список")
+        newList()
         Assert.assertEquals("Пусто",typed(reach(hasText("Название списка"))))
         Assert.assertEquals("школьник; ученик",typed(translation("ђак")))
         reach(hasText("Из словаря"))
     }
 
     private fun toDecks() {
-        val button = reach(hasText("Мои колоды") and hasClickAction())
-        still(button)
-        button.performClick()
+        settleKeyboard()
+        compose.onNodeWithContentDescription("Назад").performClick()
+        waitText(READY)
     }
+
+    // The languages named under the title of a list.
+    private fun waitPair(translation: String) = waitText(languageName("sr") + " → " + languageName(translation))
 
     private fun switch(deck: String) {
         val switched = java.util.concurrent.CountDownLatch(1)
@@ -1190,7 +1055,7 @@ class ImportRoutesTest {
         Repo.resetAll()
         waitIo()
         launch()
-        tap("Создать список")
+        newList()
         type(compose.onNodeWithText("Название списка"),"Черновик")
         type(compose.onNodeWithText("Слова"),"pospanko – соня")
         tap("Добавить слова")
@@ -1206,8 +1071,8 @@ class ImportRoutesTest {
             finishApp()
             switch("sr-ru")
             launch()
-            tap("Создать список")
-            waitText("sr → ru")
+            newList()
+            waitPair("ru")
             Assert.assertEquals("Черновик",typed(reach(hasText("Название списка"))))
             Assert.assertEquals("соня",typed(translation("pospanko")))
         } finally { forgetImport() }
@@ -1217,7 +1082,7 @@ class ImportRoutesTest {
         Repo.resetAll()
         waitIo()
         launch()
-        tap("Создать список")
+        newList()
         type(compose.onNodeWithText("Название списка"),"Черновик")
         type(compose.onNodeWithText("Слова"),"кућа, pospanko")
         tap("Добавить слова")
@@ -1226,7 +1091,7 @@ class ImportRoutesTest {
         // As the launcher icon does: the screen is finished without a question.
         scenario!!.close()
         launch()
-        tap("Создать список")
+        newList()
         Assert.assertEquals("Черновик",typed(reach(hasText("Название списка"))))
         Assert.assertEquals("ђак",typed(reach(hasText("Слова"))))
         Assert.assertEquals("соня",typed(translation("pospanko")))
@@ -1240,34 +1105,34 @@ class ImportRoutesTest {
         inst.runOnMainSync { restored = ImportSession(ctx,ImportCoordinator(ctx)).also { it.start(null,state) } }
         try {
             compose.waitUntil(60000) { !restored.busy }
-            Assert.assertTrue(restored.listing)
+            Assert.assertEquals(MyDecks.LIST,restored.view)
             Assert.assertEquals(listOf("кућа","pospanko"),requireNotNull(restored.draft).rows.map { it.word })
         } finally { inst.runOnMainSync { restored.close() } }
 
         // The pair changes while My decks is open, as it does when its last deck is deleted.
         launch()
         try {
-            tap("Создать список")
+            newList()
             toDecks()
             switch("sr-en")
-            tap("Создать список")
-            waitText("sr → en")
+            newList()
+            waitPair("en")
             Assert.assertEquals(emptyList<Pair<String,String>>(),draftRows())
             toDecks()
         } finally { switch("sr-ru") }
-        tap("Создать список")
-        waitText("sr → ru")
+        newList()
+        waitPair("ru")
         Assert.assertEquals(2,draftRows().size)
 
         compose.onNodeWithContentDescription("Назад").performClick()
-        waitText("Создать список")
+        waitText(READY)
         compose.onNodeWithContentDescription("Назад").performClick()
         waitText("Список не сохранён. Закрыть и потерять его?")
         compose.onNodeWithText("Закрыть").performClick()
         compose.waitUntil(60000) { scenario!!.state == androidx.lifecycle.Lifecycle.State.DESTROYED }
         launch()
-        tap("Создать список")
-        waitText("sr → ru")
+        newList()
+        waitPair("ru")
         Assert.assertEquals(emptyList<Pair<String,String>>(),draftRows())
     }
 
@@ -1283,16 +1148,16 @@ class ImportRoutesTest {
         val gate = java.util.concurrent.atomic.AtomicReference<java.util.concurrent.CountDownLatch?>()
         ImportActivity.createCoordinator = { context -> object : ImportCoordinator(context) {
             override fun review(source: org.kostja.reci.data.AnkiSource, mappings: Map<String,org.kostja.reci.data.AnkiMapping?>,
-                                sections: Set<String>?, family: String?, course: List<String>, progress: (Int,Int) -> Unit): org.kostja.reci.ui.ImportReview {
+                                sections: Set<String>?, course: List<String>, progress: (Int,Int) -> Unit): org.kostja.reci.ui.ImportReview {
                 gate.get()?.let { check(it.await(60,java.util.concurrent.TimeUnit.SECONDS)) }
-                return super.review(source,mappings,sections,family,course,progress)
+                return super.review(source,mappings,sections,course,progress)
             }
         } }
         gate.set(java.util.concurrent.CountDownLatch(1))
         try {
             val uri = fixture()
             launch()
-            waitText("Открыть каталог")
+            waitText(READY)
             session { it.take(org.kostja.reci.ui.DeckInput.Document(uri)) }
             for (stop in listOf<() -> Unit>({ compose.onNodeWithContentDescription("Назад").performClick() },{ system() },{ tap("Отмена") })) {
                 tap("Предпросмотр")
@@ -1316,49 +1181,44 @@ class ImportRoutesTest {
             while (gate != null && gate.count > 0) try { gate.await() } catch (_: InterruptedException) { }
         }
         ImportActivity.createCoordinator = { context -> object : ImportCoordinator(context) {
-            override fun affected(id: String, revision: Long): Triple<Int,Int,Int> { hold(counting.get()); return super.affected(id,revision) }
+            override fun contents(f: org.kostja.reci.data.ImportFamily, revision: Long): org.kostja.reci.ui.OpenDeck { hold(counting.get()); return super.contents(f,revision) }
             override fun review(source: org.kostja.reci.data.AnkiSource, mappings: Map<String,org.kostja.reci.data.AnkiMapping?>,
-                                sections: Set<String>?, family: String?, course: List<String>, progress: (Int,Int) -> Unit): org.kostja.reci.ui.ImportReview {
+                                sections: Set<String>?, course: List<String>, progress: (Int,Int) -> Unit): org.kostja.reci.ui.ImportReview {
                 hold(reviewing)
-                return super.review(source,mappings,sections,family,course,progress)
+                return super.review(source,mappings,sections,course,progress)
             }
         } }
-        val coordinator = ImportCoordinator(ctx)
-        val dir = coordinator.newJob()
-        val id = java.util.UUID.randomUUID().toString()
+        val id = seed(ImportCoordinator(ctx),"Back fixture")
         try {
-            val file = inst.context.assets.open("anki/pair.tsv").use { coordinator.stage("pair.tsv",it,dir) }
-            val parsed = coordinator.read(file)
-            coordinator.commit(coordinator.review(parsed,coordinator.mappings(parsed,null)),"Back fixture","fr","en",id,coordinator.catalogue().first)
             val uri = fixture()
             launch()
-            tap("Back fixture · fr → en")
-            waitText("Удалить колоду")
+            tap("Back fixture")
+            waitDeck("Back fixture")
             session { it.take(org.kostja.reci.ui.DeckInput.Document(uri)) }
             tap("Предпросмотр")
             waitText("Отмена")
             system()
             system()
             scenario!!.onActivity { Assert.assertFalse(it.isFinishing) }
-            session { Assert.assertNull(it.job); Assert.assertEquals(id,it.editing?.id) }
+            session { Assert.assertNull(it.job); Assert.assertEquals(id,it.deck?.family?.id); Assert.assertEquals(MyDecks.DECK,it.view) }
             reviewing.countDown()
 
-            compose.waitUntil(60000) { compose.onAllNodes(hasText("Удалить колоду") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            val delete = hasText("Удалить колоду") and isEnabled()
+            reach(delete)
             nothingTold()
             val gate = java.util.concurrent.CountDownLatch(1)
             counting.set(gate)
-            tap("Удалить колоду")
-            waitText("Отмена")
+            press(reach(delete))
+            compose.waitUntil(60000) { shows(hasText("Удалить колоду") and isNotEnabled()) }
             system()
             gate.countDown()
-            compose.waitUntil(60000) { compose.onAllNodes(hasText("Удалить колоду") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNodeWithText("Изменить языки").assertIsEnabled()
+            reach(delete)
+            waitDeck("Back fixture")
             compose.onNode(isDialog()).assertDoesNotExist()
         } finally {
             reviewing.countDown()
             counting.get()?.countDown()
-            coordinator.discard(dir)
-            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.delete(id,db.revision) }
+            forget(id)
         }
     }
 
@@ -1375,7 +1235,7 @@ class ImportRoutesTest {
         try {
             val uri = fixture()
             launch()
-            waitText("Открыть каталог")
+            waitText(READY)
             session { it.take(org.kostja.reci.ui.DeckInput.Document(uri)) }
             Assert.assertTrue(asked.await(60,java.util.concurrent.TimeUnit.SECONDS))
             waitText("Отмена")
@@ -1406,12 +1266,12 @@ class ImportRoutesTest {
         } }
         try {
             launch()
-            waitText("Ссылка HTTPS")
+            openFile()
             type(compose.onNodeWithText("Ссылка HTTPS"),"https://example.org/pair.tsv")
             tap("Скачать и проверить")
             Assert.assertTrue(asked.await(60,java.util.concurrent.TimeUnit.SECONDS))
             compose.onNodeWithContentDescription("Назад").performClick()
-            waitText("Открыть каталог")
+            waitText("Выбрать файл")
             session { Assert.assertNull(it.job) }
             nothingTold()
         } finally { closed.countDown() }
@@ -1421,7 +1281,7 @@ class ImportRoutesTest {
         Repo.resetAll()
         waitIo()
         launch()
-        tap("Создать список")
+        newList()
         type(compose.onNodeWithText("Название списка"),"Сохраняемый")
         type(compose.onNodeWithText("Слова"),"кућа")
         reach(hasText("Сохранить список"))
@@ -1435,7 +1295,7 @@ class ImportRoutesTest {
             compose.waitForIdle()
             compose.onNodeWithText("Список не сохранён. Закрыть и потерять его?").assertDoesNotExist()
             dictionary.countDown()
-            waitText("Сохраняемый · sr → ru")
+            waitDeck("Сохраняемый")
             scenario!!.onActivity {
                 val session = it.onRetainCustomNonConfigurationInstance() as ImportSession
                 Assert.assertNull("the save drops the draft",session.draft)
@@ -1443,8 +1303,8 @@ class ImportRoutesTest {
             }
             scenario!!.close()
             launch()
-            tap("Создать список")
-            waitText("sr → ru")
+            newList()
+            waitPair("ru")
             Assert.assertEquals("a saved list is no draft",emptyList<Pair<String,String>>(),draftRows())
         } finally {
             dictionary.countDown()
@@ -1467,7 +1327,7 @@ class ImportRoutesTest {
             }
         } }
         launch()
-        tap("Создать список")
+        newList()
         type(compose.onNodeWithText("Название списка"),"Закрытый")
         type(compose.onNodeWithText("Слова"),"кућа")
         try {
@@ -1475,7 +1335,7 @@ class ImportRoutesTest {
             Assert.assertTrue(committing.await(60,java.util.concurrent.TimeUnit.SECONDS))
             scenario!!.close()
             launch()
-            tap("Создать список")
+            newList()
             waitIo()
             compose.waitForIdle()
             compose.onNodeWithText("Новый список").assertDoesNotExist()
@@ -1495,7 +1355,7 @@ class ImportRoutesTest {
         Repo.resetAll()
         waitIo()
         launch()
-        tap("Создать список")
+        newList()
         type(compose.onNodeWithText("Название списка"),"Черновик")
         type(compose.onNodeWithText("Слова"),"кућа")
         tap("Добавить слова")
@@ -1505,20 +1365,20 @@ class ImportRoutesTest {
         for (back in listOf({ compose.onNodeWithContentDescription("Назад").performClick(); Unit },
             { scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() } })) {
             back()
-            waitText("Создать список")
+            waitText(READY)
             compose.onNodeWithText(question).assertDoesNotExist()
             back()
             waitText(question)
             compose.onNodeWithText("Отмена").performClick()
             compose.waitForIdle()
             compose.onNodeWithText(question).assertDoesNotExist()
-            tap("Создать список")
+            newList()
             waitText("Новый список")
             Assert.assertEquals("дом; здание",typed(translation("кућа")))
         }
         try {
             saveList()
-            waitText("Черновик · sr → ru")
+            waitDeck("Черновик")
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
                 val family = db.families().single { it.name == "Черновик" }
                 val section = db.sections("sr","ru").single { it.family == family.id }
@@ -1542,7 +1402,7 @@ class ImportRoutesTest {
             }
         } }
         launch()
-        tap("Создать список")
+        newList()
         type(compose.onNodeWithText("Название списка"),"Буква")
         type(compose.onNodeWithText("Слова"),"pospanko – сон")
         tap("Добавить слова")
@@ -1578,14 +1438,19 @@ class ImportRoutesTest {
                 super.commitList(name,pair,preview).also { saved = true }
         } }
         launch()
-        tap("Создать список")
+        newList()
         type(compose.onNodeWithText("Название списка"),"Сохранён")
         type(compose.onNodeWithText("Слова"),"кућа")
         try {
             saveList()
             waitText("Изменения сохранены. Не удалось прочитать или сохранить колоду")
-            waitText("Учить столбиком")
+            waitText("Повторить")
             compose.onNodeWithText("Сохранить список").assertDoesNotExist()
+            compose.onNodeWithText("Своих колод и списков пока нет.").assertDoesNotExist()
+            saved = false
+            tap("Повторить")
+            tap("Сохранён")
+            waitDeck("Сохранён")
         } finally {
             org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.families().filter { it.name == "Сохранён" }.forEach { db.delete(it.id,db.revision) } }
             Repo.refreshLibrary()

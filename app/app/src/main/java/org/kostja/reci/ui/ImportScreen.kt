@@ -16,35 +16,51 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.kostja.reci.data.*
 import java.util.Locale
 import kotlinx.coroutines.flow.dropWhile
 
+// A question over the screen: what is lost or removed by `act`, which a yes begins.
+private class Question(val text: String, val yes: String, val act: () -> Unit)
+
 @Composable
 internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, close: () -> Unit, study: () -> Unit, columns: (String) -> Unit) {
     val ctx = LocalContext.current
-    var deleting by remember { mutableStateOf(false) }
-    // What to do once the unsaved list may be lost, while that is asked.
-    var losing by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var question by remember { mutableStateOf<Question?>(null) }
+    fun ask(text: String, yes: String, act: () -> Unit) { question = Question(text,yes,act) }
     // Derived, or every letter typed into the list would compose the whole screen again.
     val unsaved by remember(s) { derivedStateOf { s.draft?.let { it.rows.isNotEmpty() || it.text.isNotBlank() } == true } }
-    fun leave(go: () -> Unit) {
-        if (unsaved) losing = {
+    // What is typed into the open deck and what waits in a list are lost only by a yes.
+    fun dropping(go: () -> Unit) {
+        if (s.unsaved) ask(t("Исправление не сохранено. Закрыть без него?"),t("Закрыть")) {
+            s.endEdit()
+            go()
+        } else go()
+    }
+    fun leave(go: () -> Unit) = dropping {
+        if (unsaved) ask(t(if (s.draft?.deck != null) "Слова не добавлены. Закрыть и потерять их?" else "Список не сохранён. Закрыть и потерять его?"),t("Закрыть")) {
             s.dropDraft()
             go()
         } else go()
     }
-    fun back() { if (!s.back()) leave(close) }
+    fun back() {
+        if (!s.busy && s.view == MyDecks.DECK && s.unsaved) dropping {} else if (!s.back()) leave(close)
+    }
     androidx.activity.compose.BackHandler(enabled = s.busy || unsaved || s.inside) { back() }
     Surface(color=LocalPalette.current.bg,contentColor=LocalPalette.current.text) {
         Box(Modifier.fillMaxSize()) {
@@ -53,19 +69,29 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                 Header(t("Мои колоды"), onBack = ::back)
                 val scroll = rememberScrollState()
                 // The message is at the top of each view.
-                LaunchedEffect(s.browsing,s.browsing?.filter,s.form) { scroll.scrollTo(0) }
-                val list = s.draft.takeIf { s.listing && !s.busy && s.review == null && s.source == null }
+                LaunchedEffect(s.view,s.browsing,s.browsing?.filter,s.form) { scroll.scrollTo(0) }
+                // Kept while another view is over the deck, so that it stays where it was scrolled to.
+                val deck = s.deck
+                val words = rememberSaveable(deck?.family?.id,saver=LazyListState.Saver) { LazyListState() }
+                val list = s.draft.takeIf { s.view == MyDecks.LIST && !s.busy }
                 if (list != null) ListDraftView(s,list)
-                else Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(18.dp),
+                else if (deck != null && s.view == MyDecks.DECK) {
+                    if (s.message.isNotEmpty()) Message(s.message,Modifier.padding(horizontal=18.dp,vertical=8.dp))
+                    // A change takes a moment: the deck stays in its place meanwhile.
+                    Box(Modifier.fillMaxSize()) {
+                        DeckView(s,deck,words,::ask) { leave { columns(deck.family.id) } }
+                        if (s.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                } else Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (s.message.isNotEmpty()) Text(s.message)
+                    if (s.message.isNotEmpty()) Message(s.message)
                     s.mail?.let { MailOffer(it) }
                     if (s.counted) Text(t("Мы узнаем об этом: номер колоды в каталоге и код ошибки уйдут с анонимной статистикой."))
                     s.changedPage?.let { page -> TextButton(onClick={ openLink(ctx,page) },modifier=Modifier.testTag("changedPage")) { Text(t("Страница колоды")) } }
                     s.flag?.let { flag -> Button(onClick={ s.openForm(flag) }) { Text(t("Сообщить о проблеме")) } }
                     val source = s.source
                     val review = s.review
-                    if (!s.busy && s.textFile != null && review == null) {
+                    if (!s.busy && (s.view == MyDecks.FIELDS && s.textFile != null || s.unread)) {
                         val separators = listOf(null,'\t',',',';','|',' ',':')
                         Panel(margin=0.dp) {
                             Field(t("Разделитель"),listOf(t("Автоматически"),"⇥",",",";","|","␣",":"),separators.indexOf(s.separator)) {
@@ -88,10 +114,6 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                         CircularProgressIndicator()
                         if (s.previewCount.isNotEmpty()) Text(t("Подготовка предпросмотра…") + " " + s.previewCount)
                         if (!s.saving && s.working != null) TextButton(onClick=s::cancel) { Text(t("Отмена")) }
-                    } else if (s.abandoned != null) {
-                        Text(t("Незавершённый импорт"))
-                        Button(onClick={ s.recover(true) }) { Text(t("Продолжить")) }
-                        TextButton(onClick={ s.recover(false) }) { Text(t("Отмена")) }
                     } else if (review != null) {
                         val p = review.preview
                         Text(t("Карточек: %d",p.count))
@@ -104,10 +126,6 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                             Text(card.word.take(160) + " — " + senseLine(card.meaning).take(160))
                             listOfNotNull(card.example?.let(::plainExample),card.exampleTranslation,card.note?.let(AnkiMarkup::plain)).forEach { Text(it.take(160)) }
                         }
-                        Text(t("Новых: %d, изменено: %d, сохранено прежних: %d",s.changes.first,s.changes.second,s.changes.third))
-                        Text(t("Без изменений: %d",s.unchanged))
-                        if (s.mappingChange == MappingChange.REVERSED) Text(t("Обратное направление будет сохранено в новой колоде без прогресса."))
-                        if (s.mappingChange == MappingChange.UNCERTAIN) Text(t("Поля изменились. Карточки будут сохранены в новой колоде без прогресса."))
                         if (s.samples.size > 1) LazyColumn(Modifier.heightIn(max=220.dp)) {
                             items(s.samples) { (type,sample) -> Text(type + " · " + t("Карточек: %d",sample.first) + "\n" + sample.second) }
                         }
@@ -116,15 +134,12 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                         Language(t("Учу"),s.learned) { s.learnedChosen = true; s.learned = it }
                         Text(t("Определено автоматически") + " · " + guess(review.translation))
                         Language(t("Перевод на"),s.translation) { s.translationChosen = true; s.translation = it }
-                        if (s.changingPair)
-                            s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
-                        val valid = (!s.changingPair || s.affected != null) && p.count > 0 && s.name.isNotBlank() && s.learned.isNotBlank() && s.translation.isNotBlank()
+                        val valid = p.count > 0 && s.name.isNotBlank() && s.learned.isNotBlank() && s.translation.isNotBlank()
                         if (s.first) Button(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
                         else {
                             Button(onClick = { s.commit() }, enabled = valid) { Text(t("Сохранить колоду")) }
                             TextButton(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
                         }
-                        TextButton(onClick = { s.back() }) { Text(t("Выбор полей")) }
                     } else if (source != null) {
                         if (s.branches.size > 1) {
                             Text(t("Разделы"))
@@ -173,65 +188,19 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                             }
                         }
                         Button(onClick=s::preview,enabled=s.selected.isNotEmpty() && s.mappings.values.any { it != null }) { Text(t("Предпросмотр")) }
-                        TextButton(onClick={ s.back() }) { Text(t("Отмена")) }
                     } else if (form != null) CatalogueFormView(s,form)
                     else if (browsing != null) CatalogueView(s,browsing,pick)
-                    else {
-                        val family = s.editing
-                        val saved = s.savedList
-                        if (family == null && saved != null) StudyColumns { leave { columns(saved) } }
-                        if (family != null) {
-                            Text(family.name)
-                            s.affected?.let { Text(t("Карточек: %d, звёзд: %d, с прогрессом: %d",it.first,it.second,it.third)) }
-                            // The columns read the cards the app has loaded, which are of the pair learned.
-                            if (!s.first && Decks.current.pair == LanguagePair(family.learned,family.translation)) StudyColumns { leave { columns(family.id) } }
-                            Name(s)
-                            Button(onClick=s::rename,enabled=s.name.isNotBlank()) { Text(t("Переименовать")) }
-                            Language(t("Учу"),s.learned) { s.learnedChosen = true; s.learned = it }
-                            Language(t("Перевод на"),s.translation) { s.translationChosen = true; s.translation = it }
-                            Button(onClick=s::correct,enabled=s.affected != null) { Text(t("Изменить языки")) }
-                            TextButton(onClick={ s.confirmDeletion { deleting = true } },enabled=s.affected != null) { Text(t("Удалить колоду")) }
-                        }
-                        s.offer?.let { offer -> TextButton(onClick={ s.openForm(offer) }) { Text(t("Предложить эту колоду в каталог")) } }
-                        if (family != null) Text(t("Обновить эту колоду"))
-                        if (family == null && s.families.isEmpty()) Block("libraryIntro") {
-                            Text(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),style=MaterialTheme.typography.bodyLarge)
-                        }
-                        Block("libraryImport") {
-                            Button(onClick={ pick(null) },modifier=Modifier.fillMaxWidth()) { Text(t("Выбрать файл")) }
-                            OutlinedTextField(s.urlField,modifier=Modifier.fillMaxWidth(),lineLimits=TextFieldLineLimits.SingleLine,label={ Text(t("Ссылка HTTPS")) })
-                            val host = remember(s.url) { runCatching { s.coordinator.address(s.url).host }.getOrNull() }
-                            if (host != null) Text(host)
-                            TextButton(onClick={ s.take(DeckInput.Link(s.url)) },enabled=s.url.isNotBlank()) { Text(t("Скачать и проверить")) }
-                        }
-                        if (family == null) {
-                            val listing = s.job == null && !s.first
-                            if (s.families.isNotEmpty() || listing) Block("libraryDecks") {
-                                s.families.forEach {
-                                    TextButton(onClick={ s.openFamily(it) }) { Text(it.name + " · " + it.learned + " → " + it.translation) }
-                                }
-                                if (listing) TextButton(onClick=s::openList) { Text(t("Создать список")) }
-                            }
-                            if (s.job == null) Block("libraryCatalogue") {
-                                Text(t("Каталог колод"),style=MaterialTheme.typography.titleMedium)
-                                Text(t("Готовые колоды Anki, которые сделали другие люди."))
-                                Button(onClick=s::openCatalogue) { Text(t("Открыть каталог")) }
-                            }
-                        } else TextButton(onClick={ s.back() }) { Text(t("Мои колоды")) }
-                    }
+                    else if (s.view == MyDecks.FILE) FileView(s,pick)
+                    else DecksView(s)
                 }
             }
         }
     }
-    losing?.let { go ->
-        AlertDialog(onDismissRequest={ losing=null },text={ Text(t("Список не сохранён. Закрыть и потерять его?")) },
-            confirmButton={ TextButton(onClick={ losing=null; go() }) { Text(t("Закрыть")) } },
-            dismissButton={ TextButton(onClick={ losing=null }) { Text(t("Отмена")) } })
+    question?.let { q ->
+        AlertDialog(onDismissRequest={ question=null },text={ Text(q.text) },
+            confirmButton={ TextButton(onClick={ question=null; q.act() }) { Text(q.yes) } },
+            dismissButton={ TextButton(onClick={ question=null }) { Text(t("Отмена")) } })
     }
-    val impact = s.affected
-    if (deleting && impact != null) AlertDialog(onDismissRequest={ deleting=false },text={ Text(t("Удалить колоду вместе с её прогрессом и избранным?") + " " + t("Карточек: %d, звёзд: %d, с прогрессом: %d",impact.first,impact.second,impact.third)) },
-        confirmButton={ TextButton(onClick={ deleting=false; s.delete() }) { Text(t("Удалить колоду")) } },
-        dismissButton={ TextButton(onClick={ deleting=false }) { Text(t("Отмена")) } })
 }
 
 // A panel of the page with room around what it holds.
@@ -240,25 +209,29 @@ internal fun Block(tag: String, content: @Composable () -> Unit) = Panel(Modifie
     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { content() }
 }
 
+// What the last action told. TalkBack reads it out as it comes.
 @Composable
-private fun StudyColumns(open: () -> Unit) = Button(onClick=open) { Text(t("Учить столбиком")) }
+private fun Message(text: String, modifier: Modifier = Modifier) = Text(text,modifier.semantics { liveRegion = LiveRegionMode.Polite })
 
 @Composable
 private fun ListDraftView(s: ImportSession, d: ListDraft) {
     val wiki = Wiktionary.source(d.pair.learned,d.pair.translation)
     val missing by remember(d) { derivedStateOf { SchoolList.needsTranslation(d.rows) } }
     // Above the list: the button that gave the message may stand at its far end.
-    if (s.message.isNotEmpty()) Text(s.message,Modifier.padding(horizontal=18.dp,vertical=8.dp))
+    if (s.message.isNotEmpty()) Message(s.message,Modifier.padding(horizontal=18.dp,vertical=8.dp))
     LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         item {
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Text(t("Новый список"),style=MaterialTheme.typography.titleMedium)
-                Text(d.pair.learned + " → " + d.pair.translation)
-                OutlinedTextField(d.nameField,inputTransformation=remember { MessageLimit(256) },modifier=Modifier.fillMaxWidth(),lineLimits=TextFieldLineLimits.SingleLine,label={ Text(t("Название списка")) })
+                val deck = s.deck.takeIf { d.deck != null }
+                Text(t(if (d.deck != null) "Добавить слова" else "Новый список"),Modifier.semantics { heading() },style=MaterialTheme.typography.titleMedium)
+                if (deck != null) Text(deck.family.name)
+                Text(pairText(d.pair))
+                deck?.lastSection?.let { Text(t("Слова войдут в раздел «%s».",it)) }
+                if (d.deck == null) OutlinedTextField(d.nameField,inputTransformation=remember { MessageLimit(256) },modifier=Modifier.fillMaxWidth(),lineLimits=TextFieldLineLimits.SingleLine,label={ Text(t("Название списка")) })
                 Text(t("По слову в строке или через запятую. Перевод можно дать после тире."))
                 OutlinedTextField(d.textField,modifier=Modifier.fillMaxWidth(),lineLimits=TextFieldLineLimits.MultiLine(5),label={ Text(t("Слова")) })
                 Button(onClick=s::addWords) { Text(t("Добавить слова")) }
-                TextButton(onClick=s::addFavourites) { Text(t("Добавить избранное")) }
+                if (d.deck == null || s.learning(d.pair)) TextButton(onClick=s::addFavourites) { Text(t("Добавить избранное")) }
                 if (wiki != null && missing > 0) {
                     Text(t("Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на %s.",wiki.host))
                     TextButton(onClick=s::askWiktionary) { Text(t("Найти в Викисловаре: %d",missing)) }
@@ -268,10 +241,7 @@ private fun ListDraftView(s: ImportSession, d: ListDraft) {
         if (d.rows.isNotEmpty()) item { Text(t("Слов: %d",d.rows.size),style=MaterialTheme.typography.titleSmall) }
         items(d.rows,key={ it.word }) { DraftRow(d,it) }
         item {
-            Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                Button(onClick=s::saveList) { Text(t("Сохранить список")) }
-                TextButton(onClick={ s.back() }) { Text(t("Мои колоды")) }
-            }
+            Button(onClick=s::saveList) { Text(t(if (d.deck != null) "Сохранить в колоду" else "Сохранить список")) }
         }
     }
     val words = s.wikiWords
@@ -371,7 +341,7 @@ internal fun Language(label: String, value: String, change: (String) -> Unit) {
     val field = remember { TextFieldState() }
     val query by field
     val choices = remember(locale,value) {
-        val preferred = listOf(value,"sr","ru","en","es","zh","de","fr","it","ja").filter { it.isNotEmpty() }.distinct()
+        val preferred = (listOf(value) + DeckLanguages.COMMON).filter { it.isNotEmpty() }.distinct()
         (preferred + Locale.getISOLanguages().toList() + Locale.getAvailableLocales().map { it.toLanguageTag() })
             .distinct().map { it to Locale.forLanguageTag(it).getDisplayName(locale) }.filter { it.first != "und" && (it.first in preferred || !it.first.equals(it.second,true)) }
             .sortedWith(compareBy({ preferred.indexOf(it.first).takeIf { n -> n >= 0 } ?: Int.MAX_VALUE },{ it.second }))

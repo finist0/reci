@@ -46,7 +46,6 @@ internal fun CatalogueView(s: ImportSession, b: Browsing, pick: (CatalogueDeck?)
     Block("catalogueEnd") {
         Text(t("Знаете хорошую колоду или сделали свою? Расскажите нам."))
         TextButton(onClick={ s.openForm(CatalogueForm.Offer("","","")) }) { Text(t("Предложить колоду")) }
-        TextButton(onClick={ s.back() }) { Text(t("Мои колоды")) }
     }
 }
 
@@ -161,5 +160,4 @@ internal fun CatalogueFormView(s: ImportSession, form: CatalogueForm) {
             s.openForm(null)
         }
     }) { Text(t("Отправить")) }
-    TextButton(onClick={ s.back() }) { Text(t(if (s.browsing != null) "Назад к каталогу" else "Назад")) }
 }

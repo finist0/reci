@@ -161,8 +161,8 @@ class IntroUiTest {
         assertTrue(hasText("Можно импортировать колоду Anki для любого языка"))
         tap("target:ru")
         tap("pairImport")
-        awaitText("Открыть каталог")
-        assertFalse("a list would be of a pair nobody chose", hasText("Создать список"))
+        awaitText("Выбрать колоду из готового каталога")
+        assertFalse("a list would be of a pair nobody chose", hasText("Создать новый список"))
         importScreen { it.onBackPressedDispatcher.onBackPressed() }
         compose.waitUntil(60_000) { has("pair") }
         assertFalse(Prefs.intro.pairAsked)
@@ -179,7 +179,7 @@ class IntroUiTest {
         try {
             start(Intro.begin(fresh = true))
             tap("pairImport")
-            awaitText("Открыть каталог")
+            awaitText("Выбрать колоду из готового каталога")
             importScreen {
                 val session = it.onRetainCustomNonConfigurationInstance() as ImportSession
                 session.take(DeckInput.Document(FileProvider.getUriForFile(ctx, ctx.packageName + ".route-fixtures", file)))
