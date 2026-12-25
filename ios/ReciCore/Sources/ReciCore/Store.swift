@@ -165,12 +165,27 @@ public final class Store {
         return StudyJournal(days: days, from: from)
     }
 
-    // The next savePrefs writes it. told: the days the records tell before the answer.
-    func keepStudyDay(_ day: Int, told: () -> Set<Int>) {
+    // The next savePrefs writes it.
+    func keepStudyDay(_ day: Int, before: () -> StudyJournal.Before) {
         let known = studyJournal()
-        if let known, StudyJournal.answered(known, on: day, told: told) == known { return }
+        if let known, StudyJournal.answered(known, on: day, before: before) == known { return }
         readStudyDays()
-        setStudyJournal(StudyJournal.answered(studyJournal(), on: day, told: told))
+        setStudyJournal(StudyJournal.answered(studyJournal(), on: day, before: before))
+    }
+
+    // Whether a record of another language is such. A file or a library that is there and cannot be
+    // read counts as one with such a record.
+    func studiedElsewhere(_ begun: (Progress) -> Bool) -> Bool {
+        let files = FileManager.default
+        if library == nil && files.fileExists(atPath: dir.appendingPathComponent("import-library.db").path) { return true }
+        for name in Set(Decks.available.map(\.progressFilename)) where name != deck.progressFilename {
+            let url = dir.appendingPathComponent(name)
+            guard files.fileExists(atPath: url.path) else { continue }
+            guard let data = try? Data(contentsOf: url),
+                  let saved = try? JSONDecoder().decode([String: Progress].self, from: data) else { return true }
+            if saved.values.contains(where: begun) { return true }
+        }
+        return false
     }
 
     // The next savePrefs writes it.

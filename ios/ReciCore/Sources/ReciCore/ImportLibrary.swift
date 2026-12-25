@@ -353,6 +353,15 @@ final class ImportLibrary {
         }
         return out
     }
+    // Whether the progress of a card, of any language, is such. A row that cannot be read is.
+    func studied(_ begun: (Progress) -> Bool) throws -> Bool {
+        var found = false
+        let decoder = JSONDecoder()
+        try visit("SELECT value FROM progress") { r in
+            if !found { found = (try? decoder.decode(Progress.self, from: Data(r[0].utf8))).map(begun) ?? true }
+        }
+        return found
+    }
     func pairs() throws -> [LanguagePair] {
         try rows("SELECT DISTINCT learned,translation FROM families ORDER BY learned,translation").map { LanguagePair(learned: $0[0], translation: $0[1]) }
     }

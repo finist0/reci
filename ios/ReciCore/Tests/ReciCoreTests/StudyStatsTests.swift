@@ -76,9 +76,13 @@ final class StudyStatsTests: XCTestCase {
             let name = c["name"] as! String
             let day = StudyDays.numbering(try XCTUnwrap(TimeZone(identifier: c["zone"] as! String), name))
             let records = try self.records(c)
+            let others = try (c["others"] as? [[String: Any]])?.map {
+                try JSONDecoder().decode(ReciCore.Progress.self, from: JSONSerialization.data(withJSONObject: $0))
+            }
             var kept = journal(c["before"])
             for ms in c["answers"] as! [Int] {
-                kept = StudyJournal.answered(kept, on: day(ms)) { StudyDays.told(records, day) }
+                let begun = others.map { ($0 + records.map(\.progress)).contains { StudyDays.begun($0, on: day(ms), day) } } ?? true
+                kept = StudyJournal.answered(kept, on: day(ms)) { (StudyDays.told(records, day), begun) }
             }
             XCTAssertEqual(kept, journal(c["after"]), name)
         }
@@ -108,6 +112,24 @@ final class StudyStatsTests: XCTestCase {
         XCTAssertEqual(Store(dir: store.dir).studyJournal(), store.studyJournal(), "not saved")
         XCTAssertEqual(repo.progressDays().row, 1)
         XCTAssertFalse(repo.progressDays().rowAtLeast)
+    }
+
+    func testAnotherLanguageTellsOfStudyOnlyWhenItsCardsWereMoreThanLookedAt() {
+        let store = Fixtures.tempStore(), noon = self.noon
+        func answered(_ deck: String, _ words: [Word], _ answer: Bool) {
+            store.switchDeck(deck)
+            let repo = Repo(store: store, words: words)
+            repo.now = { noon }
+            let w = repo.words.first { !$0.isArticle }!
+            repo.markShown(w)
+            if answer { repo.answer(w, Mark.dontKnow) }
+        }
+        answered("ru-sr", Fixtures.ruWords, false)
+        answered("sr-ru", Fixtures.words, true)
+        let day = store.studyJournal()!.days[0]
+        XCTAssertEqual(store.studyJournal(), StudyJournal(days: [day], from: 0))
+        answered("ru-sr", Fixtures.ruWords, true)
+        XCTAssertEqual(store.studyJournal(), StudyJournal(days: [day], from: day))
     }
 
     func testTheFirstAnswerKeepsTheDaysOfTheRecords() {

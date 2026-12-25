@@ -388,22 +388,26 @@ public final class Repo {
         p.learnedAt = before.learnedAt
         let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true)) : advance(w, p, a)
         // The records as they are before the answer. Written with it below.
-        let day = StudyDays.numbering(.current)
-        let told: Set<Int>? = store.studyJournal() == nil ? daysTold(day) : []
+        let day = StudyDays.numbering(.current), today = day(now())
+        let told: StudyJournal.Before = store.studyJournal() == nil ? toldBefore(today, day) : (days: [], begun: false)
         guard put(w, next) else { return .rejected }
         ticked[w.key] = nil
-        if let told { store.keepStudyDay(day(now())) { told } }
+        store.keepStudyDay(today) { told }
         answers[w.key] = Answer(before: before, state: a, learned: learned)
         prefs.pendingAnswer = PendingAnswer(key: w.key, state: a, learned: learned, before: before)
         return .saved
     }
 
-    // The days the records tell. A widget holds only some of the imported cards, so theirs come from
-    // the library; nil when it cannot be read: the next answer begins the journal then.
-    private func daysTold(_ day: (Int) -> Int) -> Set<Int>? {
-        let told = StudyDays.told(records(of: words.filter { !$0.imported }), day)
-        guard let library = store.library else { return told }
-        return (try? library.studyDays(store.deck.target, day)).map { told.union($0) }
+    // What the saved progress tells before the first answer in a language. A widget holds only some of
+    // the imported cards, so theirs is asked of the library; one that cannot be read tells no days, but
+    // counts as study before.
+    private func toldBefore(_ today: Int, _ day: @escaping (Int) -> Int) -> StudyJournal.Before {
+        let days = StudyDays.told(records(of: words.filter { !$0.imported }), day)
+        let begun = { (p: Progress) in StudyDays.begun(p, on: today, day) }
+        let shipped = store.progress.values.contains(where: begun) || store.studiedElsewhere(begun)
+        guard let library = store.library else { return (days, shipped) }
+        guard let own = try? library.studyDays(store.deck.target, day) else { return (days, true) }
+        return (days.union(own), shipped || (try? library.studied(begun)) ?? true)
     }
 
     // The answer to the card on screen outlives the process and reaches the widgets, so that a

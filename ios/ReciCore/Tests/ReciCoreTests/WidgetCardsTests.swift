@@ -178,7 +178,7 @@ final class WidgetCardsTests: XCTestCase {
         XCTAssertTrue(days.rowAtLeast)
     }
 
-    func testAWidgetWithoutOwnCardsTakesTheirDaysOnceTheLibraryCanBeRead() throws {
+    func testOwnCardsAWidgetDoesNotHoldCountAsStudyBeforeEvenWhenTheLibraryCannotBeRead() throws {
         let lib = try importDeck(1, family: "a", learned: "sr")
         try study(lib, "a1", learned: "sr", shown: 1)
         let store = Store(dir: dir)
@@ -187,18 +187,23 @@ final class WidgetCardsTests: XCTestCase {
         app.setCategories(store.prefs.categories, order: 0)
         app.step(1)
         let noon = self.noon
-        func answer(_ mark: Int) throws -> Repo {
+        func answer() throws -> Repo {
             let repo = try XCTUnwrap(Store(dir: dir, migrateSettings: false).widgetRepo(words: Fixtures.words, cards: nil))
             repo.now = { noon }
-            XCTAssertTrue(repo.answer(try XCTUnwrap(repo.current()), mark))
+            XCTAssertTrue(repo.answer(try XCTUnwrap(repo.current()), Mark.dontKnow))
             return repo
         }
         try lib.rows("ALTER TABLE progress RENAME TO away")
-        XCTAssertNil(try answer(Mark.dontKnow).store.studyJournal())
+        let unread = try answer(), d = unread.progressDays().today
+        XCTAssertEqual(unread.store.studyJournal(), StudyJournal(days: [d], from: d))
         try lib.rows("ALTER TABLE away RENAME TO progress")
-        let repo = try answer(Mark.known)
-        let d = repo.progressDays().today
-        XCTAssertEqual(repo.store.studyJournal(), StudyJournal(days: [d - 1, d], from: d))
+        app.reloadFromStore()
+        app.resetAll()
+        app.step(1)
+        // An own deck of another language tells no days, but of study before.
+        try importDeck(1, family: "b", learned: "ru", translation: "sr")
+        try study(lib, "b1", learned: "ru", shown: 3)
+        XCTAssertEqual(try answer().store.studyJournal(), StudyJournal(days: [d], from: d))
     }
 
     func testAShippedDeckWithoutALibraryNeedsNoNamedCards() throws {

@@ -82,16 +82,21 @@ public struct StudyStats: Equatable {
 }
 
 // The days with an answer in a language learned, ascending. The first answer puts in the days before
-// it that the records tell: up to `from` they are the least there was. 0: all days are known.
+// it that the records tell: up to `from` they are the least there was. 0: no record told of study
+// before it, so all days are known.
 struct StudyJournal: Equatable {
     var days: [Int]
     var from: Int
 
-    // The journal after an answer on a day. told: the days the records tell before that answer.
-    static func answered(_ old: StudyJournal?, on day: Int, told: () -> Set<Int>) -> StudyJournal {
+    // What the saved progress tells before an answer: the days of the language, and whether any
+    // record at all tells of study before (StudyDays.begun).
+    typealias Before = (days: Set<Int>, begun: Bool)
+
+    // The journal after an answer on a day.
+    static func answered(_ old: StudyJournal?, on day: Int, before: () -> Before) -> StudyJournal {
         guard let old else {
-            let before = told().filter { $0 < day }
-            return StudyJournal(days: before.sorted() + [day], from: before.isEmpty ? 0 : day)
+            let told = before(), days = told.days.filter { $0 < day }
+            return StudyJournal(days: days.sorted() + [day], from: days.isEmpty && !told.begun ? 0 : day)
         }
         // Later days are of a clock that ran ahead.
         let days = Set(old.days.filter { $0 <= day }).union([day])
@@ -155,6 +160,12 @@ public struct StudyDays: Equatable {
             for at in [p.last, article ? 0 : Schedule.firstLearned(p)] where at > 0 { days.insert(day(at)) }
         }
         return days
+    }
+
+    // Whether a record tells of study before an answer on a day: more than one first look on that day.
+    // A word put in turn to be learned has the phase intro before it is shown.
+    static func begun(_ p: Progress, on today: Int, _ day: (Int) -> Int) -> Bool {
+        p.state != Mark.new || p.phase > Repo.intro || p.seen > 1 || (p.last > 0 && day(p.last) != today)
     }
 
     // records: of every card, articles too. journal: nil before the first answer.
