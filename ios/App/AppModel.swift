@@ -841,4 +841,10 @@ final class AppModel: ObservableObject {
         repo.toggleFav(w)
         changed()
     }
+
+    func clearFavs(_ keys: Set<String>) -> Bool {
+        guard repo.clearFavs(keys) else { return false }
+        changed()
+        return true
+    }
 }

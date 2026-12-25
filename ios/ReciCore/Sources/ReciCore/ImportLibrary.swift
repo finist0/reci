@@ -392,6 +392,18 @@ final class ImportLibrary {
         }
         return result
     }
+    // The star off these cards, all or none. A card deleted meanwhile has no record.
+    func clearStars(_ cards: [String]) throws {
+        try change(nil) {
+            for card in cards {
+                guard let row = try rows("SELECT value FROM progress WHERE card=?", [card]).first else { continue }
+                var saved = try JSONDecoder().decode(Progress.self, from: Data(row[0].utf8))
+                guard saved.fav else { continue }
+                saved.fav = false
+                try rows("UPDATE progress SET value=? WHERE card=?", [String(decoding: try JSONEncoder().encode(saved), as: UTF8.self),card])
+            }
+        }
+    }
     func initializeSelection(_ learned: String, _ translation: String, _ initial: [String]) throws -> [String] {
         let text = String(decoding: try JSONEncoder().encode(initial), as: UTF8.self)
         try change(nil) { try rows("INSERT OR IGNORE INTO selections VALUES(?,?,?)", [learned,translation,text]) }

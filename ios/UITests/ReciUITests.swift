@@ -566,10 +566,8 @@ final class ReciUITests: XCTestCase {
         openFavourites(3)
         let field = app.textFields["найти в списке"]
         XCTAssertFalse(clearButton.exists, "an empty field has no button")
-        let plain = String(String.UnicodeScalarView(word.decomposedStringWithCanonicalMapping.unicodeScalars
-            .filter { !(0x300...0x36F).contains($0.value) }))
         field.takeFocus()
-        field.typeText(plain)
+        field.typeText(plain(word))
         checkClearButton(after: field)
         for other in words where other != word {
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row(other))
@@ -963,6 +961,46 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(try rowStar(words[1]).isSelected)
     }
 
+    // A word as it is typed, without the stress marks.
+    private func plain(_ word: String) -> String {
+        String(String.UnicodeScalarView(word.decomposedStringWithCanonicalMapping.unicodeScalars.filter { !(0x300...0x36F).contains($0.value) }))
+    }
+
+    func testClearTakesTheStarsOffTheCardsFoundAfterAQuestion() throws {
+        let words = starWords(3)
+        // The longest word, the least likely to be a part of another.
+        let word = try XCTUnwrap(words.max { $0.count < $1.count })
+        openFavourites(3)
+        let clear = app.buttons["clearFav"], ask = app.alerts.firstMatch
+        func answer(_ question: String, _ button: String, _ effect: Effect) {
+            app.shown(clear).tap(.shows(ask))
+            XCTAssertEqual(ask.label, question)
+            XCTAssertTrue(ask.staticTexts["Прогресс останется."].exists)
+            ask.buttons[button].tap(effect)
+            XCTAssertTrue(eventually { !ask.exists })
+        }
+        let at = app.shown(clear).frame
+        for w in words where row(w).exists { XCTAssertGreaterThanOrEqual(at.minY, row(w).frame.maxY - 1, w) }
+        XCTAssertLessThanOrEqual(at.maxY, app.buttons["learnFav"].frame.minY)
+        answer("Убрать из избранного 3 карточки?", "Отмена", .hides(ask))
+        XCTAssertTrue(app.staticTexts["Избранное · 3"].exists)
+
+        let field = app.textFields["найти в списке"]
+        field.takeFocus()
+        field.typeText(plain(word))
+        XCTAssertTrue(eventually { words.allSatisfy { $0 == word || !self.row($0).exists } })
+        answer("Убрать из избранного 1 карточку?", "Очистить", .shows(app.staticTexts["Избранное · 2"]))
+        XCTAssertFalse(row(word).exists, "the row goes at once")
+        XCTAssertFalse(clear.exists, "no starred card is found")
+        app.buttons["clearSearch"].tap(.shows(clear))
+        XCTAssertFalse(row(word).exists)
+        for other in words where other != word { XCTAssertTrue(try rowStar(other).isSelected, other) }
+        answer("Убрать из избранного 2 карточки?", "Очистить", .shows(app.staticTexts["Избранное · 0"]))
+        XCTAssertEqual(app.buttons.matching(identifier: "rowStar").count, 0)
+        XCTAssertFalse(clear.exists)
+        XCTAssertFalse(app.buttons["learnFav"].exists)
+    }
+
     func testTheSearchOfTheFavouritesFindsAnUnstarredRow() throws {
         let words = starWords(3)
         // The longest word, the least likely to be a part of another.
@@ -970,11 +1008,9 @@ final class ReciUITests: XCTestCase {
         openFavourites(3)
         try rowStar(word).tap(.shows(app.staticTexts["Избранное · 2"]))
         XCTAssertTrue(app.staticTexts["Избранное · 2"].appears(within: uiWait))
-        let plain = String(String.UnicodeScalarView(word.decomposedStringWithCanonicalMapping.unicodeScalars
-            .filter { !(0x300...0x36F).contains($0.value) }))
         let field = app.textFields["найти в списке"]
         field.takeFocus()
-        field.typeText(plain)
+        field.typeText(plain(word))
         XCTAssertFalse(try rowStar(word).isSelected)
         for other in words where other != word {
             expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: row(other))

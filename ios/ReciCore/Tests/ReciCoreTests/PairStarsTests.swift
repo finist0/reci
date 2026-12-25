@@ -8,7 +8,12 @@ final class PairStarsTests: XCTestCase {
     private struct Read: Decodable { let name: String; let record: ReciCore.Progress; let stars: [String: Bool] }
     private struct Toggle: Decodable { let name: String; let record: ReciCore.Progress; let native: String; let expect: ReciCore.Progress }
     private struct Run: Decodable { let key: String; let first: String; let second: String; let legacyKey: String }
-    private struct Fixture: Decodable { let read: [Read]; let toggles: [Toggle]; let deck: Run }
+    private struct Left: Decodable { let records: [String: ReciCore.Progress]; let cards: [String: ReciCore.Progress]? }
+    private struct Clear: Decodable {
+        let name: String, native: String, listed: [String], records: [String: ReciCore.Progress]
+        let cards: [String: ReciCore.Progress]?, expect: Left
+    }
+    private struct Fixture: Decodable { let read: [Read]; let toggles: [Toggle]; let deck: Run; let clear: [Clear] }
 
     private let fixture = try! JSONDecoder().decode(Fixture.self, from: Data(contentsOf: Fixtures.root.appendingPathComponent("tests/pair-stars.json")))
 
@@ -65,5 +70,69 @@ final class PairStarsTests: XCTestCase {
 
         store.switchDeck(run.second)
         XCTAssertEqual(favourites(Repo(store: store, words: Fixtures.words)), [run.key])
+    }
+
+    // The stars and the progress of a case, and the ids of the cards of its own deck by their names there.
+    private func start(_ c: Clear) throws -> (repo: Repo, own: [String: String]) {
+        let store = Fixtures.tempStore(), importer = DeckImporter(dir: store.dir)
+        let rows = ["воз", "кофер"].map { SchoolList.Row(word: $0, meanings: ["x"], origin: .own) }
+        let family = try importer.saveList(rows, name: "Travel", pair: LanguagePair(learned: "sr", translation: "ru"))
+        let library = try ImportLibrary(dir: store.dir)
+        let own = Dictionary(uniqueKeysWithValues: zip(["I:a", "I:b"], try library.words(family).map(\.id)))
+        for (name, p) in c.cards ?? [:] { _ = try library.update(try XCTUnwrap(own[name]), before: ReciCore.Progress(), after: p) }
+        let opened = Store(dir: store.dir)
+        opened.switchDeck("sr-" + c.native)
+        opened.replaceProgress(c.records)
+        return (Repo(store: opened, words: Fixtures.words), own)
+    }
+
+    func testClearingTakesTheStarsOfThePairOffTheCardsListedAndLeavesTheirProgress() throws {
+        for c in fixture.clear {
+            let (repo, own) = try start(c)
+            XCTAssertTrue(repo.clearFavs(Set(c.listed.map { own[$0] ?? $0 })), c.name)
+            let saved = Store(dir: repo.store.dir), again = Repo(store: saved, words: Fixtures.words)
+            for (key, p) in c.expect.records {
+                XCTAssertEqual(repo.progress(try XCTUnwrap(repo.word(key))), p, "\(c.name): \(key)")
+                XCTAssertEqual(saved.progress[key], p, "\(c.name): \(key) on the disk")
+            }
+            for (name, p) in c.expect.cards ?? [:] {
+                for r in [repo, again] {
+                    XCTAssertEqual(r.progress(try XCTUnwrap(r.word(try XCTUnwrap(own[name])))), p, "\(c.name): \(name)")
+                }
+            }
+        }
+    }
+
+    func testALibraryThatRefusesTheWriteLeavesEveryStar() throws {
+        let c = try XCTUnwrap(fixture.clear.first { $0.cards != nil })
+        let (repo, _) = try start(c)
+        var told = 0
+        repo.onLibraryWriteError = { told += 1 }
+        let before = favourites(repo), library = try ImportLibrary(dir: repo.store.dir)
+        XCTAssertEqual(before.count, 2)
+        try library.rows("CREATE TRIGGER refuse BEFORE UPDATE ON progress BEGIN SELECT RAISE(ABORT,'full'); END")
+        XCTAssertFalse(repo.clearFavs(before))
+        XCTAssertEqual(told, 1)
+        XCTAssertEqual(favourites(repo), before)
+        XCTAssertEqual(favourites(Repo(store: Store(dir: repo.store.dir), words: Fixtures.words)), before)
+        try library.rows("DROP TRIGGER refuse")
+        XCTAssertTrue(repo.clearFavs(before))
+        XCTAssertEqual(favourites(repo), [])
+    }
+
+    func testClearedWhileTheyAloneAreLearnedTheFavouritesKeepTheWayBack() throws {
+        let (repo, _) = try start(try XCTUnwrap(fixture.clear.first { $0.cards != nil }))
+        repo.setCategories(["L2"], order: 0)
+        XCTAssertTrue(repo.learnFavOnly())
+        repo.step(1)
+        let shown = try XCTUnwrap(repo.current())
+        XCTAssertTrue(repo.starred(shown))
+        XCTAssertTrue(repo.clearFavs(favourites(repo)))
+        XCTAssertEqual(repo.current()?.key, shown.key, "the card on the screen stays")
+        repo.step(1)
+        XCTAssertNil(repo.current(), "and none comes after it")
+        XCTAssertEqual(repo.favSaved, ["L2"])
+        XCTAssertTrue(repo.learnFavSaved())
+        XCTAssertEqual(repo.categories, ["L2"])
     }
 }

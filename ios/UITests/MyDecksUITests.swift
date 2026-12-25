@@ -208,6 +208,39 @@ final class MyDecksUITests: XCTestCase {
         XCTAssertTrue(app.shown(word("reč60")).exists)
     }
 
+    // As one gathers the words of a lesson: found in the search, starred on their pages, made a list.
+    func testWordsFoundInTheSearchBecomeAListByWayOfTheFavouritesWhichAreThenCleared() {
+        app.launchArguments = fresh
+        app.launch()
+        let star = field("favStar"), search = app.textFields["searchField"], card = app.buttons["next"].firstMatch
+        let words = ["кућа", "пас"]
+        for word in words {
+            app.openFound(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", word)).firstMatch, by: word, .shows(app.staticTexts["headword"]))
+            XCTAssertFalse(star.isSelected, word)
+            star.tap(.selected(star))
+            app.buttons["back"].firstMatch.tap(.shows(search))
+            app.buttons["back"].firstMatch.tap(.shows(card))
+        }
+        openMyDecks(.shows(app.buttons["makeList"]))
+        tap("makeList", .shows(field("listWords")))
+        type("listName", "К уроку\n")
+        tap("addListFavourites", .unseen("the rows may come below the screen"))
+        XCTAssertTrue(app.shown(app.staticTexts["Слов: 2"]).exists)
+        tap("saveList", .shows(title))
+        back.tap(.shows(app.buttons["importFamily"]))
+        back.tap(.hides(back))
+        app.buttons["back"].firstMatch.tap(.shows(card))
+
+        star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 2"]))
+        app.shown(app.buttons["clearFav"]).tap(.shows(ask))
+        answer("Убрать из избранного 2 карточки?", "Очистить", .shows(app.staticTexts["Избранное · 0"]))
+        app.buttons["back"].firstMatch.tap(.shows(card))
+        openMyDecks(.shows(app.buttons["importFamily"]))
+        tap("importFamily", .shows(title))
+        XCTAssertEqual(title.label, "К уроку")
+        for text in words { XCTAssertTrue(app.shown(word(text)).exists, text) }
+    }
+
     // Home first: an app writes what is typed as it leaves the foreground.
     func testWhatIsTypedIntoADeckOutlivesTheApp() {
         launch()

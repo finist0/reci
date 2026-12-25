@@ -1018,6 +1018,9 @@ struct ListScreen: View {
     // A second tap on a tick takes back a slip of the first one only until the list is opened
     // again, not on the way back from a card opened from it.
     @State private var started = false
+    // The cards «Очистить» asks about: they are cleared, whatever is starred meanwhile.
+    @State private var clearing: Set<String>?
+    @State private var asking = false
 
     var body: some View {
         let p = model.palette
@@ -1034,36 +1037,52 @@ struct ListScreen: View {
         // The targets of the tour: the tick of the first word, the star of the first row.
         let tickKey = shown.first { !$0.isArticle }?.key
         let starKey = shown.first?.key
+        let starred = favs ? Set(shown.filter { model.repo.starred($0) }.map(\.key)) : []
         VStack(spacing: 0) {
             Header(title: "\(model.repo.categoryName(id)) · \(count)")
             TextField(t("найти в списке"), text: $q).textInputAutocapitalization(.never).autocorrectionDisabled()
                 .focused($focused)
                 .searchField($q) { focused = true }.padding(.horizontal, 14)
-            List(shown, id: \.key) { w in
-                Group {
-                    // An article has no tick: for it «learnt» means «Не показывать».
-                    if favs || !w.isArticle {
-                        // A tap in a row of a List fires every button of the row unless each one
-                        // keeps to its own frame.
-                        HStack(spacing: 4) {
-                            Button { router.go(.detail(w.key)) } label: { row(w).contentShape(Rectangle()) }
-                                .buttonStyle(.borderless)
-                            // A word ticked or unticked since the list opened keeps its row too.
-                            if !w.isArticle {
-                                RowTick(w: w, title: title(w)) { if marks { opened?.insert(w.key) } }
-                                    .tourAnchor(w.key == tickKey ? "list.tick" : nil)
+            List {
+                ForEach(shown, id: \.key) { w in
+                    Group {
+                        // An article has no tick: for it «learnt» means «Не показывать».
+                        if favs || !w.isArticle {
+                            // A tap in a row of a List fires every button of the row unless each one
+                            // keeps to its own frame.
+                            HStack(spacing: 4) {
+                                Button { router.go(.detail(w.key)) } label: { row(w).contentShape(Rectangle()) }
+                                    .buttonStyle(.borderless)
+                                // A word ticked or unticked since the list opened keeps its row too.
+                                if !w.isArticle {
+                                    RowTick(w: w, title: title(w)) { if marks { opened?.insert(w.key) } }
+                                        .tourAnchor(w.key == tickKey ? "list.tick" : nil)
+                                }
+                                // A word starred since the list opened keeps its row too.
+                                if favs {
+                                    RowStar(w: w, title: title(w)) { opened?.insert(w.key) }
+                                        .tourAnchor(w.key == starKey ? "fav.star" : nil)
+                                }
                             }
-                            // A word starred since the list opened keeps its row too.
-                            if favs {
-                                RowStar(w: w, title: title(w)) { opened?.insert(w.key) }
-                                    .tourAnchor(w.key == starKey ? "fav.star" : nil)
-                            }
+                        } else {
+                            Button { router.go(.detail(w.key)) } label: { row(w) }
                         }
-                    } else {
-                        Button { router.go(.detail(w.key)) } label: { row(w) }
                     }
+                    .listRowBackground(p.card)
                 }
-                .listRowBackground(p.card)
+                // After the last card, apart from it and quieter than the button under the list.
+                if !starred.isEmpty {
+                    Button {
+                        clearing = starred
+                        asking = true
+                    } label: {
+                        Text(t("Очистить")).font(.ui(16)).foregroundStyle(p.accent).frame(maxWidth: .infinity, minHeight: 48).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("clearFav")
+                    .listRowBackground(Color.clear)
+                    .listRowSeparator(.hidden)
+                }
             }
             .scrollContentBackground(.hidden)
             // The starred cards are a list of one's own: it is learnt on its own straight from the list.
@@ -1088,6 +1107,23 @@ struct ListScreen: View {
                 model.repo.listOpened()
             }
         }
+        .alert(question, isPresented: $asking, presenting: clearing) { keys in
+            Button(t("Отмена"), role: .cancel) {}
+            Button(t("Очистить"), role: .destructive) { clear(keys) }
+        } message: { _ in Text(t("Прогресс останется.")) }
+    }
+
+    private var question: String {
+        let n = clearing?.count ?? 0
+        return t("Убрать из избранного %d %s?", n, plural(n, "карточку", "карточки", "карточек"))
+    }
+
+    // The rows go at once: a slip was asked about.
+    private func clear(_ keys: Set<String>) {
+        guard model.clearFavs(keys) else { return }
+        let left = Set(model.repo.words.filter { model.repo.starred($0) }.map(\.key))
+        opened = left
+        UIAccessibility.post(notification: .announcement, argument: "\(model.repo.categoryName(id)) · \(left.count)")
     }
 
     private func toCard(_ choose: () -> Bool) {

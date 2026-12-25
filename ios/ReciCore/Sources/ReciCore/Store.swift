@@ -331,8 +331,10 @@ public final class Store {
         try? withPublishedFiles { try writeProgress(data,progressURL(deck)) }
     }
 
-    public func put(_ key: String, _ p: Progress) {
-        progress[key] = p
+    public func put(_ key: String, _ p: Progress) { put([key: p]) }
+
+    public func put(_ records: [String: Progress]) {
+        progress.merge(records) { $1 }
         saveProgress()
     }
 

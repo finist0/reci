@@ -506,6 +506,28 @@ public final class Repo {
         if categories.contains("M:fav") { queueKey = "" }
     }
 
+    // The star off the cards with these keys, for the pair learned only; the progress stays. The own
+    // decks go first: when their library refuses the write, every star stays.
+    @discardableResult public func clearFavs(_ keys: Set<String>) -> Bool {
+        let native = store.deck.native, cards = words.filter { keys.contains($0.key) }
+        let own = cards.filter(\.imported).map(\.key)
+        let shared = cards.filter { !$0.imported }.map { ($0.key, progress($0).withStar(native, false)) }
+        do {
+            if !own.isEmpty {
+                try store.studyWrite(studyGeneration) {
+                    guard let library = store.library else { throw AnkiError("staleRevision") }
+                    try library.clearStars(own)
+                }
+                for key in own { importedProgress[key]?.fav = false }
+            }
+            if !shared.isEmpty {
+                try store.studyWrite(studyGeneration) { store.put(Dictionary(shared, uniquingKeysWith: { $1 })) }
+            }
+        } catch { onLibraryWriteError?(); return false }
+        queueKey = ""
+        return true
+    }
+
     public func starred(_ w: Word) -> Bool { progress(w).starred(in: store.deck.native) }
 
     // A list with ticks opened: a tap there takes back only what was tapped since.
