@@ -33,9 +33,9 @@ globalThis.fetch = async url => {
     return { ok: true, json: async () => JSON.parse(text), text: async () => text };
 };
 
-const R = await import("../v221/repo.js");
-const S = await import("../v221/store.js");
-const D = await import("../v221/decks.js");
+const R = await import("../v222/repo.js");
+const S = await import("../v222/store.js");
+const D = await import("../v222/decks.js");
 await R.load();
 
 function applied(cards, progress) {

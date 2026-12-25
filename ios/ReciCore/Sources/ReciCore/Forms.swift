@@ -1090,7 +1090,7 @@ extension Forms {
 // MARK: Stored tables: pronouns, numerals and the words of a Russian deck
 
 extension Forms {
-    // A table of a word stored whole (storedTable in web/v221/forms.js): its sections and the
+    // A table of a word stored whole (storedTable in web/v222/forms.js): its sections and the
     // remark under them. A section: id, title (a UI string, or nil for the only one), the heads of
     // its columns (UI strings, none for a single one), its rows and what their labels are ("cases",
     // "ui" for UI strings, "words" for words of the language); a row: its label, which may be empty,

@@ -5,10 +5,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const L = await import("../v221/letter-tiles.js");
-const A = await import("../v221/typed-answer.js");
-const { toLatin } = await import("../v221/data.js");
-const { fold } = await import("../v221/search.js");
+const L = await import("../v222/letter-tiles.js");
+const A = await import("../v222/typed-answer.js");
+const { toLatin } = await import("../v222/data.js");
+const { fold } = await import("../v222/search.js");
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf-8"));
 const fx = read("../../tests/letter-tiles.json");

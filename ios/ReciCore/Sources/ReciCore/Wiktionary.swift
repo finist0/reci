@@ -2,7 +2,7 @@ import Foundation
 
 // Translations of a word from Wiktionary, asked only when the user presses the button for it: the
 // English edition for a word translated into English, the Russian one into Russian. The port of
-// web/v221/wiktionary.js; tests/school-lists-wiktionary.json checks both.
+// web/v222/wiktionary.js; tests/school-lists-wiktionary.json checks both.
 public enum Wiktionary {
     enum Kind { case rest, wikitext }
 

@@ -23,11 +23,11 @@ globalThis.fetch = async url => {
     return { ok: true, json: async () => JSON.parse(text), text: async () => text };
 };
 
-const R = await import("../v221/repo.js");
-const Decks = await import("../v221/decks.js");
-const { textToLatin } = await import("../v221/data.js");
-const { prefs } = await import("../v221/store.js");
-const S = await import("../v221/share.js");
+const R = await import("../v222/repo.js");
+const Decks = await import("../v222/decks.js");
+const { textToLatin } = await import("../v222/data.js");
+const { prefs } = await import("../v222/store.js");
+const S = await import("../v222/share.js");
 await R.load();
 prefs.latinFirst = true;
 Decks.i18n.override = "sr";

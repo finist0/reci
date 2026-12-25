@@ -5,7 +5,7 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
-import { palettes } from "../../v221/theme.js";
+import { palettes } from "../../v222/theme.js";
 
 let server;
 before(async () => (server = await serve()));

@@ -6,7 +6,7 @@ import java.io.IOException
 
 // Translations of a word from Wiktionary, asked only when the user presses the button for it: the
 // English edition for a word translated into English, the Russian one into Russian. The same as
-// web/v221/wiktionary.js and ReciCore/Wiktionary.swift; tests/school-lists-wiktionary.json checks
+// web/v222/wiktionary.js and ReciCore/Wiktionary.swift; tests/school-lists-wiktionary.json checks
 // all three.
 internal object Wiktionary {
     class Source(val host: String, val kind: String)

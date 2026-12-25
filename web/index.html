@@ -21,11 +21,11 @@
         async function servesCurrent() {
             try {
                 const response = await fetch("./module-set",{cache:"no-store"});
-                return response.ok && await response.text() === "v221";
+                return response.ok && await response.text() === "v222";
             } catch { return false; /* An offline legacy worker has only its original graph. */ }
         }
         async function entry() {
-            if (!sw) return "./v221/app.js";
+            if (!sw) return "./v222/app.js";
             const page = new URL(location.href);
             if (!sw.controller) {
                 // A forced refresh bypasses the installed worker, which may be the
@@ -34,7 +34,7 @@
                 if (!installed?.active) {
                     // A worker installing at this moment may still be the released one.
                     sw.addEventListener("controllerchange",async () => { if (!await servesCurrent()) location.reload(); });
-                    return "./v221/app.js";
+                    return "./v222/app.js";
                 }
                 if (!page.searchParams.has("controlled")) {
                     page.searchParams.set("controlled","1");
@@ -48,7 +48,7 @@
                 page.searchParams.delete("controlled");
                 history.replaceState(history.state,"",page);
             }
-            return await servesCurrent() ? "./v221/app.js" : "./js/app.js";
+            return await servesCurrent() ? "./v222/app.js" : "./js/app.js";
         }
         const module = await entry();
         if (module) await import(module);

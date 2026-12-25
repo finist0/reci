@@ -12,7 +12,7 @@ after(() => server.close());
 
 const WORD = "пробудити", KNOWN = 3, DONT_KNOW = 1;
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
-const answer = page => page.eval("import('./v221/repo.js').then(R => R.answerOf(R.current()))");
+const answer = page => page.eval("import('./v222/repo.js').then(R => R.answerOf(R.current()))");
 const built = page => page.eval("document.querySelector('.built > span')?.textContent ?? null");
 const cells = page => page.eval("[...document.querySelectorAll('.letter-snake .letter-tile')].map(e => e.textContent)");
 const line = page => page.eval("[...document.querySelectorAll('.letter-snake .on')].length");
@@ -62,7 +62,7 @@ test("the word is drawn with one line, and is «Знаю» without a lift of the
     await page.waitFor("document.querySelector('.verdict.right') && document.querySelector('.mark.on')");
     await page.lift();
     assert.equal(await answer(page), KNOWN);
-    assert.equal(await page.eval("import('./v221/repo.js').then(R => R.current().key)"), WORD, "the line turns no card");
+    assert.equal(await page.eval("import('./v222/repo.js').then(R => R.current().key)"), WORD, "the line turns no card");
 });
 
 test("a line that starts beside the marked letter takes nothing and is no mistake", async t => {
@@ -126,7 +126,7 @@ test("a finger the system takes away makes no mistake, a redraw leaves it its li
     await page.waitFor("!document.querySelector('.letter-snake .on')");
     assert.equal(await has(page, ".letter-tile.tried"), false);
     await page.draw(trail.slice(0, 2).map(cell), { lift: false });
-    await page.eval("import('./v221/store.js').then(S => S.setPref('accentMode', 0))");
+    await page.eval("import('./v222/store.js').then(S => S.setPref('accentMode', 0))");
     await page.waitFor("document.querySelectorAll('.letter-snake .on').length === 2");
     const p = await page.point(cell(trail[2]));
     await page.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [p] });
@@ -170,7 +170,7 @@ test("a word drawn just before another screen opens is answered", async t => {
     }).observe(document.querySelector(".letter-snake"), { attributes: true })`);
     await page.draw(trail.map(cell));
     await page.waitFor("!document.querySelector('.letter-snake')");
-    await page.waitFor(`import('./v221/repo.js').then(R => R.answerOf(R.current()) === ${KNOWN})`);
+    await page.waitFor(`import('./v222/repo.js').then(R => R.answerOf(R.current()) === ${KNOWN})`);
     await page.tap('[data-act="back"]');
     await page.waitFor("document.querySelector('.verdict.right') && document.querySelector('.mark.on')");
 });
@@ -210,8 +210,8 @@ test("the setting is one of four, and a word of three letters gets the tiles", a
     await page.tap('[data-act="back"]');
     await page.waitFor("document.querySelector('.letter-snake')");
     assert.equal(await has(page, ".letter-tiles"), false);
-    const short = await page.eval("Promise.all([import('./v221/repo.js'), import('./v221/typed-answer.js')]).then(([R, T]) => R.words.find(w => w.cyr.length === 3 && T.typeable(w.cyr, w.pos, 'sr')).key)");
-    await page.eval(`import('./v221/store.js').then(S => S.setPrefs({ currentKey: ${JSON.stringify(short)} }))`);
+    const short = await page.eval("Promise.all([import('./v222/repo.js'), import('./v222/typed-answer.js')]).then(([R, T]) => R.words.find(w => w.cyr.length === 3 && T.typeable(w.cyr, w.pos, 'sr')).key)");
+    await page.eval(`import('./v222/store.js').then(S => S.setPrefs({ currentKey: ${JSON.stringify(short)} }))`);
     await page.waitFor("document.querySelector('.letter-tiles')");
 });
 

@@ -1,8 +1,8 @@
-// How far the page goes up for an open choice, and what a letter finds in it (v221/menu.js).
+// How far the page goes up for an open choice, and what a letter finds in it (v222/menu.js).
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { lift, startsWith } from "../v221/menu.js";
+import { lift, startsWith } from "../v222/menu.js";
 
 const page = { top: 60, bottom: 560 };
 

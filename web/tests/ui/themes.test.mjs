@@ -180,7 +180,7 @@ test("Своя тема of an older version shows the palette nearest to it", as
     assert.deepEqual(await on(page), ["Ноћ"]);
     assert.equal(await page.eval("document.querySelector('[data-act=\"customtheme\"]')"), null);
     assert.doesNotMatch(await page.text(), /Своя/);
-    const saved = await page.eval("import('./v221/store.js').then(S => JSON.parse(JSON.stringify(S.exportData())).prefs)");
+    const saved = await page.eval("import('./v222/store.js').then(S => JSON.parse(JSON.stringify(S.exportData())).prefs)");
     assert.equal(saved.theme, 5);
     assert.deepEqual(Object.keys(saved).filter(k => k.startsWith("custom")), []);
     assert.deepEqual(page.errors, []);
@@ -191,7 +191,7 @@ test("an old progress file brings its palette", async t => {
     const page = await app(t, { "reci.prefs": JSON.stringify({ deck: "sr-ru", theme: 1, themeMode: "custom", customDark: false,
         customBg: "#E9EEF6", customCard: "#FFFFFF", customAccent: "#2F5DA8", customWord: "#1F3A5F" }) });
     assert.equal(await bg(page), "#EAF1F2");
-    await page.eval(`import('./v221/store.js').then(S => S.importData({ app: "reci", format: 1, prefs: { theme: 5 }, progress: {} }))`);
+    await page.eval(`import('./v222/store.js').then(S => S.importData({ app: "reci", format: 1, prefs: { theme: 5 }, progress: {} }))`);
     await page.waitFor(`getComputedStyle(document.documentElement).getPropertyValue('--bg').trim() === "${NOC}"`);
     assert.equal(await bg(page), NOC);
 });

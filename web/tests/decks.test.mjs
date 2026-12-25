@@ -23,10 +23,10 @@ globalThis.fetch = async url => {
     return { ok: true, json: async () => JSON.parse(text), text: async () => text };
 };
 
-const R = await import("../v221/repo.js");
-const S = await import("../v221/store.js");
-const Decks = await import("../v221/decks.js");
-const D = await import("../v221/data.js");
+const R = await import("../v222/repo.js");
+const S = await import("../v222/store.js");
+const Decks = await import("../v222/decks.js");
+const D = await import("../v222/data.js");
 const { t, plural } = Decks;
 await R.load();
 
@@ -309,7 +309,7 @@ test("braces keep the words of the other language in their own script", async ()
         assert.equal(Decks.native("{на мой взгляд} = по мом мишљењу"), "на мой взгляд = по мом мишљењу");
         assert.equal(Decks.primary("{ген}. взгля́да"), "ген. взгля́да");
         // The words of a comparison in braces of its translation are found as its own headwords.
-        const SC = await import("../v221/search.js");
+        const SC = await import("../v222/search.js");
         const cmp = R.word("cmp:живот-жизнь");
         const hits = SC.run([SC.index(Decks.current(), [cmp])], { learn: "ru", dir: "ru" }, "жизнь").flatMap(x => x.hits);
         assert.deepEqual(hits, ["ru-sr:cmp:живот-жизнь"]);
@@ -533,7 +533,7 @@ test("the texts of the English decks", async () => {
 });
 
 test("English translations are found in Latin letters, as Serbian Latin is", async () => {
-    const SC = await import("../v221/search.js");
+    const SC = await import("../v222/search.js");
     const ix = SC.index(srEn, [R.parse({ key: "реч", cyr: "реч", meanings: ["word", "speech"] }, srEn)]);
     // With «Перевод», which looks in the translations too.
     const found = (q, dir) => SC.run([ix], { learn: "sr", dir, inText: true }, q).map(s => s.lang + ":" + s.hits.join());

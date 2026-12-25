@@ -22,10 +22,10 @@ globalThis.fetch = async url => {
     return { ok: true, json: async () => JSON.parse(text), text: async () => text };
 };
 
-const R = await import("../v221/repo.js");
-const S = await import("../v221/store.js");
-const Decks = await import("../v221/decks.js");
-const D = await import("../v221/data.js");
+const R = await import("../v222/repo.js");
+const S = await import("../v222/store.js");
+const Decks = await import("../v222/decks.js");
+const D = await import("../v222/data.js");
 await R.load();
 
 const UI = { ru: ["Настройки", "A1 · Начальный"], sr: ["Подешавања", "A1 · Почетни"], en: ["Settings", "A1 · Beginner"] };

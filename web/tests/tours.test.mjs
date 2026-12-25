@@ -19,10 +19,10 @@ globalThis.localStorage = {
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const Tours = await import("../v221/tours.js");
-const L = await import("../v221/lemmas.js");
-const G = await import("../v221/grammar.js");
-const { parse } = await import("../v221/repo.js");
+const Tours = await import("../v222/tours.js");
+const L = await import("../v222/lemmas.js");
+const G = await import("../v222/grammar.js");
+const { parse } = await import("../v222/repo.js");
 
 const fixture = json("tests/tours.json");
 const content = json("app/app/src/main/assets/tours.json");
@@ -163,7 +163,7 @@ test("the tip on the words of a card tells of the user's language only where a d
 });
 
 test("the word a tip points at opens exactly one other card, a longer one first", async () => {
-    const Lm = await import("../v221/lemmas.js");
+    const Lm = await import("../v222/lemmas.js");
     const links = new Map([["пас", ["пас"]], ["кућа", ["кућа"]], ["град", ["град", "град2"]]].map(([w, keys]) => [Lm.lookupKey(w, "sr"), keys]));
     assert.deepEqual(Tours.wordToOpen(["Видим [кућу] и пас.", "Пас и кућа."], "sr", "ru", links), [0, "пас"]);
     assert.deepEqual(Tours.wordToOpen(["Град.", "Пас и кућа."], "sr", "ru", links), [1, "кућа"]);

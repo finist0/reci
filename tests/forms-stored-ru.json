@@ -1,5 +1,5 @@
 {
- "comment": "The stored tables of Russian words on all three apps (russianTable in web/v221/forms.js, Forms.russianTable in data/Forms.kt and ReciCore) with assets/forms-ru.json. tables: a card and its table, null for a card without one (a word not declined). A table is written as in tests/forms-stored.json; the line of a section also names what the labels of its rows are: cases, ui (UI strings) or words (words of the language).",
+ "comment": "The stored tables of Russian words on all three apps (russianTable in web/v222/forms.js, Forms.russianTable in data/Forms.kt and ReciCore) with assets/forms-ru.json. tables: a card and its table, null for a card without one (a word not declined). A table is written as in tests/forms-stored.json; the line of a section also names what the labels of its rows are: cases, ui (UI strings) or words (words of the language).",
  "tables": [
   {
    "card": {

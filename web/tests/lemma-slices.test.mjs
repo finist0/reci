@@ -15,8 +15,8 @@ globalThis.fetch = async url => {
     return { ok: true, json: async () => JSON.parse(data), text: async () => data };
 };
 
-const R = await import("../v221/repo.js");
-const L = await import("../v221/lemmas.js");
+const R = await import("../v222/repo.js");
+const L = await import("../v222/lemmas.js");
 const forms = JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/forms.json", import.meta.url), "utf8")).nouns;
 await R.load();
 

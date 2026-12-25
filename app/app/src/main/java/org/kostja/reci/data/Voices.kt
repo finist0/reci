@@ -8,7 +8,7 @@ internal data class SystemVoice(val name: String, val tag: String, val local: Bo
 
 // The voice for the words of an imported deck (tests/speech-voices.json): only one that speaks on
 // the device, so that the text of the deck never goes to a speech server; the counterpart of
-// web/v221/voices.js and ReciCore's Voices.swift.
+// web/v222/voices.js and ReciCore's Voices.swift.
 internal object Voices {
     private data class Tag(val lang: String, val script: String?, val region: String?)
 

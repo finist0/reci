@@ -14,7 +14,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 Object.defineProperty(globalThis, "navigator", { configurable: true, value: { language: "ru-RU", languages: ["ru-RU"] } });
 
-const T = await import("../v221/telemetry.js");
+const T = await import("../v222/telemetry.js");
 
 test("the interface links the policy in its language, the Russian one in English", () => {
     assert.deepEqual(["ru", "sr", "en"].map(T.privacyPage), ["privacy.html", "privacy-sr.html", "privacy.html"]);

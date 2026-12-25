@@ -84,7 +84,7 @@ test("the search field: no button while empty, one after typing, and a tap bring
     assert.equal(cleared.results, 0, "no results, as before typing");
     assert.deepEqual(await page.eval("[document.querySelector('[data-keys-wrap]').classList.contains('open'), document.querySelector('.keys-toggle').getAttribute('aria-expanded')]"), keys,
         "the letters stay as they were");
-    assert.equal(await page.eval("import('./v221/store.js').then(S => S.prefs.searchKeys)"), true);
+    assert.equal(await page.eval("import('./v222/store.js').then(S => S.prefs.searchKeys)"), true);
 
     // The field works on as before: a letter and the keyboard go in, the button comes back.
     await page.tap('[data-act="letter"]', "ћ");
