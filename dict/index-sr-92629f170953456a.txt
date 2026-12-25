@@ -6377,7 +6377,7 @@ reci-index 2 sr sr-ru
 амбулантан		8na,8ne,8ni,8nih,8nim,8no,8nog,8noga,8noj,8nom,8nome,8nu
 фрустрација		11ma,10e,10i,10om,10u
 намештати		4stili,7,7jmo,7jte,7ju,7jući,7la,7le,7li,7lo,7m,7mo,7o,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š
-очевидац		5ca,5ce,5cem,5ci,5cima,5cu,8a,6ca,5če
+очевидац		5ca,5ce,5cem,5ci,5cima,5cu,8a,5če
 потресати		7,7la,7le,7li,7lo,7o,7će,7ćemo,7ćete,7ćeš,7ću,6e,6em,6emo,6ete,6eš,6i,6imo,6ite,6la,6u,6ući
 непослушност		12i,10šću
 робље		5a,6m,5ima,5u
@@ -10786,7 +10786,7 @@ reci-index 2 sr sr-ru
 краткотрајан		10na,10ne,10ni,10nih,10nije,10niji,10nim,10no,10nog,10noga,10noj,10nom,10nome,10nu,0najkratkotrajniji
 крајка		4aka,4ci,6ma,5e,5om,5u
 креативан		7na,7ne,7ni,7nih,7nije,7niji,7nim,7no,7nog,7noga,7noj,7nom,7nome,7nu,0najkreativniji
-креветац		8a,6ca,6ce,6cem,6ci,6cima,6cu
+креветац		5ca,5ce,5cem,5ci,5cima,5cu,8a
 креда		5ma,4e,4i,4om,4u
 креденац		8a,6ca,6ce,6cem,6ci,6cima,6cu
 креирати		6,6h,6j,6jmo,6jte,6ju,6jući,6la,6le,6li,6lo,6m,6mo,6o,6smo,6ste,7e,6će,6ćemo,6ćete,6ćeš,6ću,6š,6še
@@ -11546,7 +11546,7 @@ reci-index 2 sr sr-ru
 поветарац		9a,7ca,7ce,7cem,7ci,7cima,7cu
 повеља		7ma,6e,6i,6om,6u
 повишен		7a,7e,7i,7ih,7im,7o,7og,7oga,7oj,7om,7ome,7u
-поводац		7a,5ca,5ce,5cem,5ci,5cima,5cu
+поводац		4ca,4ce,4cem,4ci,4cima,4cu,7a
 поворка		5ci,7ma,6e,6i,6om,6u
 повољан		0najpovoljniji,6na,6ne,6ni,6nih,6nije,6niji,6nim,6no,6nog,6noga,6noj,6nom,6nome,6nu
 повраћај		8a,8e,8em,8i,8ima,8u

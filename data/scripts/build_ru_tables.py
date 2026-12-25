@@ -6,7 +6,7 @@ dump of kaikki.org (CC BY-SA).
 Russian stress cannot be told from the spelling, so the tables are stored whole rather than
 made by rules on the device. A card gets the table of the dump's entry of its part of speech
 whose headword has the card's stress; where two entries fit and their tables differ, or none
-fits, the card has no table. Forms the dump marks dated, rare, poetic, colloquial or the like
+fits, the card has no table, unless data/ru-tables.tsv gives it one. Forms the dump marks dated, rare, poetic, colloquial or the like
 are left out, and so are participles, which are words of their own. A monosyllable loses its
 stress mark, as on the cards.
 
@@ -57,6 +57,7 @@ FORM = re.compile(r"^[а-яё\u0301 -]+$")
 DUMP_POS = {"noun": {"noun", "num"}, "adj": {"adj", "pron", "det", "num", "adv"}, "verb": {"verb"},
             "pron": {"pron", "det", "adj", "adv"}, "num": {"num", "adj"}}
 FIXES = ROOT / "data/ru-table-fixes.tsv"
+TABLES = ROOT / "data/ru-tables.tsv"
 
 COMMENT = ("The tables of forms of the Russian words of the decks that teach Russian, with their stress (russianTable in "
            "web/v218/forms.js, data/Forms.kt and ReciCore), made by data/scripts/build_ru_tables.py from the inflection "
@@ -318,10 +319,10 @@ def verb(w, forms, perfective, persons=None):
     return e
 
 
-def read_fixes():
-    """data/ru-table-fixes.tsv: {key: {row: value}}."""
+def read_rows(path):
+    """data/ru-table-fixes.tsv or data/ru-tables.tsv: {key: {row: value}}."""
     fixes = {}
-    for line in FIXES.read_text(encoding="utf-8").splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if line and not line.startswith("#"):
             key, row, value = line.split("\t")[:3]
             fixes.setdefault(key, {})[row] = value
@@ -359,12 +360,15 @@ def build(dump):
             for w in by_plain.get(nfc(d.get("word", "")).lower(), []):
                 if d.get("pos") in DUMP_POS[w["pos"]]:
                     found.setdefault(w["key"], []).append(d)
-    fixes = read_fixes()
+    fixes, added = read_rows(FIXES), read_rows(TABLES)
     words = {}
     for w in cards:
         key = w["key"]
         if key in WRITTEN and w["pos"] in ("pron", "num", "noun", "adj"):
             words[key] = WRITTEN[key]
+            continue
+        if key in added:
+            words[key] = added[key]
             continue
         fix = fixes.get(key, {})
         tables = []
@@ -395,11 +399,11 @@ COMPOUND = re.compile("^(трё|четырё)[хм]")
 
 def sound(row, value):
     """Whether the row has its number of cells and every form of two or more vowels has one stress,
-    a mark or ё."""
+    a mark or ё; a compound with a hyphen may have one in each part (премье́р-мини́стр)."""
     cells = value.split()
     forms = [COMPOUND.sub("", f) for c in cells if c != "-" for f in c.split("/")]
     return len(cells) in CELLS.get(row, {6, 7} if row == "sg" else {6}) and all(
-        sum(ch in VOWELS for ch in f) < 2 or f.count(ACUTE) + f.count("ё") == 1 for f in forms)
+        sum(ch in VOWELS for ch in f) < 2 or 1 <= f.count(ACUTE) + f.count("ё") <= 1 + f.count("-") for f in forms)
 
 
 def headword(d):

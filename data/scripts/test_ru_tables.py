@@ -40,7 +40,7 @@ class Asset(unittest.TestCase):
             w = self.cards.get(key)
             self.assertIsNotNone(w, key)
             if w["pos"] in ("noun", "adj"):
-                first = (e.get("sg") or e.get("m") or e["pl"]).split()[0]
+                first = (e.get("sg") or e.get("m") or e.get("pl") or e["short"]).split()[0]
                 self.assertTrue(b.same_stress(first, w.get("acc") or w["cyr"]), f"{key}: {first}")
 
     def test_every_note_has_its_example(self):
@@ -90,8 +90,24 @@ class Asset(unittest.TestCase):
         self.assertGreater(compared, 1000)
 
     def test_every_fix_names_a_card(self):
-        for key in b.read_fixes():
+        for key in b.read_rows(b.FIXES):
             self.assertIn(key, self.cards)
+
+    def test_every_added_table_is_that_of_a_card_and_wants_no_fix(self):
+        added = b.read_rows(b.TABLES)
+        self.assertFalse(added.keys() & b.read_rows(b.FIXES).keys())
+        for key, rows in added.items():
+            self.assertIn(key, self.cards)
+            self.assertEqual(self.words[key], rows)
+
+    def test_an_added_verb_has_the_forms_its_card_names(self):
+        for key, rows in b.read_rows(b.TABLES).items():
+            card = self.cards[key]
+            if card["pos"] == "verb":
+                own = re.split(r"\{(?:не)?свр\}", card["forms"])[0]
+                table = {f for v in rows.values() for f in v.replace("/", " ").split()}
+                for form in re.findall(f"[а-яё{A}]{{3,}}", re.sub(r"\{[^}]*\}", "", own)):
+                    self.assertIn(b.normal(form), table, f"{key}: {own}")
 
 
 class Rules(unittest.TestCase):
@@ -102,6 +118,8 @@ class Rules(unittest.TestCase):
         for wrong in ("добрее", f"до{A}бре{A}е", f"тяжёле{A}е"):
             self.assertFalse(b.sound("comp", wrong), wrong)
         self.assertFalse(b.sound("sg", "дом дома дому"))
+        self.assertTrue(b.sound("comp", f"премье{A}р-мини{A}стр"))
+        self.assertFalse(b.sound("comp", "премьер-министр"))
 
     def test_a_noun_takes_the_entry_of_its_stress(self):
         castle = entry("замок", "noun", cases("singular", f"за{A}мок", f"за{A}мка", f"за{A}мку", f"за{A}мок", f"за{A}мком", f"за{A}мке"),
