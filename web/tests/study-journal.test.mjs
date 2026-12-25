@@ -99,6 +99,23 @@ test("a broken journal is read as none, and an answer mends it", () => {
     }
 });
 
+test("a day the browser refused is shown, goes to the file and is written with the progress", t => {
+    fresh();
+    const { setItem } = localStorage;
+    t.after(() => { localStorage.setItem = setItem; });
+    localStorage.setItem = () => { throw Error("quota"); };
+    R.answer(words[0], 1);
+    assert.deepEqual(saved(), {});
+    assert.equal(S.unsaved(), true);
+    assert.equal(R.progressDays().row, 1);
+    assert.deepEqual(S.unsavedBackup().studyDays, { sr: [FIRST] });
+    localStorage.setItem = setItem;
+    S.saveProgress();
+    S.setPref("cardCount", 1);
+    assert.deepEqual(saved(), journal([FIRST]));
+    assert.equal(S.unsaved(), false);
+});
+
 test("each language has a journal of its own, and a reset clears that one alone", async () => {
     fresh();
     R.answer(words[0], 1);

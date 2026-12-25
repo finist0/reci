@@ -491,7 +491,11 @@ function progressWrite() {
     clearTimeout(saveTimer);
     saveTimer = 0;
     const key = progressKey, dated = datesKey, [values, dates] = splitDates(Object.fromEntries(progress));
-    const store = () => { write(key,values); write(dated,dates); };
+    const store = () => {
+        write(key,values);
+        write(dated,dates);
+        for (const [k,journal] of unwritten) putJournal(k,journal);
+    };
     if (!privatePreferences) { store(); return null; }
     const generation = studyGeneration();
     return {apply:() => { if (localStorage.getItem("reci.libraryRestore") === null && currentGeneration(generation)) store(); },
@@ -525,6 +529,7 @@ export function useDeck(id) {
         refused.delete(left);
         refused.delete(leftDates);
         refused.delete(leftJournal);
+        unwritten.delete(leftJournal);
         loadProgress();
     }
     changed();
@@ -554,16 +559,26 @@ export function validJournal({ studyDays, studyDaysFrom } = {}) {
 
 const journalIn = file => (validJournal(file) ? { studyDays: file.studyDays, studyDaysFrom: file.studyDaysFrom } : {});
 
+// key -> the journal the browser refused to write: read from here and written again with the progress.
+const unwritten = new Map();
+const savedJournal = key => journalIn(unwritten.get(key) ?? read(key));
+
+function putJournal(key, value) {
+    write(key, value);
+    if (refused.has(key)) unwritten.set(key, value);
+    else unwritten.delete(key);
+}
+
 // As the other writes: not from a page that a restore has overtaken.
 function writeJournal(value, id) {
     if (privatePreferences && (localStorage.getItem("reci.libraryRestore") !== null || !currentGeneration(studyGeneration()))) return;
-    write(scoped(JOURNAL, id), value);
+    putJournal(scoped(JOURNAL, id), value);
 }
 
 // The journal of the language learned in deck id, null when there is none. Read anew each time:
 // another tab writes it too.
 export function studied(target, id) {
-    const { studyDays, studyDaysFrom } = journalIn(read(scoped(JOURNAL, id)));
+    const { studyDays, studyDaysFrom } = savedJournal(scoped(JOURNAL, id));
     return studyDays?.[target] ? { days: studyDays[target], from: studyDaysFrom[target] } : null;
 }
 
@@ -587,7 +602,7 @@ globalThis.document?.addEventListener("visibilitychange", () => {
 
 export function exportData() {
     if (saveTimer) saveProgress();
-    return { app: "reci", format: 1, exported: new Date().toISOString(), prefs, ...journalIn(read(scoped(JOURNAL))), progress: Object.fromEntries(progress) };
+    return { app: "reci", format: 1, exported: new Date().toISOString(), prefs, ...savedJournal(scoped(JOURNAL)), progress: Object.fromEntries(progress) };
 }
 
 export function importData(data) {
@@ -618,7 +633,7 @@ export function unsavedBackup() {
     const origin = stored[scoped("seedOrigin")];
     return {app:"reci",format:1,exported:new Date().toISOString(),prefs:projection,
         ...(origin?.value === projection.shuffleSeed ? {shuffleSeed64:origin.raw} : {}),
-        ...journalIn(read(scoped(JOURNAL))),progress:Object.fromEntries(progress)};
+        ...savedJournal(scoped(JOURNAL)),progress:Object.fromEntries(progress)};
 }
 
 export function scopedBackup(scope,saved = backupSettings()) {
@@ -629,7 +644,7 @@ export function scopedBackup(scope,saved = backupSettings()) {
     projection.categories = projection.categories.filter(k => !k.startsWith("S:"));
     return {app:"reci",format:1,exported:new Date().toISOString(),prefs:projection,
         ...(saved[slot(scope,"seedOrigin")]?.value === projection.shuffleSeed ? {shuffleSeed64:saved[slot(scope,"seedOrigin")].raw} : {}),
-        ...journalIn(read(slot(scope,JOURNAL))),progress:withDates(JSON.parse(localStorage.getItem(slot(scope,PROGRESS))) ?? {},read(slot(scope,DATES)))};
+        ...savedJournal(slot(scope,JOURNAL)),progress:withDates(JSON.parse(localStorage.getItem(slot(scope,PROGRESS))) ?? {},read(slot(scope,DATES)))};
 }
 
 export function legacyProjection(file) {
