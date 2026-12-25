@@ -24,6 +24,7 @@ const list = JSON.stringify({ format: 1, decks: [release, added, byHand] });
 
 const said = 'document.querySelector("dialog").innerText';
 const row = id => `dialog [data-deck="${id}"]`;
+const flagOf = id => row(id) + ' button[aria-label="Сообщить о проблеме"]';
 const told = page => page.eval("JSON.parse(localStorage.getItem('reci.telemetry')).counts?.deaddecks ?? null");
 
 // answer: the body of an async function of the page that answers for the deck's file.
@@ -87,13 +88,15 @@ test("the catalogue opens with the decks of all languages and shows what each de
     assert.match(text, /Автор: Ana · Лицензия: CC BY 4\.0/);
     // The deck of AnkiWeb and, in a browser, that of a release are taken by hand.
     const taken = async id => page.eval(`(() => { const r = document.querySelector(${JSON.stringify(row(id))}); return [
-        [...r.querySelectorAll("button")].map(b => b.textContent), r.querySelector("a").href, !!r.querySelector("input[type=file]")]; })()`);
-    assert.deepEqual(await taken("sr-ru-hand"), [["Сообщить о проблеме"], "https://ankiweb.net/shared/info/1", true]);
+        [...r.querySelectorAll("button")].map(b => b.ariaLabel ?? b.textContent), [...r.querySelectorAll("a")].map(a => [a.ariaLabel ?? a.textContent, a.href, a.target]), !!r.querySelector("input[type=file]")]; })()`);
+    assert.deepEqual(await taken("sr-ru-hand"), [["Сообщить о проблеме"],
+        [["Страница колоды", byHand.page, "_blank"], ["Открыть страницу колоды", byHand.page, "_blank"]], true]);
     assert.match(await page.eval(`document.querySelector(${JSON.stringify(row("sr-ru-hand"))}).innerText`), /Лицензия: не указана/);
-    assert.deepEqual(await taken("sr-ru-words"), [["Скачать и добавить", "Сообщить о проблеме"], "https://github.com/ana/deck", false]);
+    assert.deepEqual(await taken("sr-ru-words"), [["Скачать и добавить", "Сообщить о проблеме"], [["Страница колоды", added.page, "_blank"]], false]);
     await page.choose("Перевод на", "en");
     await page.waitFor(`document.querySelector(${JSON.stringify(row("sr-en-release"))})`);
-    assert.deepEqual(await taken("sr-en-release"), [["Сообщить о проблеме"], release.file, true]);
+    assert.deepEqual(await taken("sr-en-release"), [["Сообщить о проблеме"],
+        [["Страница колоды", release.page, "_blank"], ["Скачать файл", release.file, "_blank"]], true]);
     assert.deepEqual(await page.eval("window.asked"), []);
 });
 
@@ -136,6 +139,33 @@ test("the two filters stand side by side, also on a narrow phone, and do not ove
         .map(s => document.querySelector(s).getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom])`);
     assert.ok(learn[2] < from[0] && learn[3] === from[3], `one row: ${learn} | ${from}`);
     assert.ok(name[0] >= from[0] && name[1] >= from[1] && name[2] <= from[2] && name[3] <= from[3], `${name} in ${from}`);
+});
+
+test("the page of a deck stands beside its title and the flag beside its main button, and the flag tells of that deck", async t => {
+    const long = { ...added, id: "long", title: "Очень длинное название колоды с сербскими словами по темам для начинающих" };
+    const [page] = await app(t, { files: { "/dict/catalogue.json": JSON.stringify({ format: 1, decks: [added, byHand, long] }) } });
+    await open(page);
+    // Also with a text twice as large.
+    for (const [width, size] of [[320, ""], [390, ""], [320, "32px"]]) {
+        await page.send("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: true });
+        await page.eval(`document.querySelector("dialog").style.fontSize = "${size}"`);
+        for (const id of ["sr-ru-words", "sr-ru-hand", "long"]) {
+            const lines = await page.eval(`[...document.querySelectorAll('${row(id)} .deck-line')].map(line => [...line.children].map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom]))`);
+            assert.equal(lines.length, 2);
+            for (const [main, icon] of lines) {
+                const what = `${id} at ${width} ${size}: ${main} | ${icon}`;
+                assert.ok(main[2] <= icon[0] && main[1] < icon[3] && icon[1] < main[3], what);
+                assert.ok(icon[2] - icon[0] >= 44 && icon[3] - icon[1] >= 44 && icon[2] <= width, what);
+            }
+            assert.ok(lines[0][1][3] <= lines[1][1][1] && lines[0][1][0] === lines[1][1][0], `${id}: the page over the flag`);
+        }
+    }
+    for (const deck of [byHand, long]) {
+        await page.tap(flagOf(deck.id));
+        await page.waitFor(`${said}.includes("Проблема с колодой") && ${said}.includes(${JSON.stringify(deck.title)})`);
+        await press(page, "dialog", "Назад к каталогу");
+    }
+    assert.deepEqual(page.errors, []);
 });
 
 test("a deck is added with the fields, the languages and the name of the catalogue", async t => {
@@ -319,7 +349,7 @@ test("without an answer, or with statistics off, nothing is told", async t => {
 test("a problem is chosen before it is sent, and a wrong email is caught", async t => {
     const [page, server] = await app(t);
     await open(page);
-    await press(page, row("sr-ru-hand"), "Сообщить о проблеме");
+    await page.tap(flagOf("sr-ru-hand"));
     await press(page, "dialog", "Отправить");
     await page.waitFor(`${said}.includes("Выберите, что не так")`);
     await page.choose("Что не так?", "other");
@@ -405,7 +435,7 @@ test("Back takes one step through every view of My decks: the arrow, Escape and 
         await press(page, "dialog", root);
         await page.choose("Перевод на", "en");
         await page.waitFor(`document.querySelectorAll("dialog [data-deck]").length === 1`);
-        await press(page, row("sr-en-release"), "Сообщить о проблеме");
+        await page.tap(flagOf("sr-en-release"));
         await page.waitFor(`${said}.includes("Проблема с колодой")`);
         await step("Каталог колод", 2);
         await choose(page, "sr-en-release", deckPath);

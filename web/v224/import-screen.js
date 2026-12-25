@@ -10,6 +10,7 @@ import * as T from "./telemetry.js";
 import * as Catalogue from "./catalogue.js";
 import * as Menu from "./menu.js";
 import { steps } from "./dialog-steps.js";
+import { icon } from "./ui.js";
 
 const {separate,impact} = review;
 const {residentIdentity} = review;
@@ -43,6 +44,15 @@ function button(label,action) {
     const el = node("button",label);
     el.type = "button"; el.onclick = action;
     return el;
+}
+// A button or a link that is only an icon, with its name for a screen reader and a pointer.
+function iconOnly(el,name) {
+    el.title = el.textContent; el.setAttribute("aria-label",el.textContent);
+    el.className = "deck-icon"; el.innerHTML = icon(name); return el;
+}
+function row(...parts) {
+    const el = node("div"); el.className = "deck-line";
+    el.append(...parts); return el;
 }
 function field(title,value) {
     const label = node("label",title), input = node("input");
@@ -519,17 +529,15 @@ async function screen(initial,initialError,changed,school,app) {
             const size = deck.size && Math.max(deck.size / 1048576,.1).toLocaleString(locale(),{minimumFractionDigits:1,maximumFractionDigits:1});
             const about = [Catalogue.KINDS[deck.kind] && t(Catalogue.KINDS[deck.kind]),deck.level,deck.cards && t("Карточек: %d",deck.cards),
                 size && t("%s МБ",size)].filter(Boolean).join(" · ");
-            item.append(node("h4",deck.title),node("small",languageName(deck.learn) + " → " + languageName(deck.from)),node("p",tOf(deck.about)));
+            item.append(row(node("h4",deck.title),iconOnly(pageLink(deck.page,t("Страница колоды")),"open_in_new")),node("small",languageName(deck.learn) + " → " + languageName(deck.from)),node("p",tOf(deck.about)));
             if (about) item.append(node("small",about));
             item.append(node("small",t("Автор: %s",deck.author) + " · " + t("Лицензия: %s",deck.licence ?? t("не указана"))));
             if (origins.includes(Catalogue.source(deck))) item.append(node("small",t("Эта колода уже есть в «Моих колодах»")));
-            if (direct) item.append(button(t("Скачать и добавить"),() => run(() => fetchLink(Catalogue.source(deck),deck),true)),
-                pageLink(deck.page,t("Страница колоды")));
-            else if (deck.file) item.append(node("p",t("Скачайте файл и выберите его здесь.")),pageLink(deck.file,t("Скачать файл")),
-                picker(t("Выбрать скачанный файл"),deck),pageLink(deck.page,t("Страница колоды")));
-            else item.append(node("p",t("Откройте страницу колоды, скачайте с неё файл и выберите его здесь.")),
-                pageLink(deck.page,t("Открыть страницу колоды")),picker(t("Выбрать скачанный файл"),deck));
-            item.append(button(t("Сообщить о проблеме"),() => flagView(deck)));
+            if (!direct && deck.file) item.append(node("p",t("Скачайте файл и выберите его здесь.")),pageLink(deck.file,t("Скачать файл")));
+            else if (!direct) item.append(node("p",t("Откройте страницу колоды, скачайте с неё файл и выберите его здесь.")),
+                pageLink(deck.page,t("Открыть страницу колоды")));
+            item.append(row(direct ? button(t("Скачать и добавить"),() => run(() => fetchLink(Catalogue.source(deck),deck),true)) :
+                picker(t("Выбрать скачанный файл"),deck),iconOnly(button(t("Сообщить о проблеме"),() => flagView(deck)),"flag")));
             body.append(item);
         }
         body.append(node("p",t("Знаете хорошую колоду или сделали свою? Расскажите нам.")),button(t("Предложить колоду"),() => offerView()),
