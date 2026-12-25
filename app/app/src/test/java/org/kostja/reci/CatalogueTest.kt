@@ -11,6 +11,8 @@ import org.kostja.reci.data.*
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.text.Collator
+import java.util.Locale
 
 // The catalogue of Anki decks against tests/catalogue.json, which the iPhone app and the web version
 // are checked against too, and the copy kept of it.
@@ -70,12 +72,30 @@ class CatalogueTest {
     }
 
     @Test
-    fun thePairsAndTheFieldsFollowTheSharedCases() {
-        for (row in rows("pairs")) {
-            val pairs = strings(row.getJSONArray("pairs")).map { it.substringBefore('-') to it.substringAfter('-') }
-            val want = row.getJSONArray("want").let { a -> List(a.length()) { i -> a.getJSONArray(i).let { (it.getString(0) to it.getString(1)) to it.getInt(2) } } }
-            assertEquals(want, Catalogue.pairs(pairs, row.getString("learn"), row.getString("from")))
+    fun theFiltersAndTheOrderFollowTheSharedCases() {
+        val filters = shared.getJSONObject("filters")
+        fun cases(key: String) = filters.getJSONArray(key).let { a -> List(a.length()) { a.getJSONObject(it) } }
+        // The place of a deck in the list is its id.
+        fun decksOf(a: JSONArray) = requireNotNull(Catalogue.parse(list(*strings(a).mapIndexed { i, pair ->
+            JSONObject(good.getJSONObject(2).toString()).put("id", "$i").put("learn", pair.substringBefore('-')).put("from", pair.substringAfter('-'))
+        }.toTypedArray())))
+        fun pair(o: JSONObject, key: String) = strings(o.getJSONArray(key)).let { (learn, from) -> LanguagePair(learn, from) }
+        val all = decksOf(filters.getJSONArray("decks"))
+        assertEquals(filters.getJSONArray("decks").length(), all.size)
+        for (row in cases("lists")) {
+            val named = filters.getJSONObject("names").getJSONObject(row.getString("ui"))
+            val alphabet = Collator.getInstance(Locale.forLanguageTag(row.getString("ui")))
+            val names = Comparator<String> { x, y -> alphabet.compare(named.getString(x), named.getString(y)) }
+            val filter = pair(row, "filter")
+            for ((side, key) in listOf(DeckSide.LEARN to "learn", DeckSide.FROM to "from"))
+                assertEquals("$row: $key", strings(row.getJSONArray(key)), Catalogue.languages(all, side, filter, names).map { (tag, n) -> "$tag=$n" })
+            val shown = row.getJSONArray("shown").let { a -> List(a.length()) { "${a.getInt(it)}" } }
+            assertEquals(row.toString(), shown, Catalogue.listed(all, filter, names).map { it.id })
         }
+    }
+
+    @Test
+    fun theFieldsFollowTheSharedCases() {
         for (row in rows("mapping")) {
             val want = row.optJSONObject("want")
             fun at(role: String) = want?.takeIf { it.has(role) }?.getInt(role)

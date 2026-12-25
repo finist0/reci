@@ -108,6 +108,16 @@ class CatalogueUiTest {
         tap("Открыть каталог")
         compose.waitUntil(60_000) { compose.onAllNodesWithTag("deck:sr-ru-words").fetchSemanticsNodes().isNotEmpty() }
     }
+    // A filter unfolds from its field, which then shows what was chosen.
+    private fun unfold(side: String, tag: String) {
+        compose.onNodeWithTag("filter:$side").performScrollTo().performClick()
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("filter:$side:$tag").fetchSemanticsNodes().size == 1 }
+    }
+    private fun pick(side: String, tag: String) {
+        unfold(side, tag)
+        compose.onNodeWithTag("filter:$side:$tag").performClick()
+        compose.waitForIdle()
+    }
     private fun session(use: (ImportSession) -> Unit) = scenario!!.onActivity { use(it.onRetainCustomNonConfigurationInstance() as ImportSession) }
     // The file the system picker would give.
     private fun choose(deck: String?) {
@@ -123,7 +133,7 @@ class CatalogueUiTest {
         return FakeServer.of("feedback").single()
     }
 
-    private fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
 
     // The panels share both edges, and the round corner is clear of the text.
     @Test fun thePanelsOfAPageHaveOneWidthAndRoomInside() {
@@ -144,21 +154,50 @@ class CatalogueUiTest {
         inside("Deck of Ana", "deck:sr-ru-words")
     }
 
-    @Test fun theCatalogueOpensOnThePairOfTheCourse() {
+    @Test fun theCatalogueOpensWithTheDecksOfAllLanguages() {
         catalogue()
         assertTrue(shown("Слова · A1 · Карточек: 12 · "))
         assertTrue(shown("Автор: Ana · Лицензия: CC BY 4.0"))
         assertTrue(shown("Лицензия: не указана"))
-        assertFalse(shown("Deck of Vera"))
+        assertTrue(shown("Deck of Vera"))
         compose.onNode(hasText("Скачать и добавить") and row("sr-ru-hand")).assertDoesNotExist()
         compose.onNode(hasText("Выбрать скачанный файл") and row("sr-ru-hand")).assertExists()
-        session { it.browsing!!.pair = "sr" to "en" }
+        assertTrue(shown("сербский → русский"))
+        pick("FROM", "en")
         await("Deck of Vera")
         assertFalse(shown("Deck of Ana"))
+        // Any translation: the English one stands before the Russian one.
+        pick("FROM", "")
+        await("Deck of Ana")
+        val tops = listOf("deck:sr-en-hand", "deck:sr-ru-words", "deck:sr-ru-hand").map { bounds(it).top }
+        assertEquals(tops.sorted(), tops)
         // Back leaves the catalogue for My decks.
         compose.onNodeWithContentDescription("Назад").performClick()
         await("Открыть каталог")
         assertTrue(asked.isEmpty())
+    }
+
+    @Test fun aFilterOffersTheLanguagesWithDecksUnderTheOther() {
+        val french = entry("fr-uk-hand", "uk", "Deck of Denis").put("learn", "fr").put("page", "https://ankiweb.net/shared/info/2")
+        val more = JSONObject().put("format", 1).put("decks", JSONArray(listOf(french, other, added, byHand))).toString()
+        DictUpdate.get = { url -> more.toByteArray().takeIf { url.endsWith("/catalogue.json") } }
+        catalogue()
+        // Side by side, of one width.
+        val (learn, from) = listOf("LEARN", "FROM").map { bounds("filter:$it:field") }
+        assertEquals(learn.top, from.top)
+        assertTrue(learn.right < from.left)
+        assertEquals((learn.right - learn.left).value, (from.right - from.left).value, 1f)
+        pick("FROM", "ru")
+        unfold("LEARN", "sr")
+        compose.onNodeWithTag("filter:LEARN:fr").assertDoesNotExist()
+        compose.onNodeWithTag("filter:LEARN:sr").performClick()
+        compose.waitForIdle()
+        pick("LEARN", "")
+        pick("FROM", "")
+        await("Deck of Denis")
+        pick("LEARN", "fr")
+        compose.waitUntil(60_000) { !shown("Deck of Ana") }
+        assertTrue(shown("Deck of Denis") && shown("французский (1)") && shown("любой (1)"))
     }
 
     @Test fun aDeckIsAddedWithTheFieldsTheLanguagesAndTheNameOfTheCatalogue() {

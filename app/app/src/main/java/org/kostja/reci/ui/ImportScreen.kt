@@ -54,7 +54,7 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                 Header(t("Мои колоды"), onBack = ::back)
                 val scroll = rememberScrollState()
                 // The message is at the top of each view.
-                LaunchedEffect(s.browsing,s.browsing?.pair,s.form) { scroll.scrollTo(0) }
+                LaunchedEffect(s.browsing,s.browsing?.filter,s.form) { scroll.scrollTo(0) }
                 val list = s.draft.takeIf { s.listing && !s.busy && s.review == null && s.source == null }
                 if (list != null) ListDraftView(s,list)
                 else Column(Modifier.fillMaxWidth().verticalScroll(scroll).padding(18.dp),

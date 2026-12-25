@@ -11,18 +11,27 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import org.kostja.reci.data.*
+import java.text.Collator
 
 // The catalogue of decks in My decks, and the forms of its two messages.
 @Composable
 internal fun CatalogueView(s: ImportSession, b: Browsing, pick: (CatalogueDeck?) -> Unit) {
     val course = Decks.current
-    val pairs = remember(b) { Catalogue.pairs(b.decks.map { it.learn to it.from },course.target,course.native) }
-    Text(t("Каталог колод"),style=MaterialTheme.typography.titleMedium)
-    Panel(margin=0.dp) {
-        Field(t("Языки"),pairs.map { (pair,n) -> languageName(pair.first) + " → " + languageName(pair.second) + " ($n)" },
-            pairs.indexOfFirst { it.first == b.pair }) { i -> b.pair = pairs[requireNotNull(i)].first }
+    val names = remember(I18n.locale) {
+        val alphabet = Collator.getInstance(I18n.locale)
+        Comparator<String> { x, y -> alphabet.compare(languageName(x),languageName(y)) }
     }
-    for (deck in b.decks.filter { it.learn to it.from == b.pair }) key(deck.id) { DeckRow(s,deck,deck.source in b.origins,pick) }
+    Text(t("Каталог колод"),style=MaterialTheme.typography.titleMedium)
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        for ((side,title) in listOf(DeckSide.LEARN to "Учу",DeckSide.FROM to "Перевод на")) {
+            val counts = Catalogue.languages(b.decks,side,b.filter,names).toMap()
+            MenuColumn(t(title),"filter:$side",counts.keys.toList(),side.of(b.filter),
+                { tag -> (if (tag == Catalogue.ANY) t("любой") else languageName(tag)) + " (${counts[tag]})" },Modifier.weight(1f)) { b.filter = side.put(b.filter,it) }
+        }
+    }
+    val listed = Catalogue.listed(b.decks,b.filter,names)
+    if (listed.isEmpty()) Text(t("Ничего не найдено"))
+    for (deck in listed) key(deck.id) { DeckRow(s,deck,deck.source in b.origins,pick) }
     Block("catalogueEnd") {
         Text(t("Знаете хорошую колоду или сделали свою? Расскажите нам."))
         TextButton(onClick={ s.openForm(CatalogueForm.Offer("",course.target,course.native)) }) { Text(t("Предложить колоду")) }
@@ -37,6 +46,7 @@ private fun DeckRow(s: ImportSession, deck: CatalogueDeck, added: Boolean, pick:
     Panel(Modifier.testTag("deck:" + deck.id),margin=0.dp) {
         Column(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(deck.title,style=MaterialTheme.typography.titleSmall)
+            Text(languageName(deck.learn) + " → " + languageName(deck.from),style=small)
             Text(I18n.of(deck.about))
             val about = listOfNotNull(Catalogue.KINDS[deck.kind]?.let(::t),deck.level,deck.cards?.let { t("Карточек: %d",it) },
                 deck.size?.let { t("%s МБ","%.1f".format(I18n.locale,(it / 1048576.0).coerceAtLeast(0.1))) }).joinToString(" · ")

@@ -16,6 +16,15 @@ internal class CatalogueDeck(
 ) {
     // Where the deck comes from; the library keeps it with the deck imported.
     val source get() = file ?: page
+    val pair get() = LanguagePair(learn, from)
+}
+
+// The side of a pair a filter of the catalogue is for.
+internal enum class DeckSide {
+    LEARN, FROM;
+
+    fun of(pair: LanguagePair) = if (this == LEARN) pair.learned else pair.translation
+    fun put(pair: LanguagePair, tag: String) = if (this == LEARN) pair.copy(learned = tag) else pair.copy(translation = tag)
 }
 
 // The catalogue of Anki decks made by others: dict/catalogue.json on the site, so a deck comes or
@@ -104,12 +113,27 @@ internal object Catalogue {
         return link(origin)?.toString().orEmpty()
     }
 
-    // The pairs that have decks with their number: the user's own first, then those of the language
-    // they learn, then the rest by their codes.
-    fun pairs(decks: List<Pair<String, String>>, learn: String, from: String): List<Pair<Pair<String, String>, Int>> {
-        fun rank(p: Pair<String, String>) = if (p.first != learn) 2 else if (p.second != from) 1 else 0
-        return decks.groupingBy { it }.eachCount().toList().sortedWith(compareBy({ rank(it.first) }, { it.first.first + "-" + it.first.second }))
+    // The two filters of the list as a pair: the language learned and that of the translation, each a
+    // code or ANY. They work together or one alone.
+    const val ANY = ""
+    val NO_FILTER = LanguagePair(ANY, ANY)
+
+    private fun CatalogueDeck.fits(f: LanguagePair) = (f.learned == ANY || learn == f.learned) && (f.translation == ANY || from == f.translation)
+
+    // The entries of the menu of a side with their numbers of decks: any, then the languages by their
+    // names. Only those with decks under the other filter, so no choice leads to an empty list.
+    // [names] compares two codes.
+    fun languages(decks: List<CatalogueDeck>, side: DeckSide, filter: LanguagePair, names: Comparator<String>): List<Pair<String, Int>> {
+        val rest = decks.filter { it.fits(side.put(filter, ANY)) }
+        return listOf(ANY to rest.size) + rest.groupingBy { side.of(it.pair) }.eachCount().toList().sortedWith { a, b -> names.compare(a.first, b.first) }
     }
+
+    // The decks the filters let through, by the names of the language learned and then of the
+    // translation; those of one pair stay in the order of the catalogue.
+    fun listed(decks: List<CatalogueDeck>, filter: LanguagePair, names: Comparator<String>): List<CatalogueDeck> =
+        decks.filter { it.fits(filter) }.sortedWith { a, b ->
+            names.compare(a.learn, b.learn).let { if (it != 0) it else names.compare(a.from, b.from) }
+        }
 
     // The fields of a note type the catalogue names, or null for a type without them.
     fun mapping(deck: CatalogueDeck, fields: List<String>): AnkiMapping? {

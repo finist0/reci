@@ -115,16 +115,17 @@ private fun Modifier.unseen(measured: (Int) -> Unit = {}) = clearAndSetSemantics
 }
 
 // The line of a field, and the first line of its box: the same drawing, so that both look alike.
-// As wide as the longest of [widths]. A chip has [lead], and no [text] while it is closed.
+// As wide as the longest of [widths], or with [fill] as all the room it has. A chip has [lead], and
+// no [text] while it is closed.
 @Composable
-private fun ChoiceLine(text: String?, widths: List<String>, tag: String, turned: Boolean, modifier: Modifier, @DrawableRes lead: Int?, tint: Color = LocalPalette.current.secondary) {
+private fun ChoiceLine(text: String?, widths: List<String>, tag: String, turned: Boolean, modifier: Modifier, @DrawableRes lead: Int?, tint: Color = LocalPalette.current.secondary, fill: Boolean = false) {
     Row(
         modifier.heightIn(min = if (lead == null) 44.dp else 36.dp).padding(start = START, end = END, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(GAP),
     ) {
         if (lead != null) Icon(painterResource(lead), null, tint = tint, modifier = Modifier.size(ICON))
-        if (text != null) Box(Modifier.weight(1f, fill = false)) {
+        if (text != null) Box(Modifier.weight(1f, fill = fill)) {
             Column(Modifier.unseen()) { for (w in widths) ArrowText(w, fontSize = 16.sp, color = tint, fontWeight = FontWeight.SemiBold) }
             ArrowText(text, fontSize = 16.sp, color = LocalPalette.current.link, fontWeight = FontWeight.SemiBold)
         }
@@ -173,6 +174,7 @@ private fun <T> ChoiceField(
     widths: List<String> = values.map(label),
     @DrawableRes lead: Int? = null,
     on: Boolean = false,
+    fill: Boolean = false,
     modifier: Modifier = Modifier,
     onSelect: (T) -> Unit,
 ) {
@@ -193,8 +195,9 @@ private fun <T> ChoiceField(
     Box(modifier.onGloballyPositioned { spot[0] = it }.bringIntoViewRequester(requester)) {
         ChoiceLine(
             if (lead == null) label(value) else null, widths, tag, turned = false,
-            Modifier.background(if (on) p.buttonFill else p.card, shape).border(1.dp, if (on) p.buttonFill else p.faint, shape).testTag("$tag:field"),
-            lead, if (on) p.buttonLabel else p.secondary,
+            (if (fill) Modifier.fillMaxWidth() else Modifier)
+                .background(if (on) p.buttonFill else p.card, shape).border(1.dp, if (on) p.buttonFill else p.faint, shape).testTag("$tag:field"),
+            lead, if (on) p.buttonLabel else p.secondary, fill,
         )
         val at = spot[0]
         if (!unfolding.asked || at == null) return@Box
@@ -253,7 +256,7 @@ private fun <T> ChoiceField(
                         Column(if (lead == null) Modifier.width(width) else Modifier.widthIn(max = widest).width(IntrinsicSize.Max)) {
                             ChoiceLine(
                                 label(head), widths, tag, turned = true,
-                                Modifier.fillMaxWidth().clickable { fold(value) }.semantics { selected = true }.testTag("$tag:$head"), lead,
+                                Modifier.fillMaxWidth().clickable { fold(value) }.semantics { selected = true }.testTag("$tag:$head"), lead, fill = fill,
                             )
                             Column(
                                 Modifier
@@ -329,4 +332,19 @@ internal fun <T> MenuChoice(title: String, tag: String, values: List<T>, value: 
     }
     // The end of a page is no lower than the box: it goes under the row while the box is open.
     if (unfolding.short > 0) Spacer(Modifier.height(with(LocalDensity.current) { unfolding.short.toDp() }))
+}
+
+// The title of a choice with its field under it, as wide as the place it is given: for choices that
+// stand side by side.
+@Composable
+internal fun <T> MenuColumn(title: String, tag: String, values: List<T>, value: T, label: (T) -> String, modifier: Modifier, onSelect: (T) -> Unit) {
+    val unfolding = remember { Unfolding() }
+    Column(modifier) {
+        Column(Modifier.testTag(tag).opens(unfolding).fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
+            Text(title, fontSize = 16.sp, color = LocalPalette.current.text, modifier = Modifier.testTag("row:$title"))
+            ChoiceField(unfolding, title, tag, values, value, label, fill = true, onSelect = onSelect)
+        }
+        // As under a MenuChoice.
+        if (unfolding.short > 0) Spacer(Modifier.height(with(LocalDensity.current) { unfolding.short.toDp() }))
+    }
 }

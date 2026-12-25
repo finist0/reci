@@ -15,9 +15,9 @@ import java.io.File
 import java.util.UUID
 import kotlin.coroutines.resume
 
-// The catalogue on screen: its decks, the origins of the decks in the library and the pair shown.
-internal class Browsing(val decks: List<CatalogueDeck>, val origins: Set<String>, pair: Pair<String,String>?) {
-    var pair by mutableStateOf(pair)
+// The catalogue on screen: its decks, the origins of the decks in the library and the two filters.
+internal class Browsing(val decks: List<CatalogueDeck>, val origins: Set<String>, filter: LanguagePair) {
+    var filter by mutableStateOf(filter)
 }
 
 // The forms of the two messages about the catalogue.
@@ -271,9 +271,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         val (list,origins) = withContext(Dispatchers.IO) { coordinator.loadCatalogue() to coordinator.origins() }
         message = ""
         if (list == null) throw AnkiError("catalogueList")
-        val course = Decks.current
-        browsing = Browsing(list.decks,origins.values.toSet(),
-            Catalogue.pairs(list.decks.map { it.learn to it.from },course.target,course.native).firstOrNull()?.first)
+        browsing = Browsing(list.decks,origins.values.toSet(),Catalogue.NO_FILTER)
         if (list.kept) message = t("Каталог не обновился. Показан тот, что загрузился раньше.")
     }
     fun openForm(f: CatalogueForm?) {
