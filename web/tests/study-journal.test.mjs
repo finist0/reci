@@ -56,7 +56,7 @@ for (const c of cases.writing) test("journal: " + c.name, t => {
     t.after(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; });
     process.env.TZ = c.zone;
     const words = c.words.map(w => ({ p: { ...S.emptyProgress, ...w.p }, article: ["compare", "note"].includes(w.pos) }));
-    const got = c.answers.reduce((j, now) => journalAfter(j, words, now), c.before && { days: c.before.studyDays, from: c.before.studyDaysFrom });
+    const got = c.answers.reduce((j, now) => journalAfter(j, words, now, c.others), c.before && { days: c.before.studyDays, from: c.before.studyDaysFrom });
     assert.deepEqual({ studyDays: got.days, studyDaysFrom: got.from }, c.after);
 });
 
@@ -73,6 +73,18 @@ test("a tick in a list keeps no day", () => {
     fresh();
     R.setLearned(words[0], true);
     assert.deepEqual(saved(), {});
+});
+
+test("another language only looked at leaves a new learner's journal whole", async () => {
+    fresh();
+    await R.switchDeck("ru-sr");
+    R.step(1);
+    R.markShown(R.current());
+    await R.switchDeck("sr-ru");
+    assert.ok(Object.values(JSON.parse(storage.get("ru-sr.reci.progress"))).some(p => p.seen === 1));
+    R.answer(words[0], 1);
+    assert.deepEqual(saved(), journal([FIRST]));
+    storage.delete("ru-sr.reci.progress");
 });
 
 test("a broken journal is read as none, and an answer mends it", () => {
@@ -94,7 +106,8 @@ test("each language has a journal of its own, and a reset clears that one alone"
     assert.deepEqual(S.studied("ru"), null);
     go(1);
     R.answer(R.words.find(w => !R.isArticle(w)), 1);
-    assert.deepEqual(saved("ru-sr.reci.studyDays"), { studyDays: { ru: [FIRST + 1] }, studyDaysFrom: { ru: 0 } });
+    // The answer in the other language tells of study before: some days may be missing.
+    assert.deepEqual(saved("ru-sr.reci.studyDays"), { studyDays: { ru: [FIRST + 1] }, studyDaysFrom: { ru: FIRST + 1 } });
     R.resetAll();
     assert.deepEqual(S.studied("ru"), null);
     await R.switchDeck("sr-ru");

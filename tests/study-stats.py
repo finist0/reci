@@ -20,7 +20,8 @@ and may lack days, 0 when it is whole. Without them there is none.
     python3 -I tests/study-stats.py journal > tests/study-journal.json
 
 How the journal is written. "writing": the journal before (null: none), the words with their records,
-which stay as they are, the times of the answers and the journal after them. "backups": the two keys
+which stay as they are, the times of the answers and the journal after them. "others": the records
+of the other languages and of all own decks, null when those cannot be read. "backups": the two keys
 of a backup of Serbian, or of a saved state, and whether they are well formed; a backup is refused
 otherwise, a saved state has no journal then.
 """
@@ -108,11 +109,19 @@ def told(words, zone):
     return {number(date_of(ms, zone)) for w in words for ms in (w["p"].get("last", 0), first_learned(w)) if ms > 0}
 
 
-def answered(journal, words, zone, now):
+def begun(p, zone, d):
+    """Whether a record tells of study before this answer: more than one first look on this day.
+
+    A word put in turn to be learned has phase 1 before it is shown. A star is no study."""
+    get = lambda k: p.get(k, 0)
+    return get("state") != 0 or get("phase") > 1 or get("seen") > 1 or (get("last") > 0 and number(date_of(get("last"), zone)) != d)
+
+
+def answered(journal, words, zone, now, others=()):
     d = number(date_of(now, zone))
     if journal is None:
         days = {x for x in told(words, zone) if x < d}
-        since = d if days else 0
+        since = d if days or others is None or any(begun(p, zone, d) for p in [*(w["p"] for w in words), *others]) else 0
     else:
         days, since = {x for x in journal[0] if x <= d}, min(journal[1], d)
     return sorted(days | {d}), since
@@ -257,6 +266,18 @@ def writing():
     shown = lambda *back: {f"shown {n}": dict(phase=1, seen=1, last=ago(n)) for n in back}
     yield "a new learner: the journal is whole", z, None, {}, [now]
     yield "only cards of today before: whole too", z, None, shown(0), [now]
+    yield "words put in turn and not shown yet: whole too", z, None, {"in turn": dict(phase=1)}, [now]
+    yield "a star is no study", z, None, {"star": dict(fav=True), "new star": dict(favs={"ru": True})}, [now]
+    yield "a word answered today before there was a journal", z, None, {"a": dict(state=1, phase=1, seen=1, last=now)}, [now, ago(-1)]
+    yield "a word on its way, answered today", z, None, {"a": dict(phase=2, seen=1, last=now)}, [now]
+    yield "a card shown again today has lost its first day", z, None, {"a": dict(phase=1, seen=2, last=now)}, [now]
+    yield "a hidden article without a day", z, None, {"note": ("note", dict(state=3, phase=3))}, [now]
+    yield "only a day to come", z, None, shown(-2), [now]
+    yield "progress in another language: its days stay there", z, None, {}, [now, ago(-1)], [learned(ago(5))]
+    yield "another language only looked at today: whole", z, None, shown(0), [now], [dict(phase=1, seen=1, last=now), dict(phase=1)]
+    yield "another language looked at the day before", z, None, {}, [now], [dict(phase=1, seen=1, last=ago(1))]
+    yield "own decks that cannot be read", z, None, {}, [now], None
+    yield "a whole journal stays whole beside another language", z, ([today - 1], 0), {}, [now], [learned(ago(5))]
     yield "the days the records tell are taken once", z, None, {**shown(1, 5), "learned": learned(ago(3)), "note": ("note", dict(state=3, phase=3, last=ago(8)))}, [now, ago(-1)]
     yield "records of days to come are left out", z, None, shown(-2, 1), [now]
     yield "a second answer of the day changes nothing", z, None, {}, [now, now + 60000]
@@ -295,11 +316,11 @@ def backups():
 
 def steps():
     form = lambda j: j and {"studyDays": j[0], "studyDaysFrom": j[1]}
-    for name, zone, before, words, answers in writing():
-        ws, after = listed(words), before
+    for name, zone, before, words, answers, *more in writing():
+        ws, after, others = listed(words), before, more[0] if more else []
         for now in answers:
-            after = answered(after, ws, zone, now)
-        yield {"name": name, "zone": zone, "before": form(before), "words": ws, "answers": answers, "after": form(after)}
+            after = answered(after, ws, zone, now, others)
+        yield {"name": name, "zone": zone, "before": form(before), "words": ws, "others": others, "answers": answers, "after": form(after)}
 
 
 def rows():

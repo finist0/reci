@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-09ab461139d12708";
+const CACHE = "reci-shell-216-94cc990d3cb0b009";
 const integrity = {
     "v223/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v223/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -37,7 +37,7 @@ const integrity = {
     "v223/picture.js": "sha256-MWoIjKw8dhxQXDHDOB5J2KZDeU6TQL0aK0kxomT2iEk=",
     "v223/progress-view.js": "sha256-61fjq1ND60bpSNkokA/BdFUCbIKpF/kLO0JG/9TIxuE=",
     "v223/qrcodegen.js": "sha256-sRqW+2nj/YcejG9Rb/ZdMWzaUvsW2/7CylxKwdfYPfY=",
-    "v223/repo.js": "sha256-zbg/momZU5hBhibt3jFG9XhaNd0/c3XFJYvof2xsJyY=",
+    "v223/repo.js": "sha256-x0lmqBWZoPqDBEGmfxGiwUD2tR1H+h3foucbc5bio6w=",
     "v223/schedule.js": "sha256-WIZ5N5hGB7c4A50foo4vQ8MM4RgN2jEN8OT8Le3iOM4=",
     "v223/school-exercises.js": "sha256-Ee69WKc8IQlaRo2ZlnvkMYJOSLyaSnQhLqlV0TYGFKY=",
     "v223/school-list.js": "sha256-av23SD2mAzW2hO4Ki4OI40n8qdA6Dn3hYl6iZBRseHc=",
@@ -45,8 +45,8 @@ const integrity = {
     "v223/season.js": "sha256-KOjk9tkcn/IvxnZSgZzl5TE8NBLjV5S92MDQ5qLn/Aw=",
     "v223/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
     "v223/speech.js": "sha256-wG7JOQNLcbDz+qds8rGTmWORCT889279AWohXQELBiw=",
-    "v223/store.js": "sha256-XaGCTUsgnnx7mvYvgFstujSs5Q+B3rFmnhgHiaxy/iM=",
-    "v223/study-stats.js": "sha256-xRiqJrLVkcbBG8/UnvbuGuG/RJ19kkqzxV1BGeoYHbY=",
+    "v223/store.js": "sha256-uslnNhKV0uI4GYTWECxvQMW9eS7VU00vpJszVEHF2J0=",
+    "v223/study-stats.js": "sha256-xPKuTs/yo2ofK0p19AjEQlmbI65jrfSIsp2RioJ2PHM=",
     "v223/telemetry.js": "sha256-tceEXBH6uuBTHOEWUDYowcNLuGHAsCA6qZrkd5i0xX0=",
     "v223/theme.js": "sha256-xAwv4+yDxOouY2eLGHLuuZK8mYslI62lSrEPT/XjBds=",
     "v223/tour-layout.js": "sha256-oPD5mXDni9Mata/B9AzE+RqJJ+ZmZKKL10tjCAVDWD8=",

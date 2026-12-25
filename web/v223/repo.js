@@ -15,8 +15,12 @@ import { plainText, ImportedIndex } from "./anki/anki-markup.js";
 import { fold, stemmer } from "./search.js";
 import { prefs, setPref, setPrefs, getProgress, putProgress, dropProgress, clearProgress, emptyProgress, starOf, withStar, importData, useDeck, NEW, DONT_KNOW, UNSURE, KNOWN } from "./store.js";
 
+// Whether there may be own decks that this page could not open.
+let libraryUnread = false;
+
 // A blocked browser database must not hold the dictionary on its loading screen.
 async function openLibrary() {
+    libraryUnread = false;
     let timeout;
     let expired = false, interrupted = false;
     try {
@@ -30,15 +34,17 @@ async function openLibrary() {
         if (!globalThis.indexedDB) return null;
         return await Promise.race([
             import("./import-library.js").then(({ImportLibrary}) => ImportLibrary.open(indexedDB, false)).then(db => {
+                if (!db) libraryUnread = false;
                 if (!expired || !db) return db;
                 db.channel?.close();
                 db.db.close();
                 return null;
             }),
-            new Promise(resolve => { timeout = setTimeout(() => { expired = true; resolve(null); }, 800); })
+            new Promise(resolve => { timeout = setTimeout(() => { expired = libraryUnread = true; resolve(null); }, 800); })
         ]);
     } catch {
         if (interrupted) throw Error("restorePending");
+        libraryUnread = true;
         return null;
     }
     finally { clearTimeout(timeout); }
@@ -873,12 +879,15 @@ export const shownProgress = w => answers.get(w.key)?.before ?? progress(w);
 export function answer(w, a, learnedNow = false) {
     const old = answers.get(w.key);
     if (!(w.family) && old && old.state === a && old.learned === learnedNow) return false;
-    let receipt;
+    let receipt, records = [];
+    const { id, target } = Decks.current(), at = clock.now();
     const showing = prefs.cardCount, cursor = prefs.currentKey;
     const calculate = cur => {
         const previous = answers.get(w.key);
         if (previous && previous.state === a && previous.learned === learnedNow) return null;
         const before = previous?.before ?? cur;
+        // Asked before the answer changes its record, which may tell a day.
+        if (!Store.studied(target,id)) records = [dayRecords(),savedRecords()];
         receipt = { before, state: a, learned: learnedNow };
         const p = {
             ...cur, state: before.state, phase: before.phase, streak: before.streak, step: before.step,
@@ -888,13 +897,15 @@ export function answer(w, a, learnedNow = false) {
         if (!learnedNow) return advance(w, p, a);
         return p.phase === LEARNED ? Schedule.passed(p, clock.now()) : learned(p, true);
     };
-    // Reckoned before the answer changes the record, which may tell a day.
-    const target = Decks.current().target, kept = Store.studied(target);
-    const journal = journalAfter(kept,kept ? [] : dayRecords(),clock.now());
+    // Once the card is saved, which for an imported one may be after a reset or in another language.
+    const keepDay = () => {
+        const [cards = [],others] = records;
+        Store.keepStudied(target,journalAfter(Store.studied(target,id),cards,at,others),id);
+    };
     const publish = () => {
         ticked.delete(w.key);
         answers.set(w.key,receipt);
-        Store.keepStudied(target,journal);
+        keepDay();
         if (!w.family || prefs.currentKey === cursor && prefs.cardCount === showing) setPref("pendingAnswer",{key:w.key,...receipt});
     };
     if (w.family) return durable(w,calculate,publish);
@@ -904,7 +915,7 @@ export function answer(w, a, learnedNow = false) {
         answers.set(w.key,receipt);
         return value;
     });
-    Store.keepStudied(target,journal);
+    keepDay();
     setPref("pendingAnswer",{key:w.key,...receipt});
     return true;
 }
@@ -1051,6 +1062,10 @@ export function progressStats() {
 }
 
 const dayRecords = () => words.map(w => ({ p: progress(w), article: isArticle(w) }));
+
+// The records of all languages and own decks; null when those decks cannot be read.
+const savedRecords = () => (libraryUnread ? null :
+    [...Store.recordsOf(Decks.available.map(d => d.id)),...(snapshot?.progress.values() ?? [])]);
 
 export function progressDays() {
     return studyDays(dayRecords(), clock.now(), Store.studied(Decks.current().target));

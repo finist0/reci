@@ -66,11 +66,18 @@ function told(words) {
     return new Set(words.flatMap(({ p, article }) => [p.last, article ? 0 : firstLearned(p)]).filter(at => at > 0).map(dayOf));
 }
 
+// Whether a record tells of study before an answer on day d: more than one first look on that day. A
+// word put in turn to be learned has phase 1 before it is shown.
+const begun = (p, d) => p.state > 0 || p.phase > 1 || p.seen > 1 || p.last > 0 && dayOf(p.last) !== d;
+
 // The journal after an answer, { days, from }. The first one takes the days the records tell: up to
-// the day from some may be missing, 0 when there were none. A day to come is one of a wrong clock.
-export function journalAfter(journal, words, now) {
+// the day from some may be missing, 0 when no record tells of study before. others: the records of
+// the other languages and of all own decks, null when those cannot be read. A day to come is one of
+// a wrong clock.
+export function journalAfter(journal, words, now, others = []) {
     const d = dayOf(now), days = new Set([...(journal?.days ?? told(words))].filter(x => x < d));
-    const from = journal ? Math.min(journal.from, d) : days.size ? d : 0;
+    const whole = () => !days.size && !!others && ![...words.map(w => w.p), ...others].some(p => begun(p, d));
+    const from = journal ? Math.min(journal.from, d) : whole() ? 0 : d;
     return { days: [...days, d].sort((a, b) => a - b), from };
 }
 

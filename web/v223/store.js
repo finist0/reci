@@ -555,19 +555,23 @@ export function validJournal({ studyDays, studyDaysFrom } = {}) {
 const journalIn = file => (validJournal(file) ? { studyDays: file.studyDays, studyDaysFrom: file.studyDaysFrom } : {});
 
 // As the other writes: not from a page that a restore has overtaken.
-function writeJournal(value) {
+function writeJournal(value, id) {
     if (privatePreferences && (localStorage.getItem("reci.libraryRestore") !== null || !currentGeneration(studyGeneration()))) return;
-    write(scoped(JOURNAL), value);
+    write(scoped(JOURNAL, id), value);
 }
 
-// The journal of the language learned now, null when there is none. Read anew each time: another
-// tab writes it too.
-export function studied(target) {
-    const { studyDays, studyDaysFrom } = journalIn(read(scoped(JOURNAL)));
+// The journal of the language learned in deck id, null when there is none. Read anew each time:
+// another tab writes it too.
+export function studied(target, id) {
+    const { studyDays, studyDaysFrom } = journalIn(read(scoped(JOURNAL, id)));
     return studyDays?.[target] ? { days: studyDays[target], from: studyDaysFrom[target] } : null;
 }
 
-export const keepStudied = (target, { days, from }) => writeJournal({ studyDays: { [target]: days }, studyDaysFrom: { [target]: from } });
+export const keepStudied = (target, { days, from }, id) => writeJournal({ studyDays: { [target]: days }, studyDaysFrom: { [target]: from } }, id);
+
+// The records of the languages of these decks: those learned now from memory, as they are saved later.
+export const recordsOf = ids => [...new Set(ids.map(id => scoped(PROGRESS, id)))]
+    .flatMap(key => (key === progressKey ? [...progress.values()] : Object.values(read(key))));
 
 export function clearProgress() {
     progress.clear();
