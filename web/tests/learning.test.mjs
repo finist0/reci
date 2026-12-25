@@ -1,4 +1,4 @@
-// Runs tests/learning-scenarios.json against web/v222/repo.js; LearningScenariosTest.kt runs the
+// Runs tests/learning-scenarios.json against web/v223/repo.js; LearningScenariosTest.kt runs the
 // same file against Repo.kt, so the two implementations cannot drift apart unnoticed.
 // Usage: node --test web/tests/
 
@@ -26,8 +26,8 @@ globalThis.fetch = async url => {
     return { ok: true, json: async () => JSON.parse(text), text: async () => text };
 };
 
-const R = await import("../v222/repo.js");
-const S = await import("../v222/store.js");
+const R = await import("../v223/repo.js");
+const S = await import("../v223/store.js");
 await R.load();
 
 const DAY = 24 * 60 * 60 * 1000;

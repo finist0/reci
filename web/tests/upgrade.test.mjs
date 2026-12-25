@@ -47,7 +47,7 @@ async function enter({url = "https://example.org/web/",controller = null,registr
 
 test("a fresh install starts the new graph directly",async () => {
     const page = await enter({});
-    assert.equal(page.loaded,"./v222/app.js");
+    assert.equal(page.loaded,"./v223/app.js");
     assert.equal(page.replaced,null);
 });
 
@@ -65,13 +65,13 @@ test("a forced refresh beside a released worker re-enters its scope instead of s
         assert.equal(reloaded.loaded,"./js/app.js");
         assert.equal(reloaded.url,"https://example.org/web/");
     }
-    const current = await enter({controller:released,registration:{active:released},graph:"v222"});
-    assert.equal(current.loaded,"./v222/app.js");
+    const current = await enter({controller:released,registration:{active:released},graph:"v223"});
+    assert.equal(current.loaded,"./v223/app.js");
 });
 
 test("a fresh page leaves a released worker that claims it",async () => {
     const page = await enter({});
-    await page.switchTo({},"v222");
+    await page.switchTo({},"v223");
     assert.equal(page.reloads,0);
     await page.switchTo({},null);
     assert.equal(page.reloads,1);
@@ -84,11 +84,11 @@ test("answers on both sides of the handover share one progress record",async () 
     const released = await import("../js/store.js?released-tab");
     released.putProgress("вода",{...released.emptyProgress,state:3,seen:3});
     released.exportData();
-    const current = await import("../v222/store.js?after-handover");
+    const current = await import("../v223/store.js?after-handover");
     assert.equal(current.getProgress("вода").state,3);
     current.putProgress("бити",{...current.emptyProgress,fav:true});
     current.exportData();
-    const reopened = await import("../v222/store.js?reopened");
+    const reopened = await import("../v223/store.js?reopened");
     assert.equal(reopened.getProgress("вода").state,3);
     assert.equal(reopened.getProgress("бити").fav,true);
     const legacy = await import("../js/store.js?legacy-reader");
@@ -99,13 +99,13 @@ test("answers on both sides of the handover share one progress record",async () 
 test("a released tab that saves a record keeps the star of each translation",async () => {
     storage.clear();
     quota = Infinity;
-    const current = await import("../v222/store.js?stars-before");
+    const current = await import("../v223/store.js?stars-before");
     current.putProgress("бити",current.withStar(current.emptyProgress,"en",true));
     current.exportData();
     const released = await import("../js/store.js?stars-released");
     released.putProgress("бити",{...released.getProgress("бити"),seen:4});
     released.exportData();
-    const reopened = await import("../v222/store.js?stars-after");
+    const reopened = await import("../v223/store.js?stars-after");
     assert.deepEqual(reopened.getProgress("бити").favs,{en:true});
     assert.equal(reopened.getProgress("бити").seen,4);
 });
@@ -118,18 +118,18 @@ test("a history that fits the quota once can still save a change",async () => {
     storage.set("reci.progress",JSON.stringify(history));
     storage.set("reci.prefs","{}");
     quota = Math.ceil(bytes() * 1.5);
-    const current = await import("../v222/store.js?near-quota");
+    const current = await import("../v223/store.js?near-quota");
     current.putProgress("слово7",{...current.getProgress("слово7"),fav:true});
     current.exportData();
     assert.equal(current.unsaved(),false);
-    const reopened = await import("../v222/store.js?near-quota-reopened");
+    const reopened = await import("../v223/store.js?near-quota-reopened");
     assert.equal(reopened.getProgress("слово7").fav,true);
 });
 
 test("a page of 2.17 left open still saves the library, and a word it unticks has no day",async () => {
     storage.clear();
     quota = Infinity;
-    const current = await import("../v222/store.js?dates-before");
+    const current = await import("../v223/store.js?dates-before");
     const word = {...current.emptyProgress,state:3,phase:3,ivl:7,due:1767830000000,learnedAt:1767225200000};
     current.putProgress("вода",word);
     current.putProgress("кућа",word);
@@ -146,7 +146,7 @@ test("a page of 2.17 left open still saves the library, and a word it unticks ha
     const released = await import("../v217/store.js?dates-released");
     released.putProgress("вода",{...released.getProgress("вода"),state:0,phase:2,ivl:0,due:0});
     released.exportData();
-    const reopened = await import("../v222/store.js?dates-after");
+    const reopened = await import("../v223/store.js?dates-after");
     assert.equal(reopened.getProgress("вода").learnedAt,undefined);
     assert.equal(reopened.getProgress("кућа").learnedAt,1767225200000);
 });

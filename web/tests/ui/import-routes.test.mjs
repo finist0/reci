@@ -74,7 +74,7 @@ async function familyButton(page,name) {
     await page.tap("dialog button",name);
 }
 const snapshot = page => page.eval(`(async () => {
-    const db = await (await import("./v222/import-library.js")).ImportLibrary.open(indexedDB,false);
+    const db = await (await import("./v223/import-library.js")).ImportLibrary.open(indexedDB,false);
     if (!db) return null;
     try { const s = await db.snapshot(); return {families:s.families,progress:[...s.progress],revision:s.revision}; }
     finally { db.channel?.close(); db.db.close(); }
@@ -125,7 +125,7 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     await button(page,"Предпросмотр");
     await value(page,"Название колоды","Cours");
     await value(page,"Учу","fr"); await value(page,"Перевод на","en");
-    await page.eval(`import("./v222/import-library.js").then(({ImportLibrary}) => {
+    await page.eval(`import("./v223/import-library.js").then(({ImportLibrary}) => {
         const select = ImportLibrary.prototype.selectPublication;
         ImportLibrary.prototype.selectPublication = function() {
             ImportLibrary.prototype.selectPublication = select;
@@ -136,8 +136,8 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     await page.waitFor('document.querySelector("dialog [role=status]").textContent.includes("Не удалось")');
     const published = (await snapshot(page)).families;
     assert.equal(published.length,1);
-    assert.equal(await page.eval('import("./v222/decks.js").then(d => d.current().target)'),"sr");
-    await page.eval(`import("./v222/import-library.js").then(({ImportLibrary}) => {
+    assert.equal(await page.eval('import("./v223/decks.js").then(d => d.current().target)'),"sr");
+    await page.eval(`import("./v223/import-library.js").then(({ImportLibrary}) => {
         const put = ImportLibrary.prototype.put;
         ImportLibrary.prototype.put = function(...args) {
             if (args[4] !== "show") return put.apply(this,args);
@@ -156,17 +156,17 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     const head = await page.eval('document.querySelector(".headword").textContent');
     assert.ok(saved.families[0].cards.some(c => c.fields[0] === head),head);
     const sizes = await page.eval(`(async () => {
-        const S = await import("./v222/store.js");
+        const S = await import("./v223/store.js");
         const style = getComputedStyle(document.querySelector("[data-imported-text] .headword"));
         return [parseFloat(style.fontSize),parseFloat(style.lineHeight),S.prefs.wordSize];
     })()`);
     assert.equal(sizes[0],sizes[2]);
     assert.ok(sizes[1] >= sizes[0]);
     await page.waitFor('document.body.innerText.includes("Не удалось сохранить изменения в колоде")');
-    assert.equal(await page.eval('import("./v222/repo.js").then(r => r.progress(r.current()).seen)'),0);
+    assert.equal(await page.eval('import("./v223/repo.js").then(r => r.progress(r.current()).seen)'),0);
     await page.tap('[data-act="mark"][data-arg="3"]');
-    await page.waitFor('import("./v222/repo.js").then(r => r.answerOf(r.current()) === 3 && r.progress(r.current()).seen === 1)');
-    await page.eval(`import("./v222/import-library.js").then(({ImportLibrary}) => {
+    await page.waitFor('import("./v223/repo.js").then(r => r.answerOf(r.current()) === 3 && r.progress(r.current()).seen === 1)');
+    await page.eval(`import("./v223/import-library.js").then(({ImportLibrary}) => {
         const put = ImportLibrary.prototype.put;
         ImportLibrary.prototype.put = function() {
             ImportLibrary.prototype.put = put;
@@ -175,9 +175,9 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     })`);
     await page.tap('[data-act="mark"][data-arg="1"]');
     await page.waitFor('document.body.innerText.includes("Не удалось сохранить изменения в колоде")');
-    assert.equal(await page.eval('import("./v222/repo.js").then(r => r.answerOf(r.current()))'),3);
+    assert.equal(await page.eval('import("./v223/repo.js").then(r => r.answerOf(r.current()))'),3);
     await page.tap('[data-act="fav"]');
-    await page.waitFor('import("./v222/repo.js").then(r => r.progress(r.current()).fav)');
+    await page.waitFor('import("./v223/repo.js").then(r => r.progress(r.current()).fav)');
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await familyButton(page,"Cours");
@@ -255,7 +255,7 @@ test("the enabled share target stages a link before navigation and downloads onl
     await page.waitFor('document.querySelector("dialog").textContent.includes("Определено автоматически")');
     await page.tap(dialog + " header button");
     assert.equal(await snapshot(page),null);
-    assert.deepEqual(await page.eval('import("./v222/import-inbox.js").then(i => i.jobs())'),[]);
+    assert.deepEqual(await page.eval('import("./v223/import-inbox.js").then(i => i.jobs())'),[]);
     assert.ok(!(await page.eval('(async () => (await (await caches.open("reci")).keys()).map(r => r.url))()')).includes(address));
 });
 
@@ -288,7 +288,7 @@ for (const method of ["add","put"]) test(`cancelling a pasted link during the ${
     })()`);
     await button(page,"Скачать и проверить");
     await page.waitFor('!document.querySelector("dialog fieldset").disabled && document.querySelector("dialog input[type=url]").value === ""');
-    assert.deepEqual(await page.eval('import("./v222/import-inbox.js").then(i => i.jobs())'),[]);
+    assert.deepEqual(await page.eval('import("./v223/import-inbox.js").then(i => i.jobs())'),[]);
     assert.equal(await page.eval('!!window.sentPrivateURL'),false);
 });
 
@@ -311,7 +311,7 @@ test("a shared package reaches the offline worker and a quota failure leaves rev
     assert.ok(await page.eval(`[...document.querySelectorAll("dialog h4")].some(h =>
         h.textContent === "Vocabulary · Карточек: 1" && h.nextElementSibling?.textContent.includes("ねこ"))`));
     await value(page,"Учу","ja"); await value(page,"Перевод на","ru");
-    await page.eval(`import("./v222/import-library.js").then(({ImportLibrary}) => {
+    await page.eval(`import("./v223/import-library.js").then(({ImportLibrary}) => {
         const save = ImportLibrary.prototype.commit;
         ImportLibrary.prototype.commit = function() {
             ImportLibrary.prototype.commit = save;
@@ -330,7 +330,7 @@ test("a shared package reaches the offline worker and a quota failure leaves rev
 test("two connections cannot reuse a receipt or move a subset after another session stars its card",async t => {
     const page = await app(t);
     const result = await page.eval(`(async () => {
-        const {ImportLibrary} = await import("./v222/import-library.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
         const a = await ImportLibrary.open(), b = await ImportLibrary.open();
         try {
             const pair = {id:"stable",name:"A",learned:"fr",translation:"en"};
@@ -372,9 +372,9 @@ test("undoing a private tick restores the next interval and keeps a concurrent s
     const page = await app(t);
     await openSettings(page);
     const result = await page.eval(`(async () => {
-        const R = await import("./v222/repo.js"), S = await import("./v222/schedule.js");
-        const {emptyProgress} = await import("./v222/store.js");
-        const {ImportLibrary} = await import("./v222/import-library.js");
+        const R = await import("./v223/repo.js"), S = await import("./v223/schedule.js");
+        const {emptyProgress} = await import("./v223/store.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
         const db = await ImportLibrary.open();
         // Hold broadcasts so undo must merge the other writer's durable changes.
         db.channel?.close(); db.channel = null;
@@ -420,7 +420,7 @@ test("private HTTPS requests require the enabled controller and a retired associ
     await page.eval('navigator.serviceWorker.register("sw.js")');
     await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")');
     const read = token => page.eval(`(async () => {
-        const {download} = await import("./v222/import-inbox.js");
+        const {download} = await import("./v223/import-inbox.js");
         const job = {link:new URL("private.php?token="+${JSON.stringify(token)},location.href).href};
         try { await download(job,undefined,fetch,async () => {}); return await job.file.text(); }
         catch (e) { return e.message; }
@@ -466,7 +466,7 @@ test("another inbox owner cannot discard a leased review and an aborted reservat
     await page.tap(dialog + " header button");
     await page.waitFor('!document.querySelector("dialog.import-dialog")');
     const result = await page.eval(`(async () => {
-        const a = await import("./v222/import-inbox.js"), b = await import("./v222/import-inbox.js?other-realm");
+        const a = await import("./v223/import-inbox.js"), b = await import("./v223/import-inbox.js?other-realm");
         const j = await a.stage({link:"https://example.invalid/owned"});
         const db = await new Promise(ok => { const r = indexedDB.open("reci-import-inbox"); r.onsuccess = () => ok(r.result); });
         await new Promise(ok => { const tx = db.transaction("jobs","readwrite"); tx.objectStore("jobs").put({...j,time:0}); tx.oncomplete = ok; });
@@ -514,7 +514,7 @@ test("a resumed fallback review cannot publish or discard another owner's job",a
         await button(page,"Предпросмотр");
         await value(page,"Учу","en"); await value(page,"Перевод на","fr");
         await page.eval(`(async () => {
-            const other = await import("./v222/import-inbox.js?takeover");
+            const other = await import("./v223/import-inbox.js?takeover");
             const [job] = await other.jobs();
             const db = await new Promise(ok => { const r = indexedDB.open("reci-import-inbox"); r.onsuccess = () => ok(r.result); });
             await new Promise(ok => {
@@ -534,7 +534,7 @@ test("a resumed fallback review cannot publish or discard another owner's job",a
         await page.waitFor('!document.querySelector("dialog.import-dialog")');
         assert.deepEqual((await snapshot(page))?.families ?? [],[]);
         if (action === "Назад") await page.eval(`(async () => {
-            const other = await import("./v222/import-inbox.js?takeover");
+            const other = await import("./v223/import-inbox.js?takeover");
             const [job] = await other.jobs();
             await other.discard(job.id);
         })()`);
@@ -545,9 +545,9 @@ test("cancelling a claimed share during catalogue discovery removes its URL",asy
     const page = await app(t);
     await openSettings(page);
     await page.eval(`(async () => {
-        const inbox = await import("./v222/import-inbox.js");
+        const inbox = await import("./v223/import-inbox.js");
         await inbox.stage({link:"https://example.invalid/private"},false);
-        const {ImportLibrary} = await import("./v222/import-library.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
         const open = ImportLibrary.open;
         ImportLibrary.open = async function(...args) {
             ImportLibrary.open = open;
@@ -560,7 +560,7 @@ test("cancelling a claimed share during catalogue discovery removes its URL",asy
     await button(page,"Отмена");
     await page.eval("releaseCatalogue()");
     await page.waitFor('document.querySelector("dialog input[type=url]")?.value === ""');
-    assert.deepEqual(await page.eval('import("./v222/import-inbox.js").then(m => m.jobs())'),[]);
+    assert.deepEqual(await page.eval('import("./v223/import-inbox.js").then(m => m.jobs())'),[]);
 });
 
 test("cancelling an opened-file write retires the bytes before mapping",async t => {
@@ -583,7 +583,7 @@ test("cancelling an opened-file write retires the bytes before mapping",async t 
         document.querySelector("dialog").dispatchEvent(new DragEvent("drop",{dataTransfer}));
     })()`);
     await page.waitFor('!document.querySelector("dialog fieldset").disabled');
-    assert.deepEqual(await page.eval('import("./v222/import-inbox.js").then(m => m.jobs())'),[]);
+    assert.deepEqual(await page.eval('import("./v223/import-inbox.js").then(m => m.jobs())'),[]);
     assert.ok(!(await page.eval('document.querySelector("dialog").innerText')).includes("Поменять поля местами"));
 });
 
@@ -668,7 +668,7 @@ test("an import left over opens only from «Мои колоды», where «От�
     await page.waitFor('document.querySelector("dialog")?.innerText.includes("Незавершённый импорт")');
     await button(page,"Отмена");
     await page.waitFor('!document.querySelector("dialog").innerText.includes("Незавершённый импорт") && document.querySelector("dialog input[type=file]:enabled")');
-    assert.deepEqual(await page.eval('import("./v222/import-inbox.js").then(i => i.jobs())'),[]);
+    assert.deepEqual(await page.eval('import("./v223/import-inbox.js").then(i => i.jobs())'),[]);
 });
 
 test("start drops an import older than a day and keeps a fresh one, opening neither",async t => {
@@ -682,7 +682,7 @@ test("start drops an import older than a day and keeps a fresh one, opening neit
         };
     })`;
     const fresh = await page.eval(`(async () => {
-        const {stage} = await import("./v222/import-inbox.js");
+        const {stage} = await import("./v223/import-inbox.js");
         const job = await stage({file:new File(["one\\ttwo"],"fresh.tsv")},false);
         await new Promise((ok,no) => {
             const open = indexedDB.open("reci-import-inbox");
@@ -728,7 +728,7 @@ test("a blocked inbox stays quiet at start and can be retried on entry",async t 
 test("a pending multipart body reserves capacity before another share can read",async t => {
     const page = await app(t);
     const state = await page.eval(`(async () => {
-        const inbox = await import("./v222/import-inbox.js");
+        const inbox = await import("./v223/import-inbox.js");
         const slot = await inbox.stage({reserved:true});
         const form = new FormData();
         form.append("url","https://example.invalid/file");
@@ -805,7 +805,7 @@ test("a file of new words without field names is saved into its deck",async t =>
 test("a deprecated language scope keeps its stars when another family uses the canonical name",async t => {
     const page = await app(t);
     const result = await page.eval(`(async () => {
-        const {ImportLibrary} = await import("./v222/import-library.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
         const db = await ImportLibrary.open();
         try {
             const pair = {id:"old",name:"Old",learned:"he",translation:"en"};
@@ -830,10 +830,10 @@ test("a deprecated language scope keeps its stars when another family uses the c
 test("a stale settings writer cannot put a moved cursor or an older clock back",async t => {
     const page = await app(t);
     const result = await page.eval(`(async () => {
-        const {ImportLibrary} = await import("./v222/import-library.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
         const a = await ImportLibrary.open(), b = await ImportLibrary.open();
         try {
-            const {languageStore} = await import("./v222/decks.js");
+            const {languageStore} = await import("./v223/decks.js");
             const pair = {id:"source",name:"Source",learned:"ja",translation:"ru"};
             const cards = [{guid:"stable",word:"ねこ",meaning:"кошка",sections:[{id:"s",name:"S"}]}];
             await a.commit(pair,{cards},0);
@@ -843,7 +843,7 @@ test("a stale settings writer cannot put a moved cursor or an older clock back",
             const prefs = JSON.parse(localStorage.getItem("reci.prefs"));
             Object.assign(prefs,{[src+"cardCount"]:2,[dst+"cardCount"]:3,[src+"currentKey"]:card,[src+"pendingAnswer"]:{key:card}});
             localStorage.setItem("reci.prefs",JSON.stringify(prefs));
-            const stale = await import("./v222/store.js?second-tab");
+            const stale = await import("./v223/store.js?second-tab");
             stale.coordinatePrefs?.(b.db);
             stale.setCatalogue([{id:"sr-ru",target:"sr",native:"ru",words:"words.json"}]);
             await b.revision();
@@ -896,13 +896,13 @@ test("one deck pill controls its sections and its card uses the study layout",as
         meaning:mapping.senseCases[0][0],example:"Dem Kind",exampleTranslation:"To the child",note:"Dativ",
         sections:[{id:"a",name:"German::Kapitel_ 10"},{id:"b",name:"German::Kapitel_12"}]};
     await page.eval(`(async card => {
-        const {ImportLibrary} = await import("./v222/import-library.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
         const db = await ImportLibrary.open();
         try {
             await db.commit({id:"course",name:"German",learned:"de",translation:"en"},
                 {cards:[card]},await db.revision());
             const f = (await db.snapshot()).families.find(f => f.id === "course");
-            await (await import("./v222/repo.js")).importChanged({...f,sections:f.sections.map(s => s.id)});
+            await (await import("./v223/repo.js")).importChanged({...f,sections:f.sections.map(s => s.id)});
         } finally { db.channel?.close(); db.db.close(); }
     })(${JSON.stringify(card)})`);
     await page.waitFor('document.querySelector("[data-imported-text] .headword")?.textContent === "Welche Form?"');
@@ -938,8 +938,8 @@ test("one deck pill controls its sections and its card uses the study layout",as
 test("a dictionary card numbers its glosses and hides their Serbian notes until reveal",async t => {
     const page = await app(t);
     await page.eval(`(async () => {
-        const {ImportLibrary} = await import("./v222/import-library.js");
-        const S = await import("./v222/store.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
+        const S = await import("./v223/store.js");
         S.setPref("cardMode",1);
         const db = await ImportLibrary.open();
         try {
@@ -947,7 +947,7 @@ test("a dictionary card numbers its glosses and hides their Serbian notes until 
             await db.commit({id:"course",name:"Dictionary",learned:"sr",translation:"en"},
                 {cards:[card]},await db.revision());
             const [family] = (await db.snapshot()).families;
-            await (await import("./v222/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
+            await (await import("./v223/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
         } finally { db.channel?.close(); db.db.close(); }
     })()`);
     await page.waitFor('document.querySelector("[data-imported-text] [data-act=reveal]")');

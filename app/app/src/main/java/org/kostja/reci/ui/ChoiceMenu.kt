@@ -84,7 +84,7 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 // A choice: a field with the value in it that unfolds into the list of its entries, as on the web
-// (web/v222/menu.js) and on the iPhone (ChoiceMenu.swift). Open, a box of its own lies over the
+// (web/v223/menu.js) and on the iPhone (ChoiceMenu.swift). Open, a box of its own lies over the
 // field at the same place: its first line is the value as it stood, the others come under it, and
 // the box grows down only.
 

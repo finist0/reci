@@ -18,7 +18,7 @@ async function app(t, opts) {
     return page;
 }
 
-const deck = page => page.eval("import('./v222/decks.js').then(D => D.current().id)");
+const deck = page => page.eval("import('./v223/decks.js').then(D => D.current().id)");
 const options = async (page, name) => (await page.menuOptions(name)).map(([, text]) => text);
 const results = page => page.eval("[...document.querySelectorAll('[data-results] [data-act=detail]')].map(e => e.dataset.arg)");
 
@@ -51,7 +51,7 @@ test("Russian with English translations, chosen in the settings", async t => {
     const page = await app(t, { lang: "en-US" });
     await openSettings(page);
     await page.choose("target", "ru");
-    await page.waitFor(`import('./v222/decks.js').then(D => D.current().id === "ru-en")`);
-    assert.equal(await page.eval("import('./v222/repo.js').then(R => R.word('я').meanings.join())"), "I");
+    await page.waitFor(`import('./v223/decks.js').then(D => D.current().id === "ru-en")`);
+    assert.equal(await page.eval("import('./v223/repo.js').then(R => R.word('я').meanings.join())"), "I");
     assert.deepEqual(page.errors, []);
 });

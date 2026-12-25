@@ -1,7 +1,7 @@
 import Foundation
 
 // The numbers of «Мой прогресс» and of the progress card of the settings, the counterpart of
-// data/StudyStats.kt and web/v222/study-stats.js. A pure function of the records, the time and
+// data/StudyStats.kt and web/v223/study-stats.js. A pure function of the records, the time and
 // the time zone of the device; tests/study-stats.py is the model all three are checked against.
 public struct StudyStats: Equatable {
     // A word and how many checks it failed.

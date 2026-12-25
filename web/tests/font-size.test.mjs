@@ -19,7 +19,7 @@ globalThis.localStorage = {
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const S = await import("../v222/store.js");
+const S = await import("../v223/store.js");
 const fixture = JSON.parse(readFileSync(resolve(WEB, "../tests/font-size.json"), "utf-8"));
 
 test("the range and the default are the shared ones", () => {

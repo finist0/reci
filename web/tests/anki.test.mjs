@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readAnki } from "../v222/anki/anki-reader.js";
-import { mapNotes, cleanField, suggestMapping, suggestType, Summary, importedSenses, senseLine, markedParts, plainExample, rawNote, rawLimit } from "../v222/anki/anki-text.js";
+import { readAnki } from "../v223/anki/anki-reader.js";
+import { mapNotes, cleanField, suggestMapping, suggestType, Summary, importedSenses, senseLine, markedParts, plainExample, rawNote, rawLimit } from "../v223/anki/anki-text.js";
 
 const fixture = name => readFileSync(new URL("../../tests/anki/" + name, import.meta.url));
 // The readers stream notes; these tests look at them as a list.
@@ -24,7 +24,7 @@ test("a German grammar export selects its question, rule and bilingual example",
     assert.equal(card.note, "Dative case");
 });
 const expected = JSON.parse(fixture("expected.json"));
-const sqlite = { wasmBinary: readFileSync(new URL("../v222/vendor/anki/sql-wasm-browser.wasm", import.meta.url)) };
+const sqlite = { wasmBinary: readFileSync(new URL("../v223/vendor/anki/sql-wasm-browser.wasm", import.meta.url)) };
 for (const name of expected.packages) test(name, async () => {
     const source = await readAnki(name, fixture(name), { sqlite });
     const type = Object.values(source.types).find(t => t.name === "Vocabulary");
@@ -54,7 +54,7 @@ test("Anki text directives exclude metadata", async () => {
 });
 
 test("offline language guesses and abstentions", async () => {
-    const { AnkiLanguages } = await import("../v222/anki/anki-language.js");
+    const { AnkiLanguages } = await import("../v223/anki/anki-language.js");
     const profiles = JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url)));
     const detector = new AnkiLanguages(profiles);
     for (const file of ["languages.json", "held-out.json", "reviewer-vocabulary.json"]) {
@@ -67,7 +67,7 @@ test("offline language guesses and abstentions", async () => {
 });
 
 test("a possible guess among close languages of one script gives way to the course", async () => {
-    const { AnkiLanguages, Sample } = await import("../v222/anki/anki-language.js");
+    const { AnkiLanguages, Sample } = await import("../v223/anki/anki-language.js");
     const detector = new AnkiLanguages(JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url))));
     for (const { name, words, meanings, course, title, learnedHint, translationHint, learned, translation } of JSON.parse(fixture("course-languages.json"))) {
         const sample = new Sample();
@@ -96,7 +96,7 @@ test("field roles and inert text follow the shared cases", () => {
 });
 
 test("mapping determines learned and translation languages independently", async () => {
-    const { AnkiLanguages, Sample, Hints } = await import("../v222/anki/anki-language.js");
+    const { AnkiLanguages, Sample, Hints } = await import("../v223/anki/anki-language.js");
     const detector = new AnkiLanguages(JSON.parse(readFileSync(new URL("../../app/app/src/main/assets/anki-languages.json", import.meta.url))));
     // The review's guess: one pass feeds the sample and the field hints.
     const forType = (source, mapping = suggestType(source, source.types.Text), section) => {
@@ -166,17 +166,17 @@ test("mixed vocabulary keeps normal notes and maps meaning and examples ahead of
 });
 
 test("manual language tags reject repeated variants and extension singletons",async () => {
-    const {canonicalTag,storageTag} = await import("../v222/import-review.js");
+    const {canonicalTag,storageTag} = await import("../v223/import-review.js");
     for (const tag of ["de-1901-1901","sl-rozaj-Rozaj","en-a-foo-A-bar"])
         assert.throws(() => canonicalTag(tag),/invalidLanguage/);
     assert.equal(canonicalTag("en-x-foo-foo"),"en-x-foo-foo");
     assert.equal(storageTag("de-1901-1901"),"de-1901-1901");
-    const {separate} = await import("../v222/import-review.js");
+    const {separate} = await import("../v223/import-review.js");
     assert.equal(separate({direction:"same",partial:true},{learned:"de-1901-1901",translation:"en"},"de","en"),true);
 });
 
 test("examples mark the studied word as built-in cards do and escape the deck's own brackets", async () => {
-    const {importedExamples} = await import("../v222/repo.js");
+    const {importedExamples} = await import("../v223/repo.js");
     const {cards} = mapNotes(await readAnki("example-marks.tsv", fixture("example-marks.tsv")));
     const want = JSON.parse(fixture("example-marks.json")).cards;
     assert.deepEqual(cards.map(c => c.word), Object.keys(want));
@@ -217,7 +217,7 @@ test("a deck's own U+0001 marks no structure of a meaning", async () => {
 });
 
 test("a Wiktionary dictionary export keeps its glosses as senses and its usage lines as examples", async () => {
-    const {importedExamples} = await import("../v222/repo.js");
+    const {importedExamples} = await import("../v223/repo.js");
     // The second deck hides markup in comments and hidden elements; none of it may count. The
     // third marks its examples badly: no mark may spill into the next example.
     for (const name of ["serbian-wiktionary", "dictionary-hidden", "dictionary-marks"]) {
@@ -233,7 +233,7 @@ test("a Wiktionary dictionary export keeps its glosses as senses and its usage l
     const [vrel] = mapNotes(await readAnki("serbian-wiktionary.tsv", fixture("serbian-wiktionary.tsv"))).cards;
     assert.equal(senseLine(vrel.meaning), "surely?, isn't that so; truly; lantern");
     // The translation guess reads the glosses, not the Serbian notes.
-    const {Sample} = await import("../v222/anki/anki-language.js");
+    const {Sample} = await import("../v223/anki/anki-language.js");
     const sample = new Sample();
     sample.add(vrel);
     assert.deepEqual(sample.meanings, ["surely?, isn't that so\ntruly\nlantern"]);

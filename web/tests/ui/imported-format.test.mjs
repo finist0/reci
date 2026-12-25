@@ -14,12 +14,12 @@ async function app(t) {
     const cards = Object.entries(fixture.cards).map(([word,c],i) =>
         ({guid:"fmt-"+i,word,meaning:c.meaning,example:c.example,note:c.note,sections:[{id:"s",name:"Formatting"}]}));
     await page.eval(`(async cards => {
-        const {ImportLibrary} = await import("./v222/import-library.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
         const db = await ImportLibrary.open();
         try {
             await db.commit({id:"fmt",name:"Formatting",learned:"sr",translation:"en"},{cards},await db.revision());
             const [family] = (await db.snapshot()).families;
-            await (await import("./v222/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
+            await (await import("./v223/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
         } finally { db.channel?.close(); db.db.close(); }
     })(${JSON.stringify(cards)})`);
     await page.waitFor('document.querySelector("[data-imported-text] .headword")?.textContent === "kuća"');
@@ -39,7 +39,7 @@ test("an imported card shows the bold, italic, lines and lists of its deck, and 
     assert.ok(!(await page.eval(`${card}.innerHTML`)).includes("\u0006"));
     // The headword of the card is no link from its own example.
     assert.equal(await page.eval(`${card}.querySelectorAll(".example .lw").length`),0);
-    const stan = await page.eval("import('./v222/repo.js').then(R => R.words.find(w => w.cyr === 'stan').key)");
+    const stan = await page.eval("import('./v223/repo.js').then(R => R.words.find(w => w.cyr === 'stan').key)");
     await page.tap(`.useful .ilink[data-arg='${JSON.stringify([stan])}']`);
     await page.waitFor('[...document.querySelectorAll(".headword")].some(e => e.textContent === "stan")');
     assert.match(await page.eval('[...document.querySelectorAll(".useful")].at(-1).innerText'),/• one room\n• two rooms/);
@@ -48,7 +48,7 @@ test("an imported card shows the bold, italic, lines and lists of its deck, and 
 
 test("a word of an imported example opens the card of the deck it is the headword of",async t => {
     const page = await app(t);
-    const dom = await page.eval("import('./v222/repo.js').then(R => R.words.find(w => w.cyr === 'dom').key)");
+    const dom = await page.eval("import('./v223/repo.js').then(R => R.words.find(w => w.cyr === 'dom').key)");
     await page.waitFor('!!document.querySelector(".useful .ilink")');
     await page.tap(`.useful .ilink[data-arg='${JSON.stringify([dom])}']`);
     await page.waitFor('[...document.querySelectorAll(".headword")].some(e => e.textContent === "dom")');
@@ -58,7 +58,7 @@ test("a word of an imported example opens the card of the deck it is the headwor
     // The card stores the studied word as "[dom]" and shows it highlighted, without the brackets.
     assert.equal(await page.eval(`${example}.innerText`),fixture.cards.dom.example.replace(/[[\]]/g,""));
     assert.deepEqual(await page.eval(`[...${example}.querySelectorAll(".hl")].map(e => e.textContent)`),["dom"]);
-    const pas = await page.eval("import('./v222/repo.js').then(R => R.words.find(w => w.cyr === 'pas, psa').key)");
+    const pas = await page.eval("import('./v223/repo.js').then(R => R.words.find(w => w.cyr === 'pas, psa').key)");
     await page.tap(`.example .lw[data-arg='${JSON.stringify([pas])}']`);
     await page.waitFor('[...document.querySelectorAll(".headword")].some(e => e.textContent === "pas, psa")');
     // A style that runs over two senses is closed in the first and opened again in the second.

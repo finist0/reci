@@ -14,9 +14,9 @@ globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = path => JSON.parse(readFileSync(resolve(ROOT, path), "utf-8"));
-const X = await import("../v222/word-index.js");
-const L = await import("../v222/lemmas.js");
-const { parse } = await import("../v222/repo.js");
+const X = await import("../v223/word-index.js");
+const L = await import("../v223/lemmas.js");
+const { parse } = await import("../v223/repo.js");
 
 const fixture = read("tests/word-index.json");
 const forms = read("app/app/src/main/assets/forms.json");

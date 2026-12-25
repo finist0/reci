@@ -30,12 +30,12 @@ async function importGerman(page) {
     await page.waitFor('document.querySelector(".meanings-box .meaning")');
     const cards = ["Haus","Baum"].map((word,i) => ({guid:word,noteId:String(i),word,meaning:"house tree".split(" ")[i],sections:[{id:"a",name:"German"}]}));
     await page.eval(`(async cards => {
-        const {ImportLibrary} = await import("./v222/import-library.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
         const db = await ImportLibrary.open();
         try {
             await db.commit({id:"course",name:"German",learned:"de",translation:"en"},{cards},await db.revision());
             const f = (await db.snapshot()).families.find(f => f.id === "course");
-            await (await import("./v222/repo.js")).importChanged({...f,sections:f.sections.map(s => s.id)});
+            await (await import("./v223/repo.js")).importChanged({...f,sections:f.sections.map(s => s.id)});
         } finally { db.channel?.close(); db.db.close(); }
     })(${JSON.stringify(cards)})`);
     await page.waitFor(head);
@@ -63,7 +63,7 @@ test("an imported card has a speaker only with a voice of the device for its lan
 test("an imported card speaks at once only with a voice of the device",async t => {
     const page = await app(t);
     await importGerman(page);
-    await page.eval('(async () => (await import("./v222/store.js")).setPref("autoSpeak",true))()');
+    await page.eval('(async () => (await import("./v223/store.js")).setPref("autoSpeak",true))()');
     await setVoices(page,[{name:"de-net",lang:"de-DE",localService:false}]);
     const before = await page.eval(head);
     await page.tap('[data-act="next"]');
@@ -83,13 +83,13 @@ test("an imported card of a shipped language needs a voice of the device too",as
     const page = await app(t);
     await page.waitFor('document.querySelector(".meanings-box .meaning")');
     await page.eval(`(async () => {
-        const {ImportLibrary} = await import("./v222/import-library.js");
+        const {ImportLibrary} = await import("./v223/import-library.js");
         const db = await ImportLibrary.open();
         try {
             await db.commit({id:"course",name:"Serbian",learned:"sr",translation:"en"},
                 {cards:[{guid:"kuca",word:"kuća",meaning:"house",sections:[{id:"s",name:"Serbian"}]}]},await db.revision());
             const [family] = (await db.snapshot()).families;
-            await (await import("./v222/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
+            await (await import("./v223/repo.js")).importChanged({...family,sections:family.sections.map(s => s.id)});
         } finally { db.channel?.close(); db.db.close(); }
     })()`);
     await page.waitFor(`${head} === "kuća"`);
@@ -115,7 +115,7 @@ test("in a browser on Android an imported card has no speaker and is not said",a
     await importGerman(page);
     await setVoices(page,[{name:"German Germany",lang:"de_DE",localService:true}]);
     assert.equal(await page.eval(`!!document.querySelector(${JSON.stringify(speaker)})`),false);
-    await page.eval('(async () => (await import("./v222/store.js")).setPref("autoSpeak",true))()');
+    await page.eval('(async () => (await import("./v223/store.js")).setPref("autoSpeak",true))()');
     const before = await page.eval(head);
     await page.tap('[data-act="next"]');
     await page.waitFor(`${head} !== ${JSON.stringify(before)}`);
@@ -175,7 +175,7 @@ test("the saved showing of an imported card does not draw it anew",async t => {
     const page = await app(t);
     await importGerman(page);
     const [counted,same,shown,settings] = await page.eval(`(async () => {
-        const R = await import("./v222/repo.js");
+        const R = await import("./v223/repo.js");
         await R.refreshLibrary();
         const before = R.todayCount(), word = () => document.querySelector("[data-imported-text] .headword");
         document.querySelector('[data-act="next"]').click();

@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
-const W = await import("../v222/wiktionary.js");
+const W = await import("../v223/wiktionary.js");
 const fx = JSON.parse(readFileSync(new URL("../../tests/school-lists-wiktionary.json", import.meta.url)));
 
 test("the English edition gives the senses of the language learned, never a form of another word", () => {

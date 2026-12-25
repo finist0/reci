@@ -501,7 +501,7 @@ private struct RussianForms: View {
 }
 
 // The forms of a word stored whole (a pronoun, a numeral): its sections, the remark under them
-// and the topics its card would link (storedScreen in web/v222/ui.js). With the three genders the
+// and the topics its card would link (storedScreen in web/v223/ui.js). With the three genders the
 // name of a case stands on a line of its own above its forms, as in an adjective's table; with one
 // or two columns its short name stands before them, the full one for VoiceOver. Each row is one
 // accessibility element, each cell read with the heads of its columns.

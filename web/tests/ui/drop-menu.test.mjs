@@ -1,4 +1,4 @@
-// The choices of the settings, the search and the import (v222/menu.js): a field that unfolds over
+// The choices of the settings, the search and the import (v223/menu.js): a field that unfolds over
 // itself, how it closes, the keyboard and the colours.
 // Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
 
@@ -40,7 +40,7 @@ function assertUnfolded(at, before = at) {
     assert.ok(at.menu.bottom > at.field.bottom + 20, "the entries are below");
 }
 const focused = page => page.eval("(e => e.dataset.menu ?? e.dataset.value ?? e.tagName)(document.activeElement)");
-const uiLang = page => page.eval("import('./v222/store.js').then(S => S.prefs.uiLang)");
+const uiLang = page => page.eval("import('./v223/store.js').then(S => S.prefs.uiLang)");
 
 function onScreen({ menu, width, height }) {
     assert.ok(menu.left >= 0 && menu.right <= width && menu.top >= 0 && menu.bottom <= height, JSON.stringify({ menu, width, height }));
@@ -130,7 +130,7 @@ test("a page at its end is lengthened for the box, and only while it is open", a
 
 test("a field with no value yet shows a dash and offers every entry", async t => {
     const page = await app(t);
-    const lines = await page.eval(`import("./v222/menu.js").then(Menu => {
+    const lines = await page.eval(`import("./v223/menu.js").then(Menu => {
         const choice = { title: "X", options: [["0", "Front"], ["1", "Back"]], value: "-1", pick: v => { window.picked = v; } };
         const field = Menu.field("x", choice);
         document.body.append(field);
@@ -255,7 +255,7 @@ test("a menu open while its screen is drawn anew stays at its row", async t => {
     await page.eval("document.querySelector('.screen.settings [data-scroll]').scrollTop = 60");
     await openMenu(page, "native");
     const old = await boxes(page, "native");
-    await page.eval(`window.row = document.querySelector('[data-menu="native"]'); import('./v222/store.js').then(S => S.setPref('searchKeys', !S.prefs.searchKeys))`);
+    await page.eval(`window.row = document.querySelector('[data-menu="native"]'); import('./v223/store.js').then(S => S.setPref('searchKeys', !S.prefs.searchKeys))`);
     await page.waitFor("!row.isConnected");
     assert.ok(await page.stays("document.querySelector('.drop-menu')", 400));
     const now = await boxes(page, "native");
