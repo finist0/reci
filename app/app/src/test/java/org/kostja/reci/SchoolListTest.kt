@@ -138,7 +138,7 @@ class SchoolListTest {
 
             val second = preview.cards[1]
             lib.commit(name, deck.target, deck.native, preview.copy(cards = listOf(second.copy(meaning = "neznano"))), family, lib.revision)
-            val edited = card(second.guid)
+            val edited = card(requireNotNull(second.guid))
             assertEquals(cards[1][0], edited[0])
             assertEquals("neznano", edited[2])
         }
