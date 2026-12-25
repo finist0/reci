@@ -3604,6 +3604,34 @@
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
   "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или линк до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
  },
+ "В каталоге колод теперь два фильтра: изучаемый язык и язык перевода. В начале каталога есть ссылка на AnkiWeb, где колод гораздо больше: скачайте там файл и откройте его в приложении.": {
+  "en": "The deck catalogue has two filters now: the language learned and the language of the translation. At its top is a link to AnkiWeb, which has many more decks: download a file there and open it in the app.",
+  "sr": "Каталог шпилова сада има два филтера: језик који се учи и језик превода. На почетку каталога је линк ка сајту AnkiWeb, где је шпилова много више: преузмите тамо датотеку и отворите је у апликацији."
+ },
+ "Страницу колоды в каталоге открывает значок справа от названия, а сообщить о проблеме можно флажком рядом с кнопкой загрузки.": {
+  "en": "In the catalogue, the icon to the right of a deck's name opens its page, and the flag next to the download button reports a problem.",
+  "sr": "У каталогу страницу шпила отвара иконица десно од назива, а проблем се пријављује заставицом поред дугмета за преузимање."
+ },
+ "«Назад» в «Моих колодах» возвращает на один экран, а не закрывает сразу весь раздел.": {
+  "en": "Back in “My decks” returns to the previous screen and no longer closes the whole section at once.",
+  "sr": "„Назад” у „Мојим шпиловима” враћа за један екран, а не затвара одмах цео одељак."
+ },
+ "«Назад» и в других местах возвращает на один шаг: в справочнике — к предыдущей теме, из открытого окна — к экрану под ним.": {
+  "en": "Back goes one step in other places too: to the previous topic in the reference, and from an open window to the screen under it.",
+  "sr": "„Назад” и на другим местима враћа за један корак: у приручнику на претходну тему, а из отвореног прозора на екран испод њега."
+ },
+ "Пока читается файл, готовится предпросмотр или загружается каталог, можно нажать «Отмена».": {
+  "en": "You can tap “Cancel” while a file is read, a preview is prepared or the catalogue loads.",
+  "sr": "Док се датотека чита, преглед припрема или каталог учитава, можете да додирнете „Откажи”."
+ },
+ "У выбранных клеток змейки из букв появилась тонкая кромка. Собранное слово дольше остаётся зелёным, а нажатая буква медленнее летит к слову.": {
+  "en": "The chosen cells of the letter snake have a thin edge now. A finished word stays green for longer, and a tapped letter flies to the word more slowly.",
+  "sr": "Изабрана поља змијице од слова сада имају танку ивицу. Састављена реч дуже остаје зелена, а додирнуто слово спорије лети ка речи."
+ },
+ "Исправлено: на медленном телефоне результаты поиска иногда сдвигались, пока подгружались остальные.": {
+  "en": "Fixed: on a slow phone the search results sometimes moved while the others were loading.",
+  "sr": "Исправљено: на спором телефону резултати претраге су се понекад померали док су се учитавали остали."
+ },
  "На экране «Мой прогресс» видно, сколько слов вы выучили по дням за 7 или 30 дней и по месяцам за год.": {
   "en": "The screen “My progress” shows how many words you learned by day over 7 or 30 days and by month over a year.",
   "sr": "На екрану „Мој напредак” види се колико сте речи научили по данима за 7 или 30 дана и по месецима за годину."
