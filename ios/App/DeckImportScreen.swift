@@ -158,12 +158,12 @@ struct DeckImportScreen: View {
             ZStack {
                 // It stays under a view over it, or it would begin at its top again.
                 if let deck = session.deck {
-                    DeckView(model:model,session:session,deck:deck,first:first,ask:ask) { id in leave { columns(id) } }
-                        .opacity(open ? 1 : 0).allowsHitTesting(open).accessibilityHidden(!open)
+                    DeckView(model:model,session:session,deck:deck,first:first,hidden:!open,ask:ask) { id in leave { columns(id) } }
+                        .opacity(open ? 1 : 0).allowsHitTesting(open)
                 }
                 // The catalogue too, under a message, a file or a download begun from it.
                 if let browsing = session.browsing {
-                    catalogue(browsing,listed:listed).opacity(listed ? 1 : 0).allowsHitTesting(listed).accessibilityHidden(!listed)
+                    catalogue(browsing,listed:listed).opacity(listed ? 1 : 0).allowsHitTesting(listed)
                 }
                 if !open && !listed { form.id(session.view) }
             }
@@ -181,7 +181,7 @@ struct DeckImportScreen: View {
                     if session.unread { textOptions }
                 }
                 CatalogueView(model:model,session:session,browsing:browsing,pick:pick)
-            }.listRowBackground(model.palette.panel)
+            }.listRowBackground(model.palette.panel).accessibilityHidden(!listed)
         }
         .id(told)
         .onChange(of:listed ? session.message : "") { _,now in if !now.isEmpty { told += 1 } }

@@ -131,6 +131,8 @@ struct DeckView: View {
     @ObservedObject var session: DeckImportSession
     let deck: OpenDeck
     let first: Bool
+    // Under another view. Hiding the form itself from VoiceOver leaves its rows to it.
+    let hidden: Bool
     let ask: (Question) -> Void
     let columns: (String) -> Void
 
@@ -138,28 +140,30 @@ struct DeckView: View {
         let p = model.palette, words = Array(session.found.prefix(session.shown))
         ScrollViewReader { page in
             Form {
-                Section { about }.listRowBackground(p.panel)
-                Section {
-                    heading
-                    if deck.words.count > DeckImportSession.portion {
-                        TextField(t("Найти слово"),text:$session.query).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .submitLabel(.done).accessibilityIdentifier("findWord")
-                    }
-                    if words.isEmpty { Text(t("Ничего не найдено")).accessibilityIdentifier("noWords") }
-                    ForEach(words) { word in
-                        if session.edit?.id == word.id { WordEditor(palette:p,session:session,ask:ask) } else { row(word) }
-                    }
-                    let more = session.found.count - words.count
-                    if more > 0 {
-                        Button(t("Показать ещё: %d",min(more,DeckImportSession.portion))) { session.showMore() }.accessibilityIdentifier("moreWords")
-                    }
-                }.listRowBackground(p.panel)
-                Section {
-                    if let offer = deck.offer {
-                        Button(t("Предложить эту колоду в каталог")) { session.openForm(offer) }.accessibilityIdentifier("offerThis")
-                    }
-                    Button(action:askDeletion) { Text(t("Удалить колоду")).foregroundStyle(p.secondary) }.accessibilityIdentifier("deleteDeck")
-                }.listRowBackground(p.panel)
+                Group {
+                    Section { about }.listRowBackground(p.panel)
+                    Section {
+                        heading
+                        if deck.words.count > DeckImportSession.portion {
+                            TextField(t("Найти слово"),text:$session.query).textInputAutocapitalization(.never).autocorrectionDisabled()
+                                .submitLabel(.done).accessibilityIdentifier("findWord")
+                        }
+                        if words.isEmpty { Text(t("Ничего не найдено")).accessibilityIdentifier("noWords") }
+                        ForEach(words) { word in
+                            if session.edit?.id == word.id { WordEditor(palette:p,session:session,ask:ask) } else { row(word) }
+                        }
+                        let more = session.found.count - words.count
+                        if more > 0 {
+                            Button(t("Показать ещё: %d",min(more,DeckImportSession.portion))) { session.showMore() }.accessibilityIdentifier("moreWords")
+                        }
+                    }.listRowBackground(p.panel)
+                    Section {
+                        if let offer = deck.offer {
+                            Button(t("Предложить эту колоду в каталог")) { session.openForm(offer) }.accessibilityIdentifier("offerThis")
+                        }
+                        Button(action:askDeletion) { Text(t("Удалить колоду")).foregroundStyle(p.secondary) }.accessibilityIdentifier("deleteDeck")
+                    }.listRowBackground(p.panel)
+                }.accessibilityHidden(hidden)
             }
             // It is higher than the row it opened from, which may stand at the edge of the screen.
             .onChange(of:session.edit?.id) { _,id in
