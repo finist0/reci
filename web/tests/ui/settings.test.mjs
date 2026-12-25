@@ -284,6 +284,47 @@ test("Hidden articles are counted and shown again", async t => {
     assert.match(await page.text(), new RegExp(`${row}\\s*Скрытых нет`));
 });
 
+test("Back closes the dialog over a page of the settings, and then goes one page up", async t => {
+    const page = await app(t);
+    const dialogs = () => page.eval("document.querySelectorAll('.modal').length");
+    const back = async (open, title, depth) => {
+        await page.eval("history.back()");
+        await page.waitFor(`document.querySelectorAll('.modal').length === ${open} && document.querySelector('h1').textContent === ${JSON.stringify(title)} && history.state.depth === ${depth}`);
+    };
+    await openSettings(page);
+    await page.tap('[data-act="write"]');
+    assert.equal(await dialogs(), 1);
+    await back(0, "Настройки", 2);
+    await enterSection(page, "feedback");
+    await page.tap('[data-act="whatsent"]');
+    await page.tap('[data-act="forgetask"]');
+    assert.equal(await dialogs(), 2);
+    await back(1, "Обратная связь", 3);
+    await back(0, "Обратная связь", 3);
+    await back(0, "Настройки", 2);
+    await enterSection(page, "data");
+    await page.tap('[data-act="reset"]');
+    assert.equal(await dialogs(), 1);
+    await back(0, "Данные и прогресс", 3);
+    await page.eval("history.back()");
+    await page.waitFor("history.state.depth === 2");
+    await page.eval("history.back()");
+    await page.waitFor("document.querySelector('.screen.card')");
+    assert.deepEqual(page.errors, []);
+});
+
+test("a reload deep in the settings leaves no step of Back without an effect", async t => {
+    const page = await app(t);
+    await openSettings(page, "learning");
+    assert.equal(await page.eval("history.state.depth"), 3);
+    await page.reload();
+    await page.waitFor("document.querySelector('.screen.card') && history.state.depth === 1");
+    await openSettings(page);
+    await page.eval("history.back()");
+    await page.waitFor("document.querySelector('.screen.card') && history.state.depth === 1");
+    assert.deepEqual(page.errors, []);
+});
+
 for (const deck of ["sr-ru", "ru-sr", "ru-en"]) {
 test("ordered settings rows: " + deck, async t => {
     const serbian = deck === "sr-ru";

@@ -204,15 +204,41 @@ function back() {
     if (stack.length > 1) history.back();
 }
 
+// What lies open over a screen, the topmost first. A dialog of the card is none of these: the card
+// is the first entry of the history, and Back there leaves the page.
+const LAYERS = ["forget", "whatSent", "write", "help", "articles", "switchTo", "confirm", "report", "legend"];
+
+function closeLayer() {
+    const e = top(), layer = LAYERS.find(name => e[name]);
+    if (layer) {
+        e[layer] = null;
+        schedule();
+    } else if (e.caseOpen) {
+        caseOpen(null, true, e.caseOpen);
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// A reload is on its way back to the first entry of the history (start).
+let rewinding = false;
+
 window.addEventListener("popstate", e => {
+    if (rewinding) {
+        rewinding = false;
+        return;
+    }
     // Back in "My decks" is a step of that dialog (dialog-steps.js).
     if (document.querySelector(".import-dialog")) return;
     // Back during a tour skips it.
     if (Tour.popped(e.state)) return;
     const depth = Math.max(1, e.state?.depth ?? 1);
     if (depth >= stack.length) return;
-    // Back with a menu open closes it alone: the screen stays, and so does its place in the history.
-    if (Menu.close()) return void history.go(stack.length - depth);
+    // Back with a menu or a dialog open closes it alone: the screen stays, and so does its place in
+    // the history. A jump over several entries, picked in the browser, goes where it leads.
+    const menu = Menu.close();
+    if (depth === stack.length - 1 && (menu || closeLayer())) return void history.go(1);
     stack.length = depth;
     Tour.disarm();
     render();
@@ -3289,12 +3315,7 @@ const actions = {
     shareapp: () => go("shareapp"),
     shareqr: id => go("qr", id),
     ref: arg => openRef(arg),
-    topic: arg => {
-        stack[stack.length - 1] = { name: "topic", arg };
-        history.replaceState({ depth: stack.length }, "");
-        Tour.opened(Tours.TOPIC, stack.length);
-        render();
-    },
+    topic: arg => go("topic", arg),
     detail: arg => go("detail", arg),
     drills: id => go("drills", id),
     drill: arg => go("drill", arg),
@@ -4285,7 +4306,15 @@ export async function start() {
         if (/^#import(?:-error)?=/.test(location.hash)) void openImport();
     });
     onChange(schedule);
-    history.replaceState({ depth: 1 }, "");
+    // A reload starts on the card. The entries of the screens before it are left behind, or Back
+    // would go through them with nothing to show for it. A tour has one over its screen.
+    const left = (history.state?.depth ?? 1) - 1 + (history.state?.tour ? 1 : 0);
+    if (left) {
+        rewinding = true;
+        history.go(-left);
+    } else {
+        history.replaceState({ depth: 1 }, "");
+    }
     crashOffer = T.pendingCrash();
     // Showing the first card already counts as progress.
     W.begin(VERSION, !hasProgress());

@@ -303,6 +303,11 @@ test("the popup closes on a tap elsewhere and on Escape, and keeps the screen", 
     await page.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 });
     await page.waitFor("!document.querySelector('.case-pop')");
     assert.ok(await page.eval("!!document.querySelector('.forms-table')"), "Escape closes the popup, not the screen");
+    const depth = await page.eval("history.state.depth");
+    await openCase(page, "вин.");
+    await page.eval("history.back()");
+    await page.waitFor(`!document.querySelector('.case-pop') && history.state.depth === ${depth}`);
+    assert.ok(await page.eval("!!document.querySelector('.forms-table')"), "Back closes the popup, not the screen");
 });
 
 test("the keyboard opens a case, stays on it and closes it with Escape", async t => {

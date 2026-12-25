@@ -100,6 +100,14 @@ test("a reference for Serbs reads Serbian in Latin letters and Russian as writte
     assert.equal(await textOf(page, ".next-topic"), "Дальше: Glagoli kretanja ›");
     await page.tap(".next-topic");
     await page.waitFor("document.querySelector('h1')?.textContent === 'Glagoli kretanja'");
+    // Back is the topic before, and then the reference.
+    await page.tap('[data-act="back"]');
+    await page.waitFor("document.querySelector('.next-topic')?.textContent === 'Дальше: Glagoli kretanja ›'");
+    await page.tap('[data-act="back"]');
+    await page.waitFor("document.querySelector('.screen.grammar')");
+    await topic(page, "Vid glagola");
+    await page.tap(".next-topic");
+    await page.waitFor("document.querySelector('h1')?.textContent === 'Glagoli kretanja'");
     assert.equal(await textOf(page, ".g-p"), "Glagoli идти́ i ходи́ть.");
     assert.deepEqual(page.errors, []);
 });
