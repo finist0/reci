@@ -14,13 +14,14 @@ struct CatalogueView: View {
     let model: AppModel
     @ObservedObject var session: DeckImportSession
     let browsing: DeckImportSession.Browsing
+    let kept: KeptForm
     let pick: (CatalogueDeck?) -> Void
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let listed = Catalogue.listed(browsing.decks,browsing.filter,names:byName)
         Section(t("Каталог колод")) {
-            Text(t("Ещё больше колод есть на сайте AnkiWeb. Выберите там нужную, скачайте файл и откройте его здесь."))
+            Text(t("Ещё больше колод есть на сайте AnkiWeb. Выберите там нужную, скачайте файл и откройте его здесь.")).background(FormFinder(kept:kept))
             Link(t("Открыть AnkiWeb"),destination:Catalogue.ankiWeb).accessibilityIdentifier("ankiWeb").traceAddress(Catalogue.ankiWeb)
             Button(t("Выбрать скачанный файл")) { pick(nil) }.accessibilityIdentifier("ankiWebFile")
         }

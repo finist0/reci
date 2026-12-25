@@ -62,6 +62,43 @@ extension View {
     }
 }
 
+// A form that stays in its place under another view. SwiftUI hides neither the form nor its rows from
+// VoiceOver there, so the list of UIKit that draws them is hidden itself.
+@MainActor final class KeptForm {
+    weak var list: UIView? { didSet { list?.accessibilityElementsHidden = covered } }
+    var covered = false { didSet { list?.accessibilityElementsHidden = covered } }
+}
+
+// In a row the form begins with: tells the list the row is in.
+struct FormFinder: UIViewRepresentable {
+    let kept: KeptForm
+
+    final class Finder: UIView {
+        var kept: KeptForm?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            var above = superview
+            while let view = above, !(view is UICollectionView) { above = view.superview }
+            if let above { kept?.list = above }
+        }
+    }
+
+    func makeUIView(context: Context) -> Finder {
+        let finder = Finder()
+        finder.isUserInteractionEnabled = false
+        finder.kept = kept
+        return finder
+    }
+    func updateUIView(_ finder: Finder, context: Context) {}
+}
+
+private extension View {
+    func covered(_ covered: Bool, _ kept: KeptForm) -> some View {
+        opacity(covered ? 0 : 1).allowsHitTesting(!covered).onChange(of:covered,initial:true) { _,now in kept.covered = now }
+    }
+}
+
 struct DeckImportScreen: View {
     @StateObject private var session = DeckImportSession()
     @State private var studying = false
@@ -74,6 +111,8 @@ struct DeckImportScreen: View {
     @State private var asking = false
     // How many times the catalogue was shown with something told.
     @State private var told = 0
+    @State private var deckForm = KeptForm()
+    @State private var catalogueForm = KeptForm()
     let pending: DeckJob?
     @Environment(\.locale) private var locale
     let model: AppModel
@@ -158,12 +197,12 @@ struct DeckImportScreen: View {
             ZStack {
                 // It stays under a view over it, or it would begin at its top again.
                 if let deck = session.deck {
-                    DeckView(model:model,session:session,deck:deck,first:first,hidden:!open,ask:ask) { id in leave { columns(id) } }
-                        .opacity(open ? 1 : 0).allowsHitTesting(open)
+                    DeckView(model:model,session:session,deck:deck,first:first,kept:deckForm,ask:ask) { id in leave { columns(id) } }
+                        .covered(!open,deckForm)
                 }
                 // The catalogue too, under a message, a file or a download begun from it.
                 if let browsing = session.browsing {
-                    catalogue(browsing,listed:listed).opacity(listed ? 1 : 0).allowsHitTesting(listed)
+                    catalogue(browsing,listed:listed).covered(!listed,catalogueForm)
                 }
                 if !open && !listed { form.id(session.view) }
             }
@@ -180,8 +219,8 @@ struct DeckImportScreen: View {
                     if savedStudy != nil { again }
                     if session.unread { textOptions }
                 }
-                CatalogueView(model:model,session:session,browsing:browsing,pick:pick)
-            }.listRowBackground(model.palette.panel).accessibilityHidden(!listed)
+                CatalogueView(model:model,session:session,browsing:browsing,kept:catalogueForm,pick:pick)
+            }.listRowBackground(model.palette.panel)
         }
         .id(told)
         .onChange(of:listed ? session.message : "") { _,now in if !now.isEmpty { told += 1 } }
