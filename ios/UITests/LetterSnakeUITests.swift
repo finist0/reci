@@ -121,6 +121,19 @@ final class LetterSnakeUITests: XCTestCase {
         XCTAssertTrue(field.cells().isEmpty)
     }
 
+    func testAButtonPressedWhileTheWholeWordIsHeldOpensTheCardWithItsAnswer() throws {
+        for button in ["next", "giveUp"] {
+            open(["-uitest-held"])
+            let way = try Way(field.cells(), word)
+            field.draw(way.trail)
+            reads(word)
+            XCTAssertFalse(verdict.exists)
+            app.buttons[button].firstMatch.tap(.shows(verdict))
+            XCTAssertEqual(verdict.label, "Верно", button)
+            XCTAssertTrue(app.shown(mark("markKnow")).isSelected, button)
+        }
+    }
+
     func testTapsAStartElsewhereAndTheWayBack() throws {
         open()
         let way = try Way(field.cells(), word)

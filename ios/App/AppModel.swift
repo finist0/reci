@@ -653,6 +653,7 @@ final class AppModel: ObservableObject {
     }
 
     func step(_ delta: Int) {
+        if openBuilt() { return }
         repo.step(delta)
         syncShowing()
         turnedTo = asksTyping ? showing?.id : nil
@@ -714,7 +715,7 @@ final class AppModel: ObservableObject {
         let field = !prefs.letterSnake ? nil : LetterSnake.start(
             w.cyr, lang: lang, seed: seed, meanings: w.meanings, native: native, latin: latin,
             others: others, pool: poolOfTiles(), rows: room.rows, longest: room.longestInCell)
-        s.snake = field.map { SnakeBoard($0, lang: lang) { [weak self] in self?.settle(id, LetterSnake.verdict($0), slips: $0.slips) } }
+        s.snake = field.map { SnakeBoard($0, lang: lang) { [weak self] _ in self?.settle(id) } }
         s.tiles = field != nil ? nil : LetterTiles.start(
             w.cyr, lang: lang, seed: seed, meanings: w.meanings, native: native, latin: latin,
             others: others, pool: poolOfTiles(), count: room.tiles, longest: room.longest)
@@ -732,7 +733,8 @@ final class AppModel: ObservableObject {
         return words
     }
 
-    // A tap on a tile; nil for one that is gone. The last one lands before the card opens.
+    // A tap on a tile; nil for one that is gone. The last one lands before the card opens; with less
+    // motion none flies.
     func takeTile(_ id: Int, columns: Int) -> LetterTiles.Tap? {
         guard let s = showing, !s.revealed, let tiles = s.tiles else { return nil }
         let (now, how) = LetterTiles.tap(tiles, id, columns: columns)
@@ -740,21 +742,39 @@ final class AppModel: ObservableObject {
         showing?.tiles = now
         guard now.done else { return how }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: UInt64(flyTime * 1e9))
-            if showing?.tiles?.done == true { settle(s.id, LetterTiles.verdict(now), slips: now.slips) }
+            if !UIAccessibility.isReduceMotionEnabled { try? await Task.sleep(nanoseconds: UInt64(flyTime * 1e9)) }
+            settle(s.id)
         }
         return how
     }
 
     // The word of a showing is put together: the card opens, if it still waits.
-    private func settle(_ id: String, _ v: TypedAnswer.Verdict, slips: Int) {
-        guard showing?.id == id, asksLetters else { return }
+    private func settle(_ id: String) {
+        if showing?.id == id { _ = openBuilt() }
+    }
+
+    // Opens the card if its word is put together and still seen before that. A button pressed
+    // meanwhile does this too: it would leave the word without its answer.
+    private func openBuilt() -> Bool {
+        guard asksLetters, let s = showing else { return false }
+        let v: TypedAnswer.Verdict, slips: Int
+        if let tiles = s.tiles, tiles.done {
+            v = LetterTiles.verdict(tiles)
+            slips = tiles.slips
+        } else if let field = s.snake?.state, field.done {
+            v = LetterSnake.verdict(field)
+            slips = field.slips
+        } else {
+            return false
+        }
         judge(v)
         if let said = verdictText(v, slips: slips) { UIAccessibility.post(notification: .announcement, argument: said) }
+        return true
     }
 
     // «Не помню» at the letters.
     func giveUp() {
+        if openBuilt() { return }
         reveal()
         answer(Mark.dontKnow, learned: false)
     }

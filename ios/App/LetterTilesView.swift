@@ -6,7 +6,7 @@ import SwiftUI
 
 // How long a tile that has come lets no tap through, and how long a taken one flies.
 private let freshTime = 0.3
-let flyTime = 0.22
+let flyTime = 0.4
 
 // What the screen has room for: how many tiles and the most letters on one, rows of the snake and
 // the most letters in its cell. Large letters and a small screen take fewer and shorter ones, not
@@ -28,17 +28,18 @@ struct LetterRoom: Equatable {
 }
 
 // Where the tiles and the next letter of the word are on the screen, for the flight of a tile
-// taken, and the tiles that came with the last tap.
+// taken, the tiles in the air, and those that came with the last tap. The next letter is taken
+// without a wait for the ones that fly.
 @MainActor
 final class TileMoves: ObservableObject {
-    struct Flight: Equatable {
-        let id: Int
+    struct Flight: Identifiable {
+        let id = UUID()
         let text: String
         let from: CGRect
         let to: CGPoint
     }
 
-    @Published var flight: Flight?
+    @Published var flights: [Flight] = []
     // The frame of each place of the rows.
     var places: [Int: CGRect] = [:]
     var slot: CGRect?
@@ -191,7 +192,7 @@ private struct TileButton: View {
         }
         moves.arrived = Set(after.tiles.compactMap { $0?.id }).subtracting(before.tiles.compactMap { $0?.id })
         if !still, let from = moves.places[place], let slot = moves.slot {
-            moves.flight = TileMoves.Flight(id: tile.id, text: tile.text, from: from, to: CGPoint(x: slot.midX, y: slot.minY - 12))
+            moves.flights.append(TileMoves.Flight(text: tile.text, from: from, to: CGPoint(x: slot.midX, y: slot.minY - 12)))
         }
         UIAccessibility.post(notification: .announcement, argument: LetterTiles.built(after))
     }
@@ -227,13 +228,13 @@ struct Shake: GeometryEffect {
     }
 }
 
-// The tile taken on its way to the word, over the card screen.
+// The tiles taken on their way to the word, over the card screen.
 struct FlyingTile: View {
     @EnvironmentObject var model: AppModel
     @EnvironmentObject var moves: TileMoves
 
     var body: some View {
-        if let flight = moves.flight { Flying(flight: flight, k: model.prefs.tileScale).id(flight.id) }
+        ForEach(moves.flights) { Flying(flight: $0, k: model.prefs.tileScale) }
     }
 
     private struct Flying: View {
@@ -246,16 +247,22 @@ struct FlyingTile: View {
             TileFace(text: flight.text, k: k)
                 .frame(width: flight.from.width, height: flight.from.height)
                 .scaleEffect(there ? 0.8 : 1)
-                .opacity(there ? 0.3 : 1)
+                .modifier(Fading(animatableData: there ? 1 : 0))
                 .position(there ? flight.to : CGPoint(x: flight.from.midX, y: flight.from.midY))
                 .allowsHitTesting(false).accessibilityHidden(true)
                 .onAppear { withAnimation(.easeOut(duration: flyTime)) { there = true } }
                 .task {
                     try? await Task.sleep(nanoseconds: UInt64(flyTime * 1e9))
-                    if moves.flight == flight { moves.flight = nil }
+                    moves.flights.removeAll { $0.id == flight.id }
                 }
         }
     }
+}
+
+// A tile fades only at the word, to be seen on its way.
+private struct Fading: ViewModifier, Animatable {
+    var animatableData: CGFloat
+    func body(content: Content) -> some View { content.opacity(1 - 0.7 * max(0, (animatableData - 0.8) / 0.2)) }
 }
 
 // The letters a voice may say alike are told apart.
