@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-7efe9b72f02363b4";
+const CACHE = "reci-shell-216-43a2350146e7208e";
 const integrity = {
     "v225/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v225/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -26,7 +26,7 @@ const integrity = {
     "v225/import-library.js": "sha256-wcQnkMtuEPvE7/HQ1hZanWz6hZ1K/sfNDPS8p8T/ts4=",
     "v225/import-mail.js": "sha256-tR++7L0m+ZWPIsiw6MUMi2h+QrMS9K5dpvwNllpWzNM=",
     "v225/import-review.js": "sha256-5wdDiQbL+9OQtqtCE2Rgev7Yk2GVxwoyC0vY6NkHcZg=",
-    "v225/import-screen.js": "sha256-SguSU/1iJ/xxsTKNvsgfl308uSu+oknkUoHXbbBrR0U=",
+    "v225/import-screen.js": "sha256-8S7w+3Omg+sHSrnmsXXe1pAG5fOKxACaYBzcdgc9JyQ=",
     "v225/import-worker.js": "sha256-M50Sckrl2o5NX2qcHSyQ6AAkhD+Yzas6PrVqcdoSGrs=",
     "v225/language-names.js": "sha256-S854nWf5ih9IXYIUbF6cOE3EeBS9floJpm6aH2F3PDg=",
     "v225/languages.js": "sha256-Ubt1IvyNr5Gwpuh3k5AQk8wh1oabAsOFyXB+5ud+uPM=",
@@ -82,7 +82,7 @@ const integrity = {
     "v225/wiktionary.js": "sha256-q/i3dKUKWEE9QIhl5rVkQ4E/KUn19oEvMAq1UmJV5k8=",
     "v225/word-index.js": "sha256-UhMjqT08fg5CfcMocPusrTbN6bOENmp1rlZ5NPEDQMg=",
     "index.html": "sha256-jXbKbfQ6hhTDfsu0NOG+gwv0rMKEqJNwLJEuNMvYJJk=",
-    "style.css": "sha256-R2LfxFCzJaiyQ0lafXQUsj7YdRJ+eLLrh4SnjOwFyjk=",
+    "style.css": "sha256-caqbdnj5fRqGo/fhMwj4Y8VBenCpN5CsuE8bNWRGYGI=",
     "./": "sha256-jXbKbfQ6hhTDfsu0NOG+gwv0rMKEqJNwLJEuNMvYJJk="
 };
 const ASSETS = "../app/app/src/main/";

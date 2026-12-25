@@ -77,6 +77,8 @@ test("the first view has one's own decks at the top and three equal ways to add 
         await page.eval(`document.querySelector("dialog").style.fontSize = "${size}"`);
         const plates = (await boxes(page, "dialog .deck-door")).slice(-3);
         assert.ok(plates.every(([left, , right]) => left === plates[0][0] && right === plates[0][2] && right <= width), `${width} ${size}: ${plates}`);
+        const heights = plates.map(([, top, , bottom]) => bottom - top);
+        assert.ok(Math.max(...heights) - Math.min(...heights) < 1, `${width} ${size}: ${heights}`);
         assert.ok(await page.eval('document.querySelector("dialog").scrollWidth <= document.querySelector("dialog").clientWidth'), `${width} ${size}`);
     }
     for (const [plate, view] of [[PLATES[0], "Новый список"], [PLATES[1], "Ссылка HTTPS"], [PLATES[2], "Каталог колод"]]) {

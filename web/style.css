@@ -1465,6 +1465,8 @@ a.setting { color: inherit; text-decoration: none; }
 .import-header:has([role="status"]) h2 { flex: 1; min-width: 0; }
 /* A deck of one's own and the ways to add one: the whole line opens the next view. */
 .import-dialog .deck-door { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 56px; text-align: start; }
+/* All as high as the highest: a long name takes two lines. */
+.deck-ways { display: grid; grid-auto-rows: 1fr; gap: .65rem; }
 .deck-door > span { flex: 1; min-width: 0; display: grid; }
 .deck-door b { font-size: 1.1rem; }
 .deck-door small { color: var(--secondary); }

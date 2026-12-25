@@ -460,11 +460,12 @@ async function screen(initial,shared,initialError,changed,school,app) {
         }
         if (job?.file || job?.link) leftover();
         // A list goes by the languages learned, and the first start has not asked for them yet.
-        if (!school.first()) body.append(plate("add",t("Создать новый список"),() => {
+        const ways = node("div"); ways.className = "deck-ways"; body.append(ways);
+        if (!school.first()) ways.append(plate("add",t("Создать новый список"),() => {
             const {target,native} = school.deck();
             openDraft(target + "_" + native);
         }));
-        body.append(plate("folder_open",t("Загрузить колоду из файла"),fileView),
+        ways.append(plate("folder_open",t("Загрузить колоду из файла"),fileView),
             plate("book",t("Выбрать колоду из готового каталога"),() => run(openCatalogue)));
     }
     // An import begun before and neither saved nor given up.
