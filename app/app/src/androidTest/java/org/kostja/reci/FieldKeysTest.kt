@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -195,6 +196,11 @@ class FieldKeysTest {
             compose.onNodeWithText("Keys").performScrollTo().performClick()
             awaitText("Найти слово")
             pasteStays(compose.onNodeWithTag("findWord"))
+            compose.onNodeWithTag("language:LEARN").performScrollTo().performClick()
+            compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:LEARN:search").fetchSemanticsNodes().isNotEmpty() }
+            pasteStays(compose.onNodeWithTag("language:LEARN:search"))
+            compose.onNodeWithTag("language:LEARN:sr").performClick()
+            compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:LEARN:menu").fetchSemanticsNodes().isEmpty() }
             decks.onActivity { session(it).run { query = ""; rename(); renaming!!.setTextAndPlaceCursorAtEnd("") } }
             compose.waitForIdle()
             pasteStays(compose.onNodeWithTag("deckName"))

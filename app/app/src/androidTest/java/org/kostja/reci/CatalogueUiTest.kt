@@ -145,7 +145,8 @@ class CatalogueUiTest {
     private fun language(side: DeckSide, tag: String) {
         compose.onNodeWithTag("language:$side").performScrollTo().performClick()
         compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:$side:rows").fetchSemanticsNodes().size == 1 }
-        compose.onNodeWithTag("language:$side:rows").performScrollToNode(hasTestTag("language:$side:$tag"))
+        // The entry for a language that is not in the list stands under it.
+        if (tag != DeckLanguages.OTHER) compose.onNodeWithTag("language:$side:rows").performScrollToNode(hasTestTag("language:$side:$tag"))
         compose.onNodeWithTag("language:$side:$tag").performClick()
         compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:$side:menu").fetchSemanticsNodes().isEmpty() }
     }
@@ -533,6 +534,28 @@ class CatalogueUiTest {
         tap("Отправить")
         assertEquals("Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: Язык жестов → de", message().getString("text"))
         await("Deck of Ana")
+    }
+
+    // Names of languages the oldest Android has too: such a language is found and chosen.
+    @Test fun aRareLanguageIsFoundInTheMenuOfAnOffer() {
+        catalogue()
+        tap("Предложить колоду")
+        await("Предложить можно колоду для любого языка")
+        compose.onNodeWithTag("language:LEARN").performScrollTo().performClick()
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:LEARN:search").fetchSemanticsNodes().size == 1 }
+        val line = compose.onNodeWithTag("language:LEARN:search")
+        for ((text, tag) in listOf("Чечен" to "ce", "башкир" to "ba", "церковнослав" to "cu", "древнегреч" to "grc", "ελλην" to "el")) {
+            line.performTextReplacement(text)
+            compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:LEARN:$tag").fetchSemanticsNodes().size == 1 }
+            compose.onNodeWithTag("language:LEARN:other").assertIsDisplayed()
+        }
+        line.performTextReplacement("ъъъ")
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:LEARN:none").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithTag("language:LEARN:other").assertIsDisplayed()
+        line.performTextReplacement("grc")
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:LEARN:grc").fetchSemanticsNodes().size == 1 }
+        compose.onNodeWithTag("language:LEARN:grc").performClick()
+        await("древнегреческий")
     }
 
     @Test fun backTakesOneStepThroughEveryViewOfMyDecks() {

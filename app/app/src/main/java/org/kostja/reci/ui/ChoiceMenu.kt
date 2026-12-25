@@ -1,5 +1,8 @@
 package org.kostja.reci.ui
 
+import android.graphics.Rect as ScreenRect
+import android.view.View
+import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -25,23 +28,31 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -51,6 +62,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.layout
@@ -58,18 +70,26 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.collapse
 import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -80,7 +100,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.kostja.reci.R
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -106,6 +128,21 @@ private val shape = RoundedCornerShape(10.dp)
 // this room for it.
 private const val LONG = 40
 private val LONG_ROOM = 320.dp
+private val LINE = 44.dp
+
+// The search in a long menu, a line under its first one: [label] names it, [none] is said when
+// nothing is found, [kept] is an entry that stays at the end whatever is typed, and [find] gives
+// the values of a text, the best first. It is called on any thread.
+internal class MenuSearch<T>(val label: String, val none: String, val kept: T?, val find: (String) -> List<T>)
+
+// The lowest line of the window of a view that neither the keyboard nor a bar covers. The insets
+// a view is handed do not tell it where the window itself keeps clear of the bars.
+private fun View.uncovered(): Int {
+    val seen = ScreenRect().also { getWindowVisibleDisplayFrame(it) }
+    val screen = IntArray(2).also { getLocationOnScreen(it) }
+    val window = IntArray(2).also { getLocationInWindow(it) }
+    return seen.bottom - (screen[1] - window[1])
+}
 
 // The first line of the box lies on the field: Popup is told the place of the field.
 private object OverTheField : PopupPositionProvider {
@@ -161,6 +198,58 @@ private fun <T> ChoiceRow(v: T, label: (T) -> String, tag: String, chip: Boolean
     contentAlignment = Alignment.CenterStart,
 ) { ArrowText(label(v), fontSize = 16.sp, color = LocalPalette.current.text) }
 
+@Composable
+private fun SearchLine(typed: TextFieldState, label: String, tag: String, go: () -> Unit) {
+    val p = LocalPalette.current
+    val style = TextStyle(fontSize = 16.sp, color = p.text)
+    ChoiceEdge()
+    BasicTextField(
+        state = typed,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = style,
+        cursorBrush = SolidColor(p.accent),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go),
+        onKeyboardAction = { go() },
+        modifier = Modifier.fillMaxWidth().testTag("$tag:search").heightIn(min = LINE).padding(horizontal = START, vertical = 6.dp),
+        // Inside the field, so that TalkBack names an empty one by it.
+        decorator = { field ->
+            Box(contentAlignment = Alignment.CenterStart) {
+                if (typed.text.isEmpty()) Text(label, style = style.copy(color = p.secondary), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                field()
+            }
+        },
+    )
+}
+
+// What a long menu has under its first line: the search, the entries in sight and the one kept.
+@Composable
+private fun <T> LongRows(others: List<T>, search: MenuSearch<T>?, value: T, label: (T) -> String, tag: String, modifier: Modifier, pick: (T) -> Unit) {
+    val typed = remember { TextFieldState() }
+    val query by remember { derivedStateOf { typed.text.trim().toString() } }
+    val rows = rememberLazyListState()
+    val found = remember(search, query) { if (query.isEmpty()) null else search?.find(query) }
+    val seen = remember(others, found) { found?.let { all -> others.toSet().let { left -> all.filter { it in left } } } ?: others }
+    LaunchedEffect(query) { rows.scrollToItem(0) }
+    // The first search gathers the names of all languages: they are at hand before a letter is typed.
+    if (search != null) LaunchedEffect(search) { withContext(Dispatchers.Default) { search.find("-") } }
+    Column(modifier) {
+        if (search != null) SearchLine(typed, search.label, tag) { if (found != null) seen.firstOrNull()?.let(pick) }
+        LazyColumn(Modifier.weight(1f, fill = false).testTag("$tag:rows"), rows) {
+            item { ChoiceEdge() }
+            items(seen) { ChoiceRow(it, label, tag, false, pick) }
+        }
+        // The value chosen is in the first line: found, it is not said to be missing.
+        if (search != null && found?.isEmpty() == true) Text(
+            search.none, fontSize = 16.sp, color = LocalPalette.current.secondary,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("$tag:none").padding(horizontal = START, vertical = 10.dp),
+        )
+        search?.kept?.takeIf { it != value }?.let {
+            ChoiceEdge()
+            ChoiceRow(it, label, tag, false, pick)
+        }
+    }
+}
+
 // Whether a choice is open, and what opens it.
 private class Unfolding {
     var asked by mutableStateOf(false)
@@ -184,12 +273,14 @@ private fun <T> ChoiceField(
     @DrawableRes lead: Int? = null,
     on: Boolean = false,
     fill: Boolean = false,
+    search: MenuSearch<T>? = null,
     modifier: Modifier = Modifier,
     onSelect: (T) -> Unit,
 ) {
     val p = LocalPalette.current
     val density = LocalDensity.current
     val focus = LocalFocusManager.current
+    val view = LocalView.current
     val scope = rememberCoroutineScope()
     val requester = remember { BringIntoViewRequester() }
     // Not a state: a scroll of the page would draw every field of it anew.
@@ -200,10 +291,16 @@ private fun <T> ChoiceField(
     val long = lead == null && others.size > LONG
     val screen = LocalWindowInfo.current.containerSize
     // The lowest the box may reach in the window.
-    val bottom = with(density) { screen.height - WindowInsets.systemBars.getBottom(density) - EDGE.roundToPx() }
-    fun room() = spot[0]?.takeIf { it.isAttached }?.let { bottom - it.positionInWindow().y.roundToInt() - it.size.height } ?: 0
+    var uncovered by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val bottom = with(density) { minOf(screen.height - WindowInsets.systemBars.getBottom(density), uncovered) - EDGE.roundToPx() }
+    // Where the field ends in the window; followed only while the box is open.
+    var under by remember { mutableIntStateOf(0) }
+    fun LayoutCoordinates.end() = positionInWindow().y.roundToInt() + size.height
 
-    Box(modifier.onGloballyPositioned { spot[0] = it }.bringIntoViewRequester(requester)) {
+    Box(modifier.onGloballyPositioned {
+        spot[0] = it
+        if (unfolding.asked) under = it.end()
+    }.bringIntoViewRequester(requester)) {
         ChoiceLine(
             if (lead == null) label(value) else null, widths, tag, turned = false,
             (if (fill) Modifier.fillMaxWidth() else Modifier)
@@ -216,8 +313,21 @@ private fun <T> ChoiceField(
         if (!unfolding.shown && !long) Box(Modifier.width(with(density) { at.size.width.toDp() }).unseen { rest = it }) {
             ChoiceRows(others, label, tag, lead != null) {}
         }
+        // The keyboard of a search takes the room of the list.
+        if (search != null) DisposableEffect(view) {
+            val measure = OnGlobalLayoutListener { uncovered = view.uncovered() }
+            view.viewTreeObserver.addOnGlobalLayoutListener(measure)
+            onDispose {
+                view.viewTreeObserver.removeOnGlobalLayoutListener(measure)
+                uncovered = Int.MAX_VALUE
+            }
+        }
+        val lowest by rememberUpdatedState(bottom)
+        fun room() = lowest - under
         LaunchedEffect(Unit) {
             focus.clearFocus()
+            under = at.end()
+            if (search != null) uncovered = view.uncovered()
             withFrameNanos {}
             if (long) rest = with(density) { LONG_ROOM.roundToPx() }.coerceAtMost(bottom)
             val whole = Rect(0f, 0f, at.size.width.toFloat(), at.size.height + if (lead == null) rest + with(density) { EDGE.toPx() } else 0f)
@@ -232,6 +342,18 @@ private fun <T> ChoiceField(
             unfolding.shown = true
         }
         if (!unfolding.shown) return@Box
+        // The field goes to the top of the page when the keyboard leaves the list too little room.
+        if (search != null) LaunchedEffect(bottom) {
+            fun enough() = rest <= room() + with(density) { EDGE.roundToPx() }
+            if (enough()) return@LaunchedEffect
+            val taller = Rect(0f, 0f, at.size.width.toFloat(), screen.height.toFloat())
+            requester.bringIntoView(taller)
+            withFrameNanos {}
+            if (enough()) return@LaunchedEffect
+            unfolding.short = screen.height
+            withFrameNanos {}
+            requester.bringIntoView(taller)
+        }
         val open = remember { Animatable(0f) }
         LaunchedEffect(Unit) { open.animateTo(1f, tween(UNFOLD_MS)) }
         var head by remember { mutableStateOf(value) }
@@ -252,6 +374,8 @@ private fun <T> ChoiceField(
         Popup(OverTheField, onDismissRequest = { fold(value) }, properties = PopupProperties(focusable = true)) {
             // A window of its own has the density of the device, not the larger one of the tablet layout.
             CompositionLocalProvider(LocalDensity provides density) {
+                val keyboard = LocalSoftwareKeyboardController.current
+                if (search != null) LaunchedEffect(folding) { if (folding) keyboard?.hide() }
                 // The window keeps the size of the whole box while the box in it unfolds.
                 val folded = remember { IntArray(1) }
                 Box(Modifier.layout { box, limits ->
@@ -278,11 +402,9 @@ private fun <T> ChoiceField(
                                     folded[0] = whole.height - seen
                                     layout(whole.width, seen) { whole.place(0, 0) }
                                 }
-                                .heightIn(max = with(density) { room().coerceAtLeast(0).toDp() })
-                            if (long) LazyColumn(unrolled.testTag("$tag:rows")) {
-                                item { ChoiceEdge() }
-                                items(others) { ChoiceRow(it, label, tag, false, ::fold) }
-                            } else Column(unrolled.verticalScroll(rememberScrollState())) { ChoiceRows(others, label, tag, lead != null, ::fold) }
+                                .heightIn(max = with(density) { room().toDp() }.coerceAtLeast(if (search != null) LINE else 0.dp))
+                            if (long) LongRows(others, search, value, label, tag, unrolled, ::fold)
+                            else Column(unrolled.verticalScroll(rememberScrollState())) { ChoiceRows(others, label, tag, lead != null, ::fold) }
                         }
                     }
                 }
@@ -350,12 +472,12 @@ internal fun <T> MenuChoice(title: String, tag: String, values: List<T>, value: 
 // The title of a choice with its field under it, as wide as the place it is given: for choices that
 // stand side by side.
 @Composable
-internal fun <T> MenuColumn(title: String, tag: String, values: List<T>, value: T, label: (T) -> String, modifier: Modifier, onSelect: (T) -> Unit) {
+internal fun <T> MenuColumn(title: String, tag: String, values: List<T>, value: T, label: (T) -> String, modifier: Modifier, search: MenuSearch<T>? = null, onSelect: (T) -> Unit) {
     val unfolding = remember { Unfolding() }
     Column(modifier) {
         Column(Modifier.testTag(tag).opens(unfolding).fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
             Text(title, fontSize = 16.sp, color = LocalPalette.current.text, modifier = Modifier.testTag("row:$title"))
-            ChoiceField(unfolding, title, tag, values, value, label, widths = emptyList(), fill = true, onSelect = onSelect)
+            ChoiceField(unfolding, title, tag, values, value, label, widths = emptyList(), fill = true, search = search, onSelect = onSelect)
         }
         // As under a MenuChoice.
         if (unfolding.short > 0) Spacer(Modifier.height(with(LocalDensity.current) { unfolding.short.toDp() }))

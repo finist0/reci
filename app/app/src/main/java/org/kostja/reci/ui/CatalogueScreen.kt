@@ -117,7 +117,7 @@ internal fun CatalogueFormView(s: ImportSession, form: CatalogueForm) {
             // What a language is called that the list lacks.
             val names = mapOf(DeckSide.LEARN to rememberTextFieldState(),DeckSide.FROM to rememberTextFieldState())
             val choices = remember(I18n.locale,s.families) {
-                DeckLanguages.choices(s.families.flatMap { listOf(it.learned,it.translation) },I18n.locale,other=true)
+                DeckLanguages.choices(s.families.flatMap { listOf(it.learned,it.translation) },I18n.locale)
             }
             Text(t("Предложить колоду"),style=MaterialTheme.typography.titleMedium)
             Text(t("Предложить можно колоду для любого языка, даже если его нет в приложении."))
@@ -125,7 +125,7 @@ internal fun CatalogueFormView(s: ImportSession, form: CatalogueForm) {
             OutlinedTextField(link,inputTransformation=remember { MessageLimit(Catalogue.LONGEST) },modifier=Modifier.fillMaxWidth().testTag("offerLink"),lineLimits=TextFieldLineLimits.SingleLine,
                 label={ Text(t("Ссылка HTTPS")) })
             val pair = LanguagePair(learned,translation)
-            LanguageRow(pair,choices) { side,tag ->
+            LanguageRow(pair,choices,other=true) { side,tag ->
                 error = ""
                 if (side == DeckSide.LEARN) learned = tag else translation = tag
             }

@@ -114,7 +114,7 @@ internal fun DeckView(s: ImportSession, deck: OpenDeck, list: LazyListState, ask
         item("head") {
             Column(Modifier.padding(bottom=8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 DeckName(s,family)
-                LanguageRow(pair,choices,s::setLanguage)
+                LanguageRow(pair,choices,pick=s::setLanguage)
                 Text(countsText(deck.counts),style=MaterialTheme.typography.bodySmall,color=LocalPalette.current.secondary)
                 if (s.learning(pair)) Button(onClick=columns) { Text(t("Учить столбиком")) }
                 FlowRow(Modifier.fillMaxWidth(),Arrangement.SpaceBetween,itemVerticalAlignment=Alignment.CenterVertically) {

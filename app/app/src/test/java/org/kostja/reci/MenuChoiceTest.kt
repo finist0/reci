@@ -29,6 +29,7 @@ import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasTestTag
@@ -38,7 +39,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import org.junit.Assert.assertEquals
@@ -51,6 +54,7 @@ import org.kostja.reci.ui.ChoiceChip
 import org.kostja.reci.ui.Field
 import org.kostja.reci.ui.MenuChoice
 import org.kostja.reci.ui.MenuColumn
+import org.kostja.reci.ui.MenuSearch
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -202,6 +206,62 @@ class MenuChoiceTest {
         tap("b:300")
         assertFalse(exists("b:menu"))
         assertEquals(300, chosen)
+    }
+
+    // The search of a long list stands under its first line, and the entry kept at its end, whatever
+    // is typed.
+    @Test
+    @Config(qualifiers = "w320dp-h569dp")
+    fun aLongListIsSearchedUnderItsFirstLine() {
+        var chosen by mutableStateOf(7)
+        val search = MenuSearch("Найти", "Нет такого", 0) { text -> (1..300).filter { text in "$it" }.sortedByDescending { "$it" == text } }
+        show(above = 300) { MenuColumn("Язык", "a", (1..300).toList(), chosen, { "Язык $it" }, Modifier, search) { chosen = it } }
+        fun type(text: String) {
+            compose.onNodeWithTag("a:search").performTextReplacement(text)
+            compose.waitForIdle()
+        }
+        tap("a")
+        val head = bounds("a:7")
+        val line = bounds("a:search")
+        assertEquals(bounds("a:field"), head)
+        assertTrue("$line right under $head", line.top - head.bottom in 0f..2 * compose.density.density)
+        assertTrue("no lower than a finger needs", line.height >= with(compose.density) { 44.dp.toPx() } - 1)
+        compose.onNodeWithTag("a:search").assert(hasText("Найти")).assertIsNotFocused()
+        compose.onNodeWithTag("a:0").assertIsDisplayed()
+        assertTrue(bounds("a:menu").bottom <= low)
+
+        compose.onNodeWithTag("a:rows").performScrollToNode(hasTestTag("a:250"))
+        type("12")
+        compose.onNodeWithTag("a:12").assertIsDisplayed()
+        assertTrue("the best is the first", bounds("a:12").top < bounds("a:112").top)
+        assertFalse(exists("a:13"))
+        assertEquals("the lines above stay", head to line, bounds("a:7") to bounds("a:search"))
+        // The value chosen is above the list.
+        type("7")
+        assertFalse(exists("a:none"))
+        type("x")
+        compose.onNodeWithTag("a:none").assert(hasText("Нет такого")).assertIsDisplayed()
+        compose.onNodeWithTag("a:0").assertIsDisplayed()
+
+        tap("a:7")
+        assertFalse(exists("a:menu"))
+        tap("a")
+        compose.onNodeWithTag("a:search").assert(hasText("Найти"))
+        compose.onNodeWithTag("a:1").assertIsDisplayed()
+        // The key of the keyboard takes the first of what is found, and nothing while nothing is typed.
+        compose.onNodeWithTag("a:search").performImeAction()
+        compose.waitForIdle()
+        assertTrue(exists("a:menu"))
+        type("12")
+        compose.onNodeWithTag("a:search").performImeAction()
+        compose.waitForIdle()
+        assertFalse(exists("a:menu"))
+        assertEquals(12, chosen)
+        tap("a")
+        tap("a:0")
+        assertEquals(0, chosen)
+        tap("a")
+        assertEquals("the entry kept is not there twice", 1, compose.onAllNodesWithTag("a:0").fetchSemanticsNodes().size)
     }
 
     @Test

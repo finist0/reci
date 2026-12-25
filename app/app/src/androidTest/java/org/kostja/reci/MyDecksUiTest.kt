@@ -1,7 +1,10 @@
 package org.kostja.reci
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.res.Configuration
+import android.graphics.Rect as ScreenRect
 import android.os.Bundle
+import android.view.accessibility.AccessibilityWindowInfo
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -236,6 +239,47 @@ class MyDecksUiTest {
         }
         pick("LEARN", "ru", "ru" to "sr")
         pick("FROM", "de", "ru" to "de")
+    }
+
+    // Where the system has the keyboard on the screen, or null.
+    private fun keyboard(): ScreenRect? = inst.uiAutomation.windows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+        ?.let { w -> ScreenRect().also(w::getBoundsInScreen) }?.takeIf { !it.isEmpty }
+
+    @Test fun theLanguagesAreSearchedOverTheKeyboard() {
+        val id = add(listOf(row("кућа", "дом")))
+        open()
+        val automation = inst.uiAutomation
+        val flags = automation.serviceInfo.flags
+        automation.serviceInfo = automation.serviceInfo.apply { this.flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        try {
+            compose.onNodeWithTag("language:LEARN").tap()
+            compose.waitUntil(60_000) { compose.shown(hasTestTag("language:LEARN:search")) }
+            compose.waitForIdle()
+            assertNull("the list is seen first", keyboard())
+            compose.onNodeWithTag("language:LEARN:search").performClick()
+            fun box(tag: String) = compose.onNodeWithTag("language:LEARN:$tag", useUnmergedTree = true).fetchSemanticsNode()
+                .let { it.positionOnScreen.y to it.positionOnScreen.y + it.size.height }
+            fun state() = "keyboard ${keyboard()}, box ${box("menu")}, line ${box("search")}, list ${box("rows")}, field ${box("field")}"
+            val row = 44 * ctx.resources.displayMetrics.density
+            try {
+                compose.waitUntil(30_000) {
+                    val top = keyboard()?.top ?: return@waitUntil false
+                    box("menu").second <= top && box("rows").let { it.second - it.first } >= row &&
+                        kotlin.math.abs(box("menu").first - box("field").first) < 2
+                }
+            } catch (e: ComposeTimeoutException) {
+                throw AssertionError(state(), e)
+            }
+            compose.onNodeWithTag("language:LEARN:search").performTextReplacement("немец")
+            compose.waitUntil(60_000) { compose.shown(hasTestTag("language:LEARN:de")) }
+            assertTrue(state(), box("de").second <= keyboard()!!.top)
+            compose.onNodeWithTag("language:LEARN:de").performClick()
+            saved()
+            compose.waitUntil(30_000) { keyboard() == null }
+            assertEquals("de", ImportLibrary(ctx).use { db -> db.families().single { it.id == id }.learned })
+        } finally {
+            automation.serviceInfo = automation.serviceInfo.apply { this.flags = flags }
+        }
     }
 
     @Test fun aNameIsTypedOverInItsPlace() {
