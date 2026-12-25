@@ -135,9 +135,12 @@ class SchoolScreensTest {
     private fun next() {
         compose.onNodeWithText("Дальше").performScrollTo().performClick()
         compose.waitForIdle()
-        // Past the time in which a tap at the same place is taken for the second of a double one.
-        compose.mainClock.advanceTimeBy(400)
+        pastADoubleTap()
     }
+
+    // The clock of the taps moves on only here and there: the next question may be answered on it in
+    // the time in which a tap at the same place is taken for the second of a double one.
+    private fun pastADoubleTap() = compose.mainClock.advanceTimeBy(400)
 
     @Test
     fun theExercisesOfAListCountAnAnswerOnceAndRepeatTheMistakes() {
@@ -258,6 +261,7 @@ class SchoolScreensTest {
             // A double tap goes on by one question.
             compose.onNodeWithText("Дальше").performScrollTo().performTouchInput { click(); click() }
             compose.waitForIdle()
+            pastADoubleTap()
         }
         waitText("Правильно: 2 из 3")
     }
