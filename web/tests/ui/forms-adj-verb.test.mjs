@@ -223,7 +223,7 @@ test("an adjective's table follows the Latin setting", async t => {
 
 test("the English deck has the tables with English names", async t => {
     const page = await app(t, { lang: "de-DE" });
-    assert.equal(await page.eval("import('./v224/decks.js').then(D => D.current().id)"), "sr-en");
+    assert.equal(await page.eval("import('./v225/decks.js').then(D => D.current().id)"), "sr-en");
     await card(page, "радити");
     assert.equal(await page.eval("document.querySelector('.gram .forms-link').textContent"), "conjugation ›");
     await page.tap(".forms-link");

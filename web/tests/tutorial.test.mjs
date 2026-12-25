@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as Tut from "../v224/tutorial.js";
+import * as Tut from "../v225/tutorial.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const json = path => JSON.parse(readFileSync(resolve(ROOT, path), "utf-8"));

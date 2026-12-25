@@ -1,12 +1,12 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {draft,errorCode,mailto,offered} from "../v224/import-mail.js";
-import {readAnki} from "../v224/anki/anki-reader.js";
+import {draft,errorCode,mailto,offered} from "../v225/import-mail.js";
+import {readAnki} from "../v225/anki/anki-reader.js";
 
 const root = new URL("../../tests/anki/",import.meta.url);
 const shared = JSON.parse(readFileSync(new URL("import-mail.json",root)));
-const sqlite = {wasmBinary:readFileSync(new URL("../v224/vendor/anki/sql-wasm-browser.wasm",import.meta.url))};
+const sqlite = {wasmBinary:readFileSync(new URL("../v225/vendor/anki/sql-wasm-browser.wasm",import.meta.url))};
 
 for (const {name,report,body,url} of shared.cases) test("import mail: " + name,() => {
     assert.equal(draft(report),body);

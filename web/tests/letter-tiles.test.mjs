@@ -5,10 +5,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const L = await import("../v224/letter-tiles.js");
-const A = await import("../v224/typed-answer.js");
-const { toLatin } = await import("../v224/data.js");
-const { fold } = await import("../v224/search.js");
+const L = await import("../v225/letter-tiles.js");
+const A = await import("../v225/typed-answer.js");
+const { toLatin } = await import("../v225/data.js");
+const { fold } = await import("../v225/search.js");
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf-8"));
 const fx = read("../../tests/letter-tiles.json");
@@ -215,8 +215,8 @@ test("a tile flies and a finished snake is seen for the same time in the three a
         return Number(found[1]);
     };
     const kotlin = "app/app/src/main/java/org/kostja/reci/ui/", swift = "ios/App/";
-    const fly = [time("web/v224/ui.js", /\bFLY_MS = (\d+)/), time(kotlin + "TileAnswer.kt", /\bFLY_MS = (\d+)/), time(swift + "LetterTilesView.swift", /\bflyTime = ([\d.]+)/) * 1000];
-    const landed = [time("web/v224/ui.js", /\bLANDED_MS = (\d+)/), time(kotlin + "SnakeAnswer.kt", /\bLANDED_MS = (\d+)/), time(swift + "LetterSnakeView.swift", /\blandedTime = .*?([\d.]+)\n/) * 1000];
+    const fly = [time("web/v225/ui.js", /\bFLY_MS = (\d+)/), time(kotlin + "TileAnswer.kt", /\bFLY_MS = (\d+)/), time(swift + "LetterTilesView.swift", /\bflyTime = ([\d.]+)/) * 1000];
+    const landed = [time("web/v225/ui.js", /\bLANDED_MS = (\d+)/), time(kotlin + "SnakeAnswer.kt", /\bLANDED_MS = (\d+)/), time(swift + "LetterSnakeView.swift", /\blandedTime = .*?([\d.]+)\n/) * 1000];
     assert.deepEqual(fly, [400, 400, 400]);
     assert.deepEqual(landed, [800, 800, 800]);
 });

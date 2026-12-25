@@ -128,7 +128,7 @@ test("the switch of the text finds a word in examples and notes too, without hol
     // The cards of the deck searched along are in, and the words of the cards looked up, before
     // the letter: those come once after the start, in slices of their own, and are not the
     // search measured here.
-    await page.waitFor("import('./v224/repo.js').then(R => !!R.heldDeck('ru-sr') && !!R.lemmaLookup())", 60000);
+    await page.waitFor("import('./v225/repo.js').then(R => !!R.heldDeck('ru-sr') && !!R.lemmaLookup())", 60000);
     // A slow phone: the text takes longer than a pause in typing. What the screen tells and the
     // tasks longer than 50 ms are noted from here on.
     await page.send("Emulation.setCPUThrottlingRate", { rate: 4 });
@@ -151,7 +151,7 @@ test("the switch of the text finds a word in examples and notes too, without hol
     // decks, the best of three on the same slowed CPU. A loaded machine stretches both.
     const tasks = (await page.eval("long")).filter(([start]) => start > since).map(([, ms]) => Math.round(ms));
     const whole = await page.eval(`(async () => {
-        const [SC, R, Decks] = await Promise.all(["search", "repo", "decks"].map(m => import(\`./v224/\${m}.js\`)));
+        const [SC, R, Decks] = await Promise.all(["search", "repo", "decks"].map(m => import(\`./v225/\${m}.js\`)));
         const paired = R.heldDeck("ru-sr");
         const settings = { learn: Decks.current().target, inText: true };
         let best = Infinity;
@@ -311,7 +311,7 @@ test("after a change of the deck the search looks in the cards of the new one", 
     await page.tap('[data-act="back"]');
     await openSettings(page);
     await page.choose("target", "ru");
-    await page.waitFor(`import('./v224/decks.js').then(D => D.current().id === "ru-sr")`);
+    await page.waitFor(`import('./v225/decks.js').then(D => D.current().id === "ru-sr")`);
     await page.tap('[data-act="back"]');
     await openSearch(page);
     await type(page, "хотеть");
@@ -329,7 +329,7 @@ test("a patch of the dictionary while the search is open: the search looks in th
     await type(page, "закрпа");
     assert.equal((await screen(page)).live, "Ничего не найдено");
     const sameReference = await page.eval(`(async () => {
-        const R = await import('./v224/repo.js');
+        const R = await import('./v225/repo.js');
         const topics = R.topics;
         const json = Response.prototype.json;
         Response.prototype.json = async function () {

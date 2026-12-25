@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import * as C from "../v224/catalogue.js";
+import * as C from "../v225/catalogue.js";
 
 const read = path => readFileSync(new URL("../../" + path, import.meta.url), "utf-8");
 const shared = JSON.parse(read("tests/catalogue.json"));

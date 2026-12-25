@@ -11,8 +11,8 @@ test("two Next actions on one word advance the clock, reset the answer and prese
         const text = readFileSync(new URL("../"+url,import.meta.url),"utf8");
         return {json:async () => JSON.parse(text),text:async () => text};
     };
-    const S = await import("../v224/store.js"), B = await import("../v224/anki/library-backup.js");
-    const R = await import("../v224/repo.js");
+    const S = await import("../v225/store.js"), B = await import("../v225/anki/library-backup.js");
+    const R = await import("../v225/repo.js");
     for (const [name,start] of [["max-clock",2**31-1],["max-full-clock",2**48-1]]) {
         const {scopes} = await B.readLibrary(readFileSync(new URL("../../tests/library-backup/"+name+".recibackup",import.meta.url)));
         scopes.get("sr-ru").progress.single = {seen:2147483647};

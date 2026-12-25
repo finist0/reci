@@ -1,4 +1,4 @@
-// The word index of each deck the app carries (web/v224/word-index.js), from its cards, forms.json
+// The word index of each deck the app carries (web/v225/word-index.js), from its cards, forms.json
 // and, for a deck that teaches Russian, data/ru-forms.tsv (build_ru_forms.py): a file for the
 // decks that teach the same language, assets/index-<language>.txt, the first deck of decks.json
 // whole and how the others differ from it. Run after the decks change.
@@ -16,8 +16,8 @@ globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const ASSETS = resolve(ROOT, "app/app/src/main/assets");
-const X = await import("../../web/v224/word-index.js");
-const { parse } = await import("../../web/v224/repo.js");
+const X = await import("../../web/v225/word-index.js");
+const { parse } = await import("../../web/v225/repo.js");
 
 const read = path => readFileSync(path, "utf-8");
 const decks = JSON.parse(read(resolve(ASSETS, "decks.json")));

@@ -195,7 +195,7 @@ test("another pair of languages is searched without changing the deck learned, a
 test("a card imported for the pair picked is found and opened for a look only", async t => {
     const page = await app(t);
     await page.eval(`(async () => {
-        const { ImportLibrary } = await import("./v224/import-library.js");
+        const { ImportLibrary } = await import("./v225/import-library.js");
         const db = await ImportLibrary.open();
         const sections = [{ id: "s", name: "Mine" }];
         const cards = [{ guid: "s", word: "šljokica", meaning: "a sequin", example: "Haljina i resica.", sections }, { guid: "r", word: "resica", meaning: "a tassel", sections }];

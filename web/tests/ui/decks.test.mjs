@@ -19,8 +19,8 @@ async function app(t, opts) {
     return page;
 }
 
-const current = page => page.eval("import('./v224/repo.js').then(R => { const w = R.current(); return w && { key: w.key, cyr: w.cyr } })");
-const deck = page => page.eval("import('./v224/decks.js').then(D => D.current().id)");
+const current = page => page.eval("import('./v225/repo.js').then(R => { const w = R.current(); return w && { key: w.key, cyr: w.cyr } })");
+const deck = page => page.eval("import('./v225/decks.js').then(D => D.current().id)");
 const textOf = (page, sel) => page.eval(`document.querySelector(${JSON.stringify(sel)})?.textContent.trim() ?? null`);
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const known = async page => Number((await textOf(page, ".deck-count")).split("/")[0]);
@@ -36,7 +36,7 @@ const choose = (page, name, value) => page.choose(name, value);
 async function switchTo(page, id) {
     await openSettings(page);
     await choose(page, "target", id.split("-")[0]);
-    await page.waitFor(`import('./v224/decks.js').then(D => D.current().id === "${id}")`);
+    await page.waitFor(`import('./v225/decks.js').then(D => D.current().id === "${id}")`);
     await page.tap('[data-act="back"]');
 }
 
@@ -54,7 +54,7 @@ test("the language learned chosen in the settings brings its cards; the progress
     assert.equal((await options(page, "native"))[0], "Русский");
     assert.equal(await chosen(page, "native"), "Русский");
     await choose(page, "target", "ru");
-    await page.waitFor(`import('./v224/decks.js').then(D => D.current().id === "ru-sr")`);
+    await page.waitFor(`import('./v225/decks.js').then(D => D.current().id === "ru-sr")`);
     assert.equal(await textOf(page, "h1"), "Настройки", "the interface is not the deck's");
     assert.equal(await chosen(page, "target"), "Русский");
     assert.equal((await options(page, "native"))[0], "Сербский");
@@ -67,7 +67,7 @@ test("the language learned chosen in the settings brings its cards; the progress
 
     const ru = await current(page);
     assert.notEqual(ru.key, sr.key);
-    assert.equal(await page.eval("import('./v224/repo.js').then(R => !!R.word('хотеть'))"), true);
+    assert.equal(await page.eval("import('./v225/repo.js').then(R => !!R.word('хотеть'))"), true);
     assert.equal(await known(page), 0);
     assert.equal(await page.eval("document.documentElement.lang"), "ru");
     await page.tap(".mark", "Не знаю");
@@ -114,7 +114,7 @@ test("the interface language chosen in the settings changes the interface at onc
     assert.equal(await chosen(page, "uilang"), "English");
 
     await choose(page, "target", "ru");
-    await page.waitFor(`import('./v224/decks.js').then(D => D.current().id === "ru-sr")`);
+    await page.waitFor(`import('./v225/decks.js').then(D => D.current().id === "ru-sr")`);
     assert.equal(await textOf(page, "h1"), "Settings");
     await page.reload();
     assert.match(await page.text(), /Next/);
@@ -140,7 +140,7 @@ test("with a second deck for a language learned, the translations follow the lan
     assert.deepEqual(await options(page, "target"), ["Сербский", "Русский"]);
     assert.deepEqual(await options(page, "native"), ["Русский", "Английский"]);
     assert.equal(await chosen(page, "native"), "Русский");
-    const waitDeck = id => page.waitFor(`import('./v224/decks.js').then(D => D.current().id === "${id}")`);
+    const waitDeck = id => page.waitFor(`import('./v225/decks.js').then(D => D.current().id === "${id}")`);
     await choose(page, "native", "en");
     await waitDeck("sr-en");
     assert.equal(await chosen(page, "native"), "Английский");
@@ -182,7 +182,7 @@ test("every deck opens its reference on the grammar exactly when it has one", as
 });
 
 test("a first start takes the interface language from the browser and keeps it", async t => {
-    const ui = page => page.eval("import('./v224/store.js').then(S => S.prefs.uiLang)");
+    const ui = page => page.eval("import('./v225/store.js').then(S => S.prefs.uiLang)");
     for (const [lang, want, title] of [["ru-RU", "ru", "Настройки"], ["sr-RS", "sr", "Подешавања"],
         ["hr-HR", "sr", "Podešavanja"], ["de-DE", "en", "Settings"]]) {
         const page = await app(t, { lang });

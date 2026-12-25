@@ -7,7 +7,7 @@ import android.system.OsConstants
 
 internal fun diskFull(e: Throwable) = e is SQLiteFullException || (e.cause as? ErrnoException)?.errno == OsConstants.ENOSPC
 
-// The mail a user can write us after a failed import, as web/v224/import-mail.js makes it.
+// The mail a user can write us after a failed import, as web/v225/import-mail.js makes it.
 internal object ImportMail {
     const val ADDRESS = "reci.serbian.app@gmail.com"
     // Chrome on Windows drops an external link longer than 2048 characters without a word.

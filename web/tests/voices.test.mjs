@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { pickVoice, spokenHeadword, tellsDeviceVoices } from "../v224/voices.js";
+import { pickVoice, spokenHeadword, tellsDeviceVoices } from "../v225/voices.js";
 
 const fixture = JSON.parse(readFileSync(new URL("../../tests/speech-voices.json", import.meta.url)));
 

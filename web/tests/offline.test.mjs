@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import {createHash} from "node:crypto";
 import { dirname, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { winterArtwork, winterThemes } from "../v224/theme.js";
+import { winterArtwork, winterThemes } from "../v225/theme.js";
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workerSource = enabled => readFileSync(resolve(WEB, enabled ? "sw-import.js" : "sw.js"), "utf-8");
@@ -19,17 +19,17 @@ const core = (() => {
     return new Set(list.map(p => relative(WEB, resolve(WEB, p))));
 })();
 
-const modules = readdirSync(resolve(WEB, "v224"),{recursive:true}).filter(f => /\.m?js$/.test(f));
+const modules = readdirSync(resolve(WEB, "v225"),{recursive:true}).filter(f => /\.m?js$/.test(f));
 
 // The modules a module imports, statically or on first use (import("./x.js")).
 const importsOf = file => {
-    const src = readFileSync(resolve(WEB, "v224", file), "utf-8");
+    const src = readFileSync(resolve(WEB, "v225", file), "utf-8");
     return [...src.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.[^"']+)["']/g)].map(m => m[1]);
 };
 
 test("the published module bytes match their offline generation",() => {
     const recorded = JSON.parse(workerSource(true).match(/const integrity = (\{[\s\S]*?\});/)[1]);
-    for (const path of [...core].filter(p => p.startsWith("v224/") || p === "index.html" || p === "style.css")) {
+    for (const path of [...core].filter(p => p.startsWith("v225/") || p === "index.html" || p === "style.css")) {
         const hash = createHash("sha256").update(readFileSync(resolve(WEB,path))).digest("base64");
         assert.equal(recorded[path],"sha256-"+hash,path);
     }
@@ -38,25 +38,25 @@ test("the published module bytes match their offline generation",() => {
 
 test("the enabled worker includes the shipped dictionary", () => {
     assert.ok(core.has("index.html"));
-    assert.ok(core.has("v224/app.js"));
+    assert.ok(core.has("v225/app.js"));
     assert.ok(core.has("../app/app/src/main/assets/decks.json"));
 });
 
 test("every module of the app is cached", () => {
     assert.ok(modules.length > 10);
-    for (const f of modules) assert.ok(core.has("v224/" + f), `v224/${f} is not in the enabled offline copy`);
+    for (const f of modules) assert.ok(core.has("v225/" + f), `v225/${f} is not in the enabled offline copy`);
 });
 
 test("every module imported is cached, also one loaded on first use", () => {
     const seen = new Set();
     for (const f of modules) {
         for (const spec of importsOf(f)) {
-            const path = relative(WEB, resolve(WEB, "v224", dirname(f), spec));
+            const path = relative(WEB, resolve(WEB, "v225", dirname(f), spec));
             seen.add(path);
-            assert.ok(core.has(path), `${path}, imported by v224/${f}, is not in the enabled offline copy`);
+            assert.ok(core.has(path), `${path}, imported by v225/${f}, is not in the enabled offline copy`);
         }
     }
-    assert.ok(seen.has("v224/grammar.js") && seen.has("v224/picture.js"), [...seen].join());
+    assert.ok(seen.has("v225/grammar.js") && seen.has("v225/picture.js"), [...seen].join());
     const page = readFileSync(resolve(WEB, "index.html"), "utf-8");
     for (const m of page.matchAll(/<script[^>]*src="([^"]+)"/g)) assert.ok(core.has(m[1]), `${m[1]} of index.html is not in CORE`);
 });
@@ -93,7 +93,7 @@ test("both registration URLs install the complete graph before activation", asyn
     const caches = {open:async name => {
         assert.notEqual(name,"reci");
         return {addAll:async files => {
-            assert.ok(files.some(req => req.url.endsWith("/v224/anki/library-backup.js") && req.integrity.startsWith("sha256-")));
+            assert.ok(files.some(req => req.url.endsWith("/v225/anki/library-backup.js") && req.integrity.startsWith("sha256-")));
             if (fail) throw Error("incomplete");
         }};
     }};
@@ -250,7 +250,7 @@ test("a page or module missing from the shell comes from the network",async () =
     const handlers = {}, location = new URL("https://example.org/web/sw.js");
     new Function("self","caches","fetch",workerSource(true))({location,addEventListener:(name,fn) => handlers[name] = fn},
         cacheStorage({}),async () => new Response("network"));
-    for (const path of ["./","v224/app.js"]) {
+    for (const path of ["./","v225/app.js"]) {
         let response;
         handlers.fetch({request:new Request(new URL(path,location)),respondWith:p => { response = p; },waitUntil:() => {}});
         assert.equal(await (await response).text(),"network",path);

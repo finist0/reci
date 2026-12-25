@@ -3,7 +3,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { steps } from "../v224/dialog-steps.js";
+import { steps } from "../v225/dialog-steps.js";
 
 function browser(depth) {
     const entries = Array.from({ length: depth }, (_, i) => ({ depth: i + 1 }));

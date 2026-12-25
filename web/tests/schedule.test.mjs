@@ -1,12 +1,12 @@
 // Runs tests/schedule.json, the review schedule as a table of transitions, against
-// web/v224/schedule.js; ScheduleTest.kt and ScheduleTests.swift run the same table.
+// web/v225/schedule.js; ScheduleTest.kt and ScheduleTests.swift run the same table.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as S from "../v224/schedule.js";
+import * as S from "../v225/schedule.js";
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const rows = JSON.parse(readFileSync(resolve(WEB, "../tests/schedule.json"), "utf-8"));

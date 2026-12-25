@@ -9,7 +9,7 @@ import kotlin.math.hypot
 // neighbouring cells, across or down, and the learner draws a line through them. How the field is
 // filled, what the line takes as the finger moves, and what a lift of the finger means. The words
 // and their wrong letters are those of LetterTiles, the way through the field that of the exercise
-// «Змейка из букв» (SchoolExercises). The port of web/v224/letter-snake.js; tests/letter-snake.json
+// «Змейка из букв» (SchoolExercises). The port of web/v225/letter-snake.js; tests/letter-snake.json
 // holds the cases of all ports.
 object LetterSnake {
     // A field with the line found so far, a right beginning of the word. word: the state of the
