@@ -36,7 +36,7 @@ class ImportCoordinatorTest {
             val id = c.commit(review,"School","ja","ru",names,"completed")
             val family = c.catalogue().second.single()
             assertEquals(ImportFamily(id,"School","ja","ru"),family)
-            ImportLibrary(ctx).use { assertEquals(names,it.mapping(id)) }
+            ImportLibrary(ctx).use { assertEquals(names,mapping(it,id)) }
             assertTrue(c.published("completed"))
             // The same file taken once more is a deck of its own.
             val again = c.commit(review,"School","ja","ru",names,dir.name)
@@ -209,6 +209,9 @@ class ImportCoordinatorTest {
         }
     }
 
+    private fun mapping(lib: ImportLibrary, family: String): String? =
+        lib.readableDatabase.rawQuery("SELECT mapping FROM families WHERE id=?",arrayOf(family)).use { c -> c.moveToFirst(); c.getString(0) }
+
     @Test fun mappingUpgradeSurvivesAnInterveningOlderApp() {
         ctx.openOrCreateDatabase("import-library.db",Context.MODE_PRIVATE,null).use { db ->
             db.execSQL("CREATE TABLE families(id TEXT PRIMARY KEY, name TEXT, learned TEXT, translation TEXT)")
@@ -217,11 +220,11 @@ class ImportCoordinatorTest {
         }
         ImportLibrary(ctx).use { lib ->
             assertEquals("Old",lib.families().single().name)
-            assertNull(lib.mapping("old"))
+            assertNull(mapping(lib,"old"))
             lib.writableDatabase.execSQL("UPDATE families SET mapping='{}'")
             lib.writableDatabase.version = 1
         }
-        ImportLibrary(ctx).use { lib -> assertEquals("{}",lib.mapping("old")) }
+        ImportLibrary(ctx).use { lib -> assertEquals("{}",mapping(lib,"old")) }
     }
 
     @Test fun linksStreamsAndViewsConvergeOnTheSamePreview() {

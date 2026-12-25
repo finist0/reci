@@ -6,6 +6,7 @@ import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.AnkiMarkup
@@ -125,15 +126,19 @@ class SchoolListTest {
         ImportLibrary(ctx).use { lib ->
             val family = lib.commit(name, deck.target, deck.native, preview)
             assertEquals(listOf(name), lib.sections(deck.target, deck.native).map { it.name })
-            val cards = expected.map { requireNotNull(lib.card(family, "g:" + it[0])) }
+            // The card of a row with its sections, by the identity the row gives it.
+            fun card(guid: String) = lib.readableDatabase.rawQuery("SELECT c.id,c.word,c.meaning,group_concat(s.source || ':' || s.name) FROM cards c " +
+                "JOIN memberships m ON m.card=c.id JOIN sections s ON s.id=m.section WHERE c.family=? AND c.source=? GROUP BY c.id", arrayOf(family, "g:$guid"))
+                .use { c -> assertTrue(guid, c.moveToFirst()); List(c.columnCount, c::getString) }
+            val cards = expected.map { card(it[0]) }
             assertEquals(expected.map { it[1] }, cards.map { it[1] })
-            assertEquals(listOf(listOf("list" to name)), cards.map { lib.memberships(it[0]).toList() }.distinct())
+            assertEquals(listOf("list:$name"), cards.map { it[3] }.distinct())
             assertEquals(expected.map { it[1] }, lib.cards(deck.target).map { it.word })
             assertEquals(listOf("neznano", "nikako"), importedSenses(cards[1][2]).map { it.text })
 
             val second = preview.cards[1]
             lib.commit(name, deck.target, deck.native, preview.copy(cards = listOf(second.copy(meaning = "neznano"))), family, lib.revision)
-            val edited = requireNotNull(lib.card(family, "g:" + second.guid))
+            val edited = card(second.guid)
             assertEquals(cards[1][0], edited[0])
             assertEquals("neznano", edited[2])
         }

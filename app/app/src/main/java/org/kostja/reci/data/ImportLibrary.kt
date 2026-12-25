@@ -299,18 +299,9 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
             .joinToString("") { "%02x".format(it) }
     }
 
-    fun mapping(family: String): String? = readableDatabase.rows(
-        "SELECT mapping FROM families WHERE id=?",family).firstOrNull()?.first()?.takeIf { it.isNotEmpty() }
-
     // How many cards each deck has.
     fun sizes() = readableDatabase.rows("SELECT family,count(*) FROM cards GROUP BY family").associate { it[0] to it[1].toInt() }
     fun size(family: String) = readableDatabase.rows("SELECT count(*) FROM cards WHERE family=?",family).single()[0].toInt()
-
-    fun card(family: String, source: String) = readableDatabase.rows(
-        "SELECT id,word,meaning,example,gloss,note FROM cards WHERE family=? AND source=?",family,source).firstOrNull()
-
-    fun memberships(card: String) = readableDatabase.rows(
-        "SELECT s.source,s.name FROM memberships m JOIN sections s ON s.id=m.section WHERE m.card=?",card).associate { it[0] to it[1] }
 
     fun affected(family: String, expected: Long): Triple<Int,Int,Int> {
         require(revision == expected) { "staleRevision" }
