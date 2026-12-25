@@ -16,7 +16,7 @@ const RECENT = 5;
 const HARD = 3;
 
 // The number of a day by the clock of the device.
-function dayOf(ms) {
+export function dayOf(ms) {
     const d = new Date(ms);
     return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
 }
@@ -60,15 +60,16 @@ const WEEKS = 5;
 export const dateOf = day => new Date(day * DAY);
 
 // The words learned by day and the days with cards. words: the records of all cards of the deck,
-// articles too, as { p, article }. A record keeps the day it was learned first and the last time it
-// was shown, no more: a day whose every card came again later has left no trace, so days and row
-// are the least there was.
-export function studyDays(words, now) {
+// articles too, as { p, article }. journal: the days with an answer, all from the day since on. A
+// record keeps the day it was learned first and the last time it was shown, no more: a day before
+// the journal whose every card came again later has left no trace, so a row that reaches back there
+// is atLeast, and note tells that the weeks do.
+export function studyDays(words, now, journal = [], since = Infinity) {
     const today = dayOf(now), month = day => dateOf(day).getUTCFullYear() * 12 + dateOf(day).getUTCMonth();
-    const learned = PERIODS.map(n => Array(n).fill(0)), days = new Set();
+    const learned = PERIODS.map(n => Array(n).fill(0)), days = new Set(journal.filter(d => d >= since && d <= today));
     for (const { p, article } of words) {
         const first = article ? 0 : firstLearned(p);
-        for (const at of [p.last, first]) if (at > 0 && dayOf(at) <= today) days.add(dayOf(at));
+        for (const at of [p.last, first]) if (at > 0 && dayOf(at) <= today && dayOf(at) < since) days.add(dayOf(at));
         if (!first || p.state !== KNOWN || dayOf(first) > today) continue;
         const ago = today - dayOf(first);
         [ago, ago, month(today) - month(dayOf(first))].forEach((back, i) => {
@@ -80,6 +81,6 @@ export function studyDays(words, now) {
     const end = days.has(today) ? today : today - 1;
     while (days.has(end - row)) row++;
     const monday = today - (today + 3) % 7 - (WEEKS - 1) * 7;
-    return { today, learned, row, last: days.size ? Math.max(...days) : null,
+    return { today, learned, row, atLeast: row > 0 && end - row + 1 < since, last: days.size ? Math.max(...days) : null, note: monday < since,
         weeks: Array.from({ length: WEEKS * 7 }, (_, i) => ({ day: monday + i, on: days.has(monday + i) })) };
 }

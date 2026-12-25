@@ -9,6 +9,12 @@ give every case of tests/study-stats.json. After a change to the model:
 A case has the time zone of the device, the time now and the words of the deck: "pos" for an
 article, "chosen" when the word is in a section learned now, "p" the fields of its record that
 are not 0. The states are those of a progress file: 0 new, 1 don't know, 2 unsure, 3 known.
+
+"days" is what the pictures show, with days as numbers from 1 January 1970: "learned" the words by
+day for 7 and 30 days and by month for 12, the last one now; "row" the days in a row, "atLeast" when
+it starts before the journal; "last" the last day with cards; "monday" the first of the five weeks,
+"on" the days marked in them, "note" when they start before the journal. "studyDays" and
+"studyDaysFrom" of a case are the journal and its first day; without them there is none.
 """
 import json
 from datetime import date, datetime
@@ -69,6 +75,36 @@ def summary(words, now, zone, reviews):
     out["weekday"] = (today + 3) % 7
     out["reviews"] = due if reviews else None
     return out
+
+
+def history(words, now, zone, journal, since):
+    def date_of(ms):
+        return datetime.fromtimestamp(ms / 1000, ZoneInfo(zone)).date()
+
+    number = lambda d: (d - date(1970, 1, 1)).days
+    today, this = number(date_of(now)), date_of(now)
+    # Without a journal the records alone tell the days.
+    since = today + 1 if since is None else since
+    learned, days = [[0] * 7, [0] * 30, [0] * 12], {d for d in journal if since <= d <= today}
+    for w in words:
+        p, article = w["p"], w.get("pos") in ("compare", "note")
+        get = lambda k: p.get(k, 0)
+        first = 0 if article else get("learnedAt")
+        if not article and not first and get("ivl") and not get("step") and not get("lapses"):
+            first = max(0, get("due") - get("ivl") * DAY)
+        days |= {number(date_of(ms)) for ms in (get("last"), first) if ms > 0 and number(date_of(ms)) < since}
+        if not first or get("state") != KNOWN or number(date_of(first)) > today:
+            continue
+        d = date_of(first)
+        for counts, back in zip(learned, [today - number(d)] * 2 + [(this.year - d.year) * 12 + this.month - d.month]):
+            if back < len(counts):
+                counts[-1 - back] += 1
+    row, end = 0, today if today in days else today - 1
+    while end - row in days:
+        row += 1
+    monday = today - (today + 3) % 7 - 28
+    return dict(learned=learned, row=row, atLeast=row > 0 and end - row + 1 < since, last=max(days, default=None),
+                monday=monday, on=sorted(d for d in days if d >= monday), note=monday < since)
 
 
 def at(zone, text):
@@ -145,14 +181,43 @@ def cases():
         "first": learned(at(z, "2026-10-21T00:30"), 5), "before": learned(at(z, "2026-10-20T23:45"), 6),
         "next": dict(state=3, phase=3, ivl=9, step=1, due=at(z, "2026-10-26T23:45"))}
 
+    # Thursday 24 December 2026 is day 20811.
+    shown = lambda *back: {f"shown {n}": dict(phase=1, seen=1, last=ago(n)) for n in back}
+    today = 20811
+    yield "days: no journal, the records tell the least there was", z, now, True, shown(0, 1, 2, 4)
+    yield "days: today not over yet does not break the row", z, now, True, shown(1, 2)
+    yield "days: a whole day missed breaks it", z, now, True, shown(2, 3)
+    yield "days: an article shown counts, one hidden is no word learned", z, now, True, {
+        "note": ("note", dict(state=3, phase=3, last=now)), "word": learned(ago(1))}
+    yield "days: a showing to come does not count", z, now, True, shown(-1, -2)
+    yield "days: the journal alone from its first day on", z, now, True, shown(0, 1, 2, 3), [today - 2, today], today - 2
+    yield "days: the row goes on from the journal into the records", z, now, True, shown(3, 4), [today - 2, today - 1, today], today - 2
+    yield "days: a row that starts with the journal is exact", z, now, True, shown(4), [today - 2, today - 1, today], today - 2
+    yield "days: the first answer today, cards shown before", z, now, True, shown(0, 1), [today], today
+    yield "days: the five weeks start with the journal", z, now, True, shown(40), [today - 31, today], today - 31
+    yield "days: the journal starts a day after the five weeks", z, now, True, shown(40), [today - 30, today], today - 30
+    yield "days: a journal of an old day, nothing since", z, now, True, {}, [today - 50], today - 50
+    yield "days: days to come in the journal do not count", z, now, True, {}, [today, today + 1], today
+    yield "days: words by day and by month, a forgotten one leaves its bar", z, now, True, {
+        **{str(n): learned(ago(n)) for n in (0, 1, 6, 7, 29, 30)}, "a year ago": learned(at(z, "2026-01-01T00:00")),
+        "too old": learned(at(z, "2025-12-31T23:59")), "forgotten": dict(state=1, phase=2, ivl=7, lapses=1, learnedAt=ago(1)),
+        "again": dict(state=3, phase=3, ivl=7, lapses=1, due=now + 7 * DAY, learnedAt=ago(1)), "to come": learned(ago(-1))}
+    yield "days: the first minute of a day in another zone", "Pacific/Kiritimati", at("Pacific/Kiritimati", "2026-12-25T00:01"), True, {
+        "a": dict(phase=1, last=at("Pacific/Kiritimati", "2026-12-24T23:59"))}, [today + 1], today + 1
+    yield "days: over the night of 25 hours", z, at(z, "2026-10-26T00:10"), True, {
+        "a": learned(at(z, "2026-10-25T00:10")), "b": learned(at(z, "2026-10-24T23:50"))}
+
 
 def rows():
-    for name, zone, now, reviews, words in cases():
+    for name, zone, now, reviews, words, *kept in cases():
+        journal, since = kept or ([], None)
         ws = []
         for key, w in words.items():
             pos, p, chosen = (w + (True,))[:3] if isinstance(w, tuple) else (None, w, True)
             ws.append({"key": key, **({"pos": pos} if pos else {}), **({} if chosen else {"chosen": False}), "p": p})
-        yield {"name": name, "zone": zone, "now": now, "reviewKnown": reviews, "words": ws, "expect": summary(ws, now, zone, reviews)}
+        yield {"name": name, "zone": zone, "now": now, "reviewKnown": reviews, "words": ws,
+               **({"studyDays": journal, "studyDaysFrom": since} if kept else {}),
+               "expect": summary(ws, now, zone, reviews), "days": history(ws, now, zone, journal, since)}
 
 
 if __name__ == "__main__":

@@ -28,6 +28,9 @@ for (const c of cases) {
             .map(w => ({ word: w.key, p: { ...emptyProgress, ...w.p }, chosen: w.chosen ?? true }));
         const got = studyStats(words, c.now, c.reviewKnown);
         assert.deepEqual({ ...got, hard: got.hard.map(h => h.word) }, c.expect);
+        const { today, weeks, ...days } = studyDays(c.words.map(w => ({ p: { ...emptyProgress, ...w.p }, article: ["compare", "note"].includes(w.pos) })),
+            c.now, c.studyDays, c.studyDaysFrom);
+        assert.deepEqual({ ...days, monday: weeks[0].day, on: weeks.filter(d => d.on).map(d => d.day) }, c.days);
     });
 }
 
@@ -56,35 +59,6 @@ test("the words of another language are not counted, imported ones of the pair a
 const noon = new Date(2026, 11, 25, 12).getTime();
 const at = (back, hour = 12) => new Date(2026, 11, 25 - back, hour).getTime();
 const known = learnedAt => ({ p: { ...emptyProgress, state: 3, phase: 3, ivl: 7, learnedAt } });
-const shown = last => ({ p: { ...emptyProgress, last } });
-
-test("the words learned are counted by day and by month", () => {
-    const got = studyDays([known(at(0, 0)), known(at(1, 23)), known(at(6)), known(at(7)), known(at(29)), known(at(30)), known(at(-1)),
-        { ...known(at(1)), article: true }, { p: { ...known(at(1)).p, state: 1 } }], noon);
-    assert.deepEqual(got.learned[0], [1, 0, 0, 0, 0, 1, 1]);
-    assert.equal(got.learned[1].reduce((a, b) => a + b), 5);
-    assert.deepEqual([got.learned[1][0], got.learned[1][22]], [1, 1]);
-    // 25 and 26 November are 30 and 29 days ago.
-    assert.deepEqual(got.learned[2].slice(-2), [2, 4]);
-});
-
-test("the days in a row go on until a whole day is missed", () => {
-    const row = (...back) => studyDays(back.map(b => shown(at(b))), noon).row;
-    assert.equal(row(0, 1, 2, 4), 3);
-    assert.equal(row(1, 2), 2);
-    assert.equal(row(2, 3), 0);
-    assert.equal(row(), 0);
-    assert.equal(row(-1), 0);
-});
-
-test("a day counts by a card shown or a word learned, an article shown too", () => {
-    const got = studyDays([known(at(1)), { ...shown(at(0)), article: true }], noon);
-    assert.equal(got.row, 2);
-    assert.equal(got.weeks.length, 35);
-    // The last week ends on the Sunday after the Friday.
-    assert.deepEqual(got.weeks.slice(-7).map(d => d.on), [false, false, false, true, true, false, false]);
-    assert.equal(studyDays([], noon).last, null);
-});
 
 test("the pictures tell their days in words", () => {
     const { learned: counts, today, weeks } = studyDays([known(at(1)), known(at(1)), known(at(0))], noon);

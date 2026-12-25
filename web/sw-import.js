@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-b75b220e6f7da021";
+const CACHE = "reci-shell-216-9933360761f28b2e";
 const integrity = {
     "v223/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v223/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -46,7 +46,7 @@ const integrity = {
     "v223/share.js": "sha256-vhlSkfn0zprEMbYgXxOERUQyLxsK2D7D3ESH+bFDp1k=",
     "v223/speech.js": "sha256-wG7JOQNLcbDz+qds8rGTmWORCT889279AWohXQELBiw=",
     "v223/store.js": "sha256-igLJGDv7yrwgXwZolSAL1h/6Anjd9Cj+rdwrln+dkWQ=",
-    "v223/study-stats.js": "sha256-6cssuwfj8fRega5GeJjQR2y350hiBS8v3QRU5z1FG9I=",
+    "v223/study-stats.js": "sha256-WJtXwy/pbP9awt04Sr0fmGqQFepBWutm8Umo+6x3QxE=",
     "v223/telemetry.js": "sha256-tceEXBH6uuBTHOEWUDYowcNLuGHAsCA6qZrkd5i0xX0=",
     "v223/theme.js": "sha256-xAwv4+yDxOouY2eLGHLuuZK8mYslI62lSrEPT/XjBds=",
     "v223/tour-layout.js": "sha256-oPD5mXDni9Mata/B9AzE+RqJJ+ZmZKKL10tjCAVDWD8=",
@@ -109,6 +109,7 @@ const CORE = [
     "v223/letter-snake.js",
     "v223/letter-tiles.js",
     "v223/menu.js",
+    "v223/progress-view.js",
     "v223/anki/anki-markup.js",
 ];
 
