@@ -107,6 +107,12 @@ final class ImportNotes {
         try run("INSERT OR REPLACE INTO notes VALUES(?,?,?,?,?,?)",
                 [.text(family), .text(source), .text(note.type), .text(fields), .int(bytes.count), .blob(try Self.deflate(bytes))])
     }
+    func move(_ family: String, _ source: String, to: String) throws {
+        try run("UPDATE notes SET source=? WHERE family=? AND source=?", [.text(to), .text(family), .text(source)])
+    }
+    func remove(_ family: String, _ source: String) throws {
+        try run("DELETE FROM notes WHERE family=? AND source=?", [.text(family), .text(source)])
+    }
     func forget(_ family: String) throws {
         try run("DELETE FROM notes WHERE family=?", [.text(family)])
         try run("DELETE FROM origins WHERE family=?", [.text(family)])

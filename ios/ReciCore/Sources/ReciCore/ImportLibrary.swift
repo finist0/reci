@@ -184,7 +184,7 @@ final class ImportLibrary {
             try preview.forEachCardWithNote { c, note in
                 try Task.checkCancellation()
                 let fields = Self.fields(c)
-                guard fields.allSatisfy({ $0.utf8.count <= Self.maxCleanFieldBytes }) else { throw AnkiError("limit") }
+                try Self.checkFields(fields)
                 let source = try Self.identity(c), key = Self.digest(source)
                 let signature = try Self.digest(String(decoding:JSONEncoder().encode(fields),as:UTF8.self))
                 let id = try rows("SELECT id FROM cards WHERE family=? AND source=?", [family,source]).first?.first ?? "I:" + UUID().uuidString
@@ -208,20 +208,95 @@ final class ImportLibrary {
                     try rows("INSERT OR IGNORE INTO memberships VALUES(?,?)", [id,section])
                 }
             }
-            let totals = try rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards")[0]
-            guard let count = Int(totals[0]), count <= 250000, let bytes = Int(totals[1]), bytes <= 256 * 1024 * 1024 else { throw AnkiError("limit") }
+            try checkTextSize()
             try checkCatalogueSize()
             let included = Set(sections.values)
             ids = try rows("SELECT id FROM sections WHERE family=? ORDER BY rowid",[family]).map { $0[0] }.filter(included.contains)
         } }
         return DeckPublication(family:family,pair:pair,sections:ids)
     }
+    private static func checkFields(_ fields: [String]) throws {
+        guard fields.allSatisfy({ $0.utf8.count <= maxCleanFieldBytes }) else { throw AnkiError("limit") }
+    }
+    private func checkTextSize() throws {
+        let totals = try rows("SELECT count(*),sum(length(CAST(word||meaning||example||gloss||note AS BLOB))) FROM cards")[0]
+        guard let count = Int(totals[0]), count <= 250000, let bytes = Int(totals[1]), bytes <= 256 * 1024 * 1024 else { throw AnkiError("limit") }
+    }
     func rename(_ family: String, name: String, expected: Int) throws {
         try change(expected) {
-            guard try !rows("SELECT id FROM families WHERE id=?", [family]).isEmpty else { throw AnkiError("missingFamily") }
+            guard let old = try rows("SELECT name FROM families WHERE id=?", [family]).first?.first else { throw AnkiError("missingFamily") }
             try rows("UPDATE families SET name=? WHERE id=?", [name,family])
+            // The only section of a deck, when it has the name of the deck as that of a list has, follows
+            // a new name. One of several would take the name of another for good.
+            try rows("UPDATE sections SET name=? WHERE family=? AND name=? AND (SELECT count(*) FROM sections WHERE family=?)=1", [name,family,old,family])
             try checkCatalogueSize()
         }
+    }
+    // The words of a deck in its order.
+    func words(_ family: String) throws -> [DeckWord] {
+        try rows("SELECT id,word,meaning FROM cards WHERE family=? ORDER BY rowid", [family]).map { DeckWord(id: $0[0], word: $0[1], meaning: $0[2]) }
+    }
+    // Corrects, adds and removes words of a deck, all or none, and gives how many were added. A
+    // corrected card keeps its id, and by it the progress, the star and the sections; a removed one
+    // takes all of its own along. Refused with "staleRevision", "emptyWord", "lastWord" or "limit".
+    func revise(_ family: String, _ edits: DeckEdits, expected: Int,
+                newId: () -> String = { UUID().uuidString.lowercased() }) throws -> Int {
+        var added = 0
+        // The notes change only if the library does.
+        try ImportNotes(dir:dir).write { notes in try change(expected) {
+            guard let learned = try rows("SELECT learned FROM families WHERE id=?", [family]).first?.first else { throw AnkiError("staleRevision") }
+            let changed = Dictionary(edits.changed.map { ($0.id,$0) }, uniquingKeysWith: { $1 })
+            var touched = [(at: Int, card: [String])]()
+            for id in edits.removed.union(changed.keys) {
+                guard let row = try rows("SELECT rowid,id,source,word,meaning FROM cards WHERE id=? AND family=?", [id,family]).first,
+                      let at = Int(row[0]) else { throw AnkiError("staleRevision") }
+                touched.append((at: at, card: Array(row.dropFirst())))
+            }
+            touched.sort { $0.at < $1.at }
+            var written = false
+            for (_, card) in touched {
+                let id = card[0], source = card[1], word = card[2], meaning = card[3]
+                if edits.removed.contains(id) {
+                    try rows("DELETE FROM cards WHERE id=?", [id])
+                    try notes.remove(family,source)
+                    written = true
+                    continue
+                }
+                let edit = changed[id]
+                let newWord = edit?.word.map(DeckEdits.typedWord) ?? word
+                let newMeaning = edit?.meaning.map(DeckEdits.typedMeaning) ?? meaning
+                guard !newWord.isEmpty, !newMeaning.isEmpty else { throw AnkiError("emptyWord") }
+                // By their bytes: Swift takes a letter and its accent for equal to the letter with it.
+                if newWord.utf8.elementsEqual(word.utf8) && newMeaning.utf8.elementsEqual(meaning.utf8) { continue }
+                try Self.checkFields([newWord,newMeaning])
+                // A card known by its whole text would be another one in a backup, which rebuilds that text.
+                let own = source.hasPrefix("t:") ? "g:" + newId() : source
+                try rows("UPDATE cards SET source=?,word=?,meaning=? WHERE id=?", [own,newWord,newMeaning,id])
+                if own != source { try notes.move(family,source,to:own) }
+                written = true
+            }
+            if !edits.added.isEmpty {
+                // The end of the deck is the end of its last section.
+                let section = try rows("SELECT id FROM sections WHERE family=? ORDER BY rowid DESC LIMIT 1", [family])[0][0]
+                let known = try words(family).map { SchoolList.Row(word: $0.word, meanings: [], origin: .own) }
+                for row in SchoolList.merge(known,edits.added,learned).dropFirst(known.count) {
+                    let fields = [row.word,row.meanings.joined(separator:"; "),row.example,row.exampleTr,row.note]
+                    try Self.checkFields(fields)
+                    let id = "I:" + newId()
+                    try rows("INSERT INTO cards VALUES(?,?,?,?,?,?,?,?)", [id,family,"g:" + newId()] + fields)
+                    try rows("INSERT INTO memberships VALUES(?,?)", [id,section])
+                    added += 1
+                }
+            }
+            guard written || added > 0 else { return }
+            let size = Int(try rows("SELECT count(*) FROM cards WHERE family=?", [family])[0][0]) ?? 0
+            guard size > 0 else { throw AnkiError("lastWord") }
+            guard size <= 50000 || added == 0 else { throw AnkiError("limit") }
+            try rows("DELETE FROM sections WHERE family=? AND NOT EXISTS (SELECT 1 FROM memberships WHERE section=sections.id)", [family])
+            try checkTextSize()
+            try checkCatalogueSize()
+        } }
+        return added
     }
     func correct(_ family: String, learned: String, translation: String, expected: Int, impact: DeckImpact? = nil) throws {
         var pair = try LanguagePair(learned: DeckImporter.inputLanguageTag(learned), translation: DeckImporter.inputLanguageTag(translation))

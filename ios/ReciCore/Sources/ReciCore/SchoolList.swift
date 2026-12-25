@@ -27,9 +27,16 @@ public enum SchoolList {
     private static let listMark = #"^(?:[0-9]+[.)]|[-–—•*])\s+"#
     private static let pairMark = #"\t| [-–—] "#
 
+    // What \s is in JavaScript. The sets of Foundation differ in U+0085, U+200B and U+FEFF.
+    static let blank: CharacterSet = {
+        var set = CharacterSet(charactersIn: "\t\n\u{B}\u{C}\r \u{A0}\u{1680}\u{2028}\u{2029}\u{202F}\u{205F}\u{3000}\u{FEFF}")
+        set.insert(charactersIn: "\u{2000}"..."\u{200A}")
+        return set
+    }()
+
     // JavaScript parts the text by UTF-16 units, so the separators are scalars here, not characters.
     static func squeeze(_ text: String) -> String {
-        text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        text.components(separatedBy: blank).filter { !$0.isEmpty }.joined(separator: " ")
     }
     private static func parts(_ text: String, _ separators: String) -> [String] {
         text.components(separatedBy: CharacterSet(charactersIn: separators)).map(squeeze).filter { !$0.isEmpty }
