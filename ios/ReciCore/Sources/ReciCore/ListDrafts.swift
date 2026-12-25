@@ -15,6 +15,21 @@ public struct ListDrafts: Sendable {
         }
     }
 
+    // What was typed into an open deck and not saved: its new name or a word being corrected, with the
+    // search and the number of words shown, by which the word is in sight again.
+    public struct Typed: Codable, Equatable, Sendable {
+        public var deck: String, query: String, shown: Int
+        public var name: String?, edit: WordEdit?
+
+        public init(deck: String, query: String, shown: Int, name: String?, edit: WordEdit?) {
+            self.deck = deck
+            self.query = query
+            self.shown = shown
+            self.name = name
+            self.edit = edit
+        }
+    }
+
     public let dir: URL
     public init(base: URL) { dir = base.appendingPathComponent("list-drafts", isDirectory: true) }
 
@@ -25,14 +40,16 @@ public struct ListDrafts: Sendable {
     }
 
     // With a full disk the last kept copy stays.
-    public func write(_ draft: Draft, _ pair: LanguagePair, deck: String? = nil) throws {
+    public func write(_ draft: Draft, _ pair: LanguagePair, deck: String? = nil) throws { try write(draft, to: file(pair, deck)) }
+
+    private func write<T: Encodable>(_ value: T, to file: URL) throws {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         #if canImport(Darwin)
         var values = URLResourceValues(), folder = dir
         values.isExcludedFromBackup = true
         try folder.setResourceValues(values)
         #endif
-        try JSONEncoder().encode(draft).write(to: file(pair, deck), options: .atomic)
+        try JSONEncoder().encode(value).write(to: file, options: .atomic)
     }
 
     // The list left in this pair, or for this deck; nil when there is none or it cannot be read.
@@ -41,4 +58,11 @@ public struct ListDrafts: Sendable {
     }
 
     public func delete(_ pair: LanguagePair, deck: String? = nil) { try? FileManager.default.removeItem(at: file(pair, deck)) }
+
+    // One for the whole screen, as one deck is open at a time. No pair of languages has such a name.
+    private var typedFile: URL { dir.appendingPathComponent("typed.json") }
+
+    public func write(_ typed: Typed) throws { try write(typed, to: typedFile) }
+    public func typed() -> Typed? { (try? Data(contentsOf: typedFile)).flatMap { try? JSONDecoder().decode(Typed.self, from: $0) } }
+    public func deleteTyped() { try? FileManager.default.removeItem(at: typedFile) }
 }

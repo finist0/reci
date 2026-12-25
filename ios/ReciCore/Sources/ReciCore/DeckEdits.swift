@@ -12,6 +12,33 @@ public struct DeckWord: Identifiable, Equatable, Sendable {
     }
 }
 
+extension DeckWord {
+    // The translation on one line, for a list of words.
+    public var line: String { Word.senseLine(meaning) }
+}
+
+// A word being corrected: the texts of its fields, and those they had first.
+public struct WordEdit: Codable, Equatable, Sendable {
+    public let id: String
+    private let oldWord, oldMeaning: String
+    public var word, meaning: String
+
+    public init(_ w: DeckWord) {
+        id = w.id
+        oldWord = SchoolList.squeeze(w.word)
+        oldMeaning = w.shownMeaning
+        word = oldWord
+        meaning = oldMeaning
+    }
+
+    // By their bytes: Swift takes a letter and its accent for equal to the letter with it.
+    private var typedWord: String? { word.utf8.elementsEqual(oldWord.utf8) ? nil : word }
+    private var typedMeaning: String? { meaning.utf8.elementsEqual(oldMeaning.utf8) ? nil : meaning }
+    public var changed: Bool { typedWord != nil || typedMeaning != nil }
+    // Only what was typed: the other text keeps its formatting.
+    public var edits: DeckEdits { DeckEdits(changed: [.init(id: id, word: typedWord, meaning: typedMeaning)]) }
+}
+
 // An edit of the words of a deck, which ImportLibrary.revise stores in one transaction. The rules
 // are those of web/v225/deck-edits.js; tests/deck-edits.json has the cases for all three apps.
 public struct DeckEdits: Equatable, Sendable {

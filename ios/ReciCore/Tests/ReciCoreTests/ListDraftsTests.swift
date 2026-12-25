@@ -56,4 +56,22 @@ final class ListDraftsTests: XCTestCase {
             XCTAssertEqual(drafts.read(pair), draft, record)
         }
     }
+
+    func testWhatWasTypedIntoADeckIsReadBackUntilItIsDeleted() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let drafts = ListDrafts(base: base), pair = LanguagePair(learned: "sr", translation: "ru")
+        XCTAssertNil(drafts.typed())
+        var edit = WordEdit(DeckWord(id: "I:1", word: "кућа", meaning: "дом"))
+        edit.meaning = "дом\nздание"
+        let typed = ListDrafts.Typed(deck: "deck", query: "ку", shown: 100, name: "Имя", edit: edit)
+        let list = ListDrafts.Draft(name: "К пятнице", text: "", rows: [])
+        try drafts.write(list, pair)
+        try drafts.write(typed)
+        XCTAssertEqual(ListDrafts(base: base).typed(), typed)
+        XCTAssertEqual(ListDrafts(base: base).typed()?.edit?.changed, true, "it knows the texts it began with")
+        drafts.deleteTyped()
+        XCTAssertNil(drafts.typed())
+        XCTAssertEqual(drafts.read(pair), list)
+    }
 }

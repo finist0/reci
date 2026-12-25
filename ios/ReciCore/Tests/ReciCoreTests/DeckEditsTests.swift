@@ -156,6 +156,22 @@ final class DeckEditsTests: XCTestCase {
         XCTAssertFalse(try importer.begun("I:1"))
     }
 
+    func testACorrectionSendsOnlyTheTextThatWasTyped() {
+        let word = DeckWord(id: "I:1", word: "ку\u{301}ћа ", meaning: "<b>дом</b>; здание")
+        var edit = WordEdit(word)
+        XCTAssertEqual([edit.word, edit.meaning], ["ку\u{301}ћа", word.shownMeaning])
+        XCTAssertFalse(edit.changed)
+        edit.meaning = "дом"
+        XCTAssertTrue(edit.changed)
+        XCTAssertEqual(edit.edits, DeckEdits(changed: [.init(id: "I:1", meaning: "дом")]))
+        edit.meaning = word.shownMeaning
+        edit.word = "кућа"
+        XCTAssertEqual(edit.edits, DeckEdits(changed: [.init(id: "I:1", word: "кућа")]))
+        edit = WordEdit(DeckWord(id: "I:2", word: "\u{439}од", meaning: "иод"))
+        edit.word = "и\u{306}од"
+        XCTAssertTrue(edit.changed, "a letter written another way")
+    }
+
     // The spaces where Foundation and JavaScript differ.
     func testASpaceIsThatOfTheWeb() {
         XCTAssertEqual(DeckEdits.typedWord("\u{FEFF}а\u{FEFF}\u{B}б\u{85}в\u{200B}"), "а б\u{85}в\u{200B}")
