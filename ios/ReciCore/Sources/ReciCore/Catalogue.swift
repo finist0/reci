@@ -12,6 +12,16 @@ public struct CatalogueDeck: Equatable, Identifiable {
     public var pair: LanguagePair { LanguagePair(learned: learn, translation: from) }
 }
 
+// A side of a pair of languages, the one a filter is of.
+public enum DeckSide {
+    case learn, from
+
+    public func of(_ pair: LanguagePair) -> String { self == .learn ? pair.learned : pair.translation }
+    public func put(_ pair: LanguagePair, _ tag: String) -> LanguagePair {
+        self == .learn ? LanguagePair(learned: tag, translation: pair.translation) : LanguagePair(learned: pair.learned, translation: tag)
+    }
+}
+
 // The catalogue of Anki decks made by others: dict/catalogue.json on the site, so a deck comes or
 // goes without a new version of the app. It is fetched when the user opens the catalogue and at no
 // other time. The counterpart of web/v224/catalogue.js and data/Catalogue.kt; tests/catalogue.json
@@ -103,13 +113,34 @@ public enum Catalogue {
         return link(origin)?.string ?? ""
     }
 
-    // The pairs that have decks with their number: the user's own first, then those of the language
-    // they learn, then the rest by their codes.
-    public static func pairs(_ decks: [LanguagePair], learn: String, from: String) -> [(pair: LanguagePair, count: Int)] {
-        func order(_ p: LanguagePair) -> (Int, String) {
-            (p.learned != learn ? 2 : p.translation != from ? 1 : 0, p.learned + "-" + p.translation)
-        }
-        return Dictionary(grouping: decks) { $0 }.map { (pair: $0.key, count: $0.value.count) }.sorted { order($0.pair) < order($1.pair) }
+    // The two filters of the list, the language learned and that of the translation, each with a
+    // code or `anyLanguage`. They work together or one alone.
+    public static let anyLanguage = ""
+    public static let noFilter = LanguagePair(learned: anyLanguage, translation: anyLanguage)
+
+    private static func fits(_ d: CatalogueDeck, _ f: LanguagePair) -> Bool {
+        (f.learned == anyLanguage || d.learn == f.learned) && (f.translation == anyLanguage || d.from == f.translation)
+    }
+
+    // The entries of the menu of a side with their numbers of decks: any, then the languages by
+    // their names. Only those with decks under the other filter, so no choice leads to an empty
+    // list. `names` compares two codes.
+    public static func languages(_ decks: [CatalogueDeck], _ side: DeckSide, _ filter: LanguagePair,
+                                 names: (String, String) -> ComparisonResult) -> [(tag: String, count: Int)] {
+        let rest = decks.filter { fits($0, side.put(filter, anyLanguage)) }
+        let counts = Dictionary(grouping: rest) { side.of($0.pair) }.map { (tag: $0.key, count: $0.value.count) }
+        return [(tag: anyLanguage, count: rest.count)] + counts.sorted { names($0.tag, $1.tag) == .orderedAscending }
+    }
+
+    // The decks the filters let through, by the names of the language learned and then of the
+    // translation; those of one pair stay in the order of the catalogue.
+    public static func listed(_ decks: [CatalogueDeck], _ filter: LanguagePair, names: (String, String) -> ComparisonResult) -> [CatalogueDeck] {
+        decks.filter { fits($0, filter) }.enumerated().sorted { a, b in
+            for order in [names(a.element.learn, b.element.learn), names(a.element.from, b.element.from)] where order != .orderedSame {
+                return order == .orderedAscending
+            }
+            return a.offset < b.offset
+        }.map(\.element)
     }
 
     // The fields of a note type the catalogue names, or nil for a type without them.

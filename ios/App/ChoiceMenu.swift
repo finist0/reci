@@ -40,6 +40,7 @@ private let corner: CGFloat = 10
         var selected: Int?
         var text: String { selected.map { options[$0] } ?? "—" }
         let lead: String?
+        let fill: Bool
         let font: Font
         let textSize: DynamicTypeSize
         let palette: Palette
@@ -181,6 +182,8 @@ private struct ChoiceLine: View {
     let font: Font
     var up = false
     var tint: Color?
+    // As wide as all the room it has.
+    var fill = false
 
     var body: some View {
         HStack(spacing: lineGap) {
@@ -199,6 +202,7 @@ private struct ChoiceLine: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .font(font.weight(.semibold))
+                .frame(maxWidth: fill ? .infinity : nil, alignment: .leading)
             }
             Image(systemName: "chevron.down").font(.system(size: 13 * uiScale, weight: .semibold))
                 .rotationEffect(.degrees(up ? 180 : 0)).frame(width: arrowWidth)
@@ -212,7 +216,7 @@ private struct ChoiceLine: View {
 
 private extension ChoiceLine {
     init(_ c: OpenChoice.Choice, up: Bool) {
-        self.init(palette: c.palette, lead: c.lead, text: c.text, widths: c.widths, font: c.font, up: up)
+        self.init(palette: c.palette, lead: c.lead, text: c.text, widths: c.widths, font: c.font, up: up, fill: c.fill)
     }
 }
 
@@ -329,6 +333,7 @@ struct ChoiceField: View {
     let selected: Int?
     var lead: String?
     var on = false
+    var fill = false
     var font: Font = .ui(16)
     let onSelect: (Int) -> Void
     var value: String { selected.map { options[$0] } ?? "—" }
@@ -338,7 +343,7 @@ struct ChoiceField: View {
     var body: some View {
         let p = model.palette
         Button(action: unfold) {
-            ChoiceLine(palette: p, lead: lead, text: lead == nil ? value : nil, widths: widths ?? options, font: font, tint: on ? p.buttonLabel : nil)
+            ChoiceLine(palette: p, lead: lead, text: lead == nil ? value : nil, widths: widths ?? options, font: font, tint: on ? p.buttonLabel : nil, fill: fill)
                 .background(RoundedRectangle(cornerRadius: corner).fill(on ? p.buttonFill : p.card))
                 .overlay(RoundedRectangle(cornerRadius: corner).strokeBorder(on ? p.buttonFill : p.faint))
                 .background(SpotReader(spot: spot).allowsHitTesting(false))
@@ -349,7 +354,7 @@ struct ChoiceField: View {
     }
 
     private func unfold() {
-        open.open(.init(options: options, widths: widths ?? options, selected: selected, lead: lead, font: font, textSize: textSize,
+        open.open(.init(options: options, widths: widths ?? options, selected: selected, lead: lead, fill: fill, font: font, textSize: textSize,
                         palette: model.palette, field: spot, pick: onSelect))
     }
 }
@@ -389,5 +394,27 @@ struct MenuChoice: View {
         return field
             .accessibilityLabel("\(title), \(field.value)")
             .accessibilityIdentifier(id ?? title)
+    }
+}
+
+// The title of a choice with its field under it, as wide as the place it is given: for choices that
+// stand side by side.
+struct MenuColumn: View {
+    @EnvironmentObject private var model: AppModel
+    let title: String
+    let options: [String]
+    let selected: Int?
+    var font: Font = .ui(16)
+    let id: String
+    let onSelect: (Int) -> Void
+
+    var body: some View {
+        let field = ChoiceField(options: options, selected: selected, fill: true, font: font, onSelect: onSelect)
+        VStack(alignment: .leading, spacing: 4) {
+            // The field tells the title too.
+            Text(title).font(font).foregroundStyle(model.palette.text).accessibilityHidden(true)
+            field.accessibilityLabel("\(title), \(field.value)").accessibilityIdentifier(id)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

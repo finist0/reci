@@ -292,7 +292,7 @@ struct DeckImportScreen: View {
             if session.job == nil {
                 Section(t("Каталог колод")) {
                     Text(t("Готовые колоды Anki, которые сделали другие люди."))
-                    Button(t("Открыть каталог")) { session.openCatalogue(model.deck.pair) }.accessibilityIdentifier("openCatalogue")
+                    Button(t("Открыть каталог")) { session.openCatalogue() }.accessibilityIdentifier("openCatalogue")
                 }
             }
         }

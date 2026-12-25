@@ -24,6 +24,7 @@ final class CatalogueUITests: XCTestCase {
             entry("sr-ru-words", "ru", "Deck of Ana", ["page": "https://github.com/ana/deck", "file": raw, "size": deck.count, "sha256": sum ?? hash,
                 "level": "A1", "cards": 12, "licence": "CC BY 4.0", "fields": ["word": "Back", "meaning": "Front"]]),
             entry("sr-ru-hand", "ru", "Deck of Boris", ["page": "https://ankiweb.net/shared/info/1"]),
+            entry("fr-uk-hand", "uk", "Deck of Denis", ["learn": "fr", "page": "https://ankiweb.net/shared/info/2"]),
         ]]
         app.launchEnvironment["RECI_CATALOGUE"] = String(decoding: try JSONSerialization.data(withJSONObject: list), as: UTF8.self)
         app.launchEnvironment["RECI_CATALOGUE_STATUS"] = String(status)
@@ -43,20 +44,51 @@ final class CatalogueUITests: XCTestCase {
     private var fields: XCUIElement { app.buttons["Поменять поля местами"] }
     private var review: XCUIElement { app.staticTexts["Аудио и изображения не импортируются."] }
     private func openCatalogue() { tap("openCatalogue", .shows(app.staticTexts["deck:sr-ru-words"])) }
+    // The entries of a filter unfold from its field, which then shows the one chosen.
+    private func entry(_ label: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:' AND identifier != 'choice:head' AND label == %@", label)).firstMatch
+    }
+    private func pick(_ id: String, _ label: String) {
+        let field = app.buttons[id].firstMatch
+        tap(id, .shows(app.buttons["choice:head"]))
+        entry(label).tap(Effect(what: "\(label) in \(id)") { field.exists && field.label.hasSuffix(", " + label) })
+    }
     private func type(_ field: XCUIElement, _ text: String) {
         app.shown(field).takeFocus()
         field.typeText(text)
     }
 
-    func testTheCatalogueOpensOnThePairOfTheCourseAndBackLeavesItForMyDecks() throws {
+    func testTheCatalogueOpensWithTheDecksOfAllLanguagesAndBackLeavesItForMyDecks() throws {
         try launch()
-        openCatalogue()
+        tap("openCatalogue", .shows(app.buttons["filter:learn"]))
+        XCTAssertTrue(app.shown(app.staticTexts["deck:sr-en-hand"]).exists, "a deck of another pair")
+        XCTAssertTrue(app.shown(app.staticTexts["deck:sr-ru-words"]).exists)
         XCTAssertTrue(text("Слова · A1 · Карточек: 12 · ").exists)
         XCTAssertTrue(text("Автор: Ana · Лицензия: CC BY 4.0").exists)
         XCTAssertTrue(app.shown(app.buttons["deckFile:sr-ru-hand"]).exists)
         XCTAssertFalse(app.buttons["deckGet:sr-ru-hand"].exists)
-        XCTAssertFalse(app.staticTexts["deck:sr-en-hand"].exists, "a deck of another pair")
         app.buttons["importBack"].tap(.shows(app.buttons["importFile"]))
+    }
+
+    func testAFilterOffersTheLanguagesWithDecksUnderTheOtherAndTheDecksGoByTheNames() throws {
+        try launch()
+        openCatalogue()
+        XCTAssertTrue(text("сербский → русский").exists)
+        // Side by side.
+        let learn = app.shown(app.buttons["filter:learn"]).frame, from = app.buttons["filter:from"].frame
+        XCTAssertEqual(learn.minY, from.minY, accuracy: 1)
+        XCTAssertLessThan(learn.maxX, from.minX)
+        // Any translation: the English one stands before the Russian ones.
+        pick("filter:learn", "сербский (3)")
+        let english = app.shown(app.staticTexts["deck:sr-en-hand"]), russian = app.staticTexts["deck:sr-ru-words"]
+        XCTAssertTrue(!russian.exists || russian.frame.minY > english.frame.minY)
+        pick("filter:from", "английский (1)")
+        XCTAssertTrue(eventually { !app.staticTexts["deck:sr-ru-words"].exists }, "a deck the filter does not let through")
+        XCTAssertTrue(app.shown(app.staticTexts["deck:sr-en-hand"]).exists)
+        // The languages learned that have a deck with an English translation.
+        tap("filter:learn", .shows(app.buttons["choice:head"]))
+        XCTAssertTrue(entry("любой (1)").exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:' AND identifier != 'choice:head'")).count, 1, "French has no such deck")
     }
 
     func testADeckIsAddedWithTheFieldsTheLanguagesAndTheNameOfTheCatalogue() throws {

@@ -51,16 +51,29 @@ final class CatalogueTests: XCTestCase {
         for label in Catalogue.problems.map(\.1) + Catalogue.kinds.values { XCTAssertTrue(I18n.has(label, "sr") && I18n.has(label, "en"), label) }
     }
 
-    func testThePairsAndTheFieldsFollowTheSharedCases() throws {
-        for row in rows("pairs") {
-            let pairs = (row["pairs"] as! [String]).map { p -> LanguagePair in
-                let parts = p.split(separator: "-").map(String.init)
-                return LanguagePair(learned: parts[0], translation: parts[1])
-            }
-            let got = Catalogue.pairs(pairs, learn: row["learn"] as! String, from: row["from"] as! String)
-            let want = row["want"] as! [[Any]]
-            XCTAssertEqual(got.map { [$0.pair.learned, $0.pair.translation, String($0.count)] }, want.map { $0.map { "\($0)" } })
+    func testTheFiltersAndTheOrderFollowTheSharedCases() throws {
+        let filters = shared["filters"] as! Row
+        // The place of a deck in the list is its id.
+        func decksOf(_ pairs: [String]) throws -> [CatalogueDeck] {
+            try XCTUnwrap(Catalogue.parse(list(pairs.enumerated().map { i, pair in
+                let ends = pair.split(separator: "-").map(String.init)
+                return good[2].merging(["id": "\(i)", "learn": ends[0], "from": ends[1]]) { $1 }
+            })))
         }
+        func pair(_ o: Any?) -> LanguagePair { let ends = o as! [String]; return LanguagePair(learned: ends[0], translation: ends[1]) }
+        let pairs = filters["decks"] as! [String], all = try decksOf(pairs)
+        XCTAssertEqual(all.count, pairs.count)
+        for row in filters["lists"] as! [Row] {
+            let ui = row["ui"] as! String, named = (filters["names"] as! [String: [String: String]])[ui]!, filter = pair(row["filter"])
+            let names = { (a: String, b: String) in named[a]!.compare(named[b]!, locale: Locale(identifier: ui)) }
+            for (side, key) in [(DeckSide.learn, "learn"), (DeckSide.from, "from")] {
+                XCTAssertEqual(Catalogue.languages(all, side, filter, names: names).map { "\($0.tag)=\($0.count)" }, row[key] as? [String], "\(row): \(key)")
+            }
+            XCTAssertEqual(Catalogue.listed(all, filter, names: names).map(\.id), (row["shown"] as! [Int]).map(String.init), "\(row)")
+        }
+    }
+
+    func testTheFieldsFollowTheSharedCases() throws {
         let read = try decks()
         for row in rows("mapping") {
             let map = Catalogue.mapping(read[0], row["fields"] as! [String]), want = row["want"] as? [String: Int]

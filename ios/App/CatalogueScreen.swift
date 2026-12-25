@@ -15,17 +15,21 @@ struct CatalogueView: View {
     @ObservedObject var session: DeckImportSession
     let browsing: DeckImportSession.Browsing
     let pick: (CatalogueDeck?) -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let course = model.deck.pair
+        let course = model.deck.pair, listed = Catalogue.listed(browsing.decks,browsing.filter,names:byName)
         Section(t("Каталог колод")) {
-            let pairs = Catalogue.pairs(browsing.decks.map(\.pair),learn:course.learned,from:course.translation)
-            if !pairs.isEmpty {
-                MenuChoice(title:t("Языки"),options:pairs.map { name($0.pair.learned) + " → " + name($0.pair.translation) + " (\($0.count))" },
-                           selected:pairs.firstIndex { $0.pair == browsing.pair } ?? 0,font:.body,id:"cataloguePair") { session.browsing?.pair = pairs[$0].pair }
+            // Side by side, one under the other with the largest texts.
+            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:10)) : AnyLayout(HStackLayout(alignment:.top,spacing:8))
+            layout {
+                filter(.learn,"Учу","filter:learn")
+                filter(.from,"Перевод на","filter:from")
             }
+            .listRowInsets(EdgeInsets(top:10,leading:10,bottom:10,trailing:10))
+            if listed.isEmpty { Text(t("Ничего не найдено")) }
         }
-        ForEach(browsing.decks.filter { $0.pair == browsing.pair }) { deck in row(deck) }
+        ForEach(listed) { deck in row(deck) }
         Section {
             Text(t("Знаете хорошую колоду или сделали свою? Расскажите нам."))
             Button(t("Предложить колоду")) { session.openForm(.offer(link:"",course)) }.accessibilityIdentifier("offerDeck")
@@ -33,7 +37,16 @@ struct CatalogueView: View {
         }
     }
 
+    private func filter(_ side: DeckSide, _ title: String, _ id: String) -> some View {
+        let entries = Catalogue.languages(browsing.decks,side,browsing.filter,names:byName)
+        return MenuColumn(title:t(title),options:entries.map { ($0.tag == Catalogue.anyLanguage ? t("любой") : name($0.tag)) + " (\($0.count))" },
+                          selected:entries.firstIndex { $0.tag == side.of(browsing.filter) },font:.body,id:id) {
+            session.browsing?.filter = side.put(browsing.filter,entries[$0].tag)
+        }
+    }
+
     private func name(_ tag: String) -> String { model.locale.localizedString(forIdentifier:tag) ?? tag }
+    private func byName(_ a: String, _ b: String) -> ComparisonResult { name(a).compare(name(b),locale:model.locale) }
 
     private func row(_ deck: CatalogueDeck) -> some View {
         let about = deck.about[I18n.lang] ?? ""
@@ -42,6 +55,7 @@ struct CatalogueView: View {
         return Section {
             VStack(alignment:.leading,spacing:4) {
                 Text(deck.title).font(.headline).accessibilityIdentifier("deck:" + deck.id)
+                Text(name(deck.learn) + " → " + name(deck.from)).font(.footnote)
                 Text(I18n.lang == "sr" && I18n.latin ? Translit.textToLatin(about) : about)
                 if !facts.isEmpty { Text(facts.joined(separator:" · ")).font(.footnote) }
                 Text(t("Автор: %s",deck.author) + " · " + t("Лицензия: %s",deck.licence ?? t("не указана"))).font(.footnote)

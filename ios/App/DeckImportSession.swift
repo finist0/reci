@@ -136,10 +136,10 @@ final class DeckImportSession: ObservableObject {
     private var tried: (name: String?, size: Int?, link: String?) = (nil,nil,nil)
     private var facts = AnkiFacts()
 
-    // The catalogue on screen: its decks, the origins of the decks in the library and the pair shown.
+    // The catalogue on screen: its decks, the origins of the decks in the library and the two filters.
     struct Browsing {
         let decks: [CatalogueDeck], origins: Set<String>
-        var pair: LanguagePair?
+        var filter: LanguagePair
     }
     @Published var browsing: Browsing?
     @Published private(set) var form: CatalogueForm?
@@ -294,8 +294,7 @@ final class DeckImportSession: ObservableObject {
         return .offer(link:link,pair)
     }
 
-    // Opens on the pair learned.
-    func openCatalogue(_ learned: LanguagePair) {
+    func openCatalogue() {
         work {
             self.message = t("Загрузка каталога…")
             let db = self.importer
@@ -303,8 +302,7 @@ final class DeckImportSession: ObservableObject {
             try Task.checkCancellation()
             guard let list else { throw CatalogueFailure.catalogueList }
             let origins = try await intakeWorker { try db.origins() }
-            self.browsing = Browsing(decks:list.decks,origins:Set(origins.values),
-                pair:Catalogue.pairs(list.decks.map(\.pair),learn:learned.learned,from:learned.translation).first?.pair)
+            self.browsing = Browsing(decks:list.decks,origins:Set(origins.values),filter:Catalogue.noFilter)
             self.message = list.kept ? t("Каталог не обновился. Показан тот, что загрузился раньше.") : ""
         }
     }
