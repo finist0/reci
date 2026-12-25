@@ -2,17 +2,28 @@
 
 # Nerodnaya Rech
 
-**Flashcards on your lock screen: Serbian, Russian, or any language from your own Anki deck.**
+**Flashcards on your lock screen: Serbian, Russian and any other language.**
 
-You turn your screen on dozens of times a day. Now each of those moments brings a word to
-the lock screen: Serbian or Russian, with its stress, examples and an English translation.
-Ten seconds, and you go on with your day, but the word stays with you.
+You turn your screen on dozens of times a day. Now each of those moments brings a word of
+the language you learn to the lock screen. Ten seconds, and you go on with your day, but the
+word stays with you.
 
-You can also learn Serbian with Russian translations, or Russian with Serbian ones. The
-interface is in English, Serbian or Russian.
+**Languages you can learn:**
 
-**Learning another language?** Import an Anki deck for it: its cards come to the lock screen
-and return for a check just like the built-in ones. The search works as a dictionary.
+- **Serbian and Russian are built in.** Ready-made cards: Serbian with English or Russian
+  translations, Russian with English or Serbian translations.
+- **Any other language** is learned from cards of your own: take a ready-made deck from the
+  catalogue, load an Anki deck or make your own word list.
+
+| What works | Serbian and Russian | Any other language |
+|---|---|---|
+| Cards on the lock screen, repetition, search | yes | yes |
+| Answering with letters, the letter snake or the keyboard | yes | yes |
+| Exercises | in your own lists and decks | in your own lists and decks |
+| Pronunciation | the phone's or browser's voice, if it has one | the phone's or browser's voice, if it has one |
+| Ready-made words with examples | yes | in the deck you add |
+| Stress marks, tables of forms, comparisons of similar words | yes | no |
+| Grammar reference | yes, except Russian with English translations | no |
 
 <p align="center">
   <img src="screenshots/en-1-card.png" width="250" alt="A new word card">
@@ -43,54 +54,70 @@ and return for a check just like the built-in ones. The search works as a dictio
     present tense.
 
 <a id="whats-inside"></a>
-## What is inside
+## Main features
 
-- **Four language pairs:**
-  - Serbian with English translations: 16,600 cards with 12,900 words, 2,600 phrases and
-    idioms, 380 comparisons of similar words and 650 notes on the language and customs, and
-    a grammar reference in English, 27 topics with tables;
-  - Russian with English translations: almost 9,000 words with stress, forms and
-    examples, 400 comparisons and notes;
-  - Serbian with Russian translations: the same words and phrases, and a grammar
-    reference in Russian, 27 topics with tables; a "?" button next to an example of a
-    frequent word explains its difficult part;
-  - Russian with Serbian translations: the same words, 510 comparisons and notes on
-    language and customs, and a reference on Russian grammar in Serbian, 25 topics with
-    tables.
-- **Tables of forms** for Serbian and Russian nouns, adjectives, verbs, pronouns and
-  numerals.
-- **Your own decks, for any language:**
-  - import an Anki deck (`.apkg`), a text table (`.csv`, `.tsv`, `.txt`) or a link to one:
-    [how to do it](#own-decks);
-  - or take a ready-made deck from the catalogue in "My decks";
-  - the phone's or browser's voice reads the words if it has one for the language.
-- **Your own word lists.** Type or paste words; the app looks up missing translations in
-  Wiktionary. Study the list as a column or with five kinds of exercises.
-- **Words of your own decks and lists** can be corrected, removed and added at any time.
-- **A dictionary:**
-  - search by word or by translation, in the built-in decks and in your own;
-  - pick the pair of languages to search;
-  - Serbian words are found by their Ijekavian spelling too: *vrijeme* finds *време*.
-- **My progress:** how many words are learned and in progress, words learned by day,
-  days with cards and days in a row, how many checks are coming, which words are the
-  hardest.
-- **Four ways to answer.** Choose one in Settings, "Cards and learning", "How to answer":
-  - buttons: recall the word, then open it;
-  - letters on the screen: build the word from letters and parts of it, some of them wrong;
-  - a letter snake: draw a line through neighbouring letters, or tap them one by one;
-  - the keyboard: type the word.
-- **Choose in the settings** what you learn ("Learning") and the translations ("Translated
-  into"). A learned word stays learned with any translation.
-- **Over 30,000 Serbian and over 18,000 Russian examples** with translations, synonyms,
-  antonyms, related words, all stressed.
-- **Interface in English, Serbian or Russian.** A new install takes it from the phone's
-  language; it can be changed in the settings.
-- **The first start asks what to learn and the language of the translations,** preset by the
-  phone's language. A button there leads to importing a deck for any other language. Then
-  the app on a phone offers to set up the card on the lock screen.
-- **Cyrillic or Latin script** for Serbian, three ways to show stress, pronunciation.
-- **Eight colour themes**, light and dark.
-- **No sign-up, no text messages.** Open source.
+- **A card on the lock screen.** On Android it appears when the screen turns on; on the iPhone
+  it is widgets or a wallpaper with the card. The web version has none.
+- **A catalogue of ready-made decks.** Anki decks for different languages, with filters by
+  language and translation.
+- **Import of your own deck.** An Anki deck (`.apkg`), a table (`.csv`, `.tsv`, `.txt`) or a
+  link to a file: [how to do it](#own-decks).
+- **Your own word lists.** Type or paste words; the app looks up a missing English or Russian
+  translation in Wiktionary.
+- **Words you can change.** Correct, remove and add words in any deck or list of your own; a
+  corrected word keeps its progress.
+- **Exercises for a lesson.** Study a list as a column and with tasks: choose the translation,
+  the word or the right spelling, draw the word as a snake, put it into an example.
+- **Four ways to answer.** Buttons, letters on the screen, a letter snake or the keyboard.
+- **Search as in a dictionary.** By word and by translation, in any built-in pair of languages
+  and in your own decks.
+- **A large dictionary of Serbian and Russian.** Over 12,000 Serbian and about 9,000 Russian
+  words, phrases and idioms, tens of thousands of examples with translations, all stressed.
+- **Grammar.** Tables of declension and conjugation, and a reference with tables: Serbian in
+  English and Russian, Russian in Serbian.
+- **Comparisons of similar words.** *Уговор* or *договор*, *идти* or *ехать*, and notes on the
+  language and customs.
+- **My progress.** Words learned by day, days in a row, how many checks are coming and which
+  words are the hardest.
+- **A backup in one file.** Your decks, favourites and progress: Settings → "Data and
+  progress" → "Export full library".
+
+<a id="small-features"></a>
+## And also
+
+**The card**
+
+- A tap on a word in the text opens its card, if there is one.
+- Three ways to show stress; Serbian in Cyrillic or Latin script.
+- A "?" button next to examples of frequent Serbian words with Russian translations explains
+  the difficult part.
+- Copied text comes without stress marks.
+
+**Choosing words**
+
+- Levels, topics and sections; in a list of words a tick marks a learned one.
+- Favourites: a star on the card and on the page of a word. You can learn them alone.
+- A learned word stays learned with any translation.
+
+**Search**
+
+- Serbian words are found by their Ijekavian spelling too: *vrijeme* finds *време*.
+- A Russian word can be typed on a Serbian keyboard: *jabloko* finds *яблоко*.
+
+**Appearance**
+
+- Interface in English, Serbian or Russian.
+- Light, dark and winter themes, and the font size of the card.
+
+**Help**
+
+- The first start asks what to learn and the language of the translations, and leads to an
+  import for any other language.
+- A short tour of each screen and the help "How to use".
+- On Android, words to review can come to the notification shade.
+- TalkBack and VoiceOver open the cards of words in a text.
+- Corrections of the built-in cards arrive by themselves, without an app update.
+- No sign-up, no text messages. Open source.
 
 <a id="how-to-learn"></a>
 ## How learning works
@@ -103,8 +130,7 @@ and return for a check just like the built-in ones. The search works as a dictio
   changed.
 - Comparisons and notes can be put off with "Read again later" or removed with "Don't
   show".
-- "Translation" and "Word" modes show only one side of the card. Choice of levels, topics
-  and sections, search, favourites.
+- "Translation" and "Word" modes show only one side of the card.
 
 How the next card is chosen, in detail (in Russian): [docs/learning.md](docs/learning.md).
 
