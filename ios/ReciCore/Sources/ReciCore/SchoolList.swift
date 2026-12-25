@@ -24,7 +24,8 @@ public enum SchoolList {
         public var origin: Origin
     }
 
-    private static let listMark = #"^(?:[0-9]+[.)]|[-–—•*])\s+"#
+    // The blanks spelled out: \s of the system's expressions is not that of JavaScript, as `blank`.
+    private static let listMark = #"^(?:[0-9]+[.)]|[-–—•*])[\t-\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]+"#
     private static let pairMark = #"\t| [-–—] "#
 
     // What \s is in JavaScript. The sets of Foundation differ in U+0085, U+200B and U+FEFF.
@@ -52,7 +53,7 @@ public enum SchoolList {
             out.append(Entry(word: word, meanings: meanings))
         }
         for raw in text.components(separatedBy: CharacterSet(charactersIn: "\r\n")) {
-            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: listMark, with: "", options: .regularExpression)
+            let line = raw.trimmingCharacters(in: blank).replacingOccurrences(of: listMark, with: "", options: .regularExpression)
             if let pair = line.range(of: pairMark, options: .regularExpression) {
                 add(squeeze(String(line[..<pair.lowerBound])), parts(String(line[pair.upperBound...]), ",;"))
             } else {
