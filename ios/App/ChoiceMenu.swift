@@ -332,7 +332,8 @@ private struct SearchedRows: View {
                 TextField(search.label, text: $query, prompt: Text(search.label).foregroundStyle(p.secondary))
                     .font(choice.font).foregroundStyle(p.text)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go)
-                    .onSubmit { if found != nil, let first = seen.first { pick(first) } }
+                    // The best match may be the value chosen, not in the rows: then it stays chosen.
+                    .onSubmit { if let first = found?.first(where: { $0 != search.kept }) { pick(first) } }
                     .accessibilityIdentifier("choice:search")
             }
             .padding(.leading, lineStart).padding(.trailing, lineEnd).frame(minHeight: 44)

@@ -149,6 +149,21 @@ final class MyDecksUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["choice:none"].appears(within: uiWait))
         search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 11))
         german.tap(reads(from, "немецкий"))
+
+        // Enter takes the best match, also when it is the language chosen already.
+        from.tap(.shows(search))
+        search.takeFocus()
+        search.typeText("немец\n")
+        XCTAssertTrue(eventually { !head.exists }, "the list folds")
+        XCTAssertTrue(reads(from, "немецкий").holds(), from.label)
+        // With nothing found it takes none.
+        from.tap(.shows(search))
+        search.takeFocus()
+        search.typeText("нет такого\n")
+        XCTAssertTrue(app.staticTexts["choice:none"].appears(within: uiWait))
+        XCTAssertTrue(head.exists)
+        head.tap(.hides(head))
+        XCTAssertTrue(reads(from, "немецкий").holds(), from.label)
     }
 
     func testANameIsTypedOverInItsPlace() {
