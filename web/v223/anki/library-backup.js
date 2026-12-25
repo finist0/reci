@@ -85,6 +85,12 @@ export function validateScope(file, clockMax = fullClockMax) {
         const effective = Number.isSafeInteger(Number(seed)) ? Number(seed) : Number(BigInt.asIntN(32,seed));
         check(seed.toString() === file.shuffleSeed64 && BigInt.asIntN(64,seed) === seed && effective === file.prefs?.shuffleSeed);
     }
+    if (file.studyDays !== undefined || file.studyDaysFrom !== undefined) {
+        check(object(file.studyDays) && object(file.studyDaysFrom) && Object.keys(file.studyDays).length === 1);
+        const [[tag,days]] = Object.entries(file.studyDays), from = file.studyDaysFrom;
+        check(Object.keys(from).join() === tag && array(days) && days.length > 0 && Number.isSafeInteger(from[tag]) && from[tag] >= 0);
+        check(days.every((d,i) => Number.isSafeInteger(d) && d >= (i ? days[i-1]+1 : from[tag])));
+    }
     for (const [key,p] of Object.entries(file.progress)) {
         check(key && !key.startsWith("I:") && object(p));
         for (const [field,value] of Object.entries(p)) {
@@ -492,7 +498,9 @@ async function decode(bytes,builtins = all,stage = false) {
             }
             pages += file.pages;
         }
-        validateScope(file); scopes.set(tag,file);
+        validateScope(file);
+        check(!file.studyDays || Object.hasOwn(file.studyDays,tag));
+        scopes.set(tag,file);
     }
     check(entries.size === scopeEntries+2+chunks.length+pages);
     const available = (a,b) => builtins.some(d => d.target === a && d.native === b) ||
@@ -589,6 +597,8 @@ export async function restoreProjection(scope,file) {
     else if (file.prefs.cardCount == null) file.prefs.cardCount = storedCardCount(scope);
     const db = await ImportLibrary.open();
     const learned = all.find(d => languageStore(d.target) === scope).target;
+    // The file of another language loaded into this one: its days are not of this one.
+    if (file.studyDays && !Object.hasOwn(file.studyDays,learned)) file = {...file,studyDays:undefined,studyDaysFrom:undefined};
     const adjust = file.prefs && {learned,translations:all.filter(d => d.target === learned).map(d => d.native),
         count:file.prefs.cardCount ?? 0,categories:file.prefs.categories};
     try { await db.restoreBackup(null,() => scopeWrites([[scope,file]]),undefined,undefined,adjust); }

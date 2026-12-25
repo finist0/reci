@@ -2496,7 +2496,7 @@ function progressSettings(e) {
         <div class="pc-top day-total"><span class="pc-known">${inPeriod}</span><span class="pc-of">${esc(t("выучено за это время"))}</span></div>
         ${learnedBars(h.learned[period], period, h.today)}</div>`, value(t("Раньше"), s.known - s.undated - inPeriod)];
     if (s.undated) learned.push(value(t("Дата неизвестна"), s.undated, t("Выучены до того, как приложение стало запоминать день")));
-    const row = h.row ? [value(t("Дней подряд"), t("не меньше %d", h.row), h.weeks.some(d => d.on && d.day === h.today) ? "" : t("По вчерашний день"))]
+    const row = h.row ? [value(t("Дней подряд"), h.atLeast ? t("не меньше %d", h.row) : h.row, h.weeks.some(d => d.on && d.day === h.today) ? "" : t("По вчерашний день"))]
         : h.last === null ? [] : [value(t("Последний день с карточками"), dayName(h.last))];
     const days = [...row, `<div class="choice" data-row="Дни с карточками">${dayWeeks(h.weeks, h.today)}</div>`];
     const d = Decks.current();
@@ -2506,7 +2506,7 @@ function progressSettings(e) {
         ${icon("arrow_forward", "faint")}</button>`);
     return `${groupTitle(Decks.name(d.target))}${panel(words.join(line))}
         ${groupTitle(t("Выучено по дням"))}${panel(learned.join(line))}
-        ${groupTitle(t("Дни с карточками"))}${panel(days.join(line) + note(t("Карточка помнит только последний показ, поэтому дней с карточками могло быть больше.")))}
+        ${groupTitle(t("Дни с карточками"))}${panel(days.join(line) + (h.note ? note(t("Карточка помнит только последний показ, поэтому дней с карточками могло быть больше.")) : ""))}
         ${groupTitle(t("Проверки"))}${panel(r ? reviews.join(line) + note(t("Считаются выученные слова выбранных разделов. Новые и забытые слова добавят проверок."))
             : note(t("Проверка выученных слов выключена в «Карточки и обучение».")))}
         ${groupTitle(t("Трудные слова"))}${panel(hard.length ? hard.join(line) + (s.hard.length > hard.length ? note(t("Показано %d из %d", hard.length, s.hard.length)) : "")

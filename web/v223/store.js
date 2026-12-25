@@ -7,6 +7,9 @@ const PROGRESS = "reci.progress";
 // key -> when the word was learned first (learnedAt of its record), under a name of its own: a page
 // of 2.17 still open refuses to save the library once a record has a field it does not know.
 const DATES = "reci.learnedAt";
+// The days with an answer, {studyDays: {sr: [20812]}, studyDaysFrom: {sr: 20812}} by the language
+// learned and the day it was kept from: as a backup of that language has them.
+const JOURNAL = "reci.studyDays";
 
 // The deck learned before there were others (decks.js).
 export const FIRST = "sr-ru";
@@ -502,7 +505,7 @@ export function saveProgress() {
 // Switches the settings of the cards and the progress to another deck.
 export function useDeck(id) {
     if (saveTimer) saveProgress();
-    const left = progressKey, leftDates = datesKey;
+    const left = progressKey, leftDates = datesKey, leftJournal = scoped(JOURNAL);
     if (!catalogue.length) stored.deck = id;
     else {
         const previous = catalogue.find(d => d.id === deck());
@@ -521,6 +524,7 @@ export function useDeck(id) {
     if (scoped(PROGRESS) !== left) {
         refused.delete(left);
         refused.delete(leftDates);
+        refused.delete(leftJournal);
         loadProgress();
     }
     changed();
@@ -539,8 +543,25 @@ export function dropProgress(key) {
     changed();
 }
 
+const journalIn = file => (file.studyDays ? { studyDays: file.studyDays, studyDaysFrom: file.studyDaysFrom } : {});
+
+// The journal of the language learned now, read anew each time: another tab writes it too.
+export function studied(target) {
+    const { studyDays, studyDaysFrom } = read(scoped(JOURNAL));
+    return { days: studyDays?.[target] ?? [], from: studyDaysFrom?.[target] };
+}
+
+export function markStudied(target, day) {
+    const { days, from = day } = studied(target);
+    // Before the first day only by a clock set back.
+    if (days.includes(day) || day < from) return;
+    if (privatePreferences && (localStorage.getItem("reci.libraryRestore") !== null || !currentGeneration(studyGeneration()))) return;
+    write(scoped(JOURNAL), { studyDays: { [target]: [...days, day].sort((a, b) => a - b) }, studyDaysFrom: { [target]: from } });
+}
+
 export function clearProgress() {
     progress.clear();
+    write(scoped(JOURNAL), {});
     saveProgress();
     changed();
 }
@@ -552,7 +573,7 @@ globalThis.document?.addEventListener("visibilitychange", () => {
 
 export function exportData() {
     if (saveTimer) saveProgress();
-    return { app: "reci", format: 1, exported: new Date().toISOString(), prefs, progress: Object.fromEntries(progress) };
+    return { app: "reci", format: 1, exported: new Date().toISOString(), prefs, ...journalIn(read(scoped(JOURNAL))), progress: Object.fromEntries(progress) };
 }
 
 export function importData(data) {
@@ -560,6 +581,7 @@ export function importData(data) {
         Object.values(data.progress).some(p => p?.favs !== undefined && !validStars(p.favs))) throw new Error("not a progress file");
     progress.clear();
     for (const [k, v] of Object.entries(data.progress)) progress.set(k, sparse({ ...emptyProgress, ...v }));
+    write(scoped(JOURNAL), journalIn(data));
     saveProgress();
     if (data.prefs) {
         for (const key of favBeforeKeys(stored,scoped(""))) delete stored[key];
@@ -582,7 +604,7 @@ export function unsavedBackup() {
     const origin = stored[scoped("seedOrigin")];
     return {app:"reci",format:1,exported:new Date().toISOString(),prefs:projection,
         ...(origin?.value === projection.shuffleSeed ? {shuffleSeed64:origin.raw} : {}),
-        progress:Object.fromEntries(progress)};
+        ...journalIn(read(scoped(JOURNAL))),progress:Object.fromEntries(progress)};
 }
 
 export function scopedBackup(scope,saved = backupSettings()) {
@@ -593,7 +615,7 @@ export function scopedBackup(scope,saved = backupSettings()) {
     projection.categories = projection.categories.filter(k => !k.startsWith("S:"));
     return {app:"reci",format:1,exported:new Date().toISOString(),prefs:projection,
         ...(saved[slot(scope,"seedOrigin")]?.value === projection.shuffleSeed ? {shuffleSeed64:saved[slot(scope,"seedOrigin")].raw} : {}),
-        progress:withDates(JSON.parse(localStorage.getItem(slot(scope,PROGRESS))) ?? {},read(slot(scope,DATES)))};
+        ...journalIn(read(slot(scope,JOURNAL))),progress:withDates(JSON.parse(localStorage.getItem(slot(scope,PROGRESS))) ?? {},read(slot(scope,DATES)))};
 }
 
 export function legacyProjection(file) {
@@ -627,7 +649,7 @@ export function scopeWrites(scopes,route) {
         for (const k of ["lastShown","pendingAnswer","currentKey","courseSnapshot"]) delete latest[slot(scope,k)];
         for (const key of favBeforeKeys(latest,slot(scope,""))) delete latest[key];
         const [records,dates] = splitDates(legacyProjection({app:"reci",progress:file.progress}).progress);
-        writes.push([slot(scope,PROGRESS),JSON.stringify(records)],[slot(scope,DATES),JSON.stringify(dates)]);
+        writes.push([slot(scope,PROGRESS),JSON.stringify(records)],[slot(scope,DATES),JSON.stringify(dates)],[slot(scope,JOURNAL),JSON.stringify(journalIn(file))]);
     }
     if (route) {
         if (route.active) {

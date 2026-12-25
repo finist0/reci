@@ -9,7 +9,7 @@ import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
-import { studyStats, studyDays } from "./study-stats.js";
+import { studyStats, studyDays, dayOf } from "./study-stats.js";
 import { importedSenses } from "./anki/anki-text.js";
 import { plainText, ImportedIndex } from "./anki/anki-markup.js";
 import { fold, stemmer } from "./search.js";
@@ -891,6 +891,7 @@ export function answer(w, a, learnedNow = false) {
     const publish = () => {
         ticked.delete(w.key);
         answers.set(w.key,receipt);
+        Store.markStudied(Decks.current().target,dayOf(clock.now()));
         if (!w.family || prefs.currentKey === cursor && prefs.cardCount === showing) setPref("pendingAnswer",{key:w.key,...receipt});
     };
     if (w.family) return durable(w,calculate,publish);
@@ -900,6 +901,7 @@ export function answer(w, a, learnedNow = false) {
         answers.set(w.key,receipt);
         return value;
     });
+    Store.markStudied(Decks.current().target,dayOf(clock.now()));
     setPref("pendingAnswer",{key:w.key,...receipt});
     return true;
 }
@@ -1045,7 +1047,10 @@ export function progressStats() {
     return studyStats(words.filter(w => !isArticle(w)).map(w => ({ word: w, p: progress(w), chosen: learnable(w, cats) })), clock.now(), prefs.reviewKnown);
 }
 
-export const progressDays = () => studyDays(words.map(w => ({ p: progress(w), article: isArticle(w) })), clock.now());
+export function progressDays() {
+    const { days, from } = Store.studied(Decks.current().target);
+    return studyDays(words.map(w => ({ p: progress(w), article: isArticle(w) })), clock.now(), days, from);
+}
 
 export function resetAll() {
     if (snapshot?.families.some(f => f.learned === Decks.current().target)) {
