@@ -1450,3 +1450,27 @@ a.setting { color: inherit; text-decoration: none; }
 .deck-line > :first-child { flex: 1; min-width: 0; }
 .import-dialog .deck-icon { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; background: none; color: var(--faint); }
 .deck-line h4 + .deck-icon { align-self: start; }
+/* What came of an action stands under the title, so it is seen however far the view is scrolled. */
+.import-header [role="status"] { flex-basis: 100%; max-height: 30dvh; overflow: auto; }
+.import-header:has([role="status"]) { flex-wrap: wrap; column-gap: 1rem; row-gap: 0; }
+.import-header [role="status"]:empty { margin: 0; }
+.import-header:has([role="status"]) h2 { flex: 1; min-width: 0; }
+/* A deck of one's own and the ways to add one: the whole line opens the next view. */
+.import-dialog .deck-door { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 56px; text-align: start; }
+.deck-door > span { flex: 1; min-width: 0; display: grid; }
+.deck-door b { font-size: 1.1rem; }
+.deck-door small { color: var(--secondary); }
+.deck-door .ic { flex: none; width: 24px; height: 24px; color: var(--secondary); }
+.deck-leftover { display: grid; gap: .65rem; border: 1px solid var(--divider); border-radius: .6rem; padding: .65rem; }
+.import-dialog h3.deck-name { font-size: 1.6rem; font-weight: 700; line-height: 1.25; margin: 0; align-self: center; overflow-wrap: anywhere; }
+.import-dialog input.deck-name { font-size: 1.25rem; font-weight: 700; margin: 0; }
+.import-dialog .deck-name + .deck-icon { align-self: start; color: var(--link); }
+/* The header grows by what came of a change. The browser would keep the view in its place then, and
+   the header would cover the field just used. */
+.import-dialog:has(.deck-words) { overflow-anchor: none; }
+.deck-words { display: grid; }
+.import-dialog .deck-word { display: grid; gap: .1rem; width: 100%; padding: .5rem .25rem; background: none; border-top: 1px solid var(--divider); border-radius: 0; text-align: start; }
+.deck-word span { color: var(--secondary); }
+.deck-editor { display: grid; gap: .5rem; border: 1px solid var(--faint); border-radius: .6rem; padding: .65rem; outline: none; }
+.deck-buttons { display: flex; flex-wrap: wrap; gap: .5rem; }
+.import-dialog .deck-delete { justify-self: center; margin-top: 1rem; background: none; color: var(--red); }

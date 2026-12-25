@@ -1,7 +1,11 @@
 import { t, tOf, locale, current } from "./decks.js";
 import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, linkName, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
-import * as review from "./import-review.js";
+import { impact, roleLabels as labels } from "./import-review.js";
+import { shownMeaning } from "./deck-edits.js";
+import { importedSenses } from "./anki/anki-text.js";
+import { plainText } from "./anki/anki-markup.js";
+import { fold } from "./search.js";
 import * as List from "./school-list.js";
 import * as Drafts from "./list-drafts.js";
 import * as Wiki from "./wiktionary.js";
@@ -11,9 +15,6 @@ import * as Catalogue from "./catalogue.js";
 import * as Menu from "./menu.js";
 import { steps } from "./dialog-steps.js";
 import { icon } from "./ui.js";
-
-const {separate,impact} = review;
-const {residentIdentity} = review;
 
 const cors = "Нужна прямая ссылка HTTPS. Сайт должен разрешать CORS. Если ссылка не открывается, скачайте файл и выберите его здесь.";
 const errors = {
@@ -26,6 +27,8 @@ const errors = {
     unsupportedFormat:"Выберите файл APKG, CSV, TSV или TXT",
     listName:"Введите название списка", listEmpty:"Добавьте в список хотя бы одно слово",
     listMissing:"Впишите перевод или уберите слова без перевода",
+    deckName:"Введите название колоды", emptyWord:"Впишите и слово, и перевод",
+    lastWord:"В колоде должно остаться хотя бы одно слово. Ненужную колоду можно удалить целиком.",
     catalogueNetwork:"Не удалось скачать колоду. Проверьте интернет и попробуйте ещё раз.",
     catalogueList:"Каталог не загрузился. Проверьте интернет или обновите приложение.",
     deadLink:"Файла этой колоды по ссылке больше нет",
@@ -34,7 +37,10 @@ const errors = {
     wikiBusy:"Викисловарь просит подождать. Повторите позже или впишите перевод сами."
 };
 const roles = ["word","meaning","example","exampleTranslation","note"];
-const labels = review.roleLabels;
+// How many words of a deck are drawn at once: a deck may have thousands.
+const PORTION = 50;
+// The languages offered before the others.
+const COMMON = ["sr","ru","en","es","zh","de","fr","it","ja"];
 function node(tag,text) {
     const el = document.createElement(tag);
     if (text != null) { el.textContent = text; el.dir = "auto"; }
@@ -59,16 +65,30 @@ function field(title,value) {
     input.value = value || ""; input.dir = "auto"; label.append(input);
     return [label,input];
 }
-function select(title,options,current,change) {
+function select(title,options,current,change,widths) {
     const label = node("label",title);
     const show = value => {
-        const el = Menu.field(title,{title,options,value});
+        const el = Menu.field(title,{title,options,value},{widths});
         el.onclick = () => Menu.open(el,{title,options,value,pick(value) { show(value); change(value); }});
         label.replaceChildren(title,el);
     };
     show(current);
     return label;
 }
+// A way to another view: a drawing or a deck, and the arrow at the end.
+function door(action,...parts) {
+    const el = button(null,action), inside = node("span"), arrow = document.createElement("template");
+    inside.append(...parts); arrow.innerHTML = icon("chevron_right");
+    el.className = "deck-door"; el.append(inside,arrow.content);
+    return el;
+}
+function plate(drawing,label,action) {
+    const el = door(action,label);
+    el.insertAdjacentHTML("afterbegin",icon(drawing));
+    return el;
+}
+// The draft of the words to add to a deck is kept apart from that of a new list.
+const deckDraft = id => "deck_" + id;
 function toggle(title,on,change) {
     const label = node("label"), el = node("input");
     el.type = "checkbox"; el.checked = on; el.onchange = () => change(el.checked);
@@ -86,13 +106,13 @@ export async function openLibraryScreen(changed,school,app) {
         if (!lock) { alert(t(errors.busy)); return; }
         const queued = (await jobs()).filter(row => !row.reserved);
         const initial = hash ? queued.find(j => j.id === hash[2]) : queued[0];
-        return screen(initial && await claim(initial.id,!!navigator.locks),hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,school,app);
+        return screen(initial && await claim(initial.id,!!navigator.locks),!!hash,hash && !initial && (hash[1] ? hash[2] : "staleRevision"),changed,school,app);
     };
     // The deck to study in columns when the screen closed for it.
     return navigator.locks ? navigator.locks.request("reci-import-review",{ifAvailable:true},work) : work(true);
 }
 
-async function screen(initial,initialError,changed,school,app) {
+async function screen(initial,shared,initialError,changed,school,app) {
     const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p"), report = node("div");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
@@ -102,8 +122,8 @@ async function screen(initial,initialError,changed,school,app) {
     const header = node("header");
     close.setAttribute("aria-label",t("Назад"));
     header.className = "import-header";
-    header.append(close,title);
-    dialog.append(header,message,report,body,list,cancel);
+    header.append(close,title,message);
+    dialog.append(header,report,body,list,cancel);
     document.body.append(dialog);
     const ended = new Promise(resolve => dialog.addEventListener("close",resolve,{once:true}));
     // Back of a phone is one of the history then, and Escape a key like others. A browser that knows
@@ -113,12 +133,21 @@ async function screen(initial,initialError,changed,school,app) {
     document.addEventListener("keydown",escape);
     dialog.oncancel = event => { event.preventDefault(); if (event.cancelable) back(); else if (!busy) leave(undefined,true); };
     let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
-    let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
+    let doc, mappings, selected, editingType, options, result, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
-    let draft = null, dictionary, listing = false, columns;
-    // The catalogue on screen: {decks, kept, origins, filter}. Null on the other views.
+    let draft = null, dictionary, columns;
+    // The view that an import, a form or a failure comes back to.
+    let place = "decks";
+    // Whether the decks were read, and how many cards each has.
+    let read = false, sizes = new Map();
+    // The open deck: the words looked for and how many are drawn, the name being typed and the word
+    // being corrected, {id, word, meaning, was}, null for none.
+    let look = null, renaming = null, editing = null;
+    // The texts of its cards as the search compares them, made at the first letter typed.
+    let folded = null;
+    // The catalogue on screen: {decks, kept, origins, filter}.
     let browsing = null;
-    // The import in hand or the open family, if it may be offered for the catalogue: {link, learned, translation}.
+    // The open deck, if it may be offered for the catalogue: {link, learned, translation}.
     let offer = null;
     // Columns read the deck from the study projection, which holds the pair learned.
     const ownPair = f => !school.first() && f.learned === school.deck().target && f.translation === school.deck().native;
@@ -126,26 +155,32 @@ async function screen(initial,initialError,changed,school,app) {
     // The file of this import, with its deck of the catalogue if it came from there, and the step
     // an action takes with it: null for any other action.
     let tried = {}, step = null;
-    async function catalogue(id) {
+    // Reads the decks, and the cards of the one to open.
+    async function load(id) {
+        read = false;
         library ??= await ImportLibrary.open(indexedDB,false);
         const snapshot = await library?.snapshot(families => families.find(f => f.id === id)?.learned ?? "");
         revision = snapshot?.revision ?? 0; families = snapshot?.families ?? [];
         progress = snapshot?.progress ?? new Map();
-        family = families.find(f => f.id === id);
+        sizes = await library?.sizes() ?? new Map();
+        family = families.find(f => f.id === id); folded = null;
         counts = family && impact(family,progress);
         offer = family ? offerOf(await Catalogue.kept(),(await library.origins()).get(id),family.learned,family.translation) : null;
+        read = true;
     }
     function offerOf(decks,origin,learned,translation) {
         const link = Catalogue.own(decks,origin);
         return link === null ? null : {link,learned,translation};
     }
     const offerButton = () => button(t("Предложить эту колоду в каталог"),() => offerView(offer));
-    function openDraft() {
-        const {target,native} = school.deck();
+    function openDraft(key) {
         keepDraft();
-        draft = Drafts.open(target + "_" + native);
+        draft = Drafts.open(key);
         listView();
     }
+    // The draft holds words for a deck, or for the open one.
+    const toDeck = () => draft.pair.startsWith(deckDraft(""));
+    const addingTo = () => draft.pair === deckDraft(family?.id) ? family : null;
     function keepDraft() { if (draft) Drafts.keep(draft); }
     function forgetDraft() {
         Drafts.drop(draft.pair);
@@ -177,13 +212,36 @@ async function screen(initial,initialError,changed,school,app) {
         way.show(0);
         dialog.close();
     }
+    const views = {decks:decksView,file:fileView,catalogue:catalogueView,list:listView,deck:deckView,published:publishedView};
+    function show() {
+        // The open deck may be gone by another tab.
+        if (family || place !== "deck" && !(place === "list" && toDeck())) return views[place]();
+        editing = renaming = null;
+        decksView();
+    }
     // How deep the view is that an import or a form is opened from.
-    const under = () => publication || family || listing || browsing ? 2 : 1;
+    const under = () => place === "decks" ? 1 : 2;
+    const toDecks = () => run(async () => { await load(); decksView(); });
+    // A file chosen in this view goes with it, an import left from before waits in My decks.
+    const backFromImport = () => run(async () => {
+        if (job?.id !== initial?.id) await drop();
+        await load(); decksView();
+    });
+    const unsaved = () => editing && (editing.word !== editing.was.word || editing.meaning !== editing.was.meaning) ||
+        renaming !== null && renaming.trim() !== family.name;
+    // Whether the open deck may be left, or another word opened: what is typed is lost only by a yes.
+    function abandon() {
+        if (unsaved() && !confirm(t("Исправление не сохранено. Закрыть без него?"))) return false;
+        editing = renaming = null;
+        return true;
+    }
     // An unsaved list is lost only by a yes. A second Escape or Back closes the dialog whatever the
     // page says; the list then stays.
     function leave(study,forced = false) {
+        if (!forced && !abandon()) return;
         if (!forced && draft) {
-            if ((draft.rows.length || draft.text.trim()) && !confirm(t("Список не сохранён. Закрыть и потерять его?"))) return;
+            if ((draft.rows.length || draft.text.trim()) &&
+                !confirm(t(toDeck() ? "Слова не добавлены. Закрыть и потерять их?" : "Список не сохранён. Закрыть и потерять его?"))) return;
             forgetDraft();
         }
         return run(async () => {
@@ -202,22 +260,15 @@ async function screen(initial,initialError,changed,school,app) {
         catch (error) {
             let failure = error;
             try {
-                if (controller.signal.aborted) { step = null; await retire(); firstView(); return; }
-                if (error.message === "staleRevision" && !publication) {
-                    await catalogue(job?.target ?? family?.id);
-                    if (doc) { result = null; mappingView(); } else libraryView();
-                } else if (listing && !doc) {
-                    listView();
-                } else if (browsing && !doc) {
-                    catalogueView();
-                } else if (!doc && !publication) {
-                    libraryView();
-                    if (!job) body.append(button(t("Мои колоды"),() => run(async () => { await catalogue(); libraryView(); })));
-                }
+                if (controller.signal.aborted) { step = null; await retire(); show(); return; }
+                if (error.message === "staleRevision" && place !== "published") {
+                    await load(family?.id);
+                    if (doc) { result = null; mappingView(); } else show();
+                } else if (!doc) show();
             } catch (recoveryError) { failure = recoveryError; }
             if (failure.code === "lostReview") {
                 forgetJob();
-                libraryView();
+                show();
             }
             message.textContent = t(failure.name === "QuotaExceededError" ? "Недостаточно места. Освободите место и повторите импорт." :
                 errors[failure.message] ?? "Не удалось прочитать или сохранить колоду");
@@ -281,7 +332,7 @@ async function screen(initial,initialError,changed,school,app) {
         controller.signal.throwIfAborted();
         doc = null; result = null;
         tried = {name:job.name,size:job.file.size,link:tried.link ?? job.origin,deck:tried.deck}; step = "read";
-        doc = await ask({file:job.file,name:job.name || "",options,history:family?.mapping});
+        doc = await ask({file:job.file,name:job.name || "",options});
         if (!job.opened) { await replace({...job,opened:true}); job.opened = true; }
         controller.signal.throwIfAborted();
         const {deck} = tried;
@@ -292,9 +343,8 @@ async function screen(initial,initialError,changed,school,app) {
         selected = new Set(doc.sections.map(([id]) => id));
         mappingView();
     }
-    // The deck of the catalogue an import is of. An update of a deck here keeps that deck's own
-    // name, languages and fields.
-    const knownDeck = async (address,id) => family ? undefined : Catalogue.known(await Catalogue.kept(),address,id);
+    // The deck of the catalogue an import is of.
+    const knownDeck = async (address,id) => Catalogue.known(await Catalogue.kept(),address,id);
     // An import taken up after the page was closed, perhaps before its file was checked.
     async function resume() {
         const deck = await knownDeck(job.origin,job.deck);
@@ -322,7 +372,7 @@ async function screen(initial,initialError,changed,school,app) {
             await replace(received); job = received;
         } else {
             await retire();
-            job = await stage({file,origin,deck:deck?.id,target:family?.id});
+            job = await stage({file,origin,deck:deck?.id});
         }
         options = {}; correction = null; await parse();
     }
@@ -348,7 +398,7 @@ async function screen(initial,initialError,changed,school,app) {
             languageTags.set(value,tag);
             list.append(new Option(label === autonym ? label : label + " · " + autonym,value));
         };
-        for (const tag of [...preferred,"sr","ru","en","es","zh","de","fr","it","ja",...navigator.languages,...families.flatMap(f => [f.learned,f.translation])]) add(tag);
+        for (const tag of [...preferred,...COMMON,...navigator.languages,...families.flatMap(f => [f.learned,f.translation])]) add(tag);
         const alphabet = "abcdefghijklmnopqrstuvwxyz";
         for (const a of alphabet) for (const b of alphabet) add(a+b);
         // Intl exposes display names but does not enumerate language tags.
@@ -362,6 +412,25 @@ async function screen(initial,initialError,changed,school,app) {
     function languageName(tag) {
         if (!tag) return "";
         try { return new Intl.DisplayNames([locale()],{type:"language"}).of(tag); } catch { return tag; }
+    }
+    // The languages a deck may be set to: those met most first, then the others by their names.
+    let tongues = null;
+    function languageChoices() {
+        if (tongues) return tongues;
+        const display = new Intl.DisplayNames([locale()],{type:"language",fallback:"none"}), {compare} = new Intl.Collator(locale());
+        const letters = [..."abcdefghijklmnopqrstuvwxyz"], names = new Map();
+        for (const tag of letters.flatMap(a => letters.map(b => canonicalTag(a + b)))) {
+            const label = display.of(tag);
+            if (label && label !== tag) names.set(tag,label);
+        }
+        const first = [...new Set([...COMMON,...families.flatMap(f => [f.learned,f.translation]).map(canonicalTag)])];
+        for (const tag of first) names.delete(tag);
+        tongues = [...first.map(tag => [tag,languageName(tag)]),...[...names].sort((a,b) => compare(a[1],b[1]))];
+        return tongues;
+    }
+    function languageMenu(title,value,pick) {
+        const present = languageName(value), others = languageChoices().filter(([tag]) => tag !== canonicalTag(value));
+        return select(title,[[value,present],...others],value,pick,[present]);
     }
     function languages(a,b) {
         void languageOptions([a,b].filter(Boolean));
@@ -383,62 +452,220 @@ async function screen(initial,initialError,changed,school,app) {
         if (!name.value.trim() || name.value.trim().length > 256) throw Error("invalidMapping");
         return name.value.trim();
     }
+    const pairText = f => languageName(f.learned) + " → " + languageName(f.translation);
     const impactText = () => t("Карточек: %d, звёзд: %d, с прогрессом: %d",...counts);
-    async function managed(action) {
-        const id = family.id;
-        if (action === "rename") await library.rename(id,currentName(),revision);
-        else {
-            if (!confirm(t(action === "delete" ? "Удалить колоду вместе с её прогрессом и избранным?" : "Изменить языки") + "\n" + impactText())) return;
-            if (action === "delete") await library.delete(id,revision,counts);
-            else await library.correct(id,readLanguage(learned),readLanguage(translation),revision,counts);
-        }
-        family = null; families = []; libraryView();
-        await changed(); await catalogue(); libraryView(); message.textContent = t("Изменения сохранены");
+    // A change is in the library whatever happens now: when the decks cannot be read after it, the
+    // view says so and Back reads them again.
+    async function stored(id,text = t("Изменения сохранены")) {
+        try { await changed(); await load(id); }
+        catch { publishedView(); return; }
+        publication = null;
+        if (family) { if (look?.id !== id) enter(id); else deckView(); } else decksView();
+        message.textContent = text;
     }
-    function firstView() {
-        if (listing) listView(); else if (browsing) catalogueView(); else libraryView();
-    }
-    function libraryView() {
-        listing = false; browsing = null;
-        view(under(),publication ? () => run(async () => { await changed(); await catalogue(); publication = null; libraryView(); }) :
-            family ? () => run(async () => { await drop(); await catalogue(); libraryView(); }) : leave);
-        // The message is at the top, and the header would cover what a kept position shows first.
+    // Runs an action of the open deck and gives the focus back to its place, which is drawn anew.
+    const act = (fn,selector) => run(fn).then(() => body.querySelector(selector)?.focus({preventScroll:true}));
+    function decksView() {
+        place = "decks"; family = undefined; browsing = null; look = null;
+        view(1,leave);
         dialog.scrollTop = 0;
         body.replaceChildren();
-        if (publication) {
-            body.append(node("p",t("Изменения сохранены")));
-            if (retryStudy) body.append(button(t("Сохранить и учить"),() => run(study)));
-            if (offer) body.append(offerButton());
-            body.append(button(t("Мои колоды"),back));
-            return;
+        if (!read) body.append(button(t("Повторить"),toDecks));
+        else if (!families.length) body.append(node("p",t("Своих колод и списков пока нет.")));
+        for (const f of families) {
+            const el = door(() => run(async () => { await load(f.id); if (family) enter(f.id); else decksView(); }),
+                node("b",f.name),node("small",pairText(f) + " · " + t("Карточек: %d",sizes.get(f.id) ?? 0)));
+            el.dataset.family = f.id;
+            body.append(el);
         }
-        if (family) {
-            body.append(node("h3",family.name),node("p",impactText()));
-            if (ownPair(family)) body.append(studyColumns(family.id));
-            nameField(family.name);
-            body.append(button(t("Переименовать"),() => run(() => managed("rename"))));
-            languages(family.learned,family.translation);
-            body.append(button(t("Изменить языки"),() => run(() => managed("correct"))),
-                button(t("Удалить колоду"),() => run(() => managed("delete"))));
-            if (offer) body.append(offerButton());
-            body.append(button(t("Назад"),back));
-        } else {
-            for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
-                () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
-            if (!job && !school.first()) body.append(button(t("Создать список"),openDraft));
+        if (job?.file || job?.link) leftover();
+        // A list goes by the languages learned, and the first start has not asked for them yet.
+        if (!school.first()) body.append(plate("add",t("Создать новый список"),() => {
+            const {target,native} = school.deck();
+            openDraft(target + "_" + native);
+        }));
+        body.append(plate("folder_open",t("Загрузить колоду из файла"),fileView),
+            plate("book",t("Выбрать колоду из готового каталога"),() => run(openCatalogue)));
+    }
+    // An import begun before and neither saved nor given up.
+    function leftover() {
+        const el = node("section");
+        el.className = "deck-leftover";
+        body.append(el);
+        el.append(node("h3",t("Незавершённый импорт")),node("p",job.name || job.link));
+        if (job.file) textOptions(el);
+        else if (job.attempted) el.append(node("p",t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")));
+        el.append(button(t("Продолжить"),() => job.file ? run(resume,true) : fileView()),
+            button(t("Отмена"),() => run(async () => { await retire(); show(); })));
+    }
+    function fileView() {
+        place = "file";
+        view(2,backFromImport);
+        dialog.scrollTop = 0;
+        body.replaceChildren(node("h3",t("Колода из файла")),
+            node("p",t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.")),picker());
+        if (job?.link && !job.file && job.attempted) body.append(node("p",t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")));
+        const [label,link] = field(t("Ссылка HTTPS"),job?.link);
+        link.type = "url";
+        body.append(label,node("p",t(cors)),button(t("Скачать и проверить"),() => run(() => fetchLink(address(link.value)),true)));
+        if (job?.file) leftover();
+    }
+    // What is left on screen when a saved change could not be read back or studied at once.
+    function publishedView() {
+        place = "published";
+        view(2,() => run(async () => { await changed(); await load(); publication = null; retryStudy = false; decksView(); }));
+        dialog.scrollTop = 0;
+        body.replaceChildren(node("p",t("Изменения сохранены")));
+        if (retryStudy) body.append(button(t("Сохранить и учить"),() => run(study)));
+    }
+    function enter(id) {
+        look = {id,query:"",shown:PORTION};
+        editing = renaming = null;
+        deckView();
+    }
+    // One's own deck or list: its name, languages and words, each changed in its place.
+    function deckView() {
+        place = "deck";
+        view(2,() => {
+            const typing = editing || renaming !== null, id = editing?.id;
+            if (!abandon()) return;
+            if (!typing) return toDecks();
+            deckView();
+            wordRow(id)?.focus({preventScroll:true});
+        });
+        // Drawn again after a change, the deck stays where it was scrolled to.
+        const at = body.querySelector(".deck-words") ? dialog.scrollTop : 0;
+        const id = family.id, pair = node("div"), words = node("div"), more = button(null,() => { look.shown += PORTION; drawWords(); });
+        pair.className = "import-filters"; words.className = "deck-words";
+        for (const [side,title] of [["learned","Учу"],["translation","Перевод на"]])
+            pair.append(languageMenu(t(title),family[side],tag => setLanguage(side,tag)));
+        body.replaceChildren(nameRow(),pair,node("p",impactText()));
+        if (ownPair(family)) body.append(studyColumns(id));
+        body.append(row(node("h4",t("Слова")),button(t("Добавить слова"),() => openDraft(deckDraft(id)))));
+        if (family.cards.length > PORTION) {
+            const [label,search] = field(t("Найти слово"),look.query);
+            search.type = "search";
+            search.oninput = () => { look.query = search.value; look.shown = PORTION; drawWords(); };
+            body.append(label);
         }
-        body.append(node("h3",t(family ? "Обновить эту колоду" : "Импортировать")));
-        if (!family && !families.length) body.append(node("p",t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.")));
-        if (job?.link && job.attempted) body.append(node("p",t("Загрузка не завершена. Проверьте ссылку и нажмите «Скачать и проверить» ещё раз.")));
-        body.append(picker());
-        const [linkLabel,link] = field(t("Ссылка HTTPS"),job?.link);
-        link.type = "url"; body.append(linkLabel,node("p",t(cors)),button(t("Скачать и проверить"),() => run(() => fetchLink(address(link.value)),true)));
-        if (job?.file) {
-            body.append(node("p",t("Незавершённый импорт")));
-            textOptions(); body.append(button(t("Продолжить"),() => run(resume,true)),button(t("Отмена"),() => run(async () => { await retire(); libraryView(); })));
+        body.append(words,more);
+        if (offer) body.append(offerButton());
+        const remove = button(t("Удалить колоду"),() => {
+            if (confirm(t("Удалить колоду вместе с её прогрессом и избранным?") + "\n" + impactText())) run(async () => {
+                await library.delete(id,revision,counts);
+                editing = renaming = null;
+                if (draft?.pair === deckDraft(id)) draft = null;
+                Drafts.drop(deckDraft(id));
+                await stored();
+            });
+        });
+        remove.className = "deck-delete";
+        body.append(remove);
+        function drawWords() {
+            const found = matching();
+            words.replaceChildren(...found.slice(0,look.shown).map(c => editing?.id === c.id ? wordEditor(c) : wordButton(c)));
+            if (!found.length) words.append(node("p",t("Ничего не найдено")));
+            more.hidden = found.length <= look.shown;
+            more.textContent = t("Показать ещё: %d",Math.min(PORTION,found.length - look.shown));
         }
-        if (!family && !job) body.append(node("h3",t("Каталог колод")),node("p",t("Готовые колоды Anki, которые сделали другие люди.")),
-            button(t("Открыть каталог"),() => run(openCatalogue)));
+        drawWords();
+        dialog.scrollTop = at;
+    }
+    const wordRow = id => id && body.querySelector(`[data-card="${CSS.escape(id)}"]`);
+    function matching() {
+        const {learned,translation,cards} = family, query = look.query.trim();
+        if (!query) return cards;
+        folded ??= cards.map(c => [fold(c.fields[0],learned),fold(shownMeaning(c.fields[1]),translation)]);
+        const word = fold(query,learned), meaning = fold(query,translation);
+        return cards.filter((_,i) => folded[i][0].includes(word) || folded[i][1].includes(meaning));
+    }
+    function nameRow() {
+        if (renaming === null) {
+            const title = node("h3",family.name);
+            title.className = "deck-name";
+            return row(title,iconOnly(button(t("Переименовать"),() => {
+                message.textContent = "";
+                renaming = family.name;
+                deckView();
+                const input = body.querySelector(".deck-name");
+                input.focus(); input.select();
+            }),"edit"));
+        }
+        const input = node("input"), save = () => {
+            const text = renaming.trim();
+            if (!text) { message.textContent = t(errors.deckName); return; }
+            act(async () => {
+                if (text !== family.name) await library.rename(family.id,text,revision);
+                renaming = null;
+                if (text === family.name) deckView(); else await stored(family.id);
+            },".deck-name + button");
+        };
+        input.className = "deck-name"; input.value = renaming; input.maxLength = 256; input.dir = "auto";
+        input.setAttribute("aria-label",t("Название колоды"));
+        input.oninput = () => { renaming = input.value; };
+        input.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); } };
+        return row(input,iconOnly(button(t("Сохранить"),save),"check"));
+    }
+    // The cards keep their progress in other languages. The language of the other side trades places.
+    function setLanguage(side,tag) {
+        const other = side === "learned" ? "translation" : "learned", next = {learned:family.learned,translation:family.translation,[side]:tag};
+        if (tag === canonicalTag(family[other])) next[other] = family[side];
+        const {id} = family;
+        act(async () => { await library.correct(id,next.learned,next.translation,revision,counts); await stored(id); },
+            `[data-menu="${t(side === "learned" ? "Учу" : "Перевод на")}"]`);
+    }
+    function wordButton(c) {
+        const meaning = importedSenses(c.fields[1]).map(s => plainText(s.text)).join("; ");
+        const el = button(null,() => {
+            if (!abandon()) return;
+            message.textContent = "";
+            const was = {word:c.fields[0].replace(/\s+/g," "),meaning:shownMeaning(c.fields[1])};
+            editing = {id:c.id,...was,was};
+            deckView();
+            wordRow(c.id).focus({preventScroll:true});
+            wordRow(c.id).scrollIntoView({block:"nearest"});
+        });
+        el.className = "deck-word"; el.dataset.card = c.id;
+        el.setAttribute("aria-expanded","false");
+        el.append(node("b",c.fields[0]),node("span",meaning));
+        return el;
+    }
+    function wordEditor(c) {
+        const el = node("div"), {id} = family, {was} = editing;
+        const [wordLabel,word] = field(t("Слово"),editing.word), meaningLabel = node("label",t("Перевод")), meaning = node("textarea");
+        word.oninput = () => { editing.word = word.value; };
+        word.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); } };
+        meaning.rows = Math.min(6,editing.meaning.split("\n").length + 1); meaning.dir = "auto"; meaning.value = editing.meaning;
+        meaning.oninput = () => { editing.meaning = meaning.value; };
+        meaningLabel.append(meaning);
+        const rowOf = c => `[data-card="${CSS.escape(c?.id ?? "")}"]`;
+        // Only what was typed is sent: the other text keeps its formatting.
+        const save = () => act(async () => {
+            const typed = Object.fromEntries(["word","meaning"].filter(k => editing[k] !== was[k]).map(k => [k,editing[k]]));
+            if (!Object.keys(typed).length) { editing = null; deckView(); return; }
+            await library.revise(id,{changed:[{id:c.id,...typed}]},revision);
+            editing = null;
+            await stored(id);
+        },rowOf(c));
+        const remove = () => {
+            const near = matching(), at = near.indexOf(c);
+            const [,starred,studied] = impact({cards:[c]},progress);
+            const question = t("Убрать «%s» из колоды?",c.fields[0]) + (starred || studied ? "\n" + t("Прогресс и звезда этого слова пропадут.") : "");
+            // The library refuses to take the last word, and says why.
+            if (family.cards.length > 1 && !confirm(question)) return;
+            act(async () => {
+                await library.revise(id,{removed:[c.id]},revision);
+                editing = null;
+                await stored(id);
+            },rowOf(near[at + 1] ?? near[at - 1]));
+        };
+        const buttons = node("div");
+        buttons.className = "deck-buttons";
+        buttons.append(button(t("Сохранить"),save),button(t("Отмена"),back),button(t("Убрать"),remove));
+        el.className = "deck-editor"; el.dataset.card = c.id; el.tabIndex = -1;
+        el.setAttribute("role","group"); el.setAttribute("aria-label",c.fields[0]);
+        el.append(wordLabel,meaningLabel,buttons);
+        return el;
     }
     // The field that takes a file from the device, of the deck of the catalogue if one is given.
     function picker(title = t("Выбрать файл"),deck) {
@@ -448,7 +675,7 @@ async function screen(initial,initialError,changed,school,app) {
         file.onclick = () => {
             pickerMarker = (async () => {
                 await retire();
-                job = await stage({target:family?.id});
+                job = await stage({});
             })();
             pickerMarker = pickerMarker.catch(e => { message.textContent = t(e.name === "QuotaExceededError" ? errors.quota : errors.busy); });
         };
@@ -468,7 +695,7 @@ async function screen(initial,initialError,changed,school,app) {
         if (!job?.link || url !== job.link) {
             await pickerMarker; await retire();
             // Keep ownership even if Cancel arrives during the IndexedDB write.
-            job = await stage({link:url,deck:deck?.id,target:family?.id});
+            job = await stage({link:url,deck:deck?.id});
         }
         controller.signal.throwIfAborted();
         if (!job.attempted) { await replace({...job,attempted:true}); job.attempted = true; }
@@ -495,6 +722,7 @@ async function screen(initial,initialError,changed,school,app) {
         const list = await Catalogue.load();
         message.textContent = "";
         // The way to AnkiWeb is there without the list too.
+        place = "catalogue";
         if (!list) { browsing = {decks:[],origins:[],filter:Catalogue.NO_FILTER,failed:true}; throw Error("catalogueList"); }
         browsing = {...list,origins:[...(await library?.origins())?.values() ?? []],filter:Catalogue.NO_FILTER};
         catalogueView();
@@ -506,8 +734,8 @@ async function screen(initial,initialError,changed,school,app) {
         return el;
     }
     function catalogueView() {
-        // A file that could not be read is of the catalogue, and would hide its button in My decks.
-        view(2,() => run(async () => { await drop(); libraryView(); }));
+        place = "catalogue";
+        view(2,backFromImport);
         dialog.scrollTop = 0;
         body.replaceChildren(node("h3",t("Каталог колод")));
         body.append(node("p",t("Ещё больше колод есть на сайте AnkiWeb. Выберите там нужную, скачайте файл и откройте его здесь.")),
@@ -540,8 +768,7 @@ async function screen(initial,initialError,changed,school,app) {
                 picker(t("Выбрать скачанный файл"),deck),iconOnly(button(t("Сообщить о проблеме"),() => flagView(deck)),"flag")));
             body.append(item);
         }
-        body.append(node("p",t("Знаете хорошую колоду или сделали свою? Расскажите нам.")),button(t("Предложить колоду"),() => offerView()),
-            button(t("Мои колоды"),back));
+        body.append(node("p",t("Знаете хорошую колоду или сделали свою? Расскажите нам.")),button(t("Предложить колоду"),() => offerView()));
     }
     // The end of a form for a message: the comment, the email and the buttons. text() gives the
     // message, or null with the reason on screen.
@@ -557,11 +784,11 @@ async function screen(initial,initialError,changed,school,app) {
                 if (email && !T.isEmail(email)) { message.textContent = t("Проверьте адрес почты"); return; }
                 run(async () => {
                     const sent = await T.sendFeedback({kind:"app",text:words},email,app());
-                    firstView();
+                    show();
                     message.textContent = t(sent ? "Спасибо! Сообщение отправлено" : "Сообщение уйдёт, когда появится интернет");
                 });
-            }),button(t(browsing ? "Назад к каталогу" : "Назад"),back));
-        view(under() + 1,firstView);
+            }));
+        view(under() + 1,show);
     }
     function flagView(deck,problem = "") {
         message.textContent = ""; report.replaceChildren(); dialog.scrollTop = 0;
@@ -591,28 +818,42 @@ async function screen(initial,initialError,changed,school,app) {
         });
     }
     function listView() {
-        listing = true;
-        view(2,libraryView);
+        place = "list";
+        const to = addingTo(), d = to ? {target:to.learned,native:to.translation} : school.deck(), lang = d.target;
+        // Our dictionary and the favourites at hand are those of the pair learned.
+        const own = !to || ownPair(to);
+        view(to ? 3 : 2,to ? deckView : decksView);
         body.replaceChildren();
-        const d = school.deck(), lang = d.target;
-        const index = () => dictionary ??= List.dictionaryIndex(school.words(),lang);
-        const add = rows => { draft.rows = List.merge(draft.rows,rows,lang); listView(); };
+        const index = () => own ? dictionary ??= List.dictionaryIndex(school.words(),lang) : new Map();
+        const add = rows => {
+            const has = new Set(to?.cards.map(c => fold(c.fields[0],lang)));
+            const fresh = rows.filter(r => !has.has(fold(r.word,lang)));
+            draft.rows = List.merge(draft.rows,fresh,lang); listView();
+            message.textContent = fresh.length < rows.length ? t("Уже есть в колоде: %d",rows.length - fresh.length) : "";
+        };
         const addTyped = () => { const typed = draft.text; draft.text = ""; add(List.rowsOf(List.splitWords(typed,lang),index(),lang)); };
-        const [nameLabel,title] = field(t("Название списка"),draft.name);
-        title.maxLength = 256;
-        title.oninput = () => { draft.name = title.value; };
+        body.append(node("h3",to ? t("Добавить слова") : t("Новый список")));
+        if (to) body.append(node("p",to.name));
+        body.append(node("p",pairText({learned:lang,translation:d.native})));
+        if (to?.sections.length > 1) body.append(node("p",t("Слова войдут в раздел «%s».",to.sections.at(-1).name)));
+        if (!to) {
+            const [label,title] = field(t("Название списка"),draft.name);
+            title.maxLength = 256;
+            title.oninput = () => { draft.name = title.value; };
+            body.append(label);
+        }
         const textLabel = node("label",t("Слова")), text = node("textarea");
         text.rows = 5; text.dir = "auto"; text.value = draft.text;
         text.oninput = () => { draft.text = text.value; };
         textLabel.append(text);
-        body.append(node("h3",t("Новый список")),node("p",d.target + " → " + d.native),nameLabel,
-            node("p",t("По слову в строке или через запятую. Перевод можно дать после тире.")),textLabel,
-            button(t("Добавить слова"),addTyped),
-            button(t("Добавить избранное"),() => {
-                const {rows,skipped} = List.favouriteRows(school.favourites());
-                add(rows);
-                message.textContent = rows.length ? skipped ? t("Пропущены сравнения и заметки: %d",skipped) : "" : t("В избранном нет слов для этой пары языков");
-            }));
+        body.append(node("p",t("По слову в строке или через запятую. Перевод можно дать после тире.")),textLabel,
+            button(t("Добавить слова"),addTyped));
+        if (own) body.append(button(t("Добавить избранное"),() => {
+            const {rows,skipped} = List.favouriteRows(school.favourites());
+            add(rows);
+            if (!rows.length) message.textContent = t("В избранном нет слов для этой пары языков");
+            else if (skipped) message.textContent = [message.textContent,t("Пропущены сравнения и заметки: %d",skipped)].filter(Boolean).join(". ");
+        }));
         const missing = List.needsTranslation(draft.rows), wiki = Wiki.source(d.target,d.native);
         if (wiki && missing) body.append(node("p",t("Слова без перевода можно поискать в Викисловаре: по кнопке они будут отправлены на %s.",wiki.host)),
             button(t("Найти в Викисловаре: %d",missing),() => findMissing(wiki.host)));
@@ -628,12 +869,12 @@ async function screen(initial,initialError,changed,school,app) {
             item.append(button(t("Убрать"),() => { draft.rows.splice(i,1); listView(); }));
             body.append(item);
         });
-        body.append(button(t("Сохранить список"),() => { if (draft.text.trim()) addTyped(); saveList(); }),button(t("Мои колоды"),back));
+        body.append(button(t(to ? "Сохранить в колоду" : "Сохранить список"),() => { if (draft.text.trim()) addTyped(); (to ? saveWords : saveList)(); }));
     }
     // Only the words listed in the confirmation leave the device, one request each. Found rows keep
     // their place when a later word fails.
     function findMissing(host) {
-        const d = school.deck(), words = draft.rows.filter(r => !r.meanings.length).map(r => r.word);
+        const to = addingTo(), d = to ? {target:to.learned,native:to.translation} : school.deck(), words = draft.rows.filter(r => !r.meanings.length).map(r => r.word);
         if (!confirm(t("Отправить эти слова на %s?",host) + "\n\n" + words.join("\n"))) return;
         run(async () => {
             try {
@@ -673,27 +914,33 @@ async function screen(initial,initialError,changed,school,app) {
         run(async () => {
             library ??= await ImportLibrary.open();
             const id = await library.commit({name:title,learned:d.target,translation:d.native},List.previewOf(draft.rows,title));
-            forgetDraft(); listing = false;
-            // The list is saved whatever happens now: the view says so and offers to read it again.
-            try { await changed(); await catalogue(); }
-            catch { publication = id; libraryView(); return; }
-            libraryView(); message.textContent = t("Изменения сохранены");
-            body.prepend(studyColumns(id));
+            forgetDraft();
+            await stored(id);
         });
     }
-    function textOptions() {
+    function saveWords() {
+        const problem = !draft.rows.length ? "listEmpty" : List.needsTranslation(draft.rows) ? "listMissing" : null;
+        // With nothing left to add the message may say already that the deck has the words.
+        if (problem === "listMissing" || problem && !message.textContent) message.textContent = t(errors[problem]);
+        if (problem) return;
+        run(async () => {
+            const added = await library.revise(family.id,{added:List.previewOf(draft.rows,"").cards},revision);
+            forgetDraft();
+            await stored(family.id,t("Добавлено слов: %d",added));
+        });
+    }
+    function textOptions(into = body) {
         if (doc ? !doc.text : /\.(apkg|colpkg)$/i.test(job.name)) return;
         options ??= {};
         const reparse = (key,value) => run(async () => { options[key] = value; await parse(); },true);
-        body.append(select(t("Разделитель"),[["",t("Автоматически")],["\t","⇥"],[",",","],[";",";"],["|","|"],[" ","␣"],[":",":"]],
+        into.append(select(t("Разделитель"),[["",t("Автоматически")],["\t","⇥"],[",",","],[";",";"],["|","|"],[" ","␣"],[":",":"]],
             options.separator || "",v => reparse("separator",v || undefined)),
             select("HTML",[["",t("Автоматически")],["true",t("Да")],["false",t("Нет")]],String(options.html ?? ""),v => reparse("html",v ? v === "true" : undefined)),
             toggle(t("Первая строка содержит названия полей"),!!options.header,v => reparse("header",v)));
     }
     function mappingView() {
-        view(under() + 1,() => run(async () => { await drop(); firstView(); }));
+        view(under() + 1,() => run(async () => { await drop(); show(); }));
         body.replaceChildren(); textOptions();
-        if (job?.target && !family) body.append(node("p",t("Исходная колода удалена. Подтвердите новый импорт.")));
         const branches = new Map();
         for (const [id,label] of doc.sections) {
             let path = "";
@@ -752,9 +999,8 @@ async function screen(initial,initialError,changed,school,app) {
         }
         body.append(button(t("Предпросмотр"),() => run(async () => {
             message.textContent = t("Подготовка предпросмотра…"); step = "preview";
-            result = await ask({mappings,selected:[...selected],family,course:school.first() ? [] : [current().target,current().native]});
+            result = await ask({mappings,selected:[...selected],course:school.first() ? [] : [current().target,current().native]});
             message.textContent = "";
-            comparison = result.comparison;
             confirmView();
         },true)));
     }
@@ -781,23 +1027,15 @@ async function screen(initial,initialError,changed,school,app) {
         }
         const section = common.join("::");
         const suggested = section && section !== "Imported deck" ? section : job.name?.replace(/\.[^.]*$/,"");
-        nameField(correction?.name ?? family?.name ?? (suggested || t("Импортированная колода")).slice(0,256));
+        nameField(correction?.name ?? (suggested || t("Импортированная колода")).slice(0,256));
         const defaults = [guess.learned,guess.translation].map(g => g.tag ?? "");
-        if (family) defaults.splice(0,2,...(comparison.direction === "reversed" ? [family.translation,family.learned] : [family.learned,family.translation]));
         languages(correction?.learned ?? defaults[0],correction?.translation ?? defaults[1]);
         const guesses = [guess.learned,guess.translation].map(g => (languageName(g.tag) || "—") + " · " + t(({likely:"Вероятно",possible:"Возможно"})[g.confidence] || "Не определено"));
         body.append(node("p",t("Определено автоматически") + ": " + guesses.join(" → ")));
-        const summary = node("p"); body.append(summary);
+        const problem = node("p"); body.append(problem);
         const update = () => {
-            let a,b;
-            try { a = canonicalTag(readLanguage(learned)); b = canonicalTag(readLanguage(translation)); }
-            catch { summary.textContent = t(errors.invalidMapping); return; }
-            const fresh = separate(comparison,family,a,b);
-            summary.textContent = t("Новых: %d, изменено: %d, сохранено прежних: %d",fresh ? comparison.total : comparison.added,
-                fresh ? 0 : comparison.changed,fresh ? 0 : comparison.retained) + ". " + t("Без изменений: %d",fresh ? 0 : comparison.unchanged);
-            if (fresh) summary.textContent += " " + t(comparison.direction === "reversed" ? "Обратное направление будет сохранено в новой колоде без прогресса." :
-                comparison.direction === "uncertain" ? "Поля изменились. Карточки будут сохранены в новой колоде без прогресса." :
-                "Выбранные разделы будут сохранены в новой колоде без прогресса.");
+            try { canonicalTag(readLanguage(learned)); canonicalTag(readLanguage(translation)); problem.textContent = ""; }
+            catch { problem.textContent = t(errors.invalidMapping); }
         };
         learned.oninput = () => { correction = {...correction,learned:readLanguage(learned)}; update(); };
         translation.oninput = () => { correction = {...correction,translation:readLanguage(translation)}; update(); };
@@ -805,15 +1043,12 @@ async function screen(initial,initialError,changed,school,app) {
         update();
         for (const [label,studyNow] of [["Сохранить колоду",false],["Сохранить и учить",true]].slice(school.first() ? 1 : 0))
             body.append(button(t(label),() => run(() => save(studyNow))));
-        body.append(button(t("Выбор полей"),back));
     }
     async function save(studyNow) {
         step = "save";
         const a = canonicalTag(readLanguage(learned)), b = canonicalTag(readLanguage(translation));
         const title = currentName();
-        if (!comparison.total) throw Error("invalidMapping");
-        const fresh = separate(comparison,family,a,b);
-        if (family && !fresh && (a !== residentIdentity(family.learned) || b !== residentIdentity(family.translation)) && !confirm(impactText())) return;
+        if (!result.comparison.total) throw Error("invalidMapping");
         // A suspended fallback reviewer may have lost its bytes to another tab.
         await renew(job.id);
         library ??= await ImportLibrary.open();
@@ -821,14 +1056,13 @@ async function screen(initial,initialError,changed,school,app) {
         await ask({cards:true},batch => cards.push(...batch));
         await renew(job.id);
         const origin = tried.deck ? Catalogue.source(tried.deck) : job.origin ?? job.name;
-        publication = await library.commit({id:fresh ? undefined : family?.id,name:title,learned:a,translation:b,origin},{cards},revision,
-            {job:job.id,mapping:result.names,sameLanguages:result.sameLanguages,impact:counts});
-        offer = offerOf(await Catalogue.kept(),origin,a,b);
+        publication = await library.commit({name:title,learned:a,translation:b,origin},{cards},revision,
+            {job:job.id,mapping:result.names});
         step = null;
         retryStudy = studyNow;
-        libraryView();
+        publishedView();
         await retire();
-        if (studyNow) await study(); else await changed();
+        if (studyNow) await study(); else await stored(publication.id);
     }
     async function study() {
         await changed(publication);
@@ -836,7 +1070,7 @@ async function screen(initial,initialError,changed,school,app) {
         shut();
     }
     dialog.ondragover = e => e.preventDefault();
-    dialog.ondrop = e => { e.preventDefault(); if (!publication && e.dataTransfer.files.length === 1) run(() => accept(e.dataTransfer.files[0]),true); };
+    dialog.ondrop = e => { e.preventDefault(); if (!busy && place !== "published" && e.dataTransfer.files.length === 1 && abandon()) run(() => accept(e.dataTransfer.files[0]),true); };
     dialog.showModal();
     // A page that goes away tells no more than this.
     document.addEventListener("visibilitychange",keepDraft);
@@ -844,13 +1078,14 @@ async function screen(initial,initialError,changed,school,app) {
     const heartbeat = setInterval(() => { if (job) renew(job.id).catch(() => {}); },30000);
     try {
         await run(async () => {
-            await catalogue(job?.target);
+            await load();
             controller.signal.throwIfAborted();
             if (job) {
                 publication = await library?.published(job.id);
-                if (publication) { libraryView(); await retire(); await changed(); }
+                if (publication) { publishedView(); await retire(); await stored(publication.id); return; }
             }
-            libraryView();
+            // A link sent to the app is asked about at once.
+            if (shared && job?.link && !job.file) fileView(); else decksView();
             if (job?.file && !job.opened) { options = {}; await resume(); }
             if (initialError) {
                 const code = Object.hasOwn(errors,initialError) ? initialError : "unsupportedFormat";
@@ -858,7 +1093,6 @@ async function screen(initial,initialError,changed,school,app) {
                 step = "open";
                 await offerMail(code);
             }
-            else if (job?.target && !family) message.textContent = t("Исходная колода удалена. Подтвердите новый импорт.");
         },true);
         await ended;
         return columns;

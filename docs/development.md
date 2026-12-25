@@ -281,6 +281,7 @@ python3 -m venv /path/to/venv
 | `web/tests/backup.test.mjs` | файл прогресса |
 | `web/tests/ui/app.test.mjs` | карточка, поиск, справочник, тема, запуск из кэша |
 | `web/tests/ui/study-progress.test.mjs` | восстановление прогресса из файла, сохранение показа и ответа при перезагрузке, изученные слова и карточки статей |
+| `web/tests/ui/own-decks.test.mjs` | «Мои колоды»: три одинаковые плашки, своя колода — имя, языки, слова на своих местах; прогресс после правки, вопрос о несохранённом, длинная колода по частям |
 | `web/tests/ui/press.test.mjs` | долгое нажатие, клавиша контекстного меню вместо него, нажатия на занятой странице |
 | `web/tests/grammar.test.mjs` | сценарии `tests/grammar-text.json` и `tests/grammar-links.json` |
 | `web/tests/offline.test.mjs` | в офлайн-копии (`CORE` в `sw-import.js`) каждый модуль `web/v225` и каждый справочник из `decks.json`; зимние картинки — WebP и не в `CORE` (кэшируются при первом показе) |

@@ -69,9 +69,9 @@ async function live(store,reviewer) {
     for (const j of jobs) if (!retained(j)) store.delete(j.id);
     return jobs.filter(retained).sort((a,b) => a.time-b.time);
 }
-export function stage({file,link,name,origin,deck,target,reserved},owned = true) {
+export function stage({file,link,name,origin,deck,reserved},owned = true) {
     if (file && file.size > limit) throw Error("limit");
-    const job = {id:crypto.randomUUID(),time:Date.now(),target,name};
+    const job = {id:crypto.randomUUID(),time:Date.now(),name};
     if (deck) job.deck = deck;
     if (reserved) job.reserved = true;
     if (owned) Object.assign(job,{owner,locked:!!globalThis.navigator?.locks,until:Date.now()+leaseMs});
@@ -233,7 +233,7 @@ export async function receiveShare(req,base,enqueue) {
         const budget = limit + 65536;
         if (!req.body || Number(req.headers.get("Content-Length")) > budget) throw Error("limit");
         if (!enqueue) {
-            reservation = await stage({target:null,reserved:true});
+            reservation = await stage({reserved:true});
         }
         reader = req.body.getReader();
         timer = setTimeout(() => { overBudget = true; void reader.cancel().catch(() => {}); },120000);
