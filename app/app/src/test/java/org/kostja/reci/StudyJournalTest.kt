@@ -64,9 +64,12 @@ class StudyJournalTest {
     @Before
     fun fresh() {
         awaitLoad()
-        switchTo("sr-ru")
-        Repo.resetAll()
-        awaitLoad()
+        // Study in the other language would make a journal one that may lack days.
+        for (id in listOf("ru-sr", "sr-ru")) {
+            switchTo(id)
+            Repo.resetAll()
+            awaitLoad()
+        }
         go(0)
     }
 
@@ -220,11 +223,54 @@ class StudyJournalTest {
         assertNull(kept("ru"))
         go(1)
         Repo.answer(words()[0], State.DONT_KNOW)
-        assertEquals(listOf(first + 1) to 0L, kept("ru"))
+        // The answer in the other language tells of study before: some days may be missing.
+        assertEquals(listOf(first + 1) to first + 1, kept("ru"))
         Repo.resetAll()
         awaitLoad()
         assertNull(kept("ru"))
         assertEquals(listOf(first) to 0L, kept())
+    }
+
+    @Test
+    fun anotherLanguageOnlyLookedAtLeavesTheJournalWhole() {
+        switchTo("ru-sr")
+        Repo.markShown(words()[0])
+        switchTo("sr-ru")
+        Repo.answer(words()[0], State.DONT_KNOW)
+        assertEquals(listOf(first) to 0L, kept())
+    }
+
+    @Test
+    fun progressOfAnOwnDeckOfAnotherLanguageTellsOfStudyBefore() {
+        ImportLibrary(RuntimeEnvironment.getApplication()).use { library ->
+            val preview = AnkiReader.map(AnkiText.read("#columns:Word\tMeaning\nкактус\tкактус\n".toByteArray()), mapOf("Text" to AnkiMapping(0, 1)))
+            library.commit("Other", "ru", "sr", preview, "other", library.revision)
+            val card = library.cards("ru").single { it.family == "other" }.id
+            // One first look on this day is no study.
+            val shown = Progress(phase = Repo.INTRO, seen = 1, last = Repo.now())
+            library.update(card, Progress(), shown)
+            Repo.answer(words()[0], State.DONT_KNOW)
+            assertEquals(listOf(first) to 0L, kept())
+            Repo.resetAll()
+            awaitLoad()
+            library.update(card, shown, shown.copy(seen = 2))
+            Repo.answer(words()[0], State.DONT_KNOW)
+            assertEquals(listOf(first) to first, kept())
+            library.delete("other", library.revision)
+        }
+    }
+
+    @Test
+    fun ownDecksThatCannotBeReadCountAsStudyBefore() {
+        ImportLibrary(RuntimeEnvironment.getApplication()).use { library ->
+            library.writableDatabase.execSQL("ALTER TABLE progress RENAME TO away")
+            try {
+                Repo.answer(words()[0], State.DONT_KNOW)
+            } finally {
+                library.writableDatabase.execSQL("ALTER TABLE away RENAME TO progress")
+            }
+            assertEquals(listOf(first) to first, kept())
+        }
     }
 
     @Test
@@ -275,7 +321,12 @@ class StudyJournalTest {
                 .map { Backup.decode(it.getJSONObject("p")) to (it.optString("pos") in setOf("compare", "note")) }
             var kept = c.optJSONObject("before")?.let(::journal)
             val answers = c.getJSONArray("answers")
-            for (i in 0 until answers.length()) kept = StudyDays.answered(kept, StudyDays.dayOf(answers.getLong(i), zone), StudyDays.recorded(words, zone))
+            val others = c.optJSONArray("others")?.let { a -> List(a.length()) { Backup.decode(a.getJSONObject(it)) } }
+            for (i in 0 until answers.length()) {
+                val day = StudyDays.dayOf(answers.getLong(i), zone)
+                val begun = others == null || (words.map { it.first } + others).any { StudyDays.begun(it, day, zone) }
+                kept = StudyDays.answered(kept, day, StudyDays.recorded(words, zone), begun)
+            }
             val after = journal(c.getJSONObject("after"))
             assertEquals(c.getString("name"), after.days to after.from, kept?.let { it.days to it.from })
         }

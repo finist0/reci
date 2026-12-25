@@ -2,6 +2,7 @@ package org.kostja.reci.data
 
 import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
@@ -146,14 +147,34 @@ class ProgressDb(ctx: Context, name: String = "progress.db") : SQLiteOpenHelper(
         // Whether there is progress in any language. Only read, past the helper: the first start
         // may be making the database of its deck at this moment, and a file without its table yet
         // or held by that has no progress.
-        fun anyStored(ctx: Context) = ctx.databaseList().filter { it.startsWith("progress") && it.endsWith(".db") }.any { name ->
+        fun anyStored(ctx: Context) = files(ctx).any { name ->
             try {
-                SQLiteDatabase.openDatabase(ctx.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
-                    db.rawQuery("SELECT 1 FROM progress LIMIT 1", null).use { it.moveToFirst() }
-                }
+                query(ctx, name, "SELECT 1 FROM progress LIMIT 1") { it.moveToFirst() }
             } catch (_: SQLiteException) {
                 false
             }
         }
+
+        // Whether a record of another language than that of the file learned is such, by the fields
+        // that StudyDays.begun asks. A file that cannot be read counts as one with such a record.
+        internal fun studied(ctx: Context, learned: String, begun: (Progress) -> Boolean) = files(ctx).filter { it != learned }.any { name ->
+            try {
+                query(ctx, name, "SELECT state, seen, last, phase FROM progress") { c ->
+                    generateSequence {
+                        if (!c.moveToNext()) null
+                        else Progress(State.entries.getOrElse(c.getInt(0)) { State.NEW }, seen = c.getInt(1), last = c.getLong(2), phase = c.getInt(3))
+                    }.any(begun)
+                }
+            } catch (_: SQLiteException) {
+                true
+            }
+        }
+
+        private fun files(ctx: Context) = ctx.databaseList().filter { it.startsWith("progress") && it.endsWith(".db") }
+
+        private fun <T> query(ctx: Context, name: String, sql: String, read: (Cursor) -> T): T =
+            SQLiteDatabase.openDatabase(ctx.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READONLY).use { db ->
+                db.rawQuery(sql, null).use(read)
+            }
     }
 }

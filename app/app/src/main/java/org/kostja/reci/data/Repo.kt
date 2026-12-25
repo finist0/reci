@@ -649,11 +649,20 @@ object Repo {
         // The cards of another language, switched to before the answer was taken, tell nothing of it.
         if (Decks.current.store != deck.store) return {}
         val zone = ZoneId.systemDefault()
-        val records = if (Prefs.studyJournal(deck) == null) StudyDays.recorded(cardRecords(), zone) else emptySet()
+        val day = StudyDays.dayOf(at, zone)
+        val first = Prefs.studyJournal(deck) == null
+        val records = if (first) StudyDays.recorded(cardRecords(), zone) else emptySet()
+        val begun = first && studied(deck) { StudyDays.begun(it, day, zone) }
         val seen = resets
         // The save of an imported card may end after a reset, which that answer must not undo.
-        return { if (resets == seen) Prefs.keepStudyDay(StudyDays.dayOf(at, zone), records, deck) }
+        return { if (resets == seen) Prefs.keepStudyDay(day, records, begun, deck) }
     }
+
+    // Whether any saved progress tells of study before: of the deck, of another language or of an own
+    // deck. A library that cannot be read counts as such.
+    private fun studied(deck: Deck, begun: (Progress) -> Boolean) =
+        progress.values.any(begun) || ProgressDb.studied(ctx, deck.progressFilename, begun) ||
+            hasLibrary() && runCatching { ImportLibrary(ctx).use { it.studied(begun) } }.getOrDefault(true)
 
     // The answer to the card on screen outlives the process, so that a changed answer after a
     // restart still replaces the first one instead of adding to it.

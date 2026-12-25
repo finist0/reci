@@ -213,6 +213,10 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
     fun clearProgress(learned: String) = change(null) {
         run("DELETE FROM progress WHERE card IN (SELECT c.id FROM cards c JOIN families f ON f.id=c.family WHERE f.learned=?)", learned)
     }
+    // Whether the progress of a card, of any language, is such.
+    fun studied(begun: (Progress) -> Boolean): Boolean = readableDatabase.rawQuery("SELECT value FROM progress", null).use { c ->
+        generateSequence { if (c.moveToNext()) c.getString(0) else null }.any { begun(Backup.decode(JSONObject(it))) }
+    }
     fun update(card: String, before: Progress, after: Progress): Progress? {
         var result: Progress? = null
         change(null) {

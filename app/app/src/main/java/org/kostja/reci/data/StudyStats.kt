@@ -108,7 +108,8 @@ class StudyDays(
     class Day(val day: Long, val on: Boolean)
 
     // The days with an answer in one language, in order. Those before the day from were taken from
-    // the records of the cards at the first answer; 0 when there were none, so the journal is whole.
+    // the records of the cards at the first answer; 0 when no record told of study before it, so the
+    // journal is whole.
     class Journal(val days: List<Long>, val from: Long)
 
     companion object {
@@ -128,11 +129,17 @@ class StudyDays(
         fun recorded(cards: List<Pair<Progress, Boolean>>, zone: ZoneId): Set<Long> =
             cards.flatMapTo(HashSet()) { (p, article) -> listOf(p.last, learnedFirst(p, article)).filter { it > 0 }.map { dayOf(it, zone) } }
 
-        // The journal after an answer on a day; records: the days they told before it.
-        fun answered(journal: Journal?, day: Long, records: Set<Long>): Journal {
+        // Whether a record tells of study before an answer on a day: more than one first look on that
+        // day. A word put in turn to be learned has the phase INTRO before it is shown.
+        fun begun(p: Progress, day: Long, zone: ZoneId) =
+            p.state != State.NEW || p.phase > Repo.INTRO || p.seen > 1 || p.last > 0 && dayOf(p.last, zone) != day
+
+        // The journal after an answer on a day; records: the days they told before it, begun: whether
+        // any saved progress told of study before.
+        fun answered(journal: Journal?, day: Long, records: Set<Long>, begun: Boolean): Journal {
             if (journal == null) {
                 val before = records.filter { it < day }.sorted()
-                return Journal(before + day, if (before.isEmpty()) 0L else day)
+                return Journal(before + day, if (before.isEmpty() && !begun) 0L else day)
             }
             // Later days were written by a clock that ran ahead.
             return Journal(journal.days.filter { it < day } + day, minOf(journal.from, day))

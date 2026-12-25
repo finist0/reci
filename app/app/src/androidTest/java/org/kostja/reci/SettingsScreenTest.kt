@@ -184,7 +184,7 @@ class SettingsScreenTest {
         }
         fun checkLayout(context: Set<String>) {
             // A day with cards gives «Мой прогресс» its row of days, whatever the deck.
-            Prefs.keepStudyDay(LocalDate.now().toEpochDay(), emptySet())
+            Prefs.keepStudyDay(LocalDate.now().toEpochDay(), emptySet(), begun = false)
             for (screen in fixture.keys()) {
                 if (screen == "Помочь автору") continue
                 if (screen != "Настройки") compose.enterSettingsSection(screen)
