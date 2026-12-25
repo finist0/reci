@@ -11,8 +11,7 @@ public enum Backup {
         for k in portable { prefs[k] = saved[Store.perLanguage.contains(k) ? d.scoped(k) : k] }
         if let categories = prefs["categories"] as? [String] { prefs["categories"] = categories.filter { !$0.hasPrefix("S:") } }
         var file: [String:Any] = ["app":"reci","format":1,"exported":ISO8601DateFormatter().string(from:Date()),"prefs":prefs,"progress":progress]
-        let journal = Store.studyJournal(of:saved,d.target)
-        Store.setStudyJournal(&file,d.target,journal.days,journal.from)
+        Store.setStudyJournal(&file,d.target,Store.studyJournal(of:saved,d.target))
         return file
     }
 
@@ -21,8 +20,7 @@ public enum Backup {
         let progress = try JSONSerialization.jsonObject(with: JSONEncoder().encode(repo.store.progress))
         let iso = ISO8601DateFormatter()
         var file: [String: Any] = ["app": "reci", "format": 1, "exported": iso.string(from: date), "prefs": prefs, "progress": progress]
-        let journal = repo.store.studyJournal()
-        Store.setStudyJournal(&file, repo.store.deck.target, journal.days, journal.from)
+        Store.setStudyJournal(&file, repo.store.deck.target, repo.store.studyJournal())
         return try JSONSerialization.data(withJSONObject: file, options: [.sortedKeys])
     }
 
@@ -46,8 +44,7 @@ public enum Backup {
             repo.prefs = prefs
         }
         // progressReplaced below saves it with the position.
-        let journal = Store.studyJournal(of: obj, repo.store.deck.target)
-        repo.store.setStudyJournal(journal.days, journal.from)
+        repo.store.setStudyJournal(Store.studyJournal(of: obj, repo.store.deck.target))
         repo.store.replaceProgress(progress)
         repo.progressReplaced()
         return progress.count

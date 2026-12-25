@@ -154,39 +154,51 @@ public final class Store {
 
     func dropFavBefore() { stored[deck.scoped("favBefore")] = nil }
 
-    // The days with an answer in the language learned, by number (StudyDays), and the first day they
-    // were kept; nil before the first answer.
-    func studyJournal() -> (days: [Int], from: Int?) { Self.studyJournal(of: stored, deck.target) }
+    // Of the language learned; nil before the first answer.
+    func studyJournal() -> StudyJournal? { Self.studyJournal(of: stored, deck.target) }
 
-    // What prefs or a progress file keep of the days of a language.
-    static func studyJournal(of saved: [String: Any], _ target: String) -> (days: [Int], from: Int?) {
-        guard let from = (saved["studyDaysFrom"] as? [String: Any])?[target] as? Int else { return ([], nil) }
-        let days = (saved["studyDays"] as? [String: Any])?[target] as? [Int] ?? []
-        return (Set(days).sorted(), from)
+    // What prefs or a progress file keep of the days of a language; a pair of a wrong shape is none.
+    static func studyJournal(of saved: [String: Any], _ target: String) -> StudyJournal? {
+        guard let days = (saved["studyDays"] as? [String: Any])?[target] as? [Int], let first = days.first, first >= 0,
+              zip(days, days.dropFirst()).allSatisfy({ $0 < $1 }),
+              let from = (saved["studyDaysFrom"] as? [String: Any])?[target] as? Int, from >= 0 else { return nil }
+        return StudyJournal(days: days, from: from)
     }
 
-    // The next savePrefs writes it. A widget may have kept a day since the last read.
-    func keepStudyDay(_ day: Int) {
-        if studyJournal().days.contains(day) { return }
-        if let data = try? Data(contentsOf: prefsURL), let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
-            for k in ["studyDays", "studyDaysFrom"] { stored[k] = saved[k] }
-        }
-        let had = studyJournal()
-        // A clock set back: the records tell the days before the first one kept.
-        if let from = had.from, day < from { return }
-        setStudyJournal(had.days + [day], had.from ?? day)
+    // The next savePrefs writes it. told: the days the records tell before the answer.
+    func keepStudyDay(_ day: Int, told: () -> Set<Int>) {
+        let known = studyJournal()
+        if let known, StudyJournal.answered(known, on: day, told: told) == known { return }
+        readStudyDays()
+        setStudyJournal(StudyJournal.answered(studyJournal(), on: day, told: told))
     }
 
     // The next savePrefs writes it.
-    func setStudyJournal(_ days: [Int], _ from: Int?) { Self.setStudyJournal(&stored, deck.target, days, from) }
+    func dropStudyDays() {
+        readStudyDays()
+        setStudyJournal(nil)
+    }
 
-    static func setStudyJournal(_ saved: inout [String: Any], _ target: String, _ days: [Int], _ from: Int?) {
-        var allDays = saved["studyDays"] as? [String: Any] ?? [:]
-        var allFrom = saved["studyDaysFrom"] as? [String: Any] ?? [:]
-        allDays[target] = from == nil ? nil : Set(days).sorted()
-        allFrom[target] = from
-        saved["studyDays"] = allDays.isEmpty ? nil : allDays
-        saved["studyDaysFrom"] = allFrom.isEmpty ? nil : allFrom
+    // A widget may have kept a day since the last read. The next write compares with lastLocal.
+    private func readStudyDays() {
+        guard let data = try? Data(contentsOf: prefsURL),
+              let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        for k in ["studyDays", "studyDaysFrom"] {
+            stored[k] = saved[k]
+            lastLocal[k] = saved[k]
+        }
+    }
+
+    // The next savePrefs writes it.
+    func setStudyJournal(_ journal: StudyJournal?) { Self.setStudyJournal(&stored, deck.target, journal) }
+
+    static func setStudyJournal(_ saved: inout [String: Any], _ target: String, _ journal: StudyJournal?) {
+        var days = saved["studyDays"] as? [String: Any] ?? [:]
+        var from = saved["studyDaysFrom"] as? [String: Any] ?? [:]
+        days[target] = journal?.days
+        from[target] = journal?.from
+        saved["studyDays"] = days.isEmpty ? nil : days
+        saved["studyDaysFrom"] = from.isEmpty ? nil : from
     }
 
     func publishCourse(_ ids: [String]) {

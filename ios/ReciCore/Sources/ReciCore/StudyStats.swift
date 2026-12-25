@@ -81,10 +81,28 @@ public struct StudyStats: Equatable {
     }
 }
 
-// The words learned by day and the days with cards, the pictures of «Мой прогресс». The app keeps
-// the days with an answer since `from`; the days before it come from the records. A record keeps
-// the day its word was learned first and the last time it was shown, no more: a day whose every
-// card came again later has left no trace, so those days are the least there was.
+// The days with an answer in a language learned, ascending. The first answer puts in the days before
+// it that the records tell: up to `from` they are the least there was. 0: all days are known.
+struct StudyJournal: Equatable {
+    var days: [Int]
+    var from: Int
+
+    // The journal after an answer on a day. told: the days the records tell before that answer.
+    static func answered(_ old: StudyJournal?, on day: Int, told: () -> Set<Int>) -> StudyJournal {
+        guard let old else {
+            let before = told().filter { $0 < day }
+            return StudyJournal(days: before.sorted() + [day], from: before.isEmpty ? 0 : day)
+        }
+        // Later days are of a clock that ran ahead.
+        let days = Set(old.days.filter { $0 <= day }).union([day])
+        return StudyJournal(days: days.sorted(), from: min(old.from, day))
+    }
+}
+
+// The words learned by day and the days with cards, the pictures of «Мой прогресс». The days are
+// those of the journal, or before the first answer those the records tell. A record keeps the day
+// its word was learned first and the last time it was shown, no more: a day whose every card came
+// again later has left no trace, so those days are the least there was.
 public struct StudyDays: Equatable {
     // How far back the screen looks, in the order it offers: days, or months for the longest.
     public static let periods = [7, 30, 12]
@@ -101,12 +119,12 @@ public struct StudyDays: Equatable {
     public let learned: [[Int]]
     // The days in a row up to today, or to yesterday while today has none.
     public let row: Int
-    // The row reaches back to the days the records alone tell.
+    // The row reaches back to the days only the records told.
     public let rowAtLeast: Bool
     public let last: Int?
     // From a Monday to the Sunday of this week.
     public let weeks: [Day]
-    // The weeks reach back to the days the records alone tell.
+    // The weeks reach back to the days only the records told.
     public let weeksAtLeast: Bool
 
     // The day of a number, for the formats of the time zone UTC.
@@ -130,25 +148,30 @@ public struct StudyDays: Equatable {
         }
     }
 
-    // records: of every card, articles too. kept: the days with an answer; from: the first day they
-    // were kept, nil before the first answer.
-    init(_ records: [(progress: Progress, article: Bool)], now: Int, zone: TimeZone, kept: [Int], from: Int?) {
+    // The days the records tell. An article is never learned, only shown.
+    static func told(_ records: [(progress: Progress, article: Bool)], _ day: (Int) -> Int) -> Set<Int> {
+        var days = Set<Int>()
+        for (p, article) in records {
+            for at in [p.last, article ? 0 : Schedule.firstLearned(p)] where at > 0 { days.insert(day(at)) }
+        }
+        return days
+    }
+
+    // records: of every card, articles too. journal: nil before the first answer.
+    init(_ records: [(progress: Progress, article: Bool)], now: Int, zone: TimeZone, journal: StudyJournal?) {
         let day = Self.numbering(zone)
         func month(_ n: Int) -> Int {
             let c = Self.utc.dateComponents([.year, .month], from: Self.date(n))
             return c.year! * 12 + c.month!
         }
         let today = day(now), thisMonth = month(today)
-        let start = from ?? Int.max
+        // The last day of those that are the least there was.
+        let from = journal?.from ?? Int.max
+        let days = (journal.map { Set($0.days) } ?? Self.told(records, day)).filter { $0 <= today }
         var learned = Self.periods.map { [Int](repeating: 0, count: $0) }
-        var days = Set(kept.filter { $0 >= start && $0 <= today })
-        for (p, article) in records {
-            let first = article ? 0 : Schedule.firstLearned(p)
-            for at in [p.last, first] where at > 0 {
-                let n = day(at)
-                if n <= today && n < start { days.insert(n) }
-            }
-            guard first > 0, p.state == Mark.known else { continue }
+        for (p, article) in records where !article && p.state == Mark.known {
+            let first = Schedule.firstLearned(p)
+            guard first > 0 else { continue }
             let n = day(first)
             if n > today { continue }
             let back = [today - n, today - n, thisMonth - month(n)]
@@ -164,9 +187,9 @@ public struct StudyDays: Equatable {
         self.today = today
         self.learned = learned
         self.row = row
-        rowAtLeast = row > 0 && end - row + 1 < start
+        rowAtLeast = row > 0 && end - row + 1 <= from
         last = days.max()
         weeks = (0..<Self.weeksShown * 7).map { Day(number: monday + $0, on: days.contains(monday + $0)) }
-        weeksAtLeast = monday < start
+        weeksAtLeast = monday <= from
     }
 }

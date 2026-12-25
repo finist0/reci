@@ -387,10 +387,12 @@ public final class Repo {
         p.due = before.due; p.showAt = before.showAt; p.ivl = before.ivl; p.ease = before.ease; p.lapses = before.lapses
         p.learnedAt = before.learnedAt
         let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true)) : advance(w, p, a)
+        // The records as they are before the answer. Written with it below.
+        let day = StudyDays.numbering(.current)
+        let told = store.studyJournal() == nil ? StudyDays.told(records, day) : []
         guard put(w, next) else { return .rejected }
         ticked[w.key] = nil
-        // Written with the answer below.
-        store.keepStudyDay(StudyDays.numbering(.current)(now()))
+        store.keepStudyDay(day(now())) { told }
         answers[w.key] = Answer(before: before, state: a, learned: learned)
         prefs.pendingAnswer = PendingAnswer(key: w.key, state: a, learned: learned, before: before)
         return .saved
@@ -585,7 +587,7 @@ public final class Repo {
         }
         answers.removeAll()
         ticked.removeAll()
-        store.setStudyJournal([], nil)
+        store.dropStudyDays()
         prefs.pendingAnswer = nil
         store.replaceProgress([:])
     }
@@ -683,8 +685,11 @@ public final class Repo {
 
     // The pictures of «Мой прогресс», of the same cards as its numbers and the articles.
     public func progressDays(zone: TimeZone = .current) -> StudyDays {
-        let journal = store.studyJournal()
-        return StudyDays(words.map { (progress($0), $0.isArticle) }, now: now(), zone: zone, kept: journal.days, from: journal.from)
+        StudyDays(records, now: now(), zone: zone, journal: store.studyJournal())
+    }
+
+    private var records: [(progress: Progress, article: Bool)] {
+        words.map { (progress: progress($0), article: $0.isArticle) }
     }
 
     // The numbers of «Мой прогресс», of the cards of the pair learned now.

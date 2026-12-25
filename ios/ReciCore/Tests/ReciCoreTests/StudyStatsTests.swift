@@ -37,16 +37,26 @@ final class StudyStatsTests: XCTestCase {
         XCTAssertEqual(Repo(store: store, words: Fixtures.ruWords).progressStats().known, 0)
     }
 
+    private func records(_ c: [String: Any]) throws -> [(progress: ReciCore.Progress, article: Bool)] {
+        var out: [(progress: ReciCore.Progress, article: Bool)] = []
+        for w in c["words"] as! [[String: Any]] {
+            let p = try JSONDecoder().decode(ReciCore.Progress.self, from: JSONSerialization.data(withJSONObject: w["p"]!))
+            out.append((progress: p, article: ["compare", "note"].contains(w["pos"] as? String)))
+        }
+        return out
+    }
+
+    private func journal(_ value: Any?) -> StudyJournal? {
+        guard let o = value as? [String: Any], let days = o["studyDays"] as? [Int], let from = o["studyDaysFrom"] as? Int else { return nil }
+        return StudyJournal(days: days, from: from)
+    }
+
     func testTheDaysOfEveryCase() throws {
         for c in Fixtures.json("tests/study-stats.json") as! [[String: Any]] {
             let name = c["name"] as! String
-            var records: [(progress: ReciCore.Progress, article: Bool)] = []
-            for w in c["words"] as! [[String: Any]] {
-                let p = try JSONDecoder().decode(ReciCore.Progress.self, from: JSONSerialization.data(withJSONObject: w["p"]!))
-                records.append((progress: p, article: ["compare", "note"].contains(w["pos"] as? String)))
-            }
+            let records = try self.records(c)
             let d = StudyDays(records, now: c["now"] as! Int, zone: try XCTUnwrap(TimeZone(identifier: c["zone"] as! String)),
-                              kept: c["studyDays"] as? [Int] ?? [], from: c["studyDaysFrom"] as? Int)
+                              journal: journal(c))
             let e = try XCTUnwrap(c["days"] as? [String: Any], name)
             XCTAssertEqual(d.learned, e["learned"] as? [[Int]], "\(name): learned")
             XCTAssertEqual(d.row, e["row"] as? Int, "\(name): row")
@@ -56,6 +66,21 @@ final class StudyStatsTests: XCTestCase {
             XCTAssertEqual(d.weeks.count, 35)
             XCTAssertEqual(d.weeks.filter(\.on).map(\.number), e["on"] as? [Int], "\(name): on")
             XCTAssertEqual(d.weeksAtLeast, e["note"] as? Bool, "\(name): note")
+        }
+    }
+
+    private var journalCases: [String: [[String: Any]]] { Fixtures.json("tests/study-journal.json") as! [String: [[String: Any]]] }
+
+    func testTheJournalOfEveryCase() throws {
+        for c in journalCases["writing"]! {
+            let name = c["name"] as! String
+            let day = StudyDays.numbering(try XCTUnwrap(TimeZone(identifier: c["zone"] as! String), name))
+            let records = try self.records(c)
+            var kept = journal(c["before"])
+            for ms in c["answers"] as! [Int] {
+                kept = StudyJournal.answered(kept, on: day(ms)) { StudyDays.told(records, day) }
+            }
+            XCTAssertEqual(kept, journal(c["after"]), name)
         }
     }
 
@@ -70,7 +95,7 @@ final class StudyStatsTests: XCTestCase {
         repo.now = { noon }
         let w = repo.word("вода")!, first = repo.progressDays().today
         repo.markShown(w)
-        XCTAssertNil(store.studyJournal().from, "a showing is no answer")
+        XCTAssertNil(store.studyJournal(), "a showing is no answer")
         repo.answer(w, Mark.known)
         repo.answer(w, Mark.dontKnow)
         repo.now = { noon + 2 * day }
@@ -78,24 +103,77 @@ final class StudyStatsTests: XCTestCase {
         // The tick of a list is no answer.
         repo.now = { noon + 3 * day }
         repo.setLearned(w, true)
-        XCTAssertEqual(store.studyJournal().days, [first, first + 2])
-        XCTAssertEqual(Store(dir: store.dir).studyJournal().days, [first, first + 2], "not saved")
-        XCTAssertEqual(Store(dir: store.dir).studyJournal().from, first)
+        // Nothing was shown before the day of the first answer: the journal is whole.
+        XCTAssertEqual(store.studyJournal(), StudyJournal(days: [first, first + 2], from: 0))
+        XCTAssertEqual(Store(dir: store.dir).studyJournal(), store.studyJournal(), "not saved")
         XCTAssertEqual(repo.progressDays().row, 1)
         XCTAssertFalse(repo.progressDays().rowAtLeast)
     }
 
-    func testAClockSetBackKeepsNoDayBeforeTheFirst() {
+    func testTheFirstAnswerKeepsTheDaysOfTheRecords() {
+        let store = Fixtures.tempStore()
+        let repo = Repo(store: store, words: Fixtures.words)
+        let noon = self.noon, day = self.day
+        let w = repo.word("вода")!
+        repo.now = { noon - day }
+        repo.markShown(w)
+        XCTAssertTrue(repo.progressDays().rowAtLeast)
+        repo.now = { noon }
+        repo.answer(w, Mark.known, learned: true)
+        let d = repo.progressDays()
+        XCTAssertEqual(store.studyJournal(), StudyJournal(days: [d.today - 1, d.today], from: d.today))
+        XCTAssertEqual(d.row, 2)
+        XCTAssertTrue(d.rowAtLeast)
+        XCTAssertTrue(d.weeksAtLeast)
+    }
+
+    func testAClockSetBackDropsTheLaterDays() {
         let store = Fixtures.tempStore()
         let repo = Repo(store: store, words: Fixtures.words)
         let noon = self.noon, day = self.day
         repo.now = { noon }
-        repo.answer(repo.words[0], Mark.dontKnow)
         let first = repo.progressDays().today
+        store.setStudyJournal(StudyJournal(days: [first - 5, first], from: first))
+        store.savePrefs()
         repo.now = { noon - 3 * day }
+        XCTAssertEqual(repo.progressDays().last, first - 5, "a day after today is shown")
         repo.answer(repo.words[1], Mark.dontKnow)
-        XCTAssertEqual(store.studyJournal().days, [first])
-        XCTAssertEqual(store.studyJournal().from, first)
+        XCTAssertEqual(store.studyJournal(), StudyJournal(days: [first - 5, first - 3], from: first - 3))
+    }
+
+    func testAJournalOfAWrongShapeIsNone() throws {
+        let store = Fixtures.tempStore()
+        Repo(store: store, words: Fixtures.words).answer(Fixtures.words[0], Mark.dontKnow)
+        let file = store.dir.appendingPathComponent("prefs.json")
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        for c in journalCases["backups"]! where c["valid"] as? Bool == false {
+            let name = c["name"] as! String, pair = c["file"] as! [String: Any]
+            // The saved state has every language.
+            if name == "two languages" { continue }
+            var wrong = saved
+            wrong["studyDays"] = pair["studyDays"]
+            wrong["studyDaysFrom"] = pair["studyDaysFrom"]
+            try JSONSerialization.data(withJSONObject: wrong).write(to: file)
+            let other = Store(dir: store.dir)
+            XCTAssertNil(other.studyJournal(), name)
+            let repo = Repo(store: other, words: Fixtures.words)
+            repo.answer(repo.words[1], Mark.dontKnow)
+            XCTAssertEqual(other.studyJournal()?.days.last, repo.progressDays().today, name)
+        }
+    }
+
+    // The app read the file before the widget wrote its first day.
+    func testAResetClearsADayAWidgetKept() {
+        let store = Fixtures.tempStore()
+        let app = Repo(store: store, words: Fixtures.words)
+        app.answer(app.words[0], Mark.dontKnow)
+        app.resetAll()
+        let widget = Repo(store: Store(dir: store.dir), words: Fixtures.words)
+        widget.answer(widget.words[1], Mark.dontKnow)
+        XCTAssertNotNil(Store(dir: store.dir).studyJournal())
+        XCTAssertNil(store.studyJournal())
+        app.resetAll()
+        XCTAssertNil(Store(dir: store.dir).studyJournal())
     }
 
     func testAForgottenWordLeavesItsBar() {
@@ -115,35 +193,35 @@ final class StudyStatsTests: XCTestCase {
         let sr = Repo(store: store, words: Fixtures.words)
         sr.answer(sr.word("вода")!, Mark.known)
         store.switchDeck("ru-sr")
-        XCTAssertNil(store.studyJournal().from)
+        XCTAssertNil(store.studyJournal())
         let ru = Repo(store: store, words: Fixtures.ruWords)
         ru.answer(ru.words.first { !$0.isArticle }!, Mark.known)
-        XCTAssertEqual(store.studyJournal().days.count, 1)
+        XCTAssertEqual(store.studyJournal()?.days.count, 1)
         ru.resetAll()
-        XCTAssertNil(Store(dir: store.dir).studyJournal().from)
+        XCTAssertNil(Store(dir: store.dir).studyJournal())
         XCTAssertEqual(ru.progressDays().row, 0)
         store.switchDeck("sr-ru")
-        XCTAssertEqual(store.studyJournal().days.count, 1)
+        XCTAssertEqual(store.studyJournal()?.days.count, 1)
     }
 
     func testTheDaysGoWithTheBackup() throws {
         Fixtures.loadTables()
         let store = Fixtures.tempStore()
-        store.setStudyJournal([20812, 20810], 20810)
+        let journal = StudyJournal(days: [20810, 20812], from: 20812)
+        store.setStudyJournal(journal)
         store.savePrefs()
         let one = try LibraryBackup.projection(store.dir, tag: "sr")
         let file = try XCTUnwrap(JSONSerialization.jsonObject(with: one) as? [String: Any])
         XCTAssertEqual(file["studyDays"] as? [String: [Int]], ["sr": [20810, 20812]])
-        XCTAssertEqual(file["studyDaysFrom"] as? [String: Int], ["sr": 20810])
+        XCTAssertEqual(file["studyDaysFrom"] as? [String: Int], ["sr": 20812])
         let images = [try LibraryBackup.compatible(one, tag: "sr"), try LibraryBackup.read(LibraryBackup.export(store.dir))]
         for image in images {
             let other = Fixtures.tempStore()
-            other.setStudyJournal([20000], 20000)
+            other.setStudyJournal(StudyJournal(days: [20000], from: 0))
             other.savePrefs()
             try LibraryBackup.restore(image, into: other.dir)
             other.reload()
-            XCTAssertEqual(other.studyJournal().days, [20810, 20812])
-            XCTAssertEqual(other.studyJournal().from, 20810)
+            XCTAssertEqual(other.studyJournal(), journal)
         }
         // A file of an earlier version clears them.
         var old = file
@@ -152,27 +230,15 @@ final class StudyStatsTests: XCTestCase {
         let earlier = try JSONSerialization.data(withJSONObject: old)
         try LibraryBackup.restore(LibraryBackup.compatible(earlier, tag: "sr"), into: store.dir)
         store.reload()
-        XCTAssertNil(store.studyJournal().from)
-        func refused(_ days: Any?, _ from: Any?, line: UInt = #line) throws {
-            var wrong = file
-            wrong["studyDays"] = days
-            wrong["studyDaysFrom"] = from
-            let bytes = try JSONSerialization.data(withJSONObject: wrong)
-            XCTAssertThrowsError(try LibraryBackup.compatible(bytes, tag: "sr"), line: line)
+        XCTAssertNil(store.studyJournal())
+        for c in journalCases["backups"]! {
+            let name = c["name"] as! String
+            let bytes = try JSONSerialization.data(withJSONObject: old.merging(c["file"] as! [String: Any]) { $1 })
+            if c["valid"] as! Bool {
+                XCTAssertNoThrow(try LibraryBackup.compatible(bytes, tag: "sr"), name)
+            } else {
+                XCTAssertThrowsError(try LibraryBackup.compatible(bytes, tag: "sr"), name)
+            }
         }
-        let days = ["sr": [20810]], from = ["sr": 20810]
-        try refused(["sr": [20812, 20810]], from)
-        try refused(["sr": [20810, 20810]], from)
-        try refused(["sr": [20809]], from)
-        try refused(["sr": [Int]()], from)
-        try refused(["sr": ["20810"]], from)
-        try refused(["sr": [20810.5]], from)
-        try refused(days, ["sr": -1])
-        try refused(days, ["ru": 20810])
-        try refused(days, nil)
-        try refused(nil, from)
-        try refused(["sr": [20810], "ru": [20810]], ["sr": 20810, "ru": 20810])
-        try refused([20810], 20810)
-        try refused([String: Int](), [String: Int]())
     }
 }
