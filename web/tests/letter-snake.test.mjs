@@ -5,9 +5,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const S = await import("../v223/letter-snake.js");
-const L = await import("../v223/letter-tiles.js");
-const A = await import("../v223/typed-answer.js");
+const S = await import("../v224/letter-snake.js");
+const L = await import("../v224/letter-tiles.js");
+const A = await import("../v224/typed-answer.js");
 
 const read = path => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf-8"));
 const fx = read("../../tests/letter-snake.json"), pools = read("../../tests/letter-tiles.json").decks;

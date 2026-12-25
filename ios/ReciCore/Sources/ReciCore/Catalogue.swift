@@ -14,7 +14,7 @@ public struct CatalogueDeck: Equatable, Identifiable {
 
 // The catalogue of Anki decks made by others: dict/catalogue.json on the site, so a deck comes or
 // goes without a new version of the app. It is fetched when the user opens the catalogue and at no
-// other time. The counterpart of web/v223/catalogue.js and data/Catalogue.kt; tests/catalogue.json
+// other time. The counterpart of web/v224/catalogue.js and data/Catalogue.kt; tests/catalogue.json
 // keeps them in step.
 //
 // A deck with a "file" is downloaded by the app from its author's address. One without it is taken

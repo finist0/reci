@@ -18,7 +18,7 @@ async function app(t, opts) {
 }
 
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
-const deck = page => page.eval("import('./v223/decks.js').then(D => D.current().id)");
+const deck = page => page.eval("import('./v224/decks.js').then(D => D.current().id)");
 const on = (page, sel) => page.eval(`[...document.querySelectorAll(${JSON.stringify(sel + ".on")})].map(b => b.dataset.code)`);
 const codes = (page, sel) => page.eval(`[...document.querySelectorAll(${JSON.stringify(sel)})].map(b => b.dataset.code)`);
 

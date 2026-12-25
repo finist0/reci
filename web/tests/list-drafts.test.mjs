@@ -12,7 +12,7 @@ globalThis.localStorage = {
 };
 // A page after a reload: the module starts anew over the same storage.
 let loads = 0;
-const page = () => import(`../v223/list-drafts.js?${++loads}`);
+const page = () => import(`../v224/list-drafts.js?${++loads}`);
 
 const rows = [
     {word:"кућа", meanings:["дом", "здание"], example:"Ово је [кућа].", exampleTr:"Это \"дом\".", note:"", origin:"deck"},

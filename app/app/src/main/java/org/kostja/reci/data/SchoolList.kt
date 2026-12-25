@@ -4,7 +4,7 @@ import java.util.UUID
 
 // Word lists to learn for a lesson: the words of a pasted text or of the favourites, translated
 // from the dictionary of the pair where it has them, saved as a private deck of the library.
-// The same as web/v223/school-list.js and ReciCore/SchoolList.swift; tests/school-lists.json
+// The same as web/v224/school-list.js and ReciCore/SchoolList.swift; tests/school-lists.json
 // checks all three.
 internal object SchoolList {
     // A word of a pasted text with the translation typed after a dash or a tab, else none.

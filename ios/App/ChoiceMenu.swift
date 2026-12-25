@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 // A choice: a field with the value in it that unfolds into the list of its entries, as on the web
-// (web/v223/menu.js) and on Android (ChoiceMenu.kt). Open, a box of its own lies over the field at
+// (web/v224/menu.js) and on Android (ChoiceMenu.kt). Open, a box of its own lies over the field at
 // the same place: its first line is the value as it stood, the others come under it, and the box
 // grows down only. The menus of the system hang beside their value and have colours of their own.
 //

@@ -3,7 +3,7 @@
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mergePreview } from "../v223/import-library.js";
+import { mergePreview } from "../v224/import-library.js";
 
 const storage = new Map([["reci.prefs", JSON.stringify({ deck: "sr-ru", uiLang: "ru" })]]);
 globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) };
@@ -22,8 +22,8 @@ const library = {
     put: async (id, key, p) => { await gate; if (failing) throw Error("storage"); state.progress.set(key, p); },
     clearProgress: async () => { await gate; state.progress.clear(); },
 };
-const R = await import("../v223/repo.js");
-const S = await import("../v223/store.js");
+const R = await import("../v224/repo.js");
+const S = await import("../v224/store.js");
 await R.load(library);
 
 const FIRST = 20811;

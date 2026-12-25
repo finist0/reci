@@ -15,7 +15,7 @@ import org.tartarus.snowball.ext.swedishStemmer
 import org.tartarus.snowball.ext.turkishStemmer
 
 // The Snowball stemmers (BSD, licenses/snowball-3.2.1.txt) of the languages an imported deck is
-// searched by stems in: SearchCore.index. The same languages as web/v223/search.js STEMMERS and
+// searched by stems in: SearchCore.index. The same languages as web/v224/search.js STEMMERS and
 // ReciCore Stem.swift; tests/search-imported.json "stems" keeps the three in step.
 object Stem {
     // What makes a stemmer of the language of tag, by its primary subtag; null for a language

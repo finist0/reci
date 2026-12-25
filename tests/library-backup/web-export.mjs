@@ -1,7 +1,7 @@
 // Run with Node to regenerate the web producer sample used by all three ports.
 import {readFileSync,writeFileSync} from "node:fs";
 import assert from "node:assert/strict";
-import {encode,readLibrary,exportLibrary} from "../../web/v223/anki/library-backup.js";
+import {encode,readLibrary,exportLibrary} from "../../web/v224/anki/library-backup.js";
 
 if (process.argv.includes("--showing")) {
     const NativeDate = Date, time = 1767225600000;
@@ -12,7 +12,7 @@ if (process.argv.includes("--showing")) {
     const disk = new Map();
     globalThis.localStorage = {getItem:k => disk.get(k) ?? null,setItem:(k,v) => disk.set(k,v),removeItem:k => disk.delete(k)};
     globalThis.indexedDB = {databases:async () => []};
-    const store = await import("../../web/v223/store.js"), repo = await import("../../web/v223/repo.js");
+    const store = await import("../../web/v224/store.js"), repo = await import("../../web/v224/repo.js");
     const {scopes} = await readLibrary(readFileSync(new URL("counter.recibackup",import.meta.url)));
     for (const [key,value] of store.scopeWrites(scopes)) localStorage.setItem(key,value);
     store.rereadBackup();

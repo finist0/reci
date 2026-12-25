@@ -1,6 +1,6 @@
 // The tips of a tour never cover each other, a target or an arrow, on the screens and font scales
 // of tests/tour-layout.json, with the sizes of the texts by its model: the cases TourLayoutTest.kt
-// runs on Android, run on the port in v223/tour-layout.js.
+// runs on Android, run on the port in v224/tour-layout.js.
 // Usage: node --test web/tests/tour-layout.test.mjs
 
 import { test } from "node:test";
@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as L from "../v223/tour-layout.js";
+import * as L from "../v224/tour-layout.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const fixture = JSON.parse(readFileSync(resolve(ROOT, "tests/tour-layout.json"), "utf-8"));

@@ -4,7 +4,7 @@
 
 - `app/app/src/main/java/org/kostja/reci/data/Repo.kt` и `Schedule.kt` (расписание проверок);
 - `ios/ReciCore/Sources/ReciCore/Repo.swift` и `Schedule.swift`, перенос того же кода;
-- `web/v223/repo.js` и `web/v223/schedule.js`, тоже перенос.
+- `web/v224/repo.js` и `web/v224/schedule.js`, тоже перенос.
 
 ## Виды карточек
 

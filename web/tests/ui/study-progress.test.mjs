@@ -30,7 +30,7 @@ test("progress survives a reload and a file export and import", async t => {
     const dir = mkdtempSync(join(tmpdir(), "reci-export-"));
     t.after(() => rmSync(dir, { recursive: true, force: true }));
     const file = join(dir, "progress.json");
-    writeFileSync(file, await page.eval("import('./v223/store.js').then(S => JSON.stringify(S.exportData()))"));
+    writeFileSync(file, await page.eval("import('./v224/store.js').then(S => JSON.stringify(S.exportData()))"));
 
     await openSettings(page, "data");
     await page.tap('[data-act="reset"]');
@@ -51,9 +51,9 @@ test("progress survives a reload and a file export and import", async t => {
 
 test("a reload does not count the card on screen again", async t => {
     const page = await app(t);
-    const shown = () => page.eval("import('./v223/repo.js').then(R => [R.current().key, R.progress(R.current()).seen, R.todayCount()])");
+    const shown = () => page.eval("import('./v224/repo.js').then(R => [R.current().key, R.progress(R.current()).seen, R.todayCount()])");
     // A reload while the showing is still being saved counts it once more, by design.
-    await page.eval("import('./v223/store.js').then(S => S.prefsWritten())");
+    await page.eval("import('./v224/store.js').then(S => S.prefsWritten())");
     const before = await shown();
     await page.reload();
     assert.deepEqual(await shown(), before);
@@ -65,12 +65,12 @@ test("an answer survives a reload and can still be changed", async t => {
     await page.reload();
     assert.equal(await page.eval("document.querySelector('.mark.on')?.textContent.trim()"), "Знаю");
     await page.tap(".mark", "Не знаю");
-    assert.equal(await page.eval("import('./v223/repo.js').then(R => R.progress(R.current()).phase)"), 1);
+    assert.equal(await page.eval("import('./v224/repo.js').then(R => R.progress(R.current()).phase)"), 1);
 });
 
 test("a learnt word is ticked in a list", async t => {
     const page = await app(t);
-    await page.eval(`import('./v223/repo.js').then(R => { const w = R.current(); R.toggleFav(w); R.answer(w, 3, true); })`);
+    await page.eval(`import('./v224/repo.js').then(R => { const w = R.current(); R.toggleFav(w); R.answer(w, 3, true); })`);
     await page.longPress(".star");
     await page.waitFor("/Избранное · 1/.test(document.body.innerText)");
     const word = await page.eval("document.querySelector('.list .row-word').textContent");

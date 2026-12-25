@@ -185,7 +185,7 @@ async function held(t) {
     t.after(() => page.close());
     await page.open(own.url);
     await russianCard(page, "дом");
-    return { page, release: () => (release(), page.eval("import('./v223/repo.js').then(R => R.loadTables())")) };
+    return { page, release: () => (release(), page.eval("import('./v224/repo.js').then(R => R.loadTables())")) };
 }
 
 const finger = (page, type, at) => page.send("Input.dispatchTouchEvent", { type, touchPoints: at ? [at] : [] });

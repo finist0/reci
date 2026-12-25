@@ -2,7 +2,7 @@ import ReciCore
 import SwiftUI
 
 // The pictures of «Мой прогресс»: the bars of the words learned and the days with cards, the
-// counterpart of web/v223/progress-view.js. Each is one picture to VoiceOver, told in words.
+// counterpart of web/v224/progress-view.js. Each is one picture to VoiceOver, told in words.
 
 // The names of days and months in the language of the interface.
 @MainActor

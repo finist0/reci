@@ -1,4 +1,4 @@
-// The daily statistics and the message queue of web/v223/telemetry.js, with fetch faked.
+// The daily statistics and the message queue of web/v224/telemetry.js, with fetch faked.
 // Usage: node --test web/tests/*.test.mjs
 
 import { test, beforeEach } from "node:test";
@@ -23,7 +23,7 @@ globalThis.sessionStorage = {
     removeItem: k => session.delete(k),
 };
 globalThis.document = { addEventListener() {}, visibilityState: "visible" };
-// A summer day (v223/season.js), so the theme of the default settings is not the winter one.
+// A summer day (v224/season.js), so the theme of the default settings is not the winter one.
 globalThis.reciToday = "2026-07-01";
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0 Mobile Safari/537.36";
 Object.defineProperty(globalThis, "navigator", {
@@ -31,8 +31,8 @@ Object.defineProperty(globalThis, "navigator", {
     value: { userAgent: ANDROID_UA, language: "ru-RS", maxTouchPoints: 5 },
 });
 
-const S = await import("../v223/store.js");
-const T = await import("../v223/telemetry.js");
+const S = await import("../v224/store.js");
+const T = await import("../v224/telemetry.js");
 
 let requests, reply;
 globalThis.fetch = async (url, init) => {
@@ -309,7 +309,7 @@ test("a server from before pictures gets the text alone", async () => {
 });
 
 test("the picture limit of the app is within the server's", async () => {
-    const { MAX_BYTES } = await import("../v223/picture.js");
+    const { MAX_BYTES } = await import("../v224/picture.js");
     assert.ok(MAX_BYTES <= fields.feedback.image.maxBytes);
 });
 
@@ -331,7 +331,7 @@ test("a message goes out with its own id and only the accepted fields", async ()
 // The statistics count each winter theme of tests/winter-themes.json as statBase plus its place.
 test("each winter theme is counted on its own", async () => {
     const winter = JSON.parse(readFileSync(resolve(WEB, "../tests/winter-themes.json"), "utf-8"));
-    const Th = await import("../v223/theme.js");
+    const Th = await import("../v224/theme.js");
     for (const [i, mode] of winter.modes.entries()) {
         S.setPrefs({ theme: winter.fallback, themeMode: mode });
         assert.equal(Th.statTheme(S.prefs), winter.statBase + i, mode);
@@ -393,14 +393,14 @@ test("an error of the app is kept for the next start, the first one only", () =>
     T.watchErrors();
     handlers.error({ filename: "chrome-extension://abc/x.js", message: "theirs", lineno: 1, colno: 1 });
     assert.equal(T.pendingCrash(), null);
-    handlers.error({ filename: "https://finist0.github.io/reci/web/v223/ui.js", lineno: 7, colno: 3,
+    handlers.error({ filename: "https://finist0.github.io/reci/web/v224/ui.js", lineno: 7, colno: 3,
                      error: { stack: "TypeError: w is undefined\n    at render (ui.js:7:3)" } });
-    handlers.unhandledrejection({ reason: { stack: "Error: later\n    at https://finist0.github.io/reci/web/v223/repo.js:1:1" } });
+    handlers.unhandledrejection({ reason: { stack: "Error: later\n    at https://finist0.github.io/reci/web/v224/repo.js:1:1" } });
     const kept = T.pendingCrash();
     assert.match(kept, /Script error at line 7, column 3$/);
     assert.doesNotMatch(kept, /undefined|ui\.js|https:/);
     T.clearCrash();
-    handlers.unhandledrejection({ reason: { stack: "Error: later\n    at https://finist0.github.io/reci/web/v223/repo.js:1:1" } });
+    handlers.unhandledrejection({ reason: { stack: "Error: later\n    at https://finist0.github.io/reci/web/v224/repo.js:1:1" } });
     assert.match(T.pendingCrash(), /Unhandled rejection$/);
     T.clearCrash();
 });

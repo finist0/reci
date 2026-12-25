@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { unzstd } from "../v223/anki/anki-zstd.js";
+import { unzstd } from "../v224/anki/anki-zstd.js";
 
 const fixture = name => readFileSync(new URL("../../tests/anki/zstd/" + name, import.meta.url));
 for (const row of JSON.parse(fixture("expected.json"))) test(row.file, async () => {

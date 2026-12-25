@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mergePreview } from "../v223/import-library.js";
-import * as SC from "../v223/search.js";
+import { mergePreview } from "../v224/import-library.js";
+import * as SC from "../v224/search.js";
 
 const f = JSON.parse(readFileSync(new URL("../../tests/other-imports.json", import.meta.url)));
 
@@ -26,7 +26,7 @@ test("a deck held has the cards imported for its pair, and none of another", asy
         return structuredClone({ families: families.map(x => (x.learned === learned ? x : { ...x, cards: [], sections: [] })),
             progress: new Map(), selections: new Map(), revision: 1 });
     };
-    const R = await import("../v223/repo.js");
+    const R = await import("../v224/repo.js");
     await R.load({ channel: {}, snapshot, revision: async () => 1, initializeSelection: async (l, t, ids) => ids, select: async () => {} });
     for (const id of new Set(f.cases.map(c => c.deck))) {
         await new Promise(resolve => R.holdDeck(id, "search", resolve));

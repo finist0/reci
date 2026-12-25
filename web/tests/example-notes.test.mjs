@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const fixture = JSON.parse(readFileSync(resolve(ROOT, "tests/example-notes.json"), "utf-8"));
-const N = await import("../v223/example-notes.js");
+const N = await import("../v224/example-notes.js");
 const deck = { id: "sr-ru", target: "sr" };
 const HOUR = 3600 * 1000;
 

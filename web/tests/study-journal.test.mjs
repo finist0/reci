@@ -11,10 +11,10 @@ globalThis.fetch = async url => {
     const text = readFileSync(new URL("../" + url, import.meta.url), "utf-8");
     return { ok: true, json: async () => JSON.parse(text), text: async () => text };
 };
-const S = await import("../v223/store.js");
-const R = await import("../v223/repo.js");
-const B = await import("../v223/anki/library-backup.js");
-const { journalAfter } = await import("../v223/study-stats.js");
+const S = await import("../v224/store.js");
+const R = await import("../v224/repo.js");
+const B = await import("../v224/anki/library-backup.js");
+const { journalAfter } = await import("../v224/study-stats.js");
 const cases = JSON.parse(readFileSync(new URL("../../tests/study-journal.json", import.meta.url), "utf-8"));
 await R.load();
 

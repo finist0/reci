@@ -1,7 +1,7 @@
 import Foundation
 
 // The five exercises over a word list, made from a seed so that the three ports give the same
-// questions. The port of web/v223/school-exercises.js; tests/school-exercises.json holds the
+// questions. The port of web/v224/school-exercises.js; tests/school-exercises.json holds the
 // questions all must make.
 //
 // A private deck may hold tens of thousands of cards, so the rows are read once, into Deck, and a

@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
-import {mapNotes, importedSenses, markedParts} from "../v223/anki/anki-text.js";
-import {readAnki} from "../v223/anki/anki-reader.js";
-import {items} from "../v223/search.js";
+import {mapNotes, importedSenses, markedParts} from "../v224/anki/anki-text.js";
+import {readAnki} from "../v224/anki/anki-reader.js";
+import {items} from "../v224/search.js";
 
 // Texts a stranger's deck may hold, long runs of one thing above all, as pairs of a string and how
 // often it stands there. HostileDeckChecks.kt and HostileDeckTests.swift read the same ones.
