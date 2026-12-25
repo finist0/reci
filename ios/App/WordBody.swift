@@ -173,7 +173,7 @@ private struct WordFields: View {
                             .fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,alignment:.leading)
                             .background(GeometryReader { g in
                                 Color.clear.onAppear { headRoom = g.size.width }.onChange(of:g.size.width) { _,width in headRoom = width }
-                            }).accessibilityIdentifier("headword")
+                            }).padding(.trailing,40).accessibilityIdentifier("headword")
                         // Only a voice of the device says the word, else there is no speaker (Speech).
                         if model.speech.imported(w) != nil { wordSpeaker { model.speech.speakImported(w) } }
                     }

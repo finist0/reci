@@ -169,8 +169,7 @@ struct CardText<Content: View>: View {
     let w: Word
     let top: CGFloat
     let onReport: () -> Void
-    // The word screen has no star, as on Android and the web: a hold on it would open a second
-    // list of starred cards over the first.
+    // A card of another deck, only looked at, has none: its stars belong to that deck.
     var star = true
     @ViewBuilder let content: () -> Content
     @State private var more = false

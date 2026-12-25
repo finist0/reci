@@ -955,8 +955,12 @@ final class ReciUITests: XCTestCase {
         row(words[1]).tap(.hides(app.staticTexts["Избранное · 1"]))
         XCTAssertTrue(app.staticTexts["headword"].appears(within: uiWait))
         XCTAssertEqual(headword, words[1])
-        // As on Android and the web: a hold on a star here would stack a second list of starred cards.
-        XCTAssertFalse(app.descendants(matching: .any)["favStar"].exists, "a star on the word screen")
+        // The star of the learning card, with its hold.
+        let star = app.descendants(matching: .any)["favStar"]
+        XCTAssertFalse(star.isSelected)
+        star.tap(.selected(star))
+        star.press(forDuration: 1.0, .shows(app.staticTexts["Избранное · 2"]))
+        XCTAssertTrue(try rowStar(words[1]).isSelected)
     }
 
     func testTheSearchOfTheFavouritesFindsAnUnstarredRow() throws {
