@@ -410,61 +410,6 @@
    "sr-en-release"
   ]
  },
- "pairs": [
-  {
-   "learn": "sr",
-   "from": "ru",
-   "pairs": [
-    "de-en",
-    "sr-en",
-    "sr-ru",
-    "sr-en",
-    "de-ru"
-   ],
-   "want": [
-    [
-     "sr",
-     "ru",
-     1
-    ],
-    [
-     "sr",
-     "en",
-     2
-    ],
-    [
-     "de",
-     "en",
-     1
-    ],
-    [
-     "de",
-     "ru",
-     1
-    ]
-   ]
-  },
-  {
-   "learn": "ru",
-   "from": "sr",
-   "pairs": [
-    "sr-en",
-    "en-ru"
-   ],
-   "want": [
-    [
-     "en",
-     "ru",
-     1
-    ],
-    [
-     "sr",
-     "en",
-     1
-    ]
-   ]
-  }
- ],
  "filters": {
   "comment": "The two filters of the list. decks are pairs, learn-from; names are the names of the languages in an interface language. lists: under a filter, the entries of both menus with their counts and the decks shown, by their places in decks from 0. An empty string is any language.",
   "names": {

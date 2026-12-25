@@ -207,3 +207,16 @@ test("letters of a keyboard take the tiles", () => {
     assert.deepEqual(L.type(of("л", "љ", "а"), "l", "a"), { take: 1, held: "", again: true });
     assert.equal(L.typed(of("л", "љ", "а"), fold("л", "sr")), 1);
 });
+
+test("a tile flies and a finished snake is seen for the same time in the three apps", () => {
+    const time = (path, of) => {
+        const found = readFileSync(new URL("../../" + path, import.meta.url), "utf-8").match(of);
+        assert.ok(found, `${path}: ${of}`);
+        return Number(found[1]);
+    };
+    const kotlin = "app/app/src/main/java/org/kostja/reci/ui/", swift = "ios/App/";
+    const fly = [time("web/v224/ui.js", /\bFLY_MS = (\d+)/), time(kotlin + "TileAnswer.kt", /\bFLY_MS = (\d+)/), time(swift + "LetterTilesView.swift", /\bflyTime = ([\d.]+)/) * 1000];
+    const landed = [time("web/v224/ui.js", /\bLANDED_MS = (\d+)/), time(kotlin + "SnakeAnswer.kt", /\bLANDED_MS = (\d+)/), time(swift + "LetterSnakeView.swift", /\blandedTime = .*?([\d.]+)\n/) * 1000];
+    assert.deepEqual(fly, [400, 400, 400]);
+    assert.deepEqual(landed, [800, 800, 800]);
+});
