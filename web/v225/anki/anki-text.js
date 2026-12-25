@@ -255,7 +255,7 @@ function withoutExamples(html) {
 // senses at line breaks, semicolons and sense numbers. Numbers count only in a
 // list that starts with "1." or "1)" on a line of its own: "Pos. 2)" or a year
 // inside a rule or sentence is text.
-const senseMark = "\u0001";
+export const senseMark = "\u0001";
 const breaks = /[;\n]+/gu;
 const places = (text, regex, from = 0) => [...text.matchAll(regex)].map(m => [from + m.index, from + m.index + m[0].length]);
 // Where a numbered list is cut: at a sense number with the semicolons and spaces before it and the

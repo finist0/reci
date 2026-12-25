@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-8cf562a629cb3fb4";
+const CACHE = "reci-shell-216-32b539aa53d6b9bb";
 const integrity = {
     "v225/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v225/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -9,12 +9,13 @@ const integrity = {
     "v225/anki/anki-markup.js": "sha256-AEELx0Vo3a0qDxIsI9gGs6ViWGTMsporB7wfTXrtGYk=",
     "v225/anki/anki-reader.js": "sha256-q18SVy4+9xg8QgLMAZjVTddRIL5UJCptm2ZhdHEkzZ8=",
     "v225/anki/anki-schema.js": "sha256-skxLVDeBw5Q3v2XOSVgm+a7/FltqFjc3DmhUIBxfItg=",
-    "v225/anki/anki-text.js": "sha256-/+831MlKQktYrPbtbiWqtL2m+kv/DOPg7I084jclBvM=",
+    "v225/anki/anki-text.js": "sha256-3NgR1O9gBTeRjwm2QkWGf2t7ziBWoYkCDM5kELjOyEw=",
     "v225/anki/anki-zstd.js": "sha256-jtXbKg2kgAx4Jq9PCKah9tMz6Y3Szm5hgYht2hTRVSE=",
     "v225/anki/library-backup.js": "sha256-1gN1L03411i33JZUceWI3ZkgsOVxUkMKHc9/6izV5yQ=",
     "v225/app.js": "sha256-29wQComw1UtShB0do+bz06P745DujFwxzHvv9gTAESo=",
     "v225/catalogue.js": "sha256-m6qauKs8be/s9IyHmrmpWIjBuKOZUiGclw6l0a+qZVc=",
     "v225/data.js": "sha256-5q+LHaEcv7ocGzYRjCqe8ygxNd42LxrZ8JrJSD5jqqw=",
+    "v225/deck-edits.js": "sha256-0nQVXcn3w3zDlpY/q468fNtpeLWH2VBJdYHTqp4as2Q=",
     "v225/decks.js": "sha256-AB9xcjf6VYrje9omz/ne02R9zWxjzltLcfiCKEmKtbc=",
     "v225/dialog-steps.js": "sha256-sKYjqs5A+tOwJdWIMRrSmT7MnzBNxkUPcbQskzRYaWg=",
     "v225/example-notes.js": "sha256-ytqUz2FhNSf4H+NRoF3ez8q99YXp+hpyZCHSb4p/vdQ=",
@@ -22,7 +23,7 @@ const integrity = {
     "v225/grammar.js": "sha256-LEcaaSF7qs3n8g39DZV5Df0PvgxWWbj1L5sraUKf7Ok=",
     "v225/ijekavian.js": "sha256-Ix69LsvNhfMdNbSl0R7ZQ+7OhZW/yywCZ6PnvvBoQRA=",
     "v225/import-inbox.js": "sha256-UGOYg12dRB6+wlSywGJyOoGIKdRD27r6v60+xdg9Qd4=",
-    "v225/import-library.js": "sha256-E8koO2nWx7Uw4gbhdhO1zuRcVnF+NczjpcZ761stE3g=",
+    "v225/import-library.js": "sha256-wcQnkMtuEPvE7/HQ1hZanWz6hZ1K/sfNDPS8p8T/ts4=",
     "v225/import-mail.js": "sha256-tR++7L0m+ZWPIsiw6MUMi2h+QrMS9K5dpvwNllpWzNM=",
     "v225/import-review.js": "sha256-5wdDiQbL+9OQtqtCE2Rgev7Yk2GVxwoyC0vY6NkHcZg=",
     "v225/import-screen.js": "sha256-Loot7hJR0kJ5X+p99K4B0tmD04eA04sHQ8oMQDuddyM=",
@@ -103,6 +104,7 @@ const CORE = [
     "v225/net.js",
     "v225/note-view.js",
     "v225/voices.js",
+    "v225/deck-edits.js",
     "v225/list-drafts.js",
     "v225/import-mail.js",
     "v225/catalogue.js",

@@ -2,6 +2,7 @@
 // edited headword, renamed section or corrected language preserves the answer.
 import { maxCleanFieldBytes, fullClockMax, clockOffset, canonicalTag, compare, fieldsOf, identity, impact, separate } from "./import-review.js";
 import { withDate } from "./schedule.js";
+import { revised, renamed } from "./deck-edits.js";
 
 const utf8 = new TextEncoder();
 const publishing = "reci.libraryRestore";
@@ -9,6 +10,15 @@ const uid = prefix => prefix + crypto.randomUUID();
 // notes: what a report of a card read wrong sends along, by family and source identity, and the
 // family's origin under its id alone; no backup carries them.
 const stores = ["families", "cards", "sections", "progress", "selections", "metadata", "notes"];
+const contentBytes = cards => {
+    let size = 0;
+    for (const c of cards) for (const field of c.fields) {
+        const bytes = utf8.encode(field).length;
+        if (bytes > maxCleanFieldBytes) throw Error("limit");
+        size += bytes;
+    }
+    return size;
+};
 const notesOf = family => IDBKeyRange.bound(family + "\n", family + "\u000b", false, true);
 // When a card was learned first (learnedAt of its record) is a row of metadata: a page of 2.17
 // still open refuses to save the library once a record has a field it does not know, and it could
@@ -60,6 +70,9 @@ function rowBudget(name,row) {
     if (bytes > 262144) throw Error("limit");
     return 6 * bytes + (section ? 1280 : 448 + 8 * row.sections.length);
 }
+
+const rowsBudget = ({sections,cards}) => sections.reduce((n,r) => n + rowBudget("sections",r),0)
+    + cards.reduce((n,r) => n + rowBudget("cards",r),0);
 
 async function storedRowBudget(s,family) {
     let bytes = 0;
@@ -346,12 +359,7 @@ export class ImportLibrary {
             }
             const count = (await request(s.metadata.get("count")) ?? 0) + result.cards.length - cards.length;
             if (count > 250000) throw Error("limit");
-            let size = 0;
-            for (const c of result.cards) for (const field of c.fields) {
-                const bytes = utf8.encode(field).length;
-                if (bytes > maxCleanFieldBytes) throw Error("limit");
-                size += bytes;
-            }
+            const size = contentBytes(result.cards);
             const bytes = (await request(s.metadata.get("bytes")) ?? 0) + size - (old?.size ?? 0);
             if (bytes > 256 * 1024 * 1024) throw Error("limit");
             for (const [list, previous, store] of [[result.sections,sections,s.sections],[result.cards,cards,s.cards]]) {
@@ -361,10 +369,8 @@ export class ImportLibrary {
             }
             s.metadata.put(count, "count");
             s.metadata.put(bytes, "bytes");
-            const rowBytes = result.sections.reduce((n,r) => n + rowBudget("sections",r),0)
-                + result.cards.reduce((n,r) => n + rowBudget("cards",r),0);
             const family = {...old,id,name:review ? name : old?.name ?? name,...(review ? {mapping,legacy:!!old && (!old.mapping || old.legacy)} : {}),learned,translation,size,
-                rowBudget:rowBytes,created:old?.created ?? await request(s.metadata.get("revision")) ?? 0};
+                rowBudget:rowsBudget(result),created:old?.created ?? await request(s.metadata.get("revision")) ?? 0};
             await checkCatalogueSize(s,family);
             s.families.put(family,id);
             return publication ?? id;
@@ -373,16 +379,52 @@ export class ImportLibrary {
             return result;
         });
     }
-    edit(id, expected, fn) {
+    rename(id, name, expected) {
         return this.change(expected, async s => {
             const f = await request(s.families.get(id));
             if (!f) throw Error("missingFamily");
-            fn(f);
-            await checkCatalogueSize(s,f);
-            s.families.put(f,id);
+            const sections = await request(s.sections.index("family").getAll(id));
+            const next = {...f,name};
+            for (const row of renamed(sections,f.name,name)) {
+                s.sections.put(row,row.id);
+                if (f.rowBudget !== undefined) next.rowBudget += rowBudget("sections",row) - rowBudget("sections",sections.find(v => v.id === row.id));
+            }
+            await checkCatalogueSize(s,next);
+            s.families.put(next,id);
         });
     }
-    rename(id, name, expected) { return this.edit(id, expected, f => { f.name = name; }); }
+    // Corrects, adds and removes words of a deck (deck-edits.js). Gives how many words were added.
+    revise(id, edits, expected) {
+        return this.change(expected, async (s,unchanged) => {
+            const f = await request(s.families.get(id));
+            if (!f) throw Error("staleRevision");
+            const [cards,sections] = await Promise.all([s.cards,s.sections].map(store => request(store.index("family").getAll(id))));
+            for (const list of [cards,sections]) list.sort((a,b) => a.ordinal - b.ordinal);
+            const next = revised({cards,sections},edits,f.learned), before = new Set(cards);
+            const written = next.cards.filter(c => !before.has(c));
+            if (!written.length && !next.gone.length) { unchanged(); return 0; }
+            const count = (await request(s.metadata.get("count")) ?? 0) + next.cards.length - cards.length;
+            const size = contentBytes(next.cards), bytes = (await request(s.metadata.get("bytes")) ?? 0) + size - f.size;
+            if (next.cards.length > 50000 && next.added || count > 250000 || bytes > 256 * 1024 * 1024) throw Error("limit");
+            for (const c of written) s.cards.put({...c,family:id},c.id);
+            for (const key of next.gone) {
+                s.progress.delete(key); s.metadata.delete(learnedKey(key)); s.cards.delete(key);
+                s.notes.delete(id + "\n" + cards.find(c => c.id === key).source);
+            }
+            for (const key of next.emptied) s.sections.delete(key);
+            for (const [from,to] of next.sources) {
+                const note = await request(s.notes.get(id + "\n" + from));
+                if (note) s.notes.put(note,id + "\n" + to);
+                s.notes.delete(id + "\n" + from);
+            }
+            s.metadata.put(count,"count");
+            s.metadata.put(bytes,"bytes");
+            const family = {...f,size,rowBudget:rowsBudget(next)};
+            await checkCatalogueSize(s,family);
+            s.families.put(family,id);
+            return next.added;
+        });
+    }
     async correct(id, learned, translation, expected, shown) {
         learned = canonicalTag(learned);
         translation = canonicalTag(translation);
@@ -414,6 +456,14 @@ export class ImportLibrary {
             s.families.delete(id);
             s.metadata.put(await request(s.metadata.get("bytes")) - f.size,"bytes");
             s.metadata.put(await request(s.metadata.get("count")) - cards.length, "count");
+        });
+    }
+    // How many cards each family has, by its id, without reading them.
+    sizes() {
+        return this.transaction("readonly", async s => {
+            const ids = await request(s.families.getAllKeys()), cards = s.cards.index("family");
+            const counts = await Promise.all(ids.map(id => request(cards.count(id))));
+            return new Map(ids.map((id,i) => [id,counts[i]]));
         });
     }
     // The file or link each family came from, by its id; a list made in the app has none.

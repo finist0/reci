@@ -1,0 +1,73 @@
+{
+ "comment": "Edits of the words of one's own deck or list (web/v225/deck-edits.js), for all three apps. deck: the stored rows. A card is [id, source, word, meaning, example, gloss, note, sections], its source t: stands for t: and the JSON of its five texts. edit: changed gives the id of a card with the word or the meaning typed, added the rows of a word list, removed the ids; renames: the names of the sections after the deck is renamed. A g:new in stored is any source made anew. after: the cards that come out, where new1, new2 are made in the order the cards need them: a new source for each changed card known by its text, then an id and a source for each word added. error: the edit is refused whole. \\u0002 and \\u0003 are the marks of bold text, \\u0001 parts a label or a note of a dictionary entry from its sense.",
+ "learned": "sr",
+ "deck": {
+  "name": "К пятнице",
+  "sections": [["S:a", "a", "Первая"], ["S:b", "b", "К пятнице"]],
+  "cards": [
+   ["I:1", "g:one", "кућа", "дом; здание", "Ово је [кућа].", "Это дом.", "note", ["S:a"]],
+   ["I:2", "n:2", "ђак", "\u0002ученик\u0003\nшкольник", "", "", "", ["S:a", "S:b"]],
+   ["I:3", "t:", "molim", "прошу", "", "", "", ["S:b"]],
+   ["I:4", "g:four", "пас", "животное\nпёс\u0001разг.", "", "", "", ["S:b"]]
+  ]
+ },
+ "shownMeanings": {"I:2": "ученик\nшкольник", "I:4": "животное\nпёс разг."},
+ "cases": [
+  {"name": "a corrected translation keeps the card, its texts and its sections",
+   "edit": {"changed": [{"id": "I:1", "meaning": " дом ;  строение;; "}]},
+   "after": {"I:1": ["I:1", "g:one", "кућа", "дом; строение", "Ово је [кућа].", "Это дом.", "note", ["S:a"]]}, "sources": [], "written": ["I:1"]},
+  {"name": "a corrected word keeps the card too, and the translation its formatting",
+   "edit": {"changed": [{"id": "I:2", "word": " ђаци "}]},
+   "after": {"I:2": ["I:2", "n:2", "ђаци", "\u0002ученик\u0003\nшкольник", "", "", "", ["S:a", "S:b"]]}, "sources": [], "written": ["I:2"]},
+  {"name": "a translation written anew is plain text, a line for each of its lines",
+   "edit": {"changed": [{"id": "I:2", "meaning": "ученик\r\n\r\n  школяр "}]},
+   "after": {"I:2": ["I:2", "n:2", "ђак", "ученик\nшколяр", "", "", "", ["S:a", "S:b"]]}, "sources": [], "written": ["I:2"]},
+  {"name": "a card known by its whole text gets a source of its own",
+   "edit": {"changed": [{"id": "I:3", "meaning": "пожалуйста"}]},
+   "after": {"I:3": ["I:3", "g:new1", "molim", "пожалуйста", "", "", "", ["S:b"]]}, "sources": ["g:new1"], "written": ["I:3"]},
+  {"name": "the same texts change nothing",
+   "edit": {"changed": [{"id": "I:1", "word": "кућа ", "meaning": "дом;здание"}]}, "after": {}, "sources": [], "written": []},
+  {"name": "marks typed or pasted are no formatting",
+   "edit": {"changed": [{"id": "I:1", "word": "ку\u0002ћа\u0003", "meaning": "\u0002дом\u0003"}]},
+   "after": {"I:1": ["I:1", "g:one", "кућа", "дом", "Ово је [кућа].", "Это дом.", "note", ["S:a"]]}, "sources": [], "written": ["I:1"]},
+  {"name": "words added go to the end of the last section, one the deck has is left out",
+   "edit": {"added": [{"word": "Kuća", "meaning": "дом"}, {"word": "мачка", "meaning": "кошка", "example": "Мачка спава.", "exampleTranslation": "Кошка спит.", "note": ""}, {"word": "mačka", "meaning": "кот"}, {"word": "риба", "meaning": "рыба"}]},
+   "after": {"I:new1": ["I:new1", "g:new2", "мачка", "кошка", "Мачка спава.", "Кошка спит.", "", ["S:b"]], "I:new3": ["I:new3", "g:new4", "риба", "рыба", "", "", "", ["S:b"]]},
+   "sources": [], "written": ["I:new1", "I:new3"], "added": 2},
+  {"name": "a word removed takes a section left empty with it",
+   "edit": {"removed": ["I:1", "I:2"]}, "after": {"I:1": null, "I:2": null}, "sources": [], "written": [], "sections": ["S:b"]},
+  {"name": "a word may be replaced by another in one edit",
+   "edit": {"removed": ["I:4"], "added": [{"word": "пас", "meaning": "собака"}]},
+   "after": {"I:4": null, "I:new1": ["I:new1", "g:new2", "пас", "собака", "", "", "", ["S:b"]]}, "sources": [], "written": ["I:new1"], "added": 1},
+  {"name": "a corrected word may become equal to another card of the deck, as imported decks have such pairs",
+   "edit": {"changed": [{"id": "I:3", "word": "кућа", "meaning": "дом; здание"}]},
+   "after": {"I:3": ["I:3", "g:new1", "кућа", "дом; здание", "", "", "", ["S:b"]]}, "sources": ["g:new1"], "written": ["I:3"]},
+  {"name": "a card both changed and removed is removed",
+   "edit": {"changed": [{"id": "I:4", "word": ""}], "removed": ["I:4"]}, "after": {"I:4": null}, "sources": [], "written": []},
+  {"name": "any space is one space, and a carriage return alone ends a line",
+   "edit": {"changed": [{"id": "I:1", "word": "\u00a0добар\u00a0\u3000дан\u2028", "meaning": "добрый\u00a0день\rздравствуйте\u3000;\u2028 привет"}]},
+   "after": {"I:1": ["I:1", "g:one", "добар дан", "добрый день\nздравствуйте; привет", "Ово је [кућа].", "Это дом.", "note", ["S:a"]]}, "sources": [], "written": ["I:1"]},
+  {"name": "a semicolon in the word is part of it",
+   "edit": {"changed": [{"id": "I:4", "word": "пас;  псето"}]},
+   "after": {"I:4": ["I:4", "g:four", "пас; псето", "животное\nпёс\u0001разг.", "", "", "", ["S:b"]]}, "sources": [], "written": ["I:4"]},
+  {"name": "a word is not left empty", "edit": {"changed": [{"id": "I:1", "word": "  "}]}, "error": "emptyWord"},
+  {"name": "a translation is not left empty", "edit": {"changed": [{"id": "I:1", "meaning": " ; \n"}]}, "error": "emptyWord"},
+  {"name": "the last word stays: the deck itself is deleted instead", "edit": {"removed": ["I:1", "I:2", "I:3", "I:4"]}, "error": "lastWord"},
+  {"name": "a card gone meanwhile is not edited", "edit": {"changed": [{"id": "I:9", "word": "x"}]}, "error": "staleRevision"},
+  {"name": "a card gone meanwhile is not removed", "edit": {"removed": ["I:9"]}, "error": "staleRevision"}
+ ],
+ "renames": [
+  {"name": "the only section follows its deck", "from": "К пятнице", "to": "К субботе", "sections": ["К пятнице"], "after": ["К субботе"]},
+  {"name": "one of another name stays", "from": "К пятнице", "to": "К субботе", "sections": ["Глава 1"], "after": ["Глава 1"]},
+  {"name": "one of several stays, though it has the name of the deck", "from": "К пятнице", "to": "Первая", "sections": ["Первая", "К пятнице"], "after": ["Первая", "К пятнице"]},
+  {"name": "the first of several stays too", "from": "Первая", "to": "К субботе", "sections": ["Первая", "Вторая"], "after": ["Первая", "Вторая"]}
+ ],
+ "stored": {
+  "comment": "What the library has after one edit, when each card had progress, a day it was learned and a note of its file: the ids that keep the first two as they were, and the source the note of each card is under.",
+  "edit": {"changed": [{"id": "I:1", "word": "кућица"}, {"id": "I:3", "meaning": "пожалуйста"}], "removed": ["I:4"], "added": [{"word": "риба", "meaning": "рыба"}]},
+  "kept": ["I:1", "I:2", "I:3"],
+  "notes": {"I:1": "g:one", "I:2": "n:2", "I:3": "g:new"},
+  "cards": 4,
+  "added": 1
+ }
+}
