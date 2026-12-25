@@ -355,6 +355,8 @@ private final class ListPlace {
     let marks = NSHashTable<Mark>.weakObjects()
     private var seen: (tops: [String: CGFloat], edge: CGFloat, scrolled: Bool)?
     private var kept: (id: String, top: CGFloat, asked: String)?
+    // Which run of passes puts the row back: a newer row or run ends the one before it.
+    private var run = 0
     private var decks: AnyCancellable?
     private var opened: (asked: String, section: String, rows: Int)?
 
@@ -393,6 +395,7 @@ private final class ListPlace {
     // view, or the nearest after it that is among the new ones; none when the list is at its top.
     func hold(_ shown: [SearchCore.Section], _ found: [SearchCore.Section], asked: String) {
         kept = nil
+        run += 1
         let ids = { (s: SearchCore.Section) in s.hits.map { FoundRow(section: s.id, hit: $0).id } }
         let shown = shown.flatMap(ids), now = Set(found.flatMap(ids))
         guard let seen else { return }
@@ -418,24 +421,47 @@ private final class ListPlace {
         list.contentOffset.y = -list.adjustedContentInset.top
     }
 
-    // Again after the list has measured the rows that came near the screen. A row held for another
-    // search is dropped: after a card the same hits are found again, and nothing asks for it.
-    func restore(_ proxy: ScrollViewProxy, asked: String, times: Int = 3) {
-        guard let kept, kept.asked == asked, let (list, tops) = rows() else {
+    // In passes, KeepPlace. A row held for another search is dropped: after a card the same hits are
+    // found again, and nothing asks for it.
+    func restore(_ proxy: ScrollViewProxy, asked: String) {
+        run += 1
+        pass(proxy, asked: asked, run: run, keep: KeepPlace(), moving: rows().map { Self.moves($0.list) } ?? false)
+    }
+
+    // moving: the list has been on the move since its rows changed, which is no new scroll of the learner's.
+    private func pass(_ proxy: ScrollViewProxy, asked: String, run: Int, keep: KeepPlace, moving: Bool) {
+        guard run == self.run else { return }
+        guard let kept, kept.asked == asked else {
             self.kept = nil
             return
         }
-        if let top = tops[kept.id] {
-            let inset = list.adjustedContentInset
-            let end = max(-inset.top, list.contentSize.height + inset.bottom - list.bounds.height)
-            let y = min(end, max(-inset.top, list.contentOffset.y + top - kept.top))
-            if abs(y - list.contentOffset.y) > 0.5 { list.contentOffset.y = y }
-        } else {
+        var keep = keep
+        let now = rows(), top = now?.tops[kept.id]
+        let moves = now.map { Self.moves($0.list) } ?? false
+        let step = keep.next(seen: top != nil, scrolling: !moving && moves)
+        switch step {
+        case .stop:
+            self.kept = nil
+            return
+        case .place:
+            if let list = now?.list, let top {
+                let inset = list.adjustedContentInset
+                let end = max(-inset.top, list.contentSize.height + inset.bottom - list.bounds.height)
+                let y = min(end, max(-inset.top, list.contentOffset.y + top - kept.top))
+                if abs(y - list.contentOffset.y) > 0.5 { list.contentOffset.y = y }
+            }
+        case .scroll:
             proxy.scrollTo(kept.id, anchor: .top)
         }
-        list.layoutIfNeeded()
-        if times > 1 { DispatchQueue.main.async { self.restore(proxy, asked: asked, times: times - 1) } } else { self.kept = nil }
+        now?.list.layoutIfNeeded()
+        // The list makes the row in its own time: the next look is a frame later.
+        Task { @MainActor [keep] in
+            if step == .scroll { try? await Task.sleep(nanoseconds: 16_000_000) }
+            pass(proxy, asked: asked, run: run, keep: keep, moving: moving && moves)
+        }
     }
+
+    private static func moves(_ list: UICollectionView) -> Bool { list.isDragging || list.isDecelerating }
 }
 
 struct SearchScreen: View {
