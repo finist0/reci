@@ -101,63 +101,21 @@ class ImportRoutesTest {
         if (db.families().any { it.id == id }) db.delete(id,db.revision)
     }
     private fun press(node: SemanticsNodeInteraction) {
-        settleKeyboard()
-        still(node)
+        compose.settleKeyboard()
+        compose.still(node)
         node.performScrollTo()
-        still(node)
+        compose.still(node)
         node.performClick()
     }
     // Text put in while the keyboard still attaches to the field can be wiped.
     private fun type(node: SemanticsNodeInteraction, text: String) {
         node.requestFocus()
-        settleKeyboard(up = true)
+        compose.settleKeyboard(up = true)
         node.performTextInput(text)
-    }
-    // The keyboard opened by a text input slides in over several frames and the
-    // screen shrinks with it, so a button scrolled into view can leave it before
-    // the click lands. Wait until the node keeps its place over two frames.
-    private fun still(node: SemanticsNodeInteraction) {
-        var before = node.fetchSemanticsNode().boundsInWindow
-        compose.waitUntil(60000) {
-            twoFrames()
-            val after = node.fetchSemanticsNode().boundsInWindow
-            (after == before).also { before = after }
-        }
-    }
-    private fun twoFrames() = repeat(2) {
-        val drawn = java.util.concurrent.CountDownLatch(1)
-        inst.runOnMainSync { android.view.Choreographer.getInstance().postFrameCallback { drawn.countDown() } }
-        drawn.await(5,java.util.concurrent.TimeUnit.SECONDS)
-    }
-    // How far the keyboard reaches up the screen; null while a field is edited and it is not up, or
-    // while a dialog that closes still has the focus: the keyboard comes back after it.
-    private fun keyboard(): Int? {
-        var height: Int? = 0
-        inst.runOnMainSync {
-            val activity = androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry.getInstance()
-                .getActivitiesInStage(androidx.test.runner.lifecycle.Stage.RESUMED).firstOrNull() ?: return@runOnMainSync
-            val ime = androidx.core.view.WindowInsetsCompat.Type.ime()
-            val insets = androidx.core.view.ViewCompat.getRootWindowInsets(activity.window.decorView)
-            val editing = activity.getSystemService(android.view.inputmethod.InputMethodManager::class.java).isAcceptingText
-            height = if (insets?.isVisible(ime) == true) insets.getInsets(ime).bottom
-                else if (editing || !activity.hasWindowFocus()) null else 0
-        }
-        return height
-    }
-    // The list shrinks as the keyboard comes up and goes back to the field edited: a row scrolled
-    // to before that is gone again. After a dialog the keyboard may stay away from a field edited.
-    private fun settleKeyboard(up: Boolean = false) {
-        val end = android.os.SystemClock.elapsedRealtime() + 5000
-        var before = keyboard()
-        compose.waitUntil(60000) {
-            twoFrames()
-            val after = keyboard()
-            (after == before && (after != null && (after > 0 || !up) || android.os.SystemClock.elapsedRealtime() > end)).also { before = after }
-        }
     }
     // The draft of a word list is a lazy list: a node below the screen exists once scrolled to.
     private fun reach(what: SemanticsMatcher): SemanticsNodeInteraction {
-        settleKeyboard()
+        compose.settleKeyboard()
         compose.waitUntil(60000) { runCatching { compose.onNode(hasScrollToIndexAction()).performScrollToNode(what) }.isSuccess }
         return compose.onNode(what)
     }
@@ -1037,7 +995,7 @@ class ImportRoutesTest {
     }
 
     private fun toDecks() {
-        settleKeyboard()
+        compose.settleKeyboard()
         compose.onNodeWithContentDescription("Назад").performClick()
         waitText(READY)
     }
@@ -1409,7 +1367,7 @@ class ImportRoutesTest {
         reach(hasText("Слов: 1"))
         val field = translation("pospanko")
         field.requestFocus()
-        settleKeyboard(up = true)
+        compose.settleKeyboard(up = true)
         val view = (field.fetchSemanticsNode().root as androidx.compose.ui.platform.ViewRootForTest).view
         var typed = false
         // One turn of the main thread: nothing put off to a later one runs between the two.

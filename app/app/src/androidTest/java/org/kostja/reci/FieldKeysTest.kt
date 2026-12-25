@@ -121,6 +121,14 @@ class FieldKeysTest {
         assertEquals("кућа", field.fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text)
     }
 
+    // A tap after a paste: the keyboard of that field still moves the page.
+    private fun press(tag: String) {
+        compose.settleKeyboard(up = true)
+        val node = compose.onNodeWithTag(tag).performScrollTo()
+        compose.still(node)
+        node.performClick()
+    }
+
     @Test
     fun aPasteStaysOnTheCard() {
         Prefs.cardMode = 1
@@ -181,8 +189,8 @@ class FieldKeysTest {
         inst.runOnMainSync { session.review = ImportReview(SchoolList.previewOf(listOf(row("voda")), "Deck"), guess, guess) }
         compose.onNodeWithTag("deckName").performScrollTo()
         pasteStays(compose.onNodeWithTag("deckName"))
-        compose.onNodeWithTag("language-Учу").performScrollTo().performClick()
-        compose.waitForIdle()
+        press("language-Учу")
+        compose.waitUntil(60_000) { compose.onAllNodesWithTag("languageQuery").fetchSemanticsNodes().isNotEmpty() }
         pasteStays(compose.onNodeWithTag("languageQuery"))
     }
 
@@ -196,26 +204,31 @@ class FieldKeysTest {
             compose.onNodeWithText("Keys").performScrollTo().performClick()
             awaitText("Найти слово")
             pasteStays(compose.onNodeWithTag("findWord"))
-            compose.onNodeWithTag("language:LEARN").performScrollTo().performClick()
+            press("language:LEARN")
             compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:LEARN:search").fetchSemanticsNodes().isNotEmpty() }
             pasteStays(compose.onNodeWithTag("language:LEARN:search"))
             compose.onNodeWithTag("language:LEARN:sr").performClick()
             compose.waitUntil(60_000) { compose.onAllNodesWithTag("language:LEARN:menu").fetchSemanticsNodes().isEmpty() }
+            compose.settleKeyboard(up = false)
             decks.onActivity { session(it).run { query = ""; rename(); renaming!!.setTextAndPlaceCursorAtEnd("") } }
             compose.waitForIdle()
             pasteStays(compose.onNodeWithTag("deckName"))
+            compose.settleKeyboard(up = true)
             decks.onActivity {
                 session(it).run {
                     openWord(deck!!.words.first())
                     for (field in listOf(edit!!.wordField, edit!!.meaningField)) field.setTextAndPlaceCursorAtEnd("")
                 }
             }
+            // The field of the name is gone, and its keyboard goes after it.
+            compose.settleKeyboard(up = false)
             for (tag in listOf("editWord", "editMeaning")) {
                 compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasTestTag("editor"))
                 pasteStays(compose.onNodeWithTag(tag).performScrollTo())
+                compose.settleKeyboard(up = true)
             }
             decks.onActivity { session(it).run { endEdit(); openForm(CatalogueForm.Offer("", DeckLanguages.OTHER, "ru")) } }
-            compose.waitForIdle()
+            compose.settleKeyboard(up = false)
             pasteStays(compose.onNodeWithTag("otherLanguage:LEARN").performScrollTo())
         } finally {
             ImportLibrary(ctx).use { it.delete(id, it.revision) }
