@@ -275,6 +275,13 @@ internal class ImportLibrary(private val context: Context) : SQLiteOpenHelper(co
         }
         return result
     }
+    // The star off these cards, all or none. A card deleted meanwhile has no record.
+    fun clearStars(cards: List<String>) = change(null) {
+        for (card in cards) {
+            val saved = rows("SELECT value FROM progress WHERE card=?", card).firstOrNull()?.let { Backup.decode(JSONObject(it[0])) }
+            if (saved?.fav == true) run("UPDATE progress SET value=? WHERE card=?", Backup.encode(saved.copy(fav = false)).toString(), card)
+        }
+    }
     fun initializeSelection(learned: String, translation: String, initial: String): String {
         change(null) { run("INSERT OR IGNORE INTO selections(learned,translation,value) VALUES(?,?,?)", learned, translation, initial) }
         return requireNotNull(selection(learned, translation))

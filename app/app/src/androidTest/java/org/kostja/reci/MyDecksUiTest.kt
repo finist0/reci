@@ -1,6 +1,7 @@
 package org.kostja.reci
 
 import android.accessibilityservice.AccessibilityServiceInfo
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Rect as ScreenRect
 import android.os.Bundle
@@ -260,6 +261,51 @@ class MyDecksUiTest {
         // Saved, it does not come back.
         openedAgain()
         compose.await("Создать новый список")
+    }
+
+    @Test fun wordsFoundInTheSearchBecomeAListByWayOfTheFavouritesWhichAreThenCleared() {
+        Repo.resetAll()
+        waitIo()
+        val picked = listOf("кућа", "пас")
+        fun app(route: String? = null) =
+            ActivityScenario.launch<AppActivity>(Intent(ctx, AppActivity::class.java).putExtra(AppActivity.EXTRA_ROUTE, route))
+        app().use {
+            compose.awaitCard()
+            compose.onNodeWithContentDescription("Поиск").tap()
+            for (word in picked) {
+                compose.awaitSearch()
+                compose.onNode(hasSetTextAction()).performTextReplacement(word)
+                compose.clickResult(hasText(word) and !hasSetTextAction())
+                compose.waitUntil(60_000) { compose.shown(hasContentDescription("Избранное")) }
+                compose.onNodeWithContentDescription("Избранное").assertIsOff().tap()
+                compose.onNodeWithContentDescription("Избранное").assertIsOn()
+                compose.onNodeWithContentDescription("Назад").tap()
+                compose.waitForIdle()
+            }
+        }
+        scenario = ActivityScenario.launch(ImportActivity::class.java)
+        compose.tap("Создать новый список")
+        compose.inDeck(hasText("Название списка")).performTextReplacement(DECK)
+        compose.inDeck(hasText("Добавить избранное")).tap()
+        compose.inDeck(hasText("Слов: 2"))
+        compose.inDeck(hasText("Сохранить список")).tap()
+        compose.waitUntil(60_000) { compose.shown(hasTestTag("deckTitle") and hasText(DECK)) }
+        val id = ImportLibrary(ctx).use { db -> db.families().single { it.name == DECK }.id }
+        val list = words(id)
+        assertEquals(picked, list.map { it.first }.sorted())
+        scenario!!.close()
+
+        app("favorites").use {
+            compose.await("Избранное · 2")
+            for (yes in listOf(false, true)) {
+                compose.tap("Очистить")
+                answer("Убрать из избранного 2 карточки?", yes, "Очистить")
+            }
+            compose.await("Избранное · 0")
+            compose.gone(hasTestTag("clearFav"))
+        }
+        assertEquals(emptyList<String>(), Repo.words.filter(Repo::starred).map { it.key })
+        assertEquals(list, words(id))
     }
 
     // Where the system has the keyboard on the screen, or null.

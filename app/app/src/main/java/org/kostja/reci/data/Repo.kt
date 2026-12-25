@@ -733,6 +733,33 @@ object Repo {
         if ("M:fav" in categories) queueKey = emptyList()
     }
 
+    // The star off the cards with these keys, for the pair learned only; the progress stays. The own
+    // decks go first: when their library refuses the write, every star stays and `done` is not called.
+    fun clearFavs(keys: Set<String>, done: () -> Unit) {
+        if (restoringBackup) return
+        val deck = Decks.current
+        val (own, shared) = keys.mapNotNull(::word).partition { it.imported }
+        fun finish() {
+            if (restoringBackup || Decks.current != deck) return
+            val cleared = shared.associate { it.key to (progress[it.key] ?: Progress()).withStar(deck.native, false) }
+            progress.putAll(cleared)
+            for (w in own) progress.computeIfPresent(w.key) { _, p -> p.copy(fav = false) }
+            if (cleared.isNotEmpty()) io.execute { db.move(cleared, emptySet()) }
+            queueKey = emptyList()
+            version.intValue++
+            done()
+        }
+        if (own.isEmpty()) return finish()
+        io.execute {
+            try {
+                library.clearStars(own.map { it.key })
+                main.post { finish() }
+            } catch (_: Exception) {
+                reportWriteFailure()
+            }
+        }
+    }
+
     fun starred(w: Word) = progress(w).starredIn(Decks.current.native)
 
     private fun pendingKey() = runCatching { JSONObject(Prefs.pendingAnswer).optString("key") }.getOrNull()

@@ -50,10 +50,12 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -103,6 +105,7 @@ import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -1394,11 +1397,14 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, h
     // much to save with the screen.
     val marks = category.startsWith("M:")
     var opened by rememberSaveable { mutableStateOf<Set<String>?>(null) }
+    fun favourites() = Repo.words.filter(Repo::starred).mapTo(HashSet()) { it.key }
     LaunchedEffect(Repo.isLoaded) {
         if (favs && opened == null && Repo.isLoaded) {
-            opened = Repo.words.filter { Repo.inCategory(it, category) }.mapTo(HashSet()) { it.key }
+            opened = favourites()
         }
     }
+    // The cards «Очистить» asks about: they are cleared, whatever is starred meanwhile.
+    var clearing by rememberSaveable { mutableStateOf<Set<String>?>(null) }
     val all = remember(Repo.version.intValue, category, opened) {
         Repo.words.filter { Repo.inCategory(it, category) || opened?.contains(it.key) == true }
     }
@@ -1513,6 +1519,14 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, h
                 }
                 HorizontalDivider(Modifier.padding(horizontal = 26.dp), color = p.divider)
             }
+            // After the last card, apart from it and quieter than the button under the list.
+            if (favs && shown.any(Repo::starred)) item {
+                Box(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp), contentAlignment = Alignment.Center) {
+                    TextButton(onClick = { clearing = shown.filter(Repo::starred).mapTo(HashSet()) { it.key } }, modifier = Modifier.heightIn(min = 48.dp).testTag("clearFav")) {
+                        Text(t("Очистить"), color = p.accent, fontSize = 16.sp)
+                    }
+                }
+            }
         }
         // While the favourites alone are learned, the button is the way back to the sections before
         // them, even with no favourite left. Chosen by hand they replaced nothing that was kept.
@@ -1530,6 +1544,29 @@ fun WordListScreen(category: String, open: (String) -> Unit, back: () -> Unit, h
                 }
             }
         }
+    }
+    val view = LocalView.current
+    clearing?.let { keys ->
+        AlertDialog(
+            onDismissRequest = { clearing = null },
+            modifier = Modifier.dialogFrame(),
+            // Smaller than other titles: its longest word fits a narrow phone with large letters.
+            title = {
+                Text(t("Убрать из избранного %d %s?", keys.size, plural(keys.size, "карточку", "карточки", "карточек")), fontSize = 20.sp, lineHeight = 26.sp)
+            },
+            text = { Text(t("Прогресс останется.")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    clearing = null
+                    Repo.clearFavs(keys) {
+                        // The rows go at once: a slip was asked about.
+                        opened = favourites()
+                        view.announceForAccessibility("${Labels.category(category)} · ${opened?.size}")
+                    }
+                }) { Text(t("Очистить")) }
+            },
+            dismissButton = { TextButton(onClick = { clearing = null }) { Text(t("Отмена")) } },
+        )
     }
 }
 

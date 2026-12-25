@@ -3,14 +3,18 @@ package org.kostja.reci
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.kostja.reci.data.Backup
 import org.kostja.reci.data.Decks
+import org.kostja.reci.data.ImportLibrary
+import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Progress
 import org.kostja.reci.data.ProgressDb
 import org.kostja.reci.data.Repo
+import org.kostja.reci.data.SchoolList
 import org.kostja.reci.data.State
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -50,6 +54,95 @@ class PairStarsTest {
             val native = c.getString("native")
             assertEquals(c.getString("name"), Backup.decode(c.getJSONObject("expect")), p.withStar(native, !p.starredIn(native)))
         }
+    }
+
+    // The stars and the progress of a case, and the ids of the cards of its own deck by their names there.
+    private fun start(c: JSONObject): Map<String, String> {
+        val ctx = RuntimeEnvironment.getApplication()
+        val own = ImportLibrary(ctx).use { lib ->
+            lib.families().forEach { lib.delete(it.id, lib.revision) }
+            val rows = listOf("воз", "кофер").map { SchoolList.Row(it, listOf("x"), "", "", "", "") }
+            val deck = lib.commit("Travel", "sr", "ru", SchoolList.previewOf(rows, "Travel"))
+            Decks.refreshPairs(lib.pairs())
+            listOf("I:a", "I:b").zip(lib.words(deck).map { it.id }).toMap().also { ids ->
+                for ((name, p) in records(c.optJSONObject("cards"))) lib.update(ids.getValue(name), Progress(), p)
+            }
+        }
+        Prefs.deck = "sr-" + c.getString("native")
+        ProgressDb(ctx, Decks.current.progressFilename).use { it.replaceAll(records(c.getJSONObject("records"))) }
+        Repo.init(ctx)
+        awaitLoad()
+        return own
+    }
+
+    private fun records(o: JSONObject?) = o?.keys()?.asSequence()?.associateWith { Backup.decode(o.getJSONObject(it)) }.orEmpty()
+
+    // The library answers on the main thread, and the dictionary is written after it.
+    private fun clear(keys: Set<String>): Boolean {
+        var done = false
+        Repo.clearFavs(keys) { done = true }
+        repeat(2) { awaitLoad() }
+        return done
+    }
+
+    @Test
+    fun clearingTakesTheStarsOfThePairOffTheCardsListedAndLeavesTheirProgress() {
+        val ctx = RuntimeEnvironment.getApplication()
+        for (c in cases("clear")) {
+            val name = c.getString("name")
+            val own = start(c)
+            assertTrue(name, clear(c.getJSONArray("listed").let { a -> List(a.length(), a::getString) }.mapTo(HashSet()) { own[it] ?: it }))
+            val expect = c.getJSONObject("expect")
+            val saved = ProgressDb(ctx, Decks.current.progressFilename).use { it.loadAll() }
+            for ((key, p) in records(expect.getJSONObject("records"))) assertEquals("$name: $key", listOf(p, p), listOf(saved[key], Repo.progress(Repo.word(key)!!)))
+            val cards = ImportLibrary(ctx).use { lib -> lib.cards("sr").associate { it.id to it.progress } }
+            for ((key, p) in records(expect.optJSONObject("cards"))) {
+                val id = own.getValue(key)
+                assertEquals("$name: $key", listOf(p, p), listOf(cards[id], Repo.progress(Repo.word(id)!!)))
+            }
+        }
+    }
+
+    @Test
+    fun aLibraryThatRefusesTheWriteLeavesEveryStar() {
+        val notify = Repo.onLibraryWriteError
+        var told = 0
+        Repo.onLibraryWriteError = { told++ }
+        val ctx = RuntimeEnvironment.getApplication()
+        try {
+            start(cases("clear")[2])
+            val before = favourites()
+            assertEquals(2, before.size)
+            ImportLibrary(ctx).use { it.writableDatabase.execSQL("CREATE TRIGGER refuse BEFORE UPDATE ON progress BEGIN SELECT RAISE(ABORT,'full'); END") }
+            assertFalse(clear(before))
+            assertEquals(1, told)
+            assertEquals(before, favourites())
+            ImportLibrary(ctx).use { it.writableDatabase.execSQL("DROP TRIGGER refuse") }
+            assertTrue(clear(before))
+            assertEquals(emptySet<String>(), favourites())
+        } finally {
+            Repo.onLibraryWriteError = notify
+        }
+    }
+
+    @Test
+    fun clearedWhileTheyAloneAreLearnedTheFavouritesKeepTheWayBack() {
+        start(cases("clear")[2])
+        Repo.setCategories(setOf("L2"))
+        Repo.learnFavOnly()
+        awaitLoad()
+        Repo.step(1)
+        val shown = Repo.current()!!.key
+        assertTrue(shown in favourites())
+        assertTrue(clear(favourites()))
+        // The card on the screen stays until the next one, and then there is none.
+        assertEquals(shown, Repo.current()?.key)
+        Repo.step(1)
+        assertNull(Repo.current())
+        assertEquals(setOf("L2"), Repo.favSaved())
+        Repo.learnFavSaved()
+        awaitLoad()
+        assertEquals(setOf("L2"), Repo.categories)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package org.kostja.reci
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
@@ -13,7 +14,12 @@ import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -22,6 +28,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -177,12 +186,65 @@ class FavouritesListTest {
         compose.onAllNodesWithTag("favStar:${a.key}").assertCountEquals(0)
     }
 
+    private fun clear(question: String) {
+        // Not by touch: the keyboard of the search may still move the list.
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasTestTag("clearFav"))
+        compose.onNodeWithTag("clearFav").performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+        compose.onNodeWithText(question).assertIsDisplayed()
+        compose.onNodeWithText("Прогресс останется.").assertIsDisplayed()
+        compose.onNode(hasText("Очистить") and hasAnyAncestor(isDialog())).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun withASearchOnlyTheCardsFoundAreCleared() {
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { Repo.setLearned(b, true) }
+        val state = Repo.progress(b).state
+        val field = compose.onNode(hasSetTextAction())
+        field.performTextInput(Translit.plain(b.cyr))
+        compose.waitForIdle()
+        clear("Убрать из избранного 1 карточку?")
+        compose.onNodeWithText("Избранное · 2").assertIsDisplayed()
+        compose.onAllNodesWithTag("clearFav").assertCountEquals(0)
+        field.performTextClearance()
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("favStar:${b.key}").assertCountEquals(0)
+        assertEquals(listOf(true, false, true), listOf(a, b, c).map(::fav))
+        assertEquals("the progress stays", state, Repo.progress(b).state)
+    }
+
+    // The question outlives a turn of the screen, and the way back to the sections the clearing.
+    @Test
+    fun clearedWhileTheyAloneAreLearnedTheFavouritesStillLeadBack() {
+        val before = Repo.categories
+        compose.onNodeWithText("Учить только их").performClick()
+        compose.awaitCard()
+        val shown = Repo.current()!!.key
+        compose.onNodeWithContentDescription("Избранное").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithTag("clearFav").performClick()
+        compose.waitForIdle()
+        activity.recreate()
+        compose.waitForIdle()
+        compose.onNodeWithText("Убрать из избранного 3 карточки?").assertIsDisplayed()
+        compose.onNode(hasText("Очистить") and hasAnyAncestor(isDialog())).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 0").assertIsDisplayed()
+        listOf(a, b, c).forEach { compose.onAllNodesWithTag("favStar:${it.key}").assertCountEquals(0) }
+        assertEquals("the card stays until the next one", shown, Repo.current()?.key)
+        compose.onNodeWithText("Вернуть прежние слова").performClick()
+        compose.awaitCard()
+        assertEquals(before, Repo.categories)
+    }
+
     @Test
     fun withEveryStarOffTheRowsStayAndThereIsNothingToLearn() {
         listOf(a, b, c).forEach { star(it).performClick() }
         compose.waitForIdle()
         compose.onNodeWithText("Избранное · 0").assertIsDisplayed()
         listOf(a, b, c).forEach { row(it).assertIsDisplayed(); star(it).assertIsOff() }
+        compose.onAllNodesWithTag("clearFav").assertCountEquals(0)
         compose.onAllNodesWithText("Учить только их").assertCountEquals(0)
 
         star(c).performClick()
