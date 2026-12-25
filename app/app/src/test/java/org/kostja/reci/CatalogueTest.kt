@@ -111,6 +111,7 @@ class CatalogueTest {
         for (row in rows("problem")) assertEquals(row.toString(), row.getString("want"), Catalogue.problemOf(row.getString("step"), text(row, "reason")))
         for (row in rows("flag")) assertEquals(row.getString("text"), Catalogue.flagText(deck(row.getString("deck")), row.getString("problem"), row.getString("comment")))
         for (row in rows("offer")) assertEquals(row.getString("text"), Catalogue.offerText(row.getString("link"), row.getString("learn"), row.getString("from"), row.getString("comment")))
+        for (row in rows("languages")) assertEquals(row.getString("typed"), row.getString("sent"), Catalogue.languageText(row.getString("typed")))
         for (row in rows("known")) assertEquals(row.toString(), text(row, "want"), Catalogue.known(decks, row.getString("address"), text(row, "id"))?.id)
         for (row in rows("own")) assertEquals(row.toString(), text(row, "want"), Catalogue.own(decks, text(row, "origin")))
     }

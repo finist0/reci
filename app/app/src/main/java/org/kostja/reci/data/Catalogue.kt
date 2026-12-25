@@ -156,6 +156,12 @@ internal object Catalogue {
     fun flagText(deck: CatalogueDeck, problem: String, comment: String) = message("Каталог колод: проблема с колодой",
         "Колода: " + deck.id + ", " + deck.title, "Что не так: " + PROBLEMS[problem], "Ссылка: " + deck.source, comment = comment)
 
+    // A language as a person names it, on one line of the message.
+    fun languageText(typed: String): String {
+        val line = SchoolList.squeeze(typed)
+        return line.substring(0, line.offsetByCodePoints(0, minOf(60, line.codePointCount(0, line.length)))).trimEnd()
+    }
+
     fun offerText(link: String, learn: String, from: String, comment: String) =
         message("Каталог колод: предложена колода", "Ссылка: $link", "Языки: $learn → $from", comment = comment)
 
