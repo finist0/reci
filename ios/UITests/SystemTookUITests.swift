@@ -81,6 +81,15 @@ final class SystemTookUITests: XCTestCase {
         + "UILongPressGestureRecognizer failed | event 1526.00, views in a window, main busy since 1526.02, "
         + "held 1525.31+0.17 1525.49+0.21"
 
+    // iPhone 17 Pro, run 51829101989: a tap on a tile with letters whose lift the simulator skipped,
+    // and with the touch it cancelled the recognizer of the tile.
+    private let lostTile: String = "5325.26 ended (328.3, 608.0) -, 0.01 s late, taken by UIKitResponderGestureRecognizer ended; "
+        + "5326.55 began (73.7, 672.0) HostingView, 0.01 s late; "
+        + "5326.73 cancelled (73.7, 672.0) -, 0.00 s late, began on HostingView still in its window UIWindow, "
+        + "the point now hits the same view; "
+        + "5326.74 why: app active, scene active, 1 windows, key, 0.01 s late, taken by UIKitResponderGestureRecognizer cancelled, "
+        + "idle none | event 5326.73, views not all in a window, main busy since 5326.73, held 5325.27+0.15"
+
     // The same run as lostSwipe: a swipe up of shown() the scroll view of the settings took.
     private let swipe: String = "5007.80 began (220.0, 578.0) PlatformGroupContainer, 0.01 s late; "
         + "5008.06 ended (220.0, 378.0) -, 0.01 s late, taken by UIScrollViewPanGestureRecognizer ended"
@@ -140,6 +149,11 @@ final class SystemTookUITests: XCTestCase {
     func testATapWhoseLiftNeverCameIsLost() {
         XCTAssertTrue(touchLost(lostTap, since: 1525.70))
         XCTAssertFalse(systemTook(lostTap, since: 1525.70))
+        XCTAssertTrue(touchLost(lostTile, since: 5326.40))
+        // The recognizer done with the touch, or cancelled with nothing told of the views under it.
+        let done: String = lostTile.replacingOccurrences(of: "Recognizer cancelled", with: "Recognizer ended")
+        XCTAssertFalse(touchLost(done, since: 5326.40))
+        XCTAssertFalse(touchLost(noGate, since: 2371.90))
         // The control got the lift, or a recognizer of the app took the touch: it may have acted.
         XCTAssertFalse(touchLost(whole, since: 2361.50))
         XCTAssertFalse(touchLost(lostTap + "; 1526.40 ended (196.7, 487.7) CellHostingView, 0.01 s late", since: 1525.70))

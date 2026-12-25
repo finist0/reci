@@ -195,12 +195,14 @@ func systemTook(_ log: String, since sent: TimeInterval) -> Bool {
 
 // Whether the simulator lost the rest of a tap or a drag sent at [sent], by the touch log of the
 // app: the touch was cancelled before its lift at the point where it began, and no recognizer of
-// the app took it.
+// the app took it. The recognizer of the controls of SwiftUI may be cancelled with it, and has then
+// done nothing.
 // A drag the app got ends where the finger lifted, also at the end of a page. On an iPhone 17
 // Pro Max of run 50375947921 the simulator attached the digitizer of a swipe twice and skipped
 // every move as one with no touch down: the app saw the touch go down, then cancelled as the
 // digitizer went away. The lift of a tap is lost so too: on an iPhone 16 of run 51618546168 the log
-// of the simulator skips it the same way, and the app saw a cancel as the digitizer went away.
+// of the simulator skips it the same way, and the app saw a cancel as the digitizer went away. On an
+// iPhone 17 Pro of run 51829101989 that log is the same for a tap whose recognizer was cancelled.
 func touchLost(_ log: String, since sent: TimeInterval) -> Bool {
     let lines = touchEntries(log, since: sent)
     func point(_ phase: String) -> String? {
@@ -211,7 +213,8 @@ func touchLost(_ log: String, since sent: TimeInterval) -> Bool {
     // app going away, is a cause in the app or the test, and the swipe is not sent again.
     let cancelled = lines.first { $0.hasPrefix("cancelled (") } ?? ""
     let why = lines.first { $0.hasPrefix("why: ") } ?? ""
-    return cancelTakers(lines) == ["none of the app"] && point("cancelled") == point("began")
+    let took = cancelTakers(lines)
+    return (took == ["none of the app"] || took == ["UIKitResponderGestureRecognizer cancelled"]) && point("cancelled") == point("began")
         && cancelled.contains(" still in its window ") && cancelled.hasSuffix("the point now hits the same view")
         && why.hasPrefix("why: app active, scene active,")
 }
