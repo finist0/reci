@@ -325,9 +325,16 @@ input { font: inherit; color: var(--text); }
 .letter-snake .letter-tile { min-height: 0; aspect-ratio: 1; margin: 3px; touch-action: none; overflow: hidden; }
 .letter-snake .letter-tile.long { font-size: calc(17px * var(--k, 1)); }
 .letter-snake .letter-tile.start { box-shadow: inset 0 0 0 3px var(--button); }
-.letter-snake .letter-tile.on { background: var(--button); color: var(--button-label); }
+/* The modules of the versions before 2.24 set no edge. */
+.letter-snake .letter-tile.on {
+    background: var(--button); color: var(--button-label);
+    box-shadow: inset 0 0 0 1.5px var(--button-edge, transparent), 0 1px 4px rgba(0, 0, 0, .16);
+}
 .letter-snake .letter-tile.missed { background: var(--red); color: #fff; opacity: 1; }
-.letter-snake.done .letter-tile.on { background: var(--known); color: var(--mark-label); }
+.letter-snake.done .letter-tile.on {
+    background: var(--known); color: var(--mark-label);
+    box-shadow: inset 0 0 0 1.5px var(--known-edge, transparent), 0 1px 4px rgba(0, 0, 0, .16);
+}
 .letter-snake.done polyline { stroke: var(--known); }
 .built .draw-hint { color: var(--secondary); font: 15px var(--sans); }
 /* Lying down, one row of them and «Не помню» beside the word leave room for what is asked. */

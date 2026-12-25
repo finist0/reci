@@ -60,6 +60,24 @@ test("a label reads on the buttons and the marks in every theme, and the edge of
     });
 });
 
+test("the edge of a chosen and of a finished cell of the snake stands out from its fill in every theme", () => {
+    const all = [...Th.palettes, Th.currentPalette({ themeMode: "winter-snow" }, false)];
+    assert.deepEqual(all.map(p => p[0]), fixture.snake.map(o => o.name));
+    all.forEach((p, i) => {
+        const v = Th.colors(p), o = fixture.snake[i];
+        assert.deepEqual([v["button-edge"], v["known-edge"]], [o.chosen, o.finished], o.name);
+        for (const [edge, fill] of [[o.chosen, v.button], [o.finished, v.known]]) {
+            assert.ok(contrast(edge, fill) >= 1.5, `${o.name}: ${edge} on ${fill} ${contrast(edge, fill).toFixed(2)}`);
+            for (const under of [v.bg, v.card]) assert.ok(contrast(edge, under) >= 3, `${o.name}: ${edge} on ${under}`);
+        }
+    });
+});
+
+test("the cells of the snake take the edge of their fill", () => {
+    for (const [selector, edge] of [[".letter-snake .letter-tile.on", "--button-edge"], [".letter-snake.done .letter-tile.on", "--known-edge"]])
+        assert.ok(rules.some(([s, body]) => s === selector && body.includes(`box-shadow: inset 0 0 0 1.5px var(${edge}, transparent)`)), selector);
+});
+
 const css = readFileSync(resolve(WEB, "style.css"), "utf-8").replace(/\/\*[\s\S]*?\*\//g, "");
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => [selector.trim(), body]);
 

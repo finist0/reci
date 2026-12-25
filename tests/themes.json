@@ -1,5 +1,5 @@
 {
-  "comment": "Авто and the palettes on all three apps (ui/Theme.kt, web/js/theme.js, ios/ReciCore/Sources/ReciCore/Themes.swift). choice: settings as a progress file carries them and the palette shown, by index, while the system is light or dark. Своя тема (themeMode custom, up to 2.14) is gone: its colours are not read, and theme, the palette nearest to them that it stored for older versions, is shown.",
+  "comment": "Авто and the palettes on all three apps (ui/Theme.kt, web/js/theme.js, ios/ReciCore/Sources/ReciCore/Themes.swift). choice: settings as a progress file carries them and the palette shown, by index, while the system is light or dark. Своя тема (themeMode custom, up to 2.14) is gone: its colours are not read, and theme, the palette nearest to them that it stored for older versions, is shown. snake: the edge of a chosen cell of the letter snake and of a finished one.",
   "choice": [
     {"why": "a new install follows the system", "prefs": {}, "systemDark": false, "palette": 2},
     {"why": "a new install follows the system", "prefs": {}, "systemDark": true, "palette": 7},
@@ -27,5 +27,16 @@
     {"name": "Мастило", "fill": "#66AAC9", "label": "#0E1626", "edge": "#6F737B"},
     {"name": "Шума", "fill": "#7EAF63", "label": "#111612", "edge": "#6F737B"},
     {"name": "Зимняя ночь", "fill": "#2879AF", "label": "#FFFFFF", "edge": "#6F737B"}
+  ],
+  "snake": [
+    {"name": "Кајмак", "chosen": "#673B3A", "finished": "#394E3C"},
+    {"name": "Дунав", "chosen": "#165469", "finished": "#295646"},
+    {"name": "Липа", "chosen": "#365724", "finished": "#365724"},
+    {"name": "Шљива", "chosen": "#5C274B", "finished": "#454134"},
+    {"name": "Сунцокрет", "chosen": "#644400", "finished": "#4C5215"},
+    {"name": "Ноћ", "chosen": "#E7C4A1", "finished": "#B6C69C"},
+    {"name": "Мастило", "chosen": "#B0D3E5", "finished": "#ACCAAE"},
+    {"name": "Шума", "chosen": "#BCD6AE", "finished": "#BCD6AE"},
+    {"name": "Зимняя ночь", "chosen": "#A0C5DF", "finished": "#B4CFB3"}
   ]
 }

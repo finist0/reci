@@ -109,13 +109,22 @@ function filled(palette, link) {
     };
 }
 
+// The edge of a chosen cell of the letter snake: its fill, taken three fifths of the way to the
+// colour of words, so darker than the fill in a light theme and lighter in a dark one.
+function edge(fill, word) {
+    const [a, b] = [channels(fill), channels(word)];
+    return "#" + a.map((v, i) => Math.round((2 * v + 3 * b[i]) / 5).toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
 // The CSS colours of a palette.
 export function colors(palette) {
     const [, bg, card, accent, word, hl, dark, link = accent] = palette;
     const { faint, divider } = base(dark);
     const panel = palette === winterPalette ? { panel: "#142B44" } : {};
+    const fills = filled(palette, link), green = known(accent, dark);
     return {
-        bg, card, accent, word, hl, link, known: known(accent, dark), ...base(dark), ...panel, ...filled(palette, link),
+        bg, card, accent, word, hl, link, known: green, ...base(dark), ...panel, ...fills,
+        "button-edge": edge(fills.button, word), "known-edge": edge(green, word),
         // The edge of the tip of a tour: the divider of a dark theme is lost on the dimmed screen.
         "tour-edge": dark ? faint : divider,
     };

@@ -65,6 +65,33 @@ test("the word is drawn with one line, and is «Знаю» without a lift of the
     assert.equal(await page.eval("import('./v224/repo.js').then(R => R.current().key)"), WORD, "the line turns no card");
 });
 
+test("a chosen cell and a finished one have an edge in every theme, the marked one too", async t => {
+    for (const theme of [{ theme: 0, themeMode: "palette" }, { theme: 6, themeMode: "palette" }, { themeMode: "winter-fir" }]) {
+        const page = await app(t, theme), { trail } = await way(page), what = JSON.stringify(theme);
+        const [chosen, finished] = await page.eval(`["button", "known"].map(name => {
+            const probe = document.body.appendChild(document.createElement("i"));
+            probe.style.color = "var(--" + name + "-edge)";
+            const color = getComputedStyle(probe).color;
+            probe.remove();
+            return color;
+        })`);
+        const edges = () => page.eval("[...document.querySelectorAll('.letter-snake .on')].map(e => getComputedStyle(e).boxShadow)");
+        await page.draw(trail.slice(0, 3).map(cell));
+        await page.waitFor("document.querySelectorAll('.letter-snake .on').length === 3");
+        for (const shadow of await edges()) assert.ok(shadow.includes(chosen) && shadow.includes("1.5px inset"), `${what}: ${shadow}`);
+        // Read by the page itself, before the card opens.
+        await page.eval(`window.done = new Promise(ok => new MutationObserver((_, o) => {
+            if (!document.querySelector(".letter-snake.done")) return;
+            o.disconnect();
+            ok([...document.querySelectorAll(".letter-snake .on")].map(e => getComputedStyle(e).boxShadow));
+        }).observe(document.querySelector(".letter-snake"), { attributes: true })), null`);
+        await page.draw(trail.slice(2).map(cell));
+        const green = await page.eval("window.done");
+        assert.equal(green.length, trail.length, what);
+        for (const shadow of green) assert.ok(shadow.includes(finished) && shadow.includes("1.5px inset"), `${what}: ${shadow}`);
+    }
+});
+
 test("a line that starts beside the marked letter takes nothing and is no mistake", async t => {
     const page = await app(t), { trail } = await way(page);
     await page.draw([trail[2], trail[1], trail[0]].map(cell));
