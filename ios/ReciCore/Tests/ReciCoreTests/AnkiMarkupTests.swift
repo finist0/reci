@@ -37,57 +37,6 @@ final class AnkiMarkupTests: XCTestCase {
         }
     }
 
-    private func library() throws -> ImportLibrary {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        addTeardownBlock { try FileManager.default.removeItem(at: dir) }
-        return try ImportLibrary(dir: dir)
-    }
-
-    func testTheSameDeckReadAgainLeavesEveryCardUnchangedANoteItHoldsTwiceIncluded() throws {
-        // stan links to a note after it: the first pass over the deck already knows its headword.
-        let names = ["Front", "Back", "Example", nil, "Notes"]
-        let library = try self.library()
-        _ = try library.publish(name: "Deck", learned: "sr", translation: "en", preview: AnkiText.map(source, mappings: ["t": mapping]),
-                                family: "F", expected: 0, mapping: ["t": names])
-        var comparison = try ImportLibrary.Comparison(library, "F")
-        let twice = deckOf(notes + notes.filter { $0["id"] as? String == fixture["repeated"] as? String })
-        _ = try AnkiText.map(twice, mappings: ["t": mapping], each: { _, card in try comparison.add(XCTUnwrap(card), names) })
-        let result = comparison.finish()
-        XCTAssertEqual("\(result.direction)", "same")
-        XCTAssertEqual([result.added, result.changed, result.unchanged], [0, 0, notes.count])
-    }
-
-    func testTheFormattingOfATextDoesNotChangeTheDirectionAStoredDeckTeaches() throws {
-        let updates = fixture["updates"] as! [String: Any]
-        func preview(_ rows: [[String]], _ each: (AnkiCard) throws -> Void = { _ in }) throws -> AnkiPreview {
-            let source = AnkiSource(notes: rows.map { AnkiNote(guid: $0[0], notetypeId: "t", fields: Array($0.dropFirst()), sections: [AnkiSection(id: "s", name: "Deck")]) },
-                                    types: ["t": AnkiType(id: "t", name: "t", fields: ["1", "2"])], html: true)
-            return try AnkiText.map(source, mappings: ["t": AnkiMapping(word: 0, meaning: 1)], each: { _, card in try each(XCTUnwrap(card)) })
-        }
-        let library = try self.library()
-        for (i, c) in (updates["cases"] as! [[String: Any]]).enumerated() {
-            let stored = (c["stored"] ?? updates["stored"]) as! [[String]]
-            let names = c["names"] as? [[String]] ?? [["Front", "Back"], ["Word", "Meaning"]]
-            // The stored texts are those of the fixture, not as this version reads them.
-            var cards = [AnkiCard]()
-            var older = try preview(stored) { card in
-                var old = card
-                (old.word, old.meaning) = (stored[cards.count][1], stored[cards.count][2])
-                cards.append(old)
-            }
-            older.replay = { [cards] each in for card in cards { try each(card, nil) } }
-            _ = try library.publish(name: "Deck \(i)", learned: "sr", translation: "en", preview: older, family: "F\(i)",
-                                    expected: library.revision(), mapping: ["t": names[0]])
-            var comparison = try ImportLibrary.Comparison(library, "F\(i)")
-            let front = c["front"] as! [String], back = c["back"] as! [String]
-            _ = try preview(stored.indices.map { [stored[$0][0], front[$0], back[$0]] }) { try comparison.add($0, names[1]) }
-            let result = comparison.finish()
-            XCTAssertEqual("\(result.direction)", c["direction"] as? String, "\(c)")
-            if let counts = c["counts"] as? [Int] { XCTAssertEqual([result.added, result.changed, result.unchanged], counts, "\(c)") }
-        }
-    }
-
     func testAFieldWithoutFormattingIsStoredAsBeforeAndOneWithoutANoteIdStaysPlain() throws {
         // The reader's own control characters never come in from a deck, not even as references.
         XCTAssertEqual(try AnkiText.richField("a\u{2}b&#6;c&#x1f;d\u{10}e<b>f</b>"), "abcde\u{2}f\u{3}")

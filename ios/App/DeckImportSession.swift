@@ -690,7 +690,7 @@ final class DeckImportSession: ObservableObject {
         previewCount = "0"
         defer { previewCount = "" }
         let r = try await intakeWorker {
-            try db.review(doc,mappings:mapping,sections:sections,profiles:profiles,family:nil,course:course) { done,total in
+            try db.review(doc,mappings:mapping,sections:sections,profiles:profiles,course:course) { done,total in
                 Task { @MainActor in guard !self.previewCount.isEmpty else { return }; self.previewCount = "\(done)/\(total)" }
             }
         }
@@ -706,9 +706,8 @@ final class DeckImportSession: ObservableObject {
             self.saving = true
             self.step = "save"
             defer { self.saving = false }
-            // A new deck, which no other change can conflict with.
             let publication = try await intakeWorker {
-                try db.save(r,name:title,learned:a,translation:b,family:UUID().uuidString,revision:db.catalogue().revision,job:job.id,impact:nil,origin:origin)
+                try db.save(r,name:title,learned:a,translation:b,job:job.id,origin:origin)
             }
             self.step = nil
             self.discard()

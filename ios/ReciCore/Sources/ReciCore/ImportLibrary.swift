@@ -144,37 +144,22 @@ final class ImportLibrary {
     }
     func publish(name: String, learned: String, translation: String, preview: AnkiPreview,
                  family: String, expected: Int, receipt: String? = nil,
-                 mapping: [String:[String?]]? = nil, impact: DeckImpact? = nil, compared: ImportComparison? = nil, sameLanguages: Bool = false, origin: String? = nil) throws -> DeckPublication {
+                 mapping: [String:[String?]]? = nil, origin: String? = nil) throws -> DeckPublication {
         var ids: [String] = []
         var pair = try LanguagePair(learned: DeckImporter.inputLanguageTag(learned), translation: DeckImporter.inputLanguageTag(translation))
         guard (1...50000).contains(preview.count) else { throw AnkiError("limit") }
         // The notes stay only if the library change does.
         try ImportNotes(dir:dir).write { notes in try change(expected,receipt:receipt) {
             pair = try residentPair(pair)
+            try rows("INSERT OR IGNORE INTO families VALUES(?,?,?,?)", [family,name,pair.learned,pair.translation])
+            // The names of the fields the deck was made from, which a backup holds.
             if let mapping {
-                let existing = try rows("SELECT learned,translation FROM families WHERE id=?",[family]).first
-                if let old = existing {
-                    let diff = try compared ?? comparison(family,preview,mapping,sameLanguages:sameLanguages)
-                    guard diff.direction == .same else { throw AnkiError("invalidMapping") }
-                    if old != [pair.learned,pair.translation] {
-                        guard !diff.partial else { throw AnkiError("invalidMapping") }
-                        try verifyImpact(family,impact)
-                        try move(family,pair)
-                    }
-                    try rows("UPDATE families SET name=? WHERE id=? AND name!=?",[name,family,name])
-                }
                 try rows("CREATE TABLE IF NOT EXISTS importMappings(family TEXT PRIMARY KEY REFERENCES families ON DELETE CASCADE, value TEXT NOT NULL, legacy INTEGER NOT NULL)")
-                var history = try mappings(family)
-                for type in preview.counts.keys { history[type] = mapping[type] }
                 let encoder = JSONEncoder()
                 encoder.outputFormatting = .sortedKeys
-                let json = String(decoding:try encoder.encode(history),as:UTF8.self)
-                // The family row must exist before inserting its mapping.
-                try rows("INSERT OR IGNORE INTO families VALUES(?,?,?,?)",[family,name,pair.learned,pair.translation])
-                try rows("INSERT OR IGNORE INTO importMappings VALUES(?,?,?)",[family,json,existing == nil ? "0" : "1"])
-                try rows("UPDATE importMappings SET value=? WHERE family=? AND value!=?",[json,family,json])
+                let json = String(decoding:try encoder.encode(mapping.filter { preview.counts[$0.key] != nil }),as:UTF8.self)
+                try rows("INSERT OR IGNORE INTO importMappings VALUES(?,?,0)",[family,json])
             }
-            try rows("INSERT OR IGNORE INTO families VALUES(?,?,?,?)", [family,name,pair.learned,pair.translation])
             guard try rows("SELECT learned,translation FROM families WHERE id=?", [family]).first == [pair.learned,pair.translation] else {
                 throw AnkiError("pairMismatch")
             }
