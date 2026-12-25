@@ -46,8 +46,8 @@ and return for a check just like the built-in ones. The search works as a dictio
 ## What is inside
 
 - **Four language pairs:**
-  - Serbian with English translations: 16,500 cards with 12,800 words, 2,500 phrases and
-    idioms, 380 comparisons of similar words and 630 notes on the language and customs, and
+  - Serbian with English translations: 16,600 cards with 12,900 words, 2,600 phrases and
+    idioms, 380 comparisons of similar words and 650 notes on the language and customs, and
     a grammar reference in English, 27 topics with tables;
   - Russian with English translations: almost 9,000 words with stress, forms and
     examples, 380 comparisons and notes;

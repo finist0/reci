@@ -133,7 +133,7 @@
 
 СЕРБСКИЙ
 
-• 16 500 карточек: 12 800 слов, 2 500 выражений и идиом, 380 разборов похожих слов, 670 заметок о языке.
+• 16 600 карточек: 12 900 слов, 2 600 выражений и идиом, 380 разборов похожих слов, 690 заметок о языке.
 • Больше 30 000 примеров с переводом, синонимы, антонимы, связанные слова.
 • Справочник по грамматике: 27 тем с таблицами склонений и спряжений.
 
@@ -259,7 +259,7 @@ RUSKI
 
 SRPSKI
 
-• 16.500 kartica: 12.800 reči, 2.500 izraza i idioma.
+• 16.600 kartica: 12.900 reči, 2.600 izraza i idioma.
 • Priručnik srpske gramatike na ruskom i engleskom.
 
 U OBA JEZIKA
@@ -361,9 +361,9 @@ WHY IT WORKS
 
 SERBIAN WITH ENGLISH TRANSLATIONS
 
-• 16,500 cards: 12,800 words, 2,500 phrases and idioms.
+• 16,600 cards: 12,900 words, 2,600 phrases and idioms.
 • 380 comparisons of similar words, such as уговор or договор.
-• 630 short notes on the language and customs.
+• 650 short notes on the language and customs.
 • Over 30,000 examples with translations.
 • A grammar reference in English: 27 topics with tables.
 • Cyrillic or Latin script.
