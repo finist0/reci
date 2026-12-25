@@ -241,7 +241,8 @@ final class CatalogueUITests: XCTestCase {
         let cancel = app.buttons["Отмена"].firstMatch
         tap("deckGet:sr-ru-words", .shows(cancel))
         XCTAssertTrue(app.staticTexts["Загрузка колоды…"].exists)
-        cancel.tap(.shows(app.staticTexts["deck:sr-ru-words"]))
+        cancel.tap(.hides(app.staticTexts["Загрузка колоды…"]))
+        XCTAssertTrue(app.shown(app.staticTexts["deck:sr-ru-words"]).exists)
         XCTAssertFalse(app.buttons["flagFailed"].exists)
     }
 
@@ -281,9 +282,11 @@ final class CatalogueUITests: XCTestCase {
         openCatalogue()
         let deck = app.shown(app.staticTexts["deck:sr-ru-hand"]), flag = app.shown(app.buttons["deckFlag:sr-ru-hand"])
         let before = deck.frame.minY
-        flag.tap(.shows(app.buttons["problem:other"]))
-        XCTAssertFalse(deck.exists, "VoiceOver reads the message alone")
-        app.buttons["importBack"].tap(.shows(deck))
+        let problem = app.buttons["problem:other"]
+        flag.tap(.shows(problem))
+        XCTAssertTrue(eventually { !deck.exists }, "VoiceOver reads the message alone")
+        app.buttons["importBack"].tap(.hides(problem))
+        XCTAssertTrue(deck.appears(within: uiWait))
         XCTAssertEqual(deck.frame.minY, before, accuracy: 1)
     }
 
