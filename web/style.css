@@ -1469,7 +1469,7 @@ a.setting { color: inherit; text-decoration: none; }
 .import-dialog .deck-name + .deck-icon { align-self: start; color: var(--link); }
 /* The header grows by what came of a change. The browser would keep the view in its place then, and
    the header would cover the field just used. */
-.import-dialog:has(.deck-words) { overflow-anchor: none; }
+.import-dialog:has(.import-filters) { overflow-anchor: none; }
 .deck-words { display: grid; }
 .import-dialog .deck-word { display: grid; gap: .1rem; width: 100%; padding: .5rem .25rem; background: none; border-top: 1px solid var(--divider); border-radius: 0; text-align: start; }
 .deck-word span { color: var(--secondary); }

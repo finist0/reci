@@ -84,11 +84,8 @@ test("a deck of a language the app does not have is studied at once, and the cho
     await page.waitFor(`(${said}).includes("Сохранить и учить")`);
     assert.doesNotMatch(await page.eval(said), /Сохранить колоду/);
     assert.ok(!(await has(page, ".tour-layer")), "no tour over the import");
-    for (const [title, value] of [["Учу", "fi"], ["Перевод на", "ru"]]) await page.eval(`(() => {
-        const input = [...document.querySelectorAll("dialog label")].find(l => l.firstChild.textContent === ${JSON.stringify(title)}).control;
-        input.value = ${JSON.stringify(value)};
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-    })()`);
+    await page.waitFor(`document.querySelector('dialog fieldset:enabled [data-menu="Учу"]')`);
+    for (const [title, value] of [["Учу", "fi"], ["Перевод на", "ru"]]) await page.choose(title, value);
     await press(page, "Сохранить и учить");
     await page.waitFor("!document.querySelector('dialog') && document.querySelector('.card-wrap')");
     assert.equal(await deck(page), "pair.fi.ru");

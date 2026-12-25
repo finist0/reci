@@ -1,6 +1,6 @@
 // The shell and its lazy modules are an atomic install. Publish the next graph
 // under new URLs and keep the previous graph available to open documents.
-const CACHE = "reci-shell-216-5f42e3fe8a627522";
+const CACHE = "reci-shell-216-2350b2459cf9b911";
 const integrity = {
     "v225/anki/anki-entities.js": "sha256-5I00OUV7mXvVaRR/ypJ2TeFKZZ5bnzwGrCX4hVdkpH0=",
     "v225/anki/anki-error.js": "sha256-mgBgvZKk7e7LbwUMtWkBfvwJeWyiGoBGvjs2yWzB5CI=",
@@ -16,7 +16,7 @@ const integrity = {
     "v225/catalogue.js": "sha256-m6qauKs8be/s9IyHmrmpWIjBuKOZUiGclw6l0a+qZVc=",
     "v225/data.js": "sha256-5q+LHaEcv7ocGzYRjCqe8ygxNd42LxrZ8JrJSD5jqqw=",
     "v225/deck-edits.js": "sha256-0nQVXcn3w3zDlpY/q468fNtpeLWH2VBJdYHTqp4as2Q=",
-    "v225/decks.js": "sha256-AB9xcjf6VYrje9omz/ne02R9zWxjzltLcfiCKEmKtbc=",
+    "v225/decks.js": "sha256-o67hiEtESUACWRwKgPpWJqGVtay11DAKUQcvdFmY0/A=",
     "v225/dialog-steps.js": "sha256-sKYjqs5A+tOwJdWIMRrSmT7MnzBNxkUPcbQskzRYaWg=",
     "v225/example-notes.js": "sha256-ytqUz2FhNSf4H+NRoF3ez8q99YXp+hpyZCHSb4p/vdQ=",
     "v225/forms.js": "sha256-+64H7sydSpH2WnU1oAVIo8rUNr+OPJn2J2bpFNsAzNc=",
@@ -26,8 +26,10 @@ const integrity = {
     "v225/import-library.js": "sha256-wcQnkMtuEPvE7/HQ1hZanWz6hZ1K/sfNDPS8p8T/ts4=",
     "v225/import-mail.js": "sha256-tR++7L0m+ZWPIsiw6MUMi2h+QrMS9K5dpvwNllpWzNM=",
     "v225/import-review.js": "sha256-5wdDiQbL+9OQtqtCE2Rgev7Yk2GVxwoyC0vY6NkHcZg=",
-    "v225/import-screen.js": "sha256-3Jx9wyKcVpnEv9uckVM7LOmPAO+XiAQwdUfsCsOSVPA=",
+    "v225/import-screen.js": "sha256-EV44I8BGGddlX6ZhziBQzxGlnb1/rmbtZR/EC5UIv7o=",
     "v225/import-worker.js": "sha256-M50Sckrl2o5NX2qcHSyQ6AAkhD+Yzas6PrVqcdoSGrs=",
+    "v225/language-names.js": "sha256-S854nWf5ih9IXYIUbF6cOE3EeBS9floJpm6aH2F3PDg=",
+    "v225/languages.js": "sha256-vxCyTpL3EAKIdoeI735+w88aoJdHmFo5UR1DkUfjitM=",
     "v225/lemmas.js": "sha256-4yM2rueTkQShS35eOz2ee9wKqlMbh7WDiumo0Oi70O0=",
     "v225/letter-snake.js": "sha256-3qFaOG0Cq2nM/iXH0DmPSeGw2ZIaSNw5fybt2dufmWc=",
     "v225/letter-tiles.js": "sha256-MEKlfdoX8d9U3hs7SvA7D6SSfXx5KMouZ+PNXdcNqO0=",
@@ -80,7 +82,7 @@ const integrity = {
     "v225/wiktionary.js": "sha256-q/i3dKUKWEE9QIhl5rVkQ4E/KUn19oEvMAq1UmJV5k8=",
     "v225/word-index.js": "sha256-UhMjqT08fg5CfcMocPusrTbN6bOENmp1rlZ5NPEDQMg=",
     "index.html": "sha256-jXbKbfQ6hhTDfsu0NOG+gwv0rMKEqJNwLJEuNMvYJJk=",
-    "style.css": "sha256-V8/6COYT/vTuLqtvOqgGhslmXXnqqa/Yh+uETf5kU4I=",
+    "style.css": "sha256-2IFD70gbY7o/modFtsbGL/XLnhhn8DMrmc8g/bm8Gvw=",
     "./": "sha256-jXbKbfQ6hhTDfsu0NOG+gwv0rMKEqJNwLJEuNMvYJJk="
 };
 const ASSETS = "../app/app/src/main/";
@@ -105,6 +107,8 @@ const CORE = [
     "v225/note-view.js",
     "v225/voices.js",
     "v225/deck-edits.js",
+    "v225/languages.js",
+    "v225/language-names.js",
     "v225/list-drafts.js",
     "v225/import-mail.js",
     "v225/catalogue.js",

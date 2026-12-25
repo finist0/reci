@@ -44,6 +44,11 @@ async function open(page, name) {
     await page.tap("dialog .deck-door", name);
     await page.waitFor(`document.querySelector("dialog fieldset:enabled h3.deck-name")?.textContent === ${JSON.stringify(name)}`);
 }
+const languages = async (page, learned, translation) => {
+    await page.waitFor(`document.querySelector('dialog fieldset:enabled [data-menu="Учу"]')`);
+    await page.choose("Учу", learned);
+    await page.choose("Перевод на", translation);
+};
 const words = page => page.eval('[...document.querySelectorAll("dialog .deck-word")].map(b => [b.querySelector("b").textContent, b.querySelector("span").textContent])');
 const fill = (page, title, text) => page.eval(`(() => {
     const input = [...document.querySelectorAll("dialog label")].find(l => l.firstChild.textContent === ${JSON.stringify(title)}).control;
@@ -227,9 +232,9 @@ test("words without a translation are asked for, also when the deck has some of 
     assert.equal((await library(page))[0].cards.length, 4);
 });
 
-const drop = page => page.eval(`(() => {
+const drop = (page, text = "pain\thleb") => page.eval(`(() => {
     const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(new File(["pain\\thleb"], "words.tsv"));
+    dataTransfer.items.add(new File([${JSON.stringify(text)}], "words.tsv"));
     document.querySelector("dialog").dispatchEvent(new DragEvent("drop", { dataTransfer }));
 })()`);
 
@@ -247,13 +252,29 @@ test("a file dropped on a correction not saved asks first", async t => {
     await page.waitFor(`${said}.includes("Поменять поля местами")`);
 });
 
+test("a language not guessed is asked for, and one without a code of two letters can be chosen", async t => {
+    const page = await app(t, [list]);
+    // A letter of Macedonian, which is not guessed.
+    await drop(page, "ќерка\tkći");
+    await press(page, "Предпросмотр");
+    await page.waitFor(`${ready} && document.querySelector('[data-menu="Учу"] .menu-value')?.textContent === "Выберите язык"`);
+    assert.equal(await page.eval('document.querySelectorAll("dialog datalist, dialog select").length'), 0);
+    await press(page, "Сохранить колоду");
+    await page.waitFor(`${ready} && document.querySelector("dialog [role=status]").textContent.includes("Проверьте языки")`);
+    await languages(page, "grc", "sr");
+    await press(page, "Сохранить колоду");
+    await saved(page);
+    assert.equal(await page.eval(`document.querySelector('[data-menu="Учу"]').value`), "grc");
+    assert.deepEqual((await library(page)).map(f => f.pair), [["sr", "ru"], ["grc", "sr"]]);
+    assert.deepEqual(page.errors, []);
+});
+
 test("Back leads to the decks when the open one was deleted in another tab during an import", async t => {
     const page = await app(t, [list]);
     await open(page, "К пятнице");
     await drop(page);
     await press(page, "Предпросмотр");
-    await fill(page, "Учу", "fr");
-    await fill(page, "Перевод на", "sr");
+    await languages(page, "fr", "sr");
     await page.eval(`(async () => {
         const db = await (await import("./v225/import-library.js")).ImportLibrary.open();
         await db.delete("list", await db.revision());

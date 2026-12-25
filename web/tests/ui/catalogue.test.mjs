@@ -184,8 +184,8 @@ test("a deck is added with the fields, the languages and the name of the catalog
     await press(page, "dialog", "Предпросмотр");
     await page.waitFor(`${said}.includes("Сохранить колоду")`);
     assert.equal(await field(page, "Название колоды"), "Deck of Ana");
-    assert.match(await field(page, "Учу"), /· sr$/);
-    assert.match(await field(page, "Перевод на"), /· ru$/);
+    assert.equal(await field(page, "Учу"), "sr");
+    assert.equal(await field(page, "Перевод на"), "ru");
     await press(page, "dialog", "Сохранить колоду");
     await saved(page);
     await toDecks(page);
@@ -209,8 +209,8 @@ test("an import taken up after a reload is still of the deck of the catalogue", 
         await press(page, "dialog", "Предпросмотр");
         await page.waitFor(`${said}.includes("Сохранить колоду")`);
         assert.equal(await field(page, "Название колоды"), title);
-        assert.match(await field(page, "Учу"), /· sr$/);
-        assert.match(await field(page, "Перевод на"), /· ru$/);
+        assert.equal(await field(page, "Учу"), "sr");
+        assert.equal(await field(page, "Перевод на"), "ru");
         await press(page, "dialog", "Сохранить колоду");
         await saved(page);
         await toDecks(page);
@@ -396,8 +396,8 @@ async function chooseOwn(page) {
     await press(page, "dialog", "Предпросмотр");
     await page.waitFor(`${said}.includes("Сохранить колоду")`);
     await fill(page, "Название колоды", "Mine");
-    await fill(page, "Учу", "fr");
-    await fill(page, "Перевод на", "ar");
+    await page.choose("Учу", "fr");
+    await page.choose("Перевод на", "ar");
     await press(page, "dialog", "Сохранить колоду");
     await saved(page);
 }
@@ -406,8 +406,8 @@ test("a deck of one's own is offered for the catalogue after its import and late
     const [page, server] = await app(t);
     await chooseOwn(page);
     await press(page, "dialog", "Предложить эту колоду в каталог");
-    assert.match(await field(page, "Учу"), /· fr$/);
-    assert.match(await field(page, "Перевод на"), /· ar$/);
+    assert.equal(await field(page, "Учу"), "fr");
+    assert.equal(await field(page, "Перевод на"), "ar");
     assert.equal(await field(page, "Ссылка HTTPS"), "", "a file has no link");
     await page.tap("dialog header button");
     await page.waitFor(`${said}.includes("Удалить колоду")`);

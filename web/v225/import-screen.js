@@ -3,6 +3,7 @@ import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, linkName, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import { impact, roleLabels as labels } from "./import-review.js";
 import { shownMeaning } from "./deck-edits.js";
+import { languageNames, nameOf } from "./languages.js";
 import { importedSenses } from "./anki/anki-text.js";
 import { plainText } from "./anki/anki-markup.js";
 import { fold } from "./search.js";
@@ -61,8 +62,9 @@ function row(...parts) {
     el.append(...parts); return el;
 }
 function field(title,value) {
+    // What was typed before would come in a popup of the browser, in its own colours.
     const label = node("label",title), input = node("input");
-    input.value = value || ""; input.dir = "auto"; label.append(input);
+    input.value = value || ""; input.dir = "auto"; input.autocomplete = "off"; label.append(input);
     return [label,input];
 }
 function select(title,options,current,change,widths) {
@@ -116,14 +118,13 @@ async function screen(initial,shared,initialError,changed,school,app) {
     const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p"), report = node("div");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
-    const body = node("fieldset"), list = node("datalist"), close = iconOnly(button(t("Назад"),() => back()),"back");
-    list.id = "import-language-codes";
+    const body = node("fieldset"), close = iconOnly(button(t("Назад"),() => back()),"back");
     const cancel = button(t("Отмена"),() => controller?.abort());
     const header = node("header");
     close.className = "round";
     header.className = "import-header";
     header.append(close,title,message);
-    dialog.append(header,report,body,list,cancel);
+    dialog.append(header,report,body,cancel);
     document.body.append(dialog);
     const ended = new Promise(resolve => dialog.addEventListener("close",resolve,{once:true}));
     // Back of a phone is one of the history then, and Escape a key like others. A browser that knows
@@ -134,7 +135,9 @@ async function screen(initial,shared,initialError,changed,school,app) {
     dialog.oncancel = event => { event.preventDefault(); if (event.cancelable) back(); else if (!busy) leave(undefined,true); };
     let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
     let doc, mappings, selected, editingType, options, result, counts, publication, retryStudy = false;
-    let name, learned, translation, pickerMarker, correction;
+    let name, pickerMarker, correction;
+    // The languages chosen in the form on screen, "" for one not chosen yet.
+    let pair = {learned:"",translation:""};
     let draft = null, dictionary, columns;
     // The view that an import, a form or a failure comes back to.
     let place = "decks";
@@ -376,73 +379,37 @@ async function screen(initial,shared,initialError,changed,school,app) {
         }
         options = {}; correction = null; await parse();
     }
-    const languageTags = new Map();
-    const languageValue = tag => tag ? languageName(tag) + " · " + tag : "";
-    const readLanguage = input => languageTags.get(input.value) ?? input.value.trim();
-    let listingLanguages = false;
-    async function languageOptions(preferred) {
-        if (listingLanguages) return;
-        listingLanguages = true;
-        const display = new Intl.DisplayNames([locale()],{type:"language",fallback:"none"});
-        const seen = new Set();
-        const add = tag => {
-            if (seen.has(tag)) return;
-            seen.add(tag);
-            let label, autonym;
-            try {
-                label = display.of(tag);
-                if (!label || label === tag || tag === "und") return;
-                autonym = new Intl.DisplayNames([tag],{type:"language"}).of(tag);
-            } catch { return; }
-            const value = languageValue(tag);
-            languageTags.set(value,tag);
-            list.append(new Option(label === autonym ? label : label + " · " + autonym,value));
-        };
-        for (const tag of [...preferred,...COMMON,...navigator.languages,...families.flatMap(f => [f.learned,f.translation])]) add(tag);
-        const alphabet = "abcdefghijklmnopqrstuvwxyz";
-        for (const a of alphabet) for (const b of alphabet) add(a+b);
-        // Intl exposes display names but does not enumerate language tags.
-        // Yield between initials so manual entry works throughout the scan.
-        for (const a of alphabet) {
-            await new Promise(ok => setTimeout(ok,0));
-            if (!dialog.open) return;
-            for (const b of alphabet) for (const c of alphabet) add(a+b+c);
-        }
-    }
-    function languageName(tag) {
-        if (!tag) return "";
-        try { return new Intl.DisplayNames([locale()],{type:"language"}).of(tag); } catch { return tag; }
-    }
+    const languageName = tag => tag ? nameOf(tag,locale()) : "";
     // The languages a deck may be set to: those met most first, then the others by their names.
-    let tongues = null;
+    let named = null;
     function languageChoices() {
-        if (tongues) return tongues;
-        const display = new Intl.DisplayNames([locale()],{type:"language",fallback:"none"}), {compare} = new Intl.Collator(locale());
-        const letters = [..."abcdefghijklmnopqrstuvwxyz"], names = new Map();
-        for (const tag of letters.flatMap(a => letters.map(b => canonicalTag(a + b)))) {
-            const label = display.of(tag);
-            if (label && label !== tag) names.set(tag,label);
-        }
         const first = [...new Set([...COMMON,...families.flatMap(f => [f.learned,f.translation]).map(canonicalTag)])];
-        for (const tag of first) names.delete(tag);
-        tongues = [...first.map(tag => [tag,languageName(tag)]),...[...names].sort((a,b) => compare(a[1],b[1]))];
-        return tongues;
+        named ??= languageNames(locale());
+        return [...first.map(tag => [tag,languageName(tag)]),...named.filter(([tag]) => !first.includes(tag))];
     }
+    // The language of a deck stands in its menu whether it is among the others or not.
     function languageMenu(title,value,pick) {
-        const present = languageName(value), others = languageChoices().filter(([tag]) => tag !== canonicalTag(value));
-        return select(title,[[value,present],...others],value,pick,[present]);
+        const present = value ? languageName(value) : t("Выберите язык"), own = value && canonicalTag(value);
+        return select(title,[[value,present],...languageChoices().filter(([tag]) => tag !== own)],value,pick,[present]);
     }
-    function languages(a,b) {
-        void languageOptions([a,b].filter(Boolean));
-        const [la,x] = field(t("Учу"),languageValue(a)), [lb,y] = field(t("Перевод на"),languageValue(b));
-        for (const el of [x,y]) { el.setAttribute("list",list.id); el.placeholder = t("Язык или код BCP 47"); }
-        for (const tag of [a,b]) if (tag) languageTags.set(languageValue(tag),tag);
-        for (const input of [x,y]) input.addEventListener("focus",() => {
-            const current = Array.from(list.options).find(option => option.value === input.value);
-            if (current) list.prepend(current);
-            input.select();
+    // The two languages of a deck in one row; pick gets the side and its new language.
+    function languageRow(of,pick) {
+        const el = node("div"); el.className = "import-filters";
+        for (const [side,title] of [["learned","Учу"],["translation","Перевод на"]])
+            el.append(languageMenu(t(title),of[side],tag => pick(side,tag)));
+        return el;
+    }
+    // The row of a form, which keeps the choice in `pair` until the form is sent.
+    function languages(learned,translation,changed = () => {}) {
+        pair = {learned,translation};
+        const draw = () => languageRow(pair,(side,tag) => {
+            pair[side] = tag; message.textContent = "";
+            const next = draw();
+            shown.replaceWith(next); shown = next;
+            changed(side,tag);
         });
-        learned = x; translation = y; body.append(la,lb);
+        let shown = draw();
+        body.append(shown);
     }
     function nameField(value) {
         const [label,input] = field(t("Название колоды"),value); input.maxLength = 256;
@@ -535,11 +502,9 @@ async function screen(initial,shared,initialError,changed,school,app) {
         });
         // Drawn again after a change, the deck stays where it was scrolled to.
         const at = body.querySelector(".deck-words") ? dialog.scrollTop : 0;
-        const id = family.id, pair = node("div"), words = node("div"), more = button(null,() => { look.shown += PORTION; drawWords(); });
-        pair.className = "import-filters"; words.className = "deck-words";
-        for (const [side,title] of [["learned","Учу"],["translation","Перевод на"]])
-            pair.append(languageMenu(t(title),family[side],tag => setLanguage(side,tag)));
-        body.replaceChildren(nameRow(),pair,node("p",impactText()));
+        const id = family.id, words = node("div"), more = button(null,() => { look.shown += PORTION; drawWords(); });
+        words.className = "deck-words";
+        body.replaceChildren(nameRow(),languageRow(family,setLanguage),node("p",impactText()));
         if (ownPair(family)) body.append(studyColumns(id));
         body.append(row(node("h4",t("Слова")),button(t("Добавить слова"),() => openDraft(deckDraft(id)))));
         if (family.cards.length > PORTION) {
@@ -600,7 +565,7 @@ async function screen(initial,shared,initialError,changed,school,app) {
                 if (text === family.name) deckView(); else await stored(family.id);
             },".deck-name + button");
         };
-        input.className = "deck-name"; input.value = renaming; input.maxLength = 256; input.dir = "auto";
+        input.className = "deck-name"; input.value = renaming; input.autocomplete = "off"; input.maxLength = 256; input.dir = "auto";
         input.setAttribute("aria-label",t("Название колоды"));
         input.oninput = () => { renaming = input.value; };
         input.onkeydown = e => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); save(); } };
@@ -810,7 +775,7 @@ async function screen(initial,shared,initialError,changed,school,app) {
         languages(deck?.learned ?? current().target,deck?.translation ?? current().native);
         messageForm(t("Коротко о колоде"),t("ссылка и языки колоды, версия приложения, устройство и настройки"),comment => {
             try {
-                return Catalogue.offerText({link:address(link.value),learn:canonicalTag(readLanguage(learned)),from:canonicalTag(readLanguage(translation)),comment});
+                return Catalogue.offerText({link:address(link.value),learn:canonicalTag(pair.learned),from:canonicalTag(pair.translation),comment});
             } catch (error) {
                 message.textContent = t(errors[error.message] ?? errors.invalidLanguage);
                 return null;
@@ -1029,16 +994,16 @@ async function screen(initial,shared,initialError,changed,school,app) {
         const suggested = section && section !== "Imported deck" ? section : job.name?.replace(/\.[^.]*$/,"");
         nameField(correction?.name ?? (suggested || t("Импортированная колода")).slice(0,256));
         const defaults = [guess.learned,guess.translation].map(g => g.tag ?? "");
-        languages(correction?.learned ?? defaults[0],correction?.translation ?? defaults[1]);
+        languages(correction?.learned ?? defaults[0],correction?.translation ?? defaults[1],(side,tag) => {
+            correction = {...correction,[side]:tag}; update();
+        });
         const guesses = [guess.learned,guess.translation].map(g => (languageName(g.tag) || "—") + " · " + t(({likely:"Вероятно",possible:"Возможно"})[g.confidence] || "Не определено"));
         body.append(node("p",t("Определено автоматически") + ": " + guesses.join(" → ")));
         const problem = node("p"); body.append(problem);
         const update = () => {
-            try { canonicalTag(readLanguage(learned)); canonicalTag(readLanguage(translation)); problem.textContent = ""; }
+            try { canonicalTag(pair.learned); canonicalTag(pair.translation); problem.textContent = ""; }
             catch { problem.textContent = t(errors.invalidMapping); }
         };
-        learned.oninput = () => { correction = {...correction,learned:readLanguage(learned)}; update(); };
-        translation.oninput = () => { correction = {...correction,translation:readLanguage(translation)}; update(); };
         name.oninput = () => { correction = {...correction,name:name.value}; };
         update();
         for (const [label,studyNow] of [["Сохранить колоду",false],["Сохранить и учить",true]].slice(school.first() ? 1 : 0))
@@ -1046,7 +1011,7 @@ async function screen(initial,shared,initialError,changed,school,app) {
     }
     async function save(studyNow) {
         step = "save";
-        const a = canonicalTag(readLanguage(learned)), b = canonicalTag(readLanguage(translation));
+        const a = canonicalTag(pair.learned), b = canonicalTag(pair.translation);
         const title = currentName();
         if (!result.comparison.total) throw Error("invalidMapping");
         // A suspended fallback reviewer may have lost its bytes to another tab.

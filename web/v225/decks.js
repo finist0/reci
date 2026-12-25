@@ -6,6 +6,7 @@ import * as Store from "./store.js";
 import { prefs, setPref, deck, useDeck, setStores, hasProgress, FIRST } from "./store.js";
 import { textToLatin, toLatin } from "./data.js";
 import { searchPair } from "./search.js";
+import { nameOf } from "./languages.js";
 
 
 export function sectionOnCard(selected,memberships) {
@@ -211,8 +212,7 @@ export const hasSerbian = () => current().target === "sr" || current().native ==
 function langName(code, l) {
     const shipped = {sr:"сербский", ru:"русский", en:"английский"};
     if (Object.hasOwn(shipped,code)) return tIn(l,shipped[code]);
-    try { return new Intl.DisplayNames([l === "sr" && prefs.latinFirst ? "sr-Latn" : l], {type:"language"}).of(code) ?? code; }
-    catch { return code; }
+    return nameOf(code, l === "sr" && prefs.latinFirst ? "sr-Latn" : l);
 }
 
 // A language as an option of the settings, named in the interface language.

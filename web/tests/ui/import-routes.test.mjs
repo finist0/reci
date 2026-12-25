@@ -56,6 +56,10 @@ async function value(page,title,value) {
         input.dispatchEvent(new Event("input",{bubbles:true}));
     })()`);
 }
+async function languages(page,learned,translation) {
+    await page.waitFor(`document.querySelector('dialog fieldset:enabled [data-menu="Учу"]')`);
+    await page.choose("Учу",learned); await page.choose("Перевод на",translation);
+}
 async function mappingSample(page,expected) {
     const fieldset = "dialog.import-dialog[open] fieldset:enabled";
     try {
@@ -112,7 +116,7 @@ test("review names the parent course, selects a possible language and explains s
     await page.waitFor('document.querySelector("dialog")?.innerText.includes("Пропущены записи с очень длинным полем: 2")');
     const fields = await page.eval('Array.from(document.querySelectorAll("dialog input"),el => el.value)');
     assert.ok(fields.includes("Curso"),JSON.stringify(fields));
-    assert.ok(fields.some(v => /испанский.*es/i.test(v)),JSON.stringify(fields));
+    assert.deepEqual(await page.eval(`(m => [m.value,m.querySelector(".menu-value").textContent])(document.querySelector('[data-menu="Учу"]'))`),["es","испанский"]);
     assert.match(await page.eval('document.querySelector("dialog").innerText'),/Аудио и изображения не импортируются/);
 });
 
@@ -142,7 +146,7 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     await mappingSample(page,"pain — bread");
     await button(page,"Предпросмотр");
     await value(page,"Название колоды","Cours");
-    await value(page,"Учу","fr"); await value(page,"Перевод на","en");
+    await languages(page,"fr","en");
     await page.eval(`import("./v225/import-library.js").then(({ImportLibrary}) => {
         const select = ImportLibrary.prototype.selectPublication;
         ImportLibrary.prototype.selectPublication = function() {
@@ -218,7 +222,7 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     await useTsvHeader(page,"bread — pain");
     await button(page,"Предпросмотр");
     await value(page,"Название колоды","Second");
-    await value(page,"Учу","en"); await value(page,"Перевод на","fr");
+    await languages(page,"en","fr");
     await button(page,"Сохранить колоду");
     await opened(page,"Second");
     const both = (await snapshot(page)).families;
@@ -341,7 +345,7 @@ test("a shared package reaches the offline worker and a quota failure leaves rev
     await page.waitFor('document.querySelector("dialog").textContent.includes("ねこ")');
     assert.ok(await page.eval(`[...document.querySelectorAll("dialog h4")].some(h =>
         h.textContent === "Vocabulary · Карточек: 1" && h.nextElementSibling?.textContent.includes("ねこ"))`));
-    await value(page,"Учу","ja"); await value(page,"Перевод на","ru");
+    await languages(page,"ja","ru");
     await page.eval(`import("./v225/import-library.js").then(({ImportLibrary}) => {
         const save = ImportLibrary.prototype.commit;
         ImportLibrary.prototype.commit = function() {
@@ -544,7 +548,7 @@ test("a resumed fallback review cannot publish or discard another owner's job",a
             document.querySelector("dialog").dispatchEvent(new DragEvent("drop",{dataTransfer}));
         })()`);
         await button(page,"Предпросмотр");
-        await value(page,"Учу","en"); await value(page,"Перевод на","fr");
+        await languages(page,"en","fr");
         await page.eval(`(async () => {
             const other = await import("./v225/import-inbox.js?takeover");
             const [job] = await other.jobs();
@@ -849,7 +853,7 @@ test("literal field and section markup stays text through review and study",asyn
     await page.waitFor('document.querySelector("dialog")?.innerText.includes("<b>Section</b>")');
     assert.equal(await page.eval('!!document.querySelector("dialog label b")'),false);
     await button(page,"Предпросмотр");
-    await value(page,"Учу","en"); await value(page,"Перевод на","fr");
+    await languages(page,"en","fr");
     await page.waitFor('document.querySelector("dialog").innerText.includes("<b>Word</b>")');
     await button(page,"Сохранить и учить");
     await page.waitFor('document.querySelector(".headword")?.textContent === "<b>Word</b>"');
