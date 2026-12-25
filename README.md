@@ -135,7 +135,7 @@ To change a deck or a list, open it in "My decks":
 Words for a school lesson:
 
 1. Find a word with the search, open it and tap the star. Do the same with the others.
-2. "My decks" → "Make a new list" → "Add favourites" → "Save list".
+2. "My decks" → "Make a new list", type a name → "Add favourites" → "Save list".
 3. Before the next lesson, tap "Clear" at the end of the favourites. The list stays.
 
 <a id="install"></a>
