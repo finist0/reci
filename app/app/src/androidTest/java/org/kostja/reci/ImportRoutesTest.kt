@@ -622,7 +622,13 @@ class ImportRoutesTest {
     }
 
     @Test fun staleReviewKeepsItsSourceAndReversedMappingCreatesANewFamily() {
-        val coordinator = ImportCoordinator(ctx)
+        val counted = java.util.concurrent.CountDownLatch(1)
+        val coordinator = object : ImportCoordinator(ctx) {
+            override fun affected(id: String, revision: Long): Triple<Int,Int,Int> {
+                check(counted.await(60,java.util.concurrent.TimeUnit.SECONDS))
+                return super.affected(id,revision)
+            }
+        }
         val dir = coordinator.newJob()
         val file = dir.resolve("source.tsv")
         inst.context.assets.open("anki/pair.tsv").use { input -> file.outputStream().use { input.copyTo(it) } }
@@ -646,6 +652,7 @@ class ImportRoutesTest {
                 session.mappings = mapping
                 session.preview()
             }
+            counted.countDown()
             compose.waitUntil(60000) { !session.busy && session.affected != null }
             val count = review.preview.cards.distinctBy { org.kostja.reci.data.ImportLibrary.sourceKey(it) }.size
             Assert.assertTrue(count > 0)
@@ -670,6 +677,7 @@ class ImportRoutesTest {
             Assert.assertEquals("New title",after.single { it.id == original }.name)
             Assert.assertTrue(after.any { it.id != original && it.name == title && it.learned == "en" })
         } finally {
+            counted.countDown()
             inst.runOnMainSync { session.close() }
             org.kostja.reci.data.ImportLibrary(ctx).use { db ->
                 db.families().filter { it.id == original || it.name == title }.forEach { db.delete(it.id,db.revision) }
