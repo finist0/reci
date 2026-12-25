@@ -116,11 +116,11 @@ async function screen(initial,shared,initialError,changed,school,app) {
     const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p"), report = node("div");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
-    const body = node("fieldset"), list = node("datalist"), close = button("←",() => back());
+    const body = node("fieldset"), list = node("datalist"), close = iconOnly(button(t("Назад"),() => back()),"back");
     list.id = "import-language-codes";
     const cancel = button(t("Отмена"),() => controller?.abort());
     const header = node("header");
-    close.setAttribute("aria-label",t("Назад"));
+    close.className = "round";
     header.className = "import-header";
     header.append(close,title,message);
     dialog.append(header,report,body,list,cancel);

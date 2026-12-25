@@ -22,6 +22,11 @@ async function app(t,preload) {
     return page;
 }
 const dialog = "dialog.import-dialog";
+// The arrow of the dialog is a drawing.
+async function back(page) {
+    await page.waitFor('document.querySelector("dialog[open] header button:enabled")?.ariaLabel === "Назад"');
+    await page.tap("dialog[open] header button");
+}
 async function button(page,text) {
     await page.waitFor(`[...document.querySelectorAll("dialog button")].some(b => b.textContent === ${JSON.stringify(text)} && !b.hidden && !b.matches(":disabled"))`);
     // During a download the «Отмена» of the import left before it stays on screen, disabled.
@@ -219,7 +224,7 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     const both = (await snapshot(page)).families;
     assert.deepEqual(both.map(f => f.name),["<b>Renamed</b>","Second"]);
     assert.deepEqual([both[0].id,both[0].cards],[saved.families[0].id,saved.families[0].cards]);
-    await button(page,"←");
+    await back(page);
     await familyButton(page,"<b>Renamed</b>");
     await page.eval("window.asked = []; window.confirm = text => { window.asked.push(text); return true; }");
     await page.choose("Перевод на","de");

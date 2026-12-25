@@ -13,6 +13,11 @@ async function app(t) {
     await page.open(server.url);
     return page;
 }
+// The arrow of the dialog is a drawing.
+async function back(page) {
+    await page.waitFor('document.querySelector("dialog[open] header button:enabled")?.ariaLabel === "Назад"');
+    await page.tap("dialog[open] header button");
+}
 async function button(page,text) {
     await page.waitFor(`[...document.querySelectorAll("dialog button")].some(b => b.textContent === ${JSON.stringify(text)} && !b.matches(":disabled"))`);
     await page.tap(dialog+" button",text);
@@ -86,7 +91,7 @@ test("a list keeps its name and words when it cannot be saved yet",async t => {
     assert.equal(await status(page),"В избранном нет слов для этой пары языков");
     await type(page,'document.querySelector("dialog textarea")',"ђак");
     await button(page,"Добавить слова");
-    await button(page,"←");
+    await back(page);
     await button(page,"Создать новый список");
     assert.equal(await page.eval(`${labelled("Название списка")}.value`),"Пусто");
     assert.deepEqual(await rows(page),[["ђак","школьник; ученик","Из словаря"]]);
@@ -293,11 +298,11 @@ test("an unsaved list is not lost by Back or Escape, nor the words still in the 
     await type(page,'document.querySelector("dialog textarea")',"pospanko – соня");
     await page.eval('window.confirmed = []; window.confirm = text => { window.confirmed.push(text); return false; }');
     const question = "Список не сохранён. Закрыть и потерять его?";
-    for (const back of [() => button(page,"←"),() => page.escape(),() => page.eval("history.back()")]) {
-        await back();
+    for (const step of [() => back(page),() => page.escape(),() => page.eval("history.back()")]) {
+        await step();
         await page.waitFor('document.querySelector("dialog").innerText.includes("Создать новый список")');
         assert.deepEqual(await page.eval("window.confirmed"),[],"the list waits in My decks");
-        await back();
+        await step();
         await page.waitFor("window.confirmed.length");
         assert.deepEqual(await page.eval("window.confirmed.splice(0)"),[question]);
         await button(page,"Создать новый список");
@@ -346,8 +351,8 @@ test("a list is forgotten when its loss is confirmed",async t => {
     await type(page,'document.querySelector("dialog textarea")',"кућа");
     await button(page,"Добавить слова");
     await page.eval('window.confirm = () => true');
-    await button(page,"←");
-    await button(page,"←");
+    await back(page);
+    await back(page);
     await page.waitFor('!document.querySelector("dialog")');
     await page.tap('[data-act="importdeck"]');
     await button(page,"Создать новый список");
@@ -376,6 +381,6 @@ test("a list saved is said to be saved when the decks cannot be read after it",a
     await page.waitFor('document.querySelector("dialog fieldset").textContent.includes("Изменения сохранены")');
     assert.equal(await status(page),"");
     await page.eval("window.readAgain()");
-    await button(page,"←");
+    await back(page);
     await page.waitFor(`[...document.querySelectorAll("dialog .deck-door b")].filter(b => b.textContent === "Сохранён").length === 1`);
 });
