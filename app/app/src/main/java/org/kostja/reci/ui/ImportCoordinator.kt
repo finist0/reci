@@ -131,7 +131,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
     @Volatile private var cancelTransfer: (() -> Unit)? = null
     fun cancelRead() { cancelTransfer?.invoke() }
 
-    fun document(uri: Uri, dir: File, mime: String? = null, known: (String?, Long?) -> Unit = { _,_ -> }): File {
+    open fun document(uri: Uri, dir: File, mime: String? = null, known: (String?, Long?) -> Unit = { _,_ -> }): File {
         require(uri.scheme == "content") { "unsupportedFormat" }
         val resolver = ctx.contentResolver
         val signal = android.os.CancellationSignal()
@@ -362,7 +362,8 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
         if (ctx.getDatabasePath(ImportNotes.FILE).exists()) ImportNotes(ctx).use { it.origins() } else emptyMap()
 
     private val listCopy get() = File(ctx.filesDir,"dict/catalogue.json")
-    open fun loadCatalogue() = Catalogue.load(listCopy,DictUpdate.get)
+    // One at a time: a request given up may still be on its way when the next one begins.
+    @Synchronized open fun loadCatalogue() = Catalogue.load(listCopy,DictUpdate.get)
     fun keptCatalogue() = Catalogue.kept(listCopy).orEmpty()
 
     fun read(file: File, separator: Char? = null, header: Boolean = false, facts: AnkiFacts = AnkiFacts()) =
@@ -370,7 +371,7 @@ internal open class ImportCoordinator(private val ctx: Context, private val limi
 
     // One pass over the notes gathers everything the review shows, family is
     // the deck this import updates and course the pair learned now.
-    fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null, family: String? = null,
+    open fun review(source: AnkiSource, mappings: Map<String,AnkiMapping?>, sections: Set<String>? = null, family: String? = null,
                course: List<String> = emptyList(), progress: (Int,Int) -> Unit = { _,_ -> }): ImportReview {
         val sample = AnkiLanguages.Sample()
         val hints = AnkiLanguages.Hints(source, mappings)

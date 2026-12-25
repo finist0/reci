@@ -44,9 +44,8 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
             go()
         } else go()
     }
-    fun back() { if (!s.saving && !s.back()) leave(close) }
-    val inside = s.loading != null || !s.busy && s.source == null && (s.browsing != null || s.form != null)
-    androidx.activity.compose.BackHandler(enabled = s.saving || unsaved || inside) { back() }
+    fun back() { if (!s.back()) leave(close) }
+    androidx.activity.compose.BackHandler(enabled = s.busy || unsaved || s.inside) { back() }
     Surface(color=LocalPalette.current.bg,contentColor=LocalPalette.current.text) {
         Box(Modifier.fillMaxSize()) {
             WinterTheme.from(Prefs.themeMode)?.let { WinterArtwork(it,Modifier.matchParentSize()) }
@@ -87,9 +86,8 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                             Text(t("Загрузка колоды…"))
                         }
                         CircularProgressIndicator()
-                        if (s.loading != null) TextButton(onClick=s::cancelLoading) { Text(t("Отмена")) }
                         if (s.previewCount.isNotEmpty()) Text(t("Подготовка предпросмотра…") + " " + s.previewCount)
-                        if (s.wikiJob != null) TextButton(onClick=s::stopWiktionary) { Text(t("Отмена")) }
+                        if (!s.saving && s.working != null) TextButton(onClick=s::cancel) { Text(t("Отмена")) }
                     } else if (s.abandoned != null) {
                         Text(t("Незавершённый импорт"))
                         Button(onClick={ s.recover(true) }) { Text(t("Продолжить")) }
@@ -126,7 +124,7 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                             Button(onClick = { s.commit() }, enabled = valid) { Text(t("Сохранить колоду")) }
                             TextButton(onClick = { s.commit(study) }, enabled = valid) { Text(t("Сохранить и учить")) }
                         }
-                        TextButton(onClick = { s.review = null }) { Text(t("Выбор полей")) }
+                        TextButton(onClick = { s.back() }) { Text(t("Выбор полей")) }
                     } else if (source != null) {
                         if (s.branches.size > 1) {
                             Text(t("Разделы"))
@@ -175,7 +173,7 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                             }
                         }
                         Button(onClick=s::preview,enabled=s.selected.isNotEmpty() && s.mappings.values.any { it != null }) { Text(t("Предпросмотр")) }
-                        TextButton(onClick=s::discardFile) { Text(t("Отмена")) }
+                        TextButton(onClick={ s.back() }) { Text(t("Отмена")) }
                     } else if (form != null) CatalogueFormView(s,form)
                     else if (browsing != null) CatalogueView(s,browsing,pick)
                     else {
@@ -219,7 +217,7 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                                 Text(t("Готовые колоды Anki, которые сделали другие люди."))
                                 Button(onClick=s::openCatalogue) { Text(t("Открыть каталог")) }
                             }
-                        } else TextButton(onClick={ s.choose(null) }) { Text(t("Мои колоды")) }
+                        } else TextButton(onClick={ s.back() }) { Text(t("Мои колоды")) }
                     }
                 }
             }
@@ -272,7 +270,7 @@ private fun ListDraftView(s: ImportSession, d: ListDraft) {
         item {
             Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Button(onClick=s::saveList) { Text(t("Сохранить список")) }
-                TextButton(onClick={ s.listing = false }) { Text(t("Мои колоды")) }
+                TextButton(onClick={ s.back() }) { Text(t("Мои колоды")) }
             }
         }
     }

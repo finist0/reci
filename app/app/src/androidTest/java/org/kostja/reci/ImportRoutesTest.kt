@@ -964,6 +964,10 @@ class ImportRoutesTest {
         fun canRead() = ctx.checkUriPermission(uri,android.os.Process.myPid(),android.os.Process.myUid(),
             Intent.FLAG_GRANT_READ_URI_PERMISSION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         Assert.assertTrue(canRead())
+        for (view in listOf("Предпросмотр","Открыть каталог")) {
+            compose.onNodeWithContentDescription("Назад").performClick()
+            waitText(view)
+        }
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.waitUntil(60000) { !canRead() }
         val session = org.kostja.reci.ui.ImportSession(ctx,ImportCoordinator(ctx))
@@ -1248,6 +1252,8 @@ class ImportRoutesTest {
         Assert.assertEquals(2,draftRows().size)
 
         compose.onNodeWithContentDescription("Назад").performClick()
+        waitText("Создать список")
+        compose.onNodeWithContentDescription("Назад").performClick()
         waitText("Список не сохранён. Закрыть и потерять его?")
         compose.onNodeWithText("Закрыть").performClick()
         compose.waitUntil(60000) { scenario!!.state == androidx.lifecycle.Lifecycle.State.DESTROYED }
@@ -1255,6 +1261,152 @@ class ImportRoutesTest {
         tap("Создать список")
         waitText("sr → ru")
         Assert.assertEquals(emptyList<Pair<String,String>>(),draftRows())
+    }
+
+    private fun session(use: (ImportSession) -> Unit) = scenario!!.onActivity { use(it.onRetainCustomNonConfigurationInstance() as ImportSession) }
+    private fun system() { scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() } }
+    private fun nothingTold() = session {
+        Assert.assertEquals("",it.message)
+        Assert.assertNull(it.mail)
+        Assert.assertNull(it.flag)
+    }
+
+    @Test fun backAndCancelGiveUpAPreviewAndKeepTheFields() {
+        val gate = java.util.concurrent.atomic.AtomicReference<java.util.concurrent.CountDownLatch?>()
+        ImportActivity.createCoordinator = { context -> object : ImportCoordinator(context) {
+            override fun review(source: org.kostja.reci.data.AnkiSource, mappings: Map<String,org.kostja.reci.data.AnkiMapping?>,
+                                sections: Set<String>?, family: String?, course: List<String>, progress: (Int,Int) -> Unit): org.kostja.reci.ui.ImportReview {
+                gate.get()?.let { check(it.await(60,java.util.concurrent.TimeUnit.SECONDS)) }
+                return super.review(source,mappings,sections,family,course,progress)
+            }
+        } }
+        gate.set(java.util.concurrent.CountDownLatch(1))
+        try {
+            val uri = fixture()
+            launch()
+            waitText("Открыть каталог")
+            session { it.take(org.kostja.reci.ui.DeckInput.Document(uri)) }
+            for (stop in listOf<() -> Unit>({ compose.onNodeWithContentDescription("Назад").performClick() },{ system() },{ tap("Отмена") })) {
+                tap("Предпросмотр")
+                waitText("Отмена")
+                stop()
+                waitText("Поменять поля местами")
+                compose.onNodeWithText("Сохранить колоду").assertDoesNotExist()
+                session { Assert.assertNotNull(it.job) }
+                nothingTold()
+            }
+            gate.getAndSet(null)!!.countDown()
+            tap("Предпросмотр")
+            waitText("Сохранить колоду")
+        } finally { gate.getAndSet(null)?.countDown() }
+    }
+
+    @Test fun aSecondPressStaysInTheOpenDeckAndADeletionGivenUpLeavesItsButtons() {
+        val counting = java.util.concurrent.atomic.AtomicReference<java.util.concurrent.CountDownLatch?>()
+        val reviewing = java.util.concurrent.CountDownLatch(1)
+        fun hold(gate: java.util.concurrent.CountDownLatch?) {
+            while (gate != null && gate.count > 0) try { gate.await() } catch (_: InterruptedException) { }
+        }
+        ImportActivity.createCoordinator = { context -> object : ImportCoordinator(context) {
+            override fun affected(id: String, revision: Long): Triple<Int,Int,Int> { hold(counting.get()); return super.affected(id,revision) }
+            override fun review(source: org.kostja.reci.data.AnkiSource, mappings: Map<String,org.kostja.reci.data.AnkiMapping?>,
+                                sections: Set<String>?, family: String?, course: List<String>, progress: (Int,Int) -> Unit): org.kostja.reci.ui.ImportReview {
+                hold(reviewing)
+                return super.review(source,mappings,sections,family,course,progress)
+            }
+        } }
+        val coordinator = ImportCoordinator(ctx)
+        val dir = coordinator.newJob()
+        val id = java.util.UUID.randomUUID().toString()
+        try {
+            val file = inst.context.assets.open("anki/pair.tsv").use { coordinator.stage("pair.tsv",it,dir) }
+            val parsed = coordinator.read(file)
+            coordinator.commit(coordinator.review(parsed,coordinator.mappings(parsed,null)),"Back fixture","fr","en",id,coordinator.catalogue().first)
+            val uri = fixture()
+            launch()
+            tap("Back fixture · fr → en")
+            waitText("Удалить колоду")
+            session { it.take(org.kostja.reci.ui.DeckInput.Document(uri)) }
+            tap("Предпросмотр")
+            waitText("Отмена")
+            system()
+            system()
+            scenario!!.onActivity { Assert.assertFalse(it.isFinishing) }
+            session { Assert.assertNull(it.job); Assert.assertEquals(id,it.editing?.id) }
+            reviewing.countDown()
+
+            compose.waitUntil(60000) { compose.onAllNodes(hasText("Удалить колоду") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            nothingTold()
+            val gate = java.util.concurrent.CountDownLatch(1)
+            counting.set(gate)
+            tap("Удалить колоду")
+            waitText("Отмена")
+            system()
+            gate.countDown()
+            compose.waitUntil(60000) { compose.onAllNodes(hasText("Удалить колоду") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Изменить языки").assertIsEnabled()
+            compose.onNode(isDialog()).assertDoesNotExist()
+        } finally {
+            reviewing.countDown()
+            counting.get()?.countDown()
+            coordinator.discard(dir)
+            org.kostja.reci.data.ImportLibrary(ctx).use { db -> db.delete(id,db.revision) }
+        }
+    }
+
+    @Test fun aProviderThatIgnoresTheCancelDoesNotHoldMyDecks() {
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val answer = java.util.concurrent.CountDownLatch(1)
+        ImportActivity.createCoordinator = { context -> object : ImportCoordinator(context) {
+            override fun document(uri: Uri, dir: java.io.File, mime: String?, known: (String?, Long?) -> Unit): java.io.File {
+                asked.countDown()
+                while (answer.count > 0) try { answer.await() } catch (_: InterruptedException) { }
+                return super.document(uri,dir,mime,known)
+            }
+        } }
+        try {
+            val uri = fixture()
+            launch()
+            waitText("Открыть каталог")
+            session { it.take(org.kostja.reci.ui.DeckInput.Document(uri)) }
+            Assert.assertTrue(asked.await(60,java.util.concurrent.TimeUnit.SECONDS))
+            waitText("Отмена")
+            system()
+            scenario!!.onActivity { Assert.assertFalse(it.isFinishing) }
+            session { Assert.assertTrue(it.busy) }
+            nothingTold()
+            system()
+            compose.waitUntil(60000) { scenario!!.state == androidx.lifecycle.Lifecycle.State.DESTROYED }
+        } finally { answer.countDown() }
+    }
+
+    @Test fun backGivesUpAFileOnItsWay() {
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val closed = java.util.concurrent.CountDownLatch(1)
+        ImportActivity.createCoordinator = { context -> ImportCoordinator(context) { uri ->
+            object : HttpURLConnection(uri.toURL()) {
+                override fun getResponseCode(): Int {
+                    asked.countDown()
+                    // A socket takes no interrupt either: only the closed connection ends the request.
+                    while (closed.count > 0) try { closed.await() } catch (_: InterruptedException) { }
+                    throw java.io.IOException("closed")
+                }
+                override fun connect() {}
+                override fun disconnect() = closed.countDown()
+                override fun usingProxy() = false
+            }
+        } }
+        try {
+            launch()
+            waitText("Ссылка HTTPS")
+            type(compose.onNodeWithText("Ссылка HTTPS"),"https://example.org/pair.tsv")
+            tap("Скачать и проверить")
+            Assert.assertTrue(asked.await(60,java.util.concurrent.TimeUnit.SECONDS))
+            compose.onNodeWithContentDescription("Назад").performClick()
+            waitText("Открыть каталог")
+            session { Assert.assertNull(it.job) }
+            nothingTold()
+        } finally { closed.countDown() }
     }
 
     @Test fun aListBeingSavedCannotBeGivenUp() {
@@ -1345,10 +1497,15 @@ class ImportRoutesTest {
         for (back in listOf({ compose.onNodeWithContentDescription("Назад").performClick(); Unit },
             { scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() } })) {
             back()
+            waitText("Создать список")
+            compose.onNodeWithText(question).assertDoesNotExist()
+            back()
             waitText(question)
             compose.onNodeWithText("Отмена").performClick()
             compose.waitForIdle()
             compose.onNodeWithText(question).assertDoesNotExist()
+            tap("Создать список")
+            waitText("Новый список")
             Assert.assertEquals("дом; здание",typed(translation("кућа")))
         }
         try {

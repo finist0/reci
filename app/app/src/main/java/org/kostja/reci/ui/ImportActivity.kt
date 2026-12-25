@@ -71,7 +71,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         private set
     var loading by mutableStateOf<CatalogueDeck?>(null)
         private set
-    private var loadingJob: Job? = null
+    // The work at hand; none once it was given up, as some of it ends late or never.
+    var working by mutableStateOf<Job?>(null)
+        private set
     // The deck of the catalogue whose file the system picker was opened for.
     var picking: CatalogueDeck? = null
     // The first start still asks for the languages: no deck is learned yet, so nothing here goes by
@@ -109,20 +111,16 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     private var lookup: Pair<List<Word>,Map<String,Word>>? = null
     // The words a confirmation asks to send to Wiktionary, while it is open.
     var wikiWords by mutableStateOf<List<String>?>(null)
-    var wikiJob by mutableStateOf<Job?>(null)
 
     private fun work(action: suspend () -> Unit) {
         if (busy) return
         busy = true
-        message = ""
+        forgetMessage()
         savedList = null
-        mail = null
-        flag = null
-        counted = false
-        changedPage = null
         if (editing == null) offer = null
         step = null
         scope.launch {
+            working = coroutineContext.job
             try { action() }
             catch (cancel: CancellationException) { throw cancel }
             catch (e: VirtualMachineError) {
@@ -131,12 +129,27 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
                 message = errorText("limit"); offerMail("limit")
             }
             catch (e: Exception) {
+                // Work given up may end with an error of its own, which nobody waits for.
+                ensureActive()
                 val code = ImportMail.errorCode(e)
                 message = if (message == t("Изменения сохранены")) message + ". " + errorText(code) else errorText(code)
                 offerMail(code)
             }
-            finally { previewCount = ""; saving = false; busy = false; delivered?.let { delivered = null; take(it) } }
+            finally {
+                previewCount = ""
+                saving = false
+                busy = false
+                delivered?.let { delivered = null; take(it) }
+            }
         }
+    }
+    // What the last action told, with what was offered for it.
+    private fun forgetMessage() {
+        message = ""
+        mail = null
+        flag = null
+        counted = false
+        changedPage = null
     }
     private fun offerMail(error: String) {
         val at = step?.takeIf { ImportMail.offered(it,error) } ?: return
@@ -163,7 +176,8 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         // before anything else here.
         picking = state?.getString("picking")?.let { Catalogue.known(coordinator.keptCatalogue(),null,it) }
         work {
-            catalogue()
+            // Also when given up at once: "My decks" without them would look empty.
+            withContext(NonCancellable) { catalogue() }
             if (error != null) {
                 message = errorText(error)
                 step = "open"
@@ -269,7 +283,9 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
 
     fun openCatalogue() = work {
         message = t("Загрузка каталога…")
-        val (list,origins) = withContext(Dispatchers.IO) { coordinator.loadCatalogue() to coordinator.origins() }
+        // The request cannot be interrupted, so one given up is left to end by itself.
+        val list = CoroutineScope(Dispatchers.IO).async { coordinator.loadCatalogue() }.await()
+        val origins = withContext(Dispatchers.IO) { coordinator.origins() }
         message = ""
         if (list == null) {
             browsing = Browsing(emptyList(),emptySet(),Catalogue.NO_FILTER,failed=true)
@@ -280,22 +296,49 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
     }
     fun openForm(f: CatalogueForm?) {
         form = f
-        message = ""
-        flag = null
-        counted = false
-        changedPage = null
+        forgetMessage()
     }
-    fun cancelLoading() {
-        loadingJob?.cancel()
+    // Gives up the work at hand; the view under it stays.
+    fun cancel() {
+        working?.cancel()
+        working = null
+        pendingDocument = null
+        forgetMessage()
         coordinator.cancelRead()
+        // A file given up before its fields were read is not wanted.
+        if (job != null && source == null) dropImport()
+        // The deletion reads the counts of the open deck anew, and they may be missing now.
+        else if (affected == null) loadImpact(editing)
     }
-    // One step back inside the catalogue; false when the screen itself is to be left.
+    // The import in hand is on screen: its fields, or its text options alone when it could not be read.
+    private val importing get() = source != null || textFile != null && !listing
+    // Whether a step back leads to another view of this screen.
+    val inside get() = importing || form != null || browsing != null || listing || editing != null
+    // One step back; false when the screen itself is to be left. Saving ends by itself; any other
+    // work is given up first. Until that has ended no view is drawn, so nothing new is begun, but
+    // the steps go on: it may never end.
     fun back(): Boolean {
-        if (loading != null) { cancelLoading(); return true }
-        if (busy || source != null) return false
-        if (form != null) openForm(null)
-        else if (browsing != null) { openForm(null); browsing = null }
-        else return false
+        if (saving) return true
+        if (busy && working != null) {
+            cancel()
+            return true
+        }
+        if (!inside) return false
+        forgetMessage()
+        if (review != null) review = null
+        // Over the text options of a file that could not be read.
+        else if (form != null && source == null) form = null
+        else if (importing) dropImport()
+        else if (browsing != null) {
+            // A file that could not be read is of the catalogue, and would hide its button in My decks.
+            discardFile()
+            browsing = null
+        }
+        else if (listing) listing = false
+        else {
+            discardFile()
+            choose(null)
+        }
         return true
     }
 
@@ -397,14 +440,15 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         val dir = if (retry) requireNotNull(previous) else withContext(Dispatchers.IO) { coordinator.newJob() }
         job = dir
         val file = try { receive(input,dir) } catch (e: Exception) {
-            if (input !is DeckInput.Link || input.deck == null) throw e
+            val listed = input is DeckInput.Link && input.deck != null
             // A download of the catalogue is begun there again, so nothing of it waits here.
-            discardFile()
+            if (listed) discardFile()
             currentCoroutineContext().ensureActive()
+            if (!listed) throw e
             val code = ImportMail.errorCode(e)
             triedReason = Catalogue.gone(code,(e as? RefusedDownload)?.status)
             throw if (code != "network") e else AnkiError(if (triedReason != null) "deadLink" else "catalogueNetwork")
-        } finally { loading = null; loadingJob = null }
+        } finally { loading = null }
         pendingDocument = null
         abandoned = null
         show(file)
@@ -412,10 +456,7 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         url = ""
     }
     private suspend fun receive(input: DeckInput, dir: File): File {
-        if (input is DeckInput.Link) {
-            loading = input.deck
-            loadingJob = currentCoroutineContext()[Job]
-        }
+        if (input is DeckInput.Link) loading = input.deck
         val file = runInterruptible(Dispatchers.IO) {
             dir.resolve("request").writeText(org.json.JSONObject().put("family",family).put("editing",editing != null).toString())
             coordinator.setDeck(dir,input.deck?.id)
@@ -652,7 +693,6 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         wikiWords = null
         val d = requireNotNull(draft)
         work {
-            wikiJob = currentCoroutineContext()[Job]
             try {
                 var found = 0
                 var failure: String? = null
@@ -674,15 +714,10 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
                 }
                 message = (failure?.let { t(it) + " " }.orEmpty()) + t("Нашлось в Викисловаре: %d из %d",found,words.size)
             } finally {
-                wikiJob = null
                 // The app may have gone to the background, where the draft is kept, before the answers.
                 keepDraft()
             }
         }
-    }
-    fun stopWiktionary() {
-        wikiJob?.cancel()
-        coordinator.cancelRead()
     }
     // A draft the library would refuse stays on screen with the reason. Words left in the text
     // field are added first.
@@ -708,6 +743,13 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
                 withContext(NonCancellable + Dispatchers.Main) { dropDraft() }
             }
         }
+    }
+    // An open deck gets back its name and languages, which the import may have changed on screen.
+    private fun dropImport() {
+        discardFile()
+        val offered = offer
+        editing?.let { choose(it) }
+        offer = offered
     }
     fun discardFile() {
         job?.let { dir -> cleanup.launch { coordinator.discard(dir) } }

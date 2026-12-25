@@ -146,5 +146,5 @@ internal fun CatalogueFormView(s: ImportSession, form: CatalogueForm) {
             s.openForm(null)
         }
     }) { Text(t("Отправить")) }
-    TextButton(onClick={ s.openForm(null) }) { Text(t(if (s.browsing != null) "Назад к каталогу" else "Назад")) }
+    TextButton(onClick={ s.back() }) { Text(t(if (s.browsing != null) "Назад к каталогу" else "Назад")) }
 }

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -45,6 +46,8 @@ class CatalogueUiTest {
     @Volatile private var body = bytes
     @Volatile private var offline = false
     @Volatile private var hold: CountDownLatch? = null
+    // A download nothing can end, as while the name of a host is looked up: its begin and its end.
+    @Volatile private var deaf: Pair<CountDownLatch, CountDownLatch>? = null
 
     private val copy get() = File(ctx.filesDir, "dict/catalogue.json")
     private val raw = "https://raw.githubusercontent.com/ana/deck/0123456789abcdef0123456789abcdef01234567/words.apkg"
@@ -72,6 +75,10 @@ class CatalogueUiTest {
                 object : HttpURLConnection(uri.toURL()) {
                     override fun getResponseCode(): Int {
                         hold?.await(60, TimeUnit.SECONDS)
+                        deaf?.let { (begun, end) ->
+                            begun.countDown()
+                            while (end.count > 0) try { end.await() } catch (_: InterruptedException) { }
+                        }
                         if (offline) throw java.io.IOException("no network")
                         return status
                     }
@@ -88,6 +95,7 @@ class CatalogueUiTest {
 
     @After fun close() {
         hold?.countDown()
+        deaf?.second?.countDown()
         scenario?.close()
         ImportActivity.createCoordinator = factory
         DictUpdate.get = { null }
@@ -126,10 +134,10 @@ class CatalogueUiTest {
     }
     private fun session(use: (ImportSession) -> Unit) = scenario!!.onActivity { use(it.onRetainCustomNonConfigurationInstance() as ImportSession) }
     // The file the system picker would give.
-    private fun document(): Uri {
-        val f = File(ctx.cacheDir, "route-fixtures/modern.apkg").also { file = it }
+    private fun document(name: String = "modern.apkg", content: ByteArray = bytes): Uri {
+        val f = File(ctx.cacheDir, "route-fixtures/$name").also { file = it }
         f.parentFile!!.mkdirs()
-        f.writeBytes(bytes)
+        f.writeBytes(content)
         return FileProvider.getUriForFile(ctx, ctx.packageName + ".route-fixtures", f)
     }
     private fun choose(deck: String?) {
@@ -468,6 +476,118 @@ class CatalogueUiTest {
         tap("Отправить")
         assertEquals("Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: fr → ar", message().getString("text"))
         await("Удалить колоду")
+    }
+
+    @Test fun backTakesOneStepThroughEveryViewOfMyDecks() {
+        await("Открыть каталог")
+        choose(null)
+        tap("Предпросмотр")
+        await("Сохранить колоду")
+        session { it.name = "Mine"; it.learned = "fr"; it.translation = "ar" }
+        compose.waitForIdle()
+        tap("Сохранить колоду")
+        for (arrow in listOf(true, false)) {
+            fun back(view: String) {
+                if (arrow) compose.onNodeWithContentDescription("Назад").performClick()
+                else scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+                await(view)
+            }
+            // The preview, then the fields, then where the file was chosen, without the import.
+            fun backFromAFile(deck: String?, from: String) {
+                choose(deck)
+                tap("Предпросмотр")
+                await("Сохранить колоду")
+                back("Поменять поля местами")
+                back(from)
+                session { assertNull(it.job) }
+            }
+            await("Mine · fr → ar")
+            catalogue()
+            pick("FROM", "en")
+            tapIcon("Сообщить о проблеме", "sr-en-hand")
+            await("Проблема с колодой")
+            back("Deck of Vera")
+            backFromAFile("sr-en-hand", "Deck of Vera")
+            assertFalse("at the same filters", shown("Deck of Ana"))
+            back("Открыть каталог")
+
+            tap("Mine · fr → ar")
+            tap("Предложить эту колоду в каталог")
+            await("Коротко о колоде")
+            back("Удалить колоду")
+            backFromAFile(null, "Удалить колоду")
+            back("Открыть каталог")
+
+            tap("Создать список")
+            await("Новый список")
+            back("Открыть каталог")
+            backFromAFile(null, "Открыть каталог")
+        }
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        compose.waitUntil(60_000) { scenario!!.state == Lifecycle.State.DESTROYED }
+    }
+
+    @Test fun backGoesOnStepByStepWhileADownloadGivenUpHasNotEnded() {
+        fun back() = scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        fun toMyDecks(): CountDownLatch {
+            val (begun, end) = Pair(CountDownLatch(1), CountDownLatch(1)).also { deaf = it }
+            catalogue()
+            tap("Скачать и добавить", row("sr-ru-words"))
+            assertTrue(begun.await(60, TimeUnit.SECONDS))
+            await("Отмена")
+            back()
+            session { assertTrue(it.busy); assertNotNull(it.browsing) }
+            back()
+            scenario!!.onActivity { assertFalse(it.isFinishing) }
+            session { assertTrue(it.busy); assertNull(it.browsing); assertNull(it.job) }
+            return end
+        }
+        toMyDecks().countDown()
+        await("Открыть каталог")
+        session { assertEquals("", it.message); assertNull(it.flag) }
+        toMyDecks()
+        back()
+        compose.waitUntil(60_000) { scenario!!.state == Lifecycle.State.DESTROYED }
+    }
+
+    @Test fun backGivesUpTheListOfTheCatalogue() {
+        val asked = CountDownLatch(1)
+        val answer = CountDownLatch(1)
+        val get = DictUpdate.get
+        DictUpdate.get = { url ->
+            asked.countDown()
+            answer.await(60, TimeUnit.SECONDS)
+            get(url)
+        }
+        try {
+            tap("Открыть каталог")
+            assertTrue(asked.await(60, TimeUnit.SECONDS))
+            await("Отмена")
+            compose.onNodeWithContentDescription("Назад").performClick()
+            await("Открыть каталог")
+            session {
+                assertEquals("", it.message)
+                assertNull(it.flag)
+                assertNull(it.browsing)
+            }
+        } finally { answer.countDown() }
+        catalogue()
+    }
+
+    @Test fun backClosesAFormBeforeItDropsAFileThatCouldNotBeRead() {
+        catalogue()
+        val uri = document("one.txt", "chat\nchien\n".toByteArray())
+        session { it.take(DeckInput.Document(uri)) }
+        await("Первая строка содержит названия полей")
+        tap("Предложить колоду")
+        await("Коротко о колоде")
+        for ((form, options) in listOf(false to true, false to false)) {
+            compose.onNodeWithContentDescription("Назад").performClick()
+            compose.waitForIdle()
+            assertEquals(form, shown("Коротко о колоде"))
+            assertEquals(options, shown("Первая строка содержит названия полей"))
+            assertTrue(shown("Deck of Ana"))
+        }
     }
 
     @Test fun theListKeptFromBeforeStandsInForOneThatDoesNotCome() {
