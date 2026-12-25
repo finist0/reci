@@ -10,8 +10,10 @@ const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8"
 const { clear } = JSON.parse(read("../tests/pair-stars.json"));
 
 const storage = new Map([["reci.prefs", JSON.stringify({ deck: "sr-ru" })]]);
+const heard = [];
 globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
 globalThis.document = { addEventListener() {} };
+globalThis.addEventListener = (type, f) => type === "storage" && heard.push(f);
 globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(read(url)), text: async () => read(url) });
 
 const family = mergePreview({ id: "f", name: "Travel", learned: "sr", translation: "ru", cards: [], sections: [] },
@@ -87,4 +89,26 @@ test("with the favourites alone being learned the way back to the sections befor
     assert.deepEqual(R.categories(), ["L2"]);
     R.step(1);
     assert.equal(R.current().level, 2);
+});
+
+test("a tab opened before takes the cleared stars from the storage and does not write them back", async () => {
+    await start(clear[3]);
+    S.saveProgress();
+    const theirs = JSON.parse(storage.get("reci.progress"));
+    theirs["кућа"].favs.ru = false;
+    storage.set("reci.progress", JSON.stringify(theirs));
+    const tell = async k => { for (const f of heard) f({ key: k }); await new Promise(setImmediate); };
+    // An answer not written yet is not lost to the other tab.
+    R.setLearned(R.word("вода"), true);
+    await tell("reci.progress");
+    assert.equal(R.progress(R.word("вода")).state, S.KNOWN);
+    S.saveProgress();
+    storage.set("reci.progress", JSON.stringify(theirs));
+    await tell("reci.progress.other");
+    assert.ok(favourites().includes("кућа"));
+    await tell("reci.progress");
+    assert.deepEqual(favourites(), ["вода"]);
+    R.toggleFav(R.word("вода"));
+    S.saveProgress();
+    assert.deepEqual(JSON.parse(storage.get("reci.progress"))["кућа"].favs, { ru: false });
 });

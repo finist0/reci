@@ -244,7 +244,13 @@ async function loadDecks(privateLibrary) {
 }
 
 function prefsStored(event) {
-    if (event.key !== "reci.prefs") return;
+    // Kept as it was read at the start, the old progress would come back with the next answer here:
+    // the stars another tab has cleared, too.
+    if (event.key !== "reci.prefs") return void Store.rereadProgress(event.key).then(read => {
+        if (!read) return;
+        queueKey = "";
+        Store.changed();
+    });
     if (JSON.parse(event.newValue)?.backupGeneration !== Store.studyGeneration()) location.reload();
     else pending.then(() => { if (Store.rereadFavBefore()) Store.changed(); });
 }

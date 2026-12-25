@@ -481,6 +481,16 @@ function sparse(p) {
     return out;
 }
 
+// Another tab wrote this key: false when it is not the progress on screen, or when this tab has
+// answers of its own to write, which take the whole record with them.
+export async function rereadProgress(key) {
+    if (key !== progressKey && key !== datesKey) return false;
+    await lastProgressWrite;
+    if (saveTimer || refused.has(progressKey)) return false;
+    loadProgress();
+    return true;
+}
+
 // Nothing touched yet: a fresh start rather than an update.
 export const hasProgress = () => progress.size > 0;
 
