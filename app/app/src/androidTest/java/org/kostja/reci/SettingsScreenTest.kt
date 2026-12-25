@@ -51,6 +51,7 @@ import org.kostja.reci.lock.LockService
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.Palettes
 import java.text.Collator
+import java.time.LocalDate
 import java.util.Calendar
 import java.util.Locale
 
@@ -161,7 +162,8 @@ class SettingsScreenTest {
         fun row(title: String, value: String) = compose.onNode(hasText(title) and hasText(value)).assertExists()
         row("Выучено", "2")
         row("Из них знаю прочно", "1")
-        row("За последние 5 дней", "1")
+        row("1", "выучено за это время")
+        row("Раньше", "0")
         row("Дата неизвестна", "1")
         click("не вспомнили: 4", substring = true)
         compose.onNodeWithText("Мой прогресс").assertDoesNotExist()
@@ -181,6 +183,8 @@ class SettingsScreenTest {
             compose.onNodeWithText(detail).assertDoesNotExist()
         }
         fun checkLayout(context: Set<String>) {
+            // A day with cards gives «Мой прогресс» its row of days, whatever the deck.
+            Prefs.keepStudyDay(LocalDate.now().toEpochDay())
             for (screen in fixture.keys()) {
                 if (screen == "Помочь автору") continue
                 if (screen != "Настройки") compose.enterSettingsSection(screen)

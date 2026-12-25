@@ -1,5 +1,6 @@
 package org.kostja.reci.data
 
+import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
 
@@ -82,7 +83,28 @@ object Backup {
                 if (offset > 0 || clock > Int.MAX_VALUE) put("cardCount",clock-offset)
                 val seed = opt("shuffleSeed") as? Number
                 if (seed != null && seed.toLong() !in -9007199254740991L..9007199254740991L) put("shuffleSeed",seed.toInt())
-            }).put("progress",records)
+            }).put("progress",records).also { putStudyDays(it,deck) }
+    }
+
+    // The days with an answer, beside the progress: "studyDays": {"sr": [20812]}, "studyDaysFrom": {"sr": 20812}.
+    private fun putStudyDays(o: JSONObject, deck: Deck) {
+        val journal = Prefs.studyJournal(deck) ?: return
+        o.put("studyDays", JSONObject().put(deck.target, JSONArray(journal.days)))
+        o.put("studyDaysFrom", JSONObject().put(deck.target, journal.from))
+    }
+
+    // Null when the file has none, or has that of another language; throws when it is not a journal.
+    internal fun studyDays(o: JSONObject, tag: String): StudyDays.Journal? {
+        if (!o.has("studyDays") && !o.has("studyDaysFrom")) return null
+        val lists = o.getJSONObject("studyDays")
+        val firsts = o.getJSONObject("studyDaysFrom")
+        val lang = lists.keys().asSequence().single()
+        require(firsts.length() == 1 && firsts.has(lang)) { "not a journal" }
+        val list = lists.getJSONArray(lang)
+        val days = List(list.length()) { (list.get(it) as Int).toLong() }
+        val from = (firsts.get(lang) as Int).toLong()
+        require(days.isNotEmpty() && from in 0..days[0] && days.zipWithNext().all { (a, b) -> a < b }) { "not a journal" }
+        return StudyDays.Journal(days, from).takeIf { lang == tag }
     }
 
     internal fun scopeDeck(tag: String) = Deck(tag,tag,"","","")
@@ -101,6 +123,7 @@ object Backup {
             .put("exported", Instant.now().toString())
             .put("prefs", Prefs.exportJson())
             .put("progress", progress)
+            .also { putStudyDays(it, Decks.current) }
             .toString()
     }
 
@@ -114,7 +137,9 @@ object Backup {
             val p = src.getJSONObject(key)
             all[key] = decode(p)
         }
+        val journal = studyDays(o, Decks.current.target)
         o.optJSONObject("prefs")?.let { Prefs.importJson(it) }
+        Prefs.replaceStudyDays(journal)
         Repo.replaceProgress(all)
         return all.size
     }

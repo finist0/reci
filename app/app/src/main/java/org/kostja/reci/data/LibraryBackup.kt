@@ -340,6 +340,9 @@ internal object LibraryBackup {
             require(filename(lang).toByteArray().size + "-journal".length <= 255 && nativeLanguageTag(lang) == lang && file.getString("app") == "reci")
             if (file.has("format")) require(file.get("format") == 1)
             require(file.isNull("prefs") || file.get("prefs") is JSONObject)
+            val journal = Backup.studyDays(file,lang)
+            // A progress file may be of another language: its days are left out, as its words are not known.
+            require(image.library == null || !file.has("studyDays") || journal != null)
             val prefs = file.optJSONObject("prefs")
             val clockMax = if (image.library == null) Int.MAX_VALUE.toLong() else Backup.FULL_CLOCK_MAX
             if (image.library != null && file.has("shuffleSeed64")) {
@@ -580,7 +583,8 @@ internal object LibraryBackup {
                         replace(ctx,l,image)
                         boundary("progress:"+l)
                         val prefs = file?.optJSONObject("prefs") ?: if (image.library == null) Prefs.scopeJson(Backup.scopeDeck(l)) else JSONObject()
-                        Prefs.restoreScope(Backup.scopeDeck(l),prefs,file != null,image.library == null && file?.optJSONObject("prefs") != null)
+                        Prefs.restoreScope(Backup.scopeDeck(l),prefs,file != null,image.library == null && file?.optJSONObject("prefs") != null,
+                            file?.let { Backup.studyDays(it,l) })
                         boundary("prefs:"+l)
                     }
                     image.route?.let { route ->

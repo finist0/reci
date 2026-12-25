@@ -72,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -102,6 +103,7 @@ import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.Speaker
+import org.kostja.reci.data.StudyDays
 import org.kostja.reci.data.Telemetry
 import org.kostja.reci.lock.LockActivity
 import org.kostja.reci.lock.LockService
@@ -374,8 +376,10 @@ private const val HARD_SHOWN = 20
 // Rows of numbers in words. returned: how many times the screen came back to the front, where the
 // day may be another.
 @Composable
-private fun SettingsProgress(returned: Int, openWord: (String) -> Unit) {
+internal fun SettingsProgress(returned: Int, openWord: (String) -> Unit) {
     val s = remember(returned, Repo.version.intValue, Prefs.version.intValue) { Repo.progressStats() }
+    val h = remember(returned, Repo.version.intValue, Prefs.version.intValue) { Repo.progressDays() }
+    var period by rememberSaveable { mutableIntStateOf(1) }
     GroupTitle(Decks.name(Decks.current.target))
     Panel {
         NumberRow(t("Выучено"), "${s.known}")
@@ -385,6 +389,42 @@ private fun SettingsProgress(returned: Int, openWord: (String) -> Unit) {
         NumberRow(t("В работе"), "${s.working}")
         Line()
         NumberRow(t("Ещё не начато"), "${s.fresh}")
+    }
+    GroupTitle(t("Выучено по дням"))
+    Panel {
+        val learned = h.learned[period]
+        val p = LocalPalette.current
+        // With a large text the periods go one under another: side by side their names are cut.
+        val columns = if (LocalDensity.current.fontScale > 1.15f) 1 else StudyDays.PERIODS.size
+        Choice(
+            null, listOf(t("7 дней"), t("30 дней"), t("12 месяцев")), period,
+            Modifier.testTag("row:Выучено по дням").semantics { contentDescription = t("За какое время") }, columns,
+        ) { period = it }
+        Row(Modifier.padding(horizontal = 18.dp).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.Bottom) {
+            Text("${learned.sum()}", fontFamily = Serif, fontSize = 40.sp, fontWeight = FontWeight.SemiBold, color = p.word)
+            Spacer(Modifier.width(8.dp))
+            Text(t("выучено за это время"), fontSize = 15.sp, color = p.secondary, modifier = Modifier.weight(1f).padding(bottom = 8.dp))
+        }
+        LearnedBars(learned, period, h.today, Modifier.padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 12.dp))
+        Line()
+        NumberRow(t("Раньше"), "${s.known - s.undated - learned.sum()}")
+        if (s.undated > 0) {
+            Line()
+            NumberRow(t("Дата неизвестна"), "${s.undated}", t("Выучены до того, как приложение стало запоминать день"))
+        }
+    }
+    GroupTitle(t("Дни с карточками"))
+    Panel {
+        if (h.row > 0) {
+            val today = h.weeks.any { it.on && it.day == h.today }
+            NumberRow(t("Дней подряд"), if (h.atLeast) t("не меньше %d", h.row) else "${h.row}", if (today) null else t("По вчерашний день"))
+            Line()
+        } else if (h.last != null) {
+            NumberRow(t("Последний день с карточками"), dayName(h.last))
+            Line()
+        }
+        DayWeeks(h.weeks, h.today, Modifier.padding(horizontal = 18.dp, vertical = 12.dp))
+        if (h.partial) Note(t("Карточка помнит только последний показ, поэтому дней с карточками могло быть больше."))
     }
     GroupTitle(t("Проверки"))
     Panel {
@@ -403,16 +443,6 @@ private fun SettingsProgress(returned: Int, openWord: (String) -> Unit) {
             Line()
             NumberRow(t("Всего за 30 дней"), t("не меньше %d", r.month))
             Note(t("Считаются выученные слова выбранных разделов. Новые и забытые слова добавят проверок."))
-        }
-    }
-    GroupTitle(t("Когда выучено"))
-    Panel {
-        NumberRow(t("За последние 5 дней"), "${s.recent}")
-        Line()
-        NumberRow(t("Раньше"), "${s.earlier}")
-        if (s.undated > 0) {
-            Line()
-            NumberRow(t("Дата неизвестна"), "${s.undated}", t("Выучены до того, как приложение стало запоминать день"))
         }
     }
     GroupTitle(t("Трудные слова"))
@@ -904,11 +934,13 @@ private fun NavRow(title: String, summary: String?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun Choice(title: String, options: List<String>, selected: Int, modifier: Modifier = Modifier, columns: Int = options.size, onSelect: (Int) -> Unit) {
+private fun Choice(title: String?, options: List<String>, selected: Int, modifier: Modifier = Modifier, columns: Int = options.size, onSelect: (Int) -> Unit) {
     val p = LocalPalette.current
     Column(modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
-        Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:$title"))
-        Spacer(Modifier.height(8.dp))
+        if (title != null) {
+            Text(title, fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:$title"))
+            Spacer(Modifier.height(8.dp))
+        }
         val rows = options.indices.chunked(columns)
         Column(
             Modifier
@@ -927,6 +959,7 @@ private fun Choice(title: String, options: List<String>, selected: Int, modifier
                             .then(if (rows.size > 1) Modifier.fillMaxHeight() else Modifier)
                             .clip(RoundedCornerShape(11.dp))
                             .background(if (on) p.card else Color.Transparent)
+                            .semantics { this.selected = on }
                             .clickable { onSelect(i) }
                             .padding(vertical = 9.dp),
                         contentAlignment = Alignment.Center,

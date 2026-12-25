@@ -411,6 +411,39 @@ object Prefs {
     // The cards shown on a day (Repo.today): the count kept is that of the day of the last one.
     fun shownOn(day: Int): Int = if (int("today_date", 0) == day) int("today_count", 0) else 0
 
+    // The journal of the language learned: the numbers of the days with an answer, in order, and the
+    // first day it was kept. A language has none until its first answer.
+    internal fun studyJournal(deck: Deck = Decks.current): StudyDays.Journal? {
+        val from = Decks.scoped("study_days_from", deck)
+        if (!sp.contains(from)) return null
+        val days = sp.getString(Decks.scoped("study_days", deck), null).orEmpty().split(',').mapNotNull { it.toLongOrNull() }
+        return StudyDays.Journal(days, sp.getInt(from, 0).toLong())
+    }
+
+    // The main thread answers, another one resets.
+    @Synchronized
+    internal fun keepStudyDay(day: Long, deck: Deck = Decks.current) {
+        val kept = studyJournal(deck) ?: StudyDays.Journal(emptyList(), day)
+        // With the clock set back the day is before the journal, where the records tell the days.
+        if (day in kept.days || day < kept.from) return
+        sp.edit { putStudyDays(this, StudyDays.Journal((kept.days + day).sorted(), kept.from), deck) }
+        changed()
+    }
+
+    // The journal of a file takes the place of the one here; none leaves none.
+    @Synchronized
+    internal fun replaceStudyDays(journal: StudyDays.Journal?) {
+        sp.edit { putStudyDays(this, journal, Decks.current) }
+        changed()
+    }
+
+    private fun putStudyDays(edit: SharedPreferences.Editor, journal: StudyDays.Journal?, deck: Deck) {
+        val days = Decks.scoped("study_days", deck)
+        val from = Decks.scoped("study_days_from", deck)
+        if (journal == null) edit.remove(days).remove(from)
+        else edit.putString(days, journal.days.joinToString(",")).putInt(from, journal.from.toInt())
+    }
+
     // The answer to the card on screen with the progress it was given on, as JSON; "" when none.
     internal fun restorePending(deck: Deck, card: String, previous: String) {
         val slot = Decks.scoped("pending_answer",deck)
@@ -543,7 +576,7 @@ object Prefs {
 
     private fun routeKeys(deck: Deck) = listOf("deck","last_builtin","learned_tag","translation_tag","translation_for."+deck.target)
     private fun backupKeys(deck: Deck) = portable(deck).map { it.second } + listOf("categories","sections_added",
-        "wide_card_count","position","snapshot","current_key","last_shown","pending_answer","course_snapshot","fav_before").map { Decks.scoped(it,deck) }
+        "wide_card_count","position","snapshot","current_key","last_shown","pending_answer","course_snapshot","fav_before","study_days","study_days_from").map { Decks.scoped(it,deck) }
 
     internal fun previousScope(deck: Deck): JSONObject {
         val data = JSONObject()
@@ -571,7 +604,7 @@ object Prefs {
         check(edit.commit())
     }
 
-    internal fun restoreScope(deck: Deck, data: JSONObject, globals: Boolean, legacy: Boolean) {
+    internal fun restoreScope(deck: Deck, data: JSONObject, globals: Boolean, legacy: Boolean, journal: StudyDays.Journal?) {
         val edit = sp.edit()
         val globalKeys = portable(deck).filter { it.first !in setOf("cardCount","shuffleSeed") }.map { it.second }
         val retained = if (legacy) portable(deck).map { it.second }.toSet() +
@@ -607,6 +640,7 @@ object Prefs {
             edit.putStringSet(Decks.scoped("categories",deck),(0 until ids.length()).map { ids.getString(it) }.filterNot { it.startsWith("S:") }.toSet())
             edit.putBoolean(Decks.scoped("sections_added",deck),true)
         }
+        putStudyDays(edit,journal,deck)
         check(edit.commit())
         changed()
     }

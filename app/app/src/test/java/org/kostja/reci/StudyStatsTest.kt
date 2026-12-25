@@ -11,6 +11,7 @@ import org.kostja.reci.data.Progress
 import org.kostja.reci.data.ProgressDb
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
+import org.kostja.reci.data.StudyDays
 import org.kostja.reci.data.StudyStats
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -45,6 +46,27 @@ class StudyStatsTest {
             val r: JSONObject? = e.optJSONObject("reviews")
             assertEquals("$name: reviews", r?.let { listOf(it.getInt("now"), ints(it.getJSONArray("days")), it.getInt("month")) },
                 s.reviews?.let { listOf(it.now, it.days, it.month) })
+        }
+    }
+
+    @Test
+    fun thePicturesOfEveryCase() {
+        val cases = JSONArray(File("../../tests/study-stats.json").readText())
+        for (i in 0 until cases.length()) {
+            val c = cases.getJSONObject(i)
+            val name = c.getString("name")
+            val cards = c.getJSONArray("words").let { a -> List(a.length()) { a.getJSONObject(it) } }
+                .map { Backup.decode(it.getJSONObject("p")) to (it.optString("pos") in setOf("compare", "note")) }
+            val journal = if (c.has("studyDaysFrom")) StudyDays.Journal(ints(c.getJSONArray("studyDays")).map { it.toLong() }, c.getLong("studyDaysFrom")) else null
+            val d = StudyDays.of(cards, journal, c.getLong("now"), ZoneId.of(c.getString("zone")))
+            val e = c.getJSONObject("days")
+            assertEquals("$name: learned", e.getJSONArray("learned").let { a -> List(a.length()) { ints(a.getJSONArray(it)) } }, d.learned)
+            assertEquals("$name: row", e.getInt("row"), d.row)
+            assertEquals("$name: atLeast", e.getBoolean("atLeast"), d.atLeast)
+            assertEquals("$name: last", if (e.isNull("last")) null else e.getLong("last"), d.last)
+            assertEquals("$name: weeks", List(35) { e.getLong("monday") + it }, d.weeks.map { it.day })
+            assertEquals("$name: on", ints(e.getJSONArray("on")).map { it.toLong() }, d.weeks.filter { it.on }.map { it.day })
+            assertEquals("$name: note", e.getBoolean("note"), d.partial)
         }
     }
 

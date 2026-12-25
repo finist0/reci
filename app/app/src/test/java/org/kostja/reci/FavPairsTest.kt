@@ -93,7 +93,7 @@ class FavPairsTest {
         val file = Backup.export()
         assertFalse(JSONObject(file).getJSONObject("prefs").keys().asSequence().any { "fav" in it.lowercase() })
         val scope = Prefs.scopeJson(Decks.current)
-        Prefs.restoreScope(Decks.current, scope, globals = true, legacy = false)
+        Prefs.restoreScope(Decks.current, scope, globals = true, legacy = false, journal = null)
         assertTrue(Repo.learnsFavOnly())
         assertEquals(emptySet<String>(), Repo.favSaved())
         Repo.setCategories(setOf("L3"))

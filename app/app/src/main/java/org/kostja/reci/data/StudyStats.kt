@@ -1,6 +1,7 @@
 package org.kostja.reci.data
 
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 // The numbers of «Мой прогресс» and of the progress card of the settings. A pure function of the
@@ -84,6 +85,76 @@ class StudyStats(
                 words.filter { it.progress.lapses >= HARD }.map { Hard(it.key, it.progress.lapses) }.sortedByDescending { it.lapses },
                 Math.floorMod(today + 3, 7L).toInt(),
                 if (reviewKnown) Reviews(waiting, days.toList(), month) else null,
+            )
+        }
+    }
+}
+
+// The words learned by day and the days with cards.
+class StudyDays(
+    val today: Long,
+    // By period (PERIODS), the oldest first, the last one today or this month.
+    val learned: List<List<Int>>,
+    // The days in a row with cards, up to today or yesterday; atLeast: the row reaches back to days
+    // the journal does not have.
+    val row: Int,
+    val atLeast: Boolean,
+    // The last day with cards; null for none.
+    val last: Long?,
+    // Five weeks from Monday to Sunday; partial: some of their days are older than the journal.
+    val weeks: List<Day>,
+    val partial: Boolean,
+) {
+    class Day(val day: Long, val on: Boolean)
+
+    // The days with an answer in one language, in order, kept since the day from.
+    class Journal(val days: List<Long>, val from: Long)
+
+    companion object {
+        // How far back the screen looks, in the order it offers: days, or months for the longest.
+        val PERIODS = listOf(7, 30, 12)
+        private const val WEEKS = 5
+
+        private fun month(day: Long) = LocalDate.ofEpochDay(day).let { it.year * 12 + it.monthValue }
+
+        // cards: the records of all cards of the deck, true for an article. A record keeps the day
+        // its word was learned first and the last time it was shown, no more: before the journal
+        // the days are the least there was.
+        fun of(cards: List<Pair<Progress, Boolean>>, journal: Journal?, now: Long, zone: ZoneId): StudyDays {
+            fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay()
+            val today = day(now)
+            val from = journal?.from ?: Long.MAX_VALUE
+            val learned = PERIODS.map { IntArray(it) }
+            val days = HashSet<Long>()
+            for (d in journal?.days.orEmpty()) if (d in from..today) days.add(d)
+            for ((p, article) in cards) {
+                val first = if (article) 0L else Schedule.firstLearned(p)
+                for (at in listOf(p.last, first)) {
+                    if (at <= 0) continue
+                    val d = day(at)
+                    if (d <= today && d < from) days.add(d)
+                }
+                if (first <= 0 || p.state != State.KNOWN) continue
+                val d = day(first)
+                if (d > today) continue
+                val ago = today - d
+                listOf(ago, ago, (month(today) - month(d)).toLong()).forEachIndexed { i, back ->
+                    if (back < PERIODS[i]) learned[i][PERIODS[i] - 1 - back.toInt()]++
+                }
+            }
+            // The row goes on until a whole day is missed: today may still come.
+            val end = if (today in days) today else today - 1
+            var row = 0
+            while (end - row in days) row++
+            val monday = today - Math.floorMod(today + 3, 7L) - (WEEKS - 1) * 7
+            return StudyDays(
+                today,
+                learned.map { it.toList() },
+                row,
+                row > 0 && end - row + 1 < from,
+                days.maxOrNull(),
+                List(WEEKS * 7) { Day(monday + it, monday + it in days) },
+                monday < from,
             )
         }
     }
