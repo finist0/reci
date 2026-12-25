@@ -31,6 +31,20 @@ private let lineStart: CGFloat = 14, lineEnd: CGFloat = 10, lineGap: CGFloat = 8
 private let arrowWidth: CGFloat = 16 * uiScale
 private let corner: CGFloat = 10
 
+// How a long list is searched: a line under the first one, over the entries that scroll. Entries are
+// told by their place in the options.
+struct ChoiceSearch {
+    let label: String
+    // What stands in place of the entries when none is found.
+    let none: String
+    // The entry that stays under the list whatever is typed.
+    var kept: Int?
+    // Of each entry, for its identifier.
+    let names: [String]
+    // The entries a text finds, the best first.
+    let find: (String) -> [Int]
+}
+
 // The choice open in a screen, if any.
 @MainActor final class OpenChoice: ObservableObject {
     struct Choice {
@@ -38,7 +52,9 @@ private let corner: CGFloat = 10
         let widths: [String]
         // A field of the import may have none.
         var selected: Int?
-        var text: String { selected.map { options[$0] } ?? "—" }
+        let empty: String
+        var text: String { selected.map { options[$0] } ?? empty }
+        let search: ChoiceSearch?
         let lead: String?
         let fill: Bool
         let font: Font
@@ -62,6 +78,9 @@ private let corner: CGFloat = 10
     // The inset the page had before it was made longer.
     private var inset: CGFloat?
     private var moves: NSKeyValueObservation?
+    // The place of the keyboard on the screen of the device, followed while a list to search is open.
+    private var keyboard: CGRect?
+    private var keyboardMoves = [NSObjectProtocol]()
 
     func open(_ new: Choice) {
         drop()
@@ -76,9 +95,9 @@ private let corner: CGFloat = 10
         if new.lead != nil {
             width = min(size(ChoiceLine(new, up: true).fixedSize(), new).width, screen.bounds.width - edge - bounds.minX)
         }
-        place = Place(line: CGRect(x: 0, y: 0, width: width, height: bounds.height),
-                      rest: size(ChoiceRows(choice: new) { _ in }.frame(width: width), new, width: width).height)
+        place = Place(line: CGRect(x: 0, y: 0, width: width, height: bounds.height), rest: height(new, width))
         choice = new
+        if new.search != nil { followKeyboard() }
         if new.lead == nil { makeRoom(field, screen) }
         settle()
         moves = page?.observe(\.contentOffset) { [weak self] _, _ in
@@ -96,6 +115,7 @@ private let corner: CGFloat = 10
     // Folds the box, with the entry picked in its first line, if any; it counts once folded.
     func close(_ picked: Int? = nil) {
         guard let now = choice, unfolded else { return }
+        if now.search != nil { screen.view?.window?.endEditing(true) }
         if let picked { choice?.selected = picked }
         let done = { [weak self] in
             self?.drop()
@@ -108,6 +128,9 @@ private let corner: CGFloat = 10
     func drop() {
         guard choice != nil else { return }
         moves = nil
+        for token in keyboardMoves { NotificationCenter.default.removeObserver(token) }
+        keyboardMoves = []
+        keyboard = nil
         if let page, let inset {
             page.contentInset.bottom = inset
             // UIKit leaves a page past its end where it is.
@@ -120,6 +143,38 @@ private let corner: CGFloat = 10
         choice = nil
     }
 
+    // The screen has another size: turned, it lays the field out anew, and the box folds. The
+    // keyboard of a search may only move or shorten a sheet.
+    func resized(_ old: CGSize, _ new: CGSize) {
+        if choice?.search != nil, old.width == new.width { refit() } else { drop() }
+    }
+
+    private func followKeyboard() {
+        keyboardMoves = [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification].map { name in
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let frame = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect
+                MainActor.assumeIsolated {
+                    self?.keyboard = frame
+                    self?.refit()
+                }
+            }
+        }
+    }
+
+    private func refit() {
+        guard unfolded, let field = choice?.field.view, let screen = screen.view else { return }
+        makeRoom(field, screen)
+        settle()
+    }
+
+    // The height of all under the first line. The entries of a list to search are too many to lay out:
+    // it is as high as a few of them.
+    private func height(_ c: Choice, _ width: CGFloat) -> CGFloat {
+        guard c.search != nil else { return size(ChoiceRows(choice: c) { _ in }.frame(width: width), c, width: width).height }
+        let row = size(ChoiceEntry(choice: c, i: 0) { _ in }.frame(width: width), c, width: width).height
+        return row * CGFloat(min(c.options.count, 9) + 1)
+    }
+
     private func size<V: View>(_ view: V, _ c: Choice, width: CGFloat = .greatestFiniteMagnitude) -> CGSize {
         UIHostingController(rootView: view.dynamicTypeSize(c.textSize))
             .sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude))
@@ -128,7 +183,12 @@ private let corner: CGFloat = 10
     // The lowest a box may reach in the screen.
     private func bottom(_ screen: UIView) -> CGFloat {
         guard let window = screen.window else { return screen.bounds.maxY - edge }
-        let safe = window.bounds.inset(by: window.safeAreaInsets)
+        var safe = window.bounds.inset(by: window.safeAreaInsets)
+        // One that floats covers no edge of the window, and one of a hardware keyboard is below it.
+        if let keyboard = keyboard.map({ window.convert($0, from: window.screen.coordinateSpace) }),
+           keyboard.maxY >= window.bounds.maxY - 1, keyboard.minY < safe.maxY {
+            safe.size.height = max(0, keyboard.minY - safe.minY)
+        }
         return min(screen.bounds.maxY, screen.convert(safe, from: window).maxY) - edge
     }
 
@@ -143,7 +203,7 @@ private let corner: CGFloat = 10
         guard up > 0 else { return }
         let left = page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height - page.contentOffset.y
         if up > left {
-            inset = page.contentInset.bottom
+            if inset == nil { inset = page.contentInset.bottom }
             page.contentInset.bottom += up - left
         }
         page.contentOffset.y += up
@@ -220,28 +280,90 @@ private extension ChoiceLine {
     }
 }
 
-// The entries under the first line, in their usual order.
+// An entry under the first line.
+private struct ChoiceEntry: View {
+    let choice: OpenChoice.Choice
+    let i: Int
+    let pick: (Int) -> Void
+
+    var body: some View {
+        Button { pick(i) } label: {
+            Text(arrowed(choice.options[i], size: 16, weight: .regular)).font(choice.font).foregroundStyle(choice.palette.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                // Under the text of the first line, and no wider than it.
+                .padding(.leading, lineStart + (choice.lead == nil ? 0 : leadWidth + lineGap))
+                .padding(.trailing, lineEnd + arrowWidth + lineGap).padding(.vertical, 6)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(EntryStyle(palette: choice.palette))
+        .accessibilityIdentifier("choice:" + (choice.search?.names[i] ?? String(i)))
+    }
+}
+
+// The entries in their usual order.
 private struct ChoiceRows: View {
     let choice: OpenChoice.Choice
     let pick: (Int) -> Void
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(choice.options.indices.filter { $0 != choice.selected }, id: \.self) { i in
-                Button { pick(i) } label: {
-                    Text(arrowed(choice.options[i], size: 16, weight: .regular)).font(choice.font).foregroundStyle(choice.palette.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
-                        // Under the text of the first line, and no wider than it.
-                        .padding(.leading, lineStart + (choice.lead == nil ? 0 : leadWidth + lineGap))
-                        .padding(.trailing, lineEnd + arrowWidth + lineGap).padding(.vertical, 6)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(EntryStyle(palette: choice.palette))
-                .accessibilityIdentifier("choice:\(i)")
-            }
+            ForEach(choice.options.indices.filter { $0 != choice.selected }, id: \.self) { ChoiceEntry(choice: choice, i: $0, pick: pick) }
         }
     }
+}
+
+// A long list with the line it is searched by. The line waits for a tap: the keyboard would come over
+// the entries.
+private struct SearchedRows: View {
+    let choice: OpenChoice.Choice
+    let search: ChoiceSearch
+    let pick: (Int) -> Void
+    @State private var query = ""
+    // What the query finds, nil for a blank one.
+    @State private var found: [Int]?
+
+    var body: some View {
+        let p = choice.palette
+        let seen = (found ?? Array(choice.options.indices)).filter { $0 != choice.selected && $0 != search.kept }
+        VStack(spacing: 0) {
+            HStack(spacing: lineGap) {
+                Image(systemName: "magnifyingglass").font(choice.font).foregroundStyle(p.secondary).accessibilityHidden(true)
+                TextField(search.label, text: $query, prompt: Text(search.label).foregroundStyle(p.secondary))
+                    .font(choice.font).foregroundStyle(p.text)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.go)
+                    .onSubmit { if found != nil, let first = seen.first { pick(first) } }
+                    .accessibilityIdentifier("choice:search")
+            }
+            .padding(.leading, lineStart).padding(.trailing, lineEnd).frame(minHeight: 44)
+            line
+            // The value chosen is in the first line: found, it is not said to be missing.
+            if found?.contains(where: { $0 != search.kept }) == false {
+                Text(search.none).font(choice.font).foregroundStyle(p.secondary)
+                    .padding(.horizontal, lineStart).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .accessibilityIdentifier("choice:none")
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(seen, id: \.self) { ChoiceEntry(choice: choice, i: $0, pick: pick) }
+                    }
+                }
+                // What is found begins at the top.
+                .id(query)
+            }
+            if let kept = search.kept, kept != choice.selected {
+                line
+                ChoiceEntry(choice: choice, i: kept, pick: pick).layoutPriority(1)
+            }
+        }
+        .onChange(of: query) {
+            found = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : search.find(query)
+            if found?.isEmpty == true { UIAccessibility.post(notification: .announcement, argument: search.none) }
+        }
+    }
+
+    private var line: some View { Rectangle().fill(choice.palette.divider).frame(height: 1) }
 }
 
 private struct EntryStyle: ButtonStyle {
@@ -269,7 +391,8 @@ private struct ChoiceBox: View {
             .accessibilityIdentifier("choice:head")
             .accessibilityFocused($onHead)
             Group {
-                if at.rest > rest { ScrollView { ChoiceRows(choice: choice, pick: pick) } }
+                if let search = choice.search { SearchedRows(choice: choice, search: search, pick: pick) }
+                else if at.rest > rest { ScrollView { ChoiceRows(choice: choice, pick: pick) } }
                 else { ChoiceRows(choice: choice, pick: pick) }
             }
             .frame(width: at.line.width, height: rest)
@@ -310,7 +433,7 @@ private struct ChoiceHost: ViewModifier {
                             ChoiceBox(open: open, choice: choice)
                         }
                     }
-                    .onChange(of: screen.size) { open.drop() }
+                    .onChange(of: screen.size) { old, new in open.resized(old, new) }
                 }
                 .ignoresSafeArea()
             }
@@ -335,15 +458,18 @@ struct ChoiceField: View {
     var on = false
     var fill = false
     var font: Font = .ui(16)
+    // What stands in the field while nothing is chosen.
+    var empty = "—"
+    var search: ChoiceSearch?
     let onSelect: (Int) -> Void
-    var value: String { selected.map { options[$0] } ?? "—" }
+    var value: String { selected.map { options[$0] } ?? empty }
     @State private var spot = Spot()
     @AccessibilityFocusState private var focused: Bool
 
     var body: some View {
         let p = model.palette
         Button(action: unfold) {
-            ChoiceLine(palette: p, lead: lead, text: lead == nil ? value : nil, widths: widths ?? options, font: font, tint: on ? p.buttonLabel : nil, fill: fill)
+            ChoiceLine(palette: p, lead: lead, text: lead == nil ? value : nil, widths: lineWidths, font: font, tint: on ? p.buttonLabel : nil, fill: fill)
                 .background(RoundedRectangle(cornerRadius: corner).fill(on ? p.buttonFill : p.card))
                 .overlay(RoundedRectangle(cornerRadius: corner).strokeBorder(on ? p.buttonFill : p.faint))
                 .background(SpotReader(spot: spot).allowsHitTesting(false))
@@ -353,8 +479,11 @@ struct ChoiceField: View {
         .onChange(of: open.choice?.field === spot) { was, _ in if was { focused = true } }
     }
 
+    // A field as wide as its place needs no texts to be as wide as, and hundreds of them take a while.
+    private var lineWidths: [String] { fill ? [] : widths ?? options }
+
     private func unfold() {
-        open.open(.init(options: options, widths: widths ?? options, selected: selected, lead: lead, fill: fill, font: font, textSize: textSize,
+        open.open(.init(options: options, widths: lineWidths, selected: selected, empty: empty, search: search, lead: lead, fill: fill, font: font, textSize: textSize,
                         palette: model.palette, field: spot, pick: onSelect))
     }
 }
@@ -406,10 +535,12 @@ struct MenuColumn: View {
     let selected: Int?
     var font: Font = .ui(16)
     let id: String
+    var empty = "—"
+    var search: ChoiceSearch?
     let onSelect: (Int) -> Void
 
     var body: some View {
-        let field = ChoiceField(options: options, selected: selected, fill: true, font: font, onSelect: onSelect)
+        let field = ChoiceField(options: options, selected: selected, fill: true, font: font, empty: empty, search: search, onSelect: onSelect)
         VStack(alignment: .leading, spacing: 4) {
             // The field tells the title too.
             Text(title).font(font).foregroundStyle(model.palette.text).accessibilityHidden(true)

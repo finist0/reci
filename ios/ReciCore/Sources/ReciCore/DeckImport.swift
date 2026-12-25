@@ -263,6 +263,9 @@ public struct DeckImporter {
         return tag
     }
 
+    // One and the same for the spellings of a language, as its older code.
+    public static func languageIdentity(_ tag: String) -> String { ImportLibrary.languageIdentity(tag) }
+
     public let dir: URL
     public init(dir: URL) { self.dir = dir }
     private var exists: Bool { FileManager.default.fileExists(atPath:dir.appendingPathComponent("import-library.db").path) }
