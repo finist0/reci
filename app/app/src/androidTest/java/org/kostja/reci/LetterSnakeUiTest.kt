@@ -1,12 +1,15 @@
 package org.kostja.reci
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,7 +40,12 @@ import org.kostja.reci.data.TypedAnswer
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.WordJson
 import org.kostja.reci.ui.AppActivity
+import org.kostja.reci.ui.WinterTheme
+import org.kostja.reci.ui.chosenEdge
+import org.kostja.reci.ui.finishedEdge
+import org.kostja.reci.ui.known
 import org.kostja.reci.ui.learnedTag
+import org.kostja.reci.ui.themePalette
 
 // «Змейкой из букв» on the card. What a line takes is the matter of LetterSnakeTest, how the field
 // fits a small screen that of CardLayoutTest, the exercise that of SchoolScreensTest.
@@ -140,6 +148,36 @@ class LetterSnakeUiTest {
         compose.onNodeWithText("Верно").assertExists()
         assertEquals(State.KNOWN, answer())
         assertEquals(WORD, Repo.current()!!.key)
+    }
+
+    // A cell from its left side to the middle: the edge, then the fill.
+    private fun assertEdge(at: Int, edge: Color, fill: Color) {
+        val map = compose.onNodeWithTag("cell:$at").captureToImage().toPixelMap()
+        for ((x, want) in listOf(1 to edge, map.width / 8 to fill)) {
+            val got = map[x, map.height / 2]
+            for ((a, b) in listOf(got.red to want.red, got.green to want.green, got.blue to want.blue)) assertEquals("cell $at at $x: $got for $want", b, a, 0.02f)
+        }
+    }
+
+    @Test
+    fun aChosenCellAndAFinishedOneHaveAnEdgeInEveryTheme() {
+        for ((mode, theme) in listOf("palette" to 0, "palette" to 6, "winter-fir" to WinterTheme.FALLBACK)) {
+            Prefs.pickTheme(mode, theme)
+            open()
+            val p = themePalette(false)
+            val way = Way()
+            draw(way.trail.take(3))
+            for (c in way.trail.take(3)) assertEdge(c, p.chosenEdge, p.buttonFill)
+            compose.mainClock.autoAdvance = false
+            draw(way.trail.drop(2))
+            repeat(2) { compose.mainClock.advanceTimeByFrame() }
+            for (c in way.trail) assertEdge(c, p.finishedEdge, p.known)
+            compose.mainClock.autoAdvance = true
+            shown()
+            activity!!.close()
+            Repo.resetAll()
+            waitIo()
+        }
     }
 
     @Test

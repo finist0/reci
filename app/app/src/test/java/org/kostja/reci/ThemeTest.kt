@@ -17,6 +17,8 @@ import org.kostja.reci.data.Season
 import org.kostja.reci.ui.Palettes
 import org.kostja.reci.ui.WinterPalette
 import org.kostja.reci.ui.WinterTheme
+import org.kostja.reci.ui.chosenEdge
+import org.kostja.reci.ui.finishedEdge
 import org.kostja.reci.ui.known
 import org.kostja.reci.ui.scheme
 import org.kostja.reci.ui.themePalette
@@ -114,6 +116,19 @@ class ThemeTest {
             for ((label, fill) in listOf(p.buttonLabel to p.buttonFill, p.markLabel to p.known, p.markLabel to p.secondary, scheme.onPrimary to scheme.primary))
                 assertTrue("${p.name}: ${hex(label.rgb)} on ${hex(fill.rgb)}", contrast(label.rgb, fill.rgb) >= 4.5)
             if (p.dark) for (under in listOf(p.bg, p.card)) assertTrue(p.name, contrast(p.tourEdge.rgb, dimmed(under.rgb)) >= 3.0)
+        }
+    }
+
+    @Test
+    fun theEdgesOfTheCellsOfTheSnakeAreTheSharedOnesAndStandOut() {
+        val all = Palettes + WinterPalette
+        val snake = fixture.getJSONArray("snake")
+        assertEquals(all.size, snake.length())
+        all.forEachIndexed { i, p ->
+            val o = snake.getJSONObject(i)
+            assertEquals(o.getString("name"), p.name)
+            assertEquals(p.name, listOf(o.getString("chosen"), o.getString("finished")), listOf(p.chosenEdge, p.finishedEdge).map { hex(it.rgb) })
+            for ((edge, fill) in listOf(p.chosenEdge to p.buttonFill, p.finishedEdge to p.known)) assertTrue(p.name, contrast(edge.rgb, fill.rgb) >= 1.5)
         }
     }
 

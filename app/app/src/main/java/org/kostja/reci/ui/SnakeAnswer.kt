@@ -245,7 +245,10 @@ private fun SnakeCell(board: SnakeBoard, cell: Int, side: Dp, color: Color, shak
                 translationX = if (missed) shake() * density else 0f
             }
             .then(if (on || missed) Modifier.clip(TILE).background(if (on) color else MarkDontKnow) else Modifier.tileFace())
-            .then(if (cell == s.first) Modifier.border(3.dp, p.buttonFill, TILE) else Modifier)
+            .then(
+                if (on) Modifier.border(1.5.dp, if (s.done) p.finishedEdge else p.chosenEdge, TILE)
+                else if (cell == s.first) Modifier.border(3.dp, p.buttonFill, TILE) else Modifier
+            )
             .semantics {
                 contentDescription = name
                 role = Role.Button

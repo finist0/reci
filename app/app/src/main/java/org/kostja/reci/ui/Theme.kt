@@ -102,6 +102,17 @@ val Palette.known get() = when {
     else -> Color(0xFF4F7F34)
 }
 
+// The edges of a chosen cell of the letter snake and of a finished one: the fill, taken three fifths
+// of the way to the colour of words, so darker than the fill in a light theme and lighter in a dark one.
+val Palette.chosenEdge get() = edge(buttonFill, word)
+val Palette.finishedEdge get() = edge(known, word)
+
+// By channel, as on the web: lerp of Compose mixes in another colour space.
+private fun edge(fill: Color, word: Color): Color {
+    fun mix(a: Float, b: Float) = (2 * a + 3 * b) / 5
+    return Color(mix(fill.red, word.red), mix(fill.green, word.green), mix(fill.blue, word.blue))
+}
+
 val Palette.titleRed get() = if (dark) Color(0xFFE5574A) else Color(0xFFB8322A)
 
 val LocalPalette =staticCompositionLocalOf { Palettes[2] }
