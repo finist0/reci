@@ -29,6 +29,9 @@ function link(text) {
     }
 }
 
+// Where one picks a deck by hand. It is a link for the browser: the app asks that site for nothing.
+export const ANKIWEB = "https://ankiweb.net/shared/decks";
+
 const allowed = file => {
     const url = typeof file === "string" && link(file);
     return !!url && Object.hasOwn(HOSTS, url.hostname) && !url.search && !url.hash;

@@ -12,7 +12,7 @@ final class CatalogueUITests: XCTestCase {
 
     override func setUp() { super.setUp(); continueAfterFailure = false }
 
-    private func launch(status: Int = 200, sum: String? = nil) throws {
+    private func launch(status: Int = 200, sum: String? = nil, listed: Bool = true) throws {
         func entry(_ id: String, _ from: String, _ title: String, _ more: [String: Any]) -> [String: Any] {
             ["id": id, "learn": "sr", "from": from, "title": title, "author": "Ana", "licence": NSNull(), "kind": "vocabulary",
              "about": ["ru": "Слова по темам", "sr": "Речи по темама", "en": "Words by topic"]].merging(more) { $1 }
@@ -26,7 +26,7 @@ final class CatalogueUITests: XCTestCase {
             entry("sr-ru-hand", "ru", "Deck of Boris", ["page": "https://ankiweb.net/shared/info/1"]),
             entry("fr-uk-hand", "uk", "Deck of Denis", ["learn": "fr", "page": "https://ankiweb.net/shared/info/2"]),
         ]]
-        app.launchEnvironment["RECI_CATALOGUE"] = String(decoding: try JSONSerialization.data(withJSONObject: list), as: UTF8.self)
+        app.launchEnvironment["RECI_CATALOGUE"] = !listed ? nil : String(decoding: try JSONSerialization.data(withJSONObject: list), as: UTF8.self)
         app.launchEnvironment["RECI_CATALOGUE_STATUS"] = String(status)
         app.launchEnvironment["RECI_IMPORT_FIXTURE"] = deck.base64EncodedString()
         app.launchEnvironment["RECI_IMPORT_PICKER"] = "1"
@@ -43,7 +43,11 @@ final class CatalogueUITests: XCTestCase {
     // goes on is below the edge, and a form does not make it until it is scrolled to.
     private var fields: XCUIElement { app.buttons["Поменять поля местами"] }
     private var review: XCUIElement { app.staticTexts["Аудио и изображения не импортируются."] }
-    private func openCatalogue() { tap("openCatalogue", .shows(app.staticTexts["deck:sr-ru-words"])) }
+    // The decks stand under the way to AnkiWeb and the filters: a small screen may not have made them.
+    private func openCatalogue() {
+        tap("openCatalogue", .shows(app.buttons["ankiWebFile"]))
+        XCTAssertTrue(app.shown(app.staticTexts["deck:sr-ru-words"]).exists)
+    }
     // The entries of a filter unfold from its field, which then shows the one chosen.
     private func entry(_ label: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:' AND identifier != 'choice:head' AND label == %@", label)).firstMatch
@@ -60,7 +64,7 @@ final class CatalogueUITests: XCTestCase {
 
     func testTheCatalogueOpensWithTheDecksOfAllLanguagesAndBackLeavesItForMyDecks() throws {
         try launch()
-        tap("openCatalogue", .shows(app.buttons["filter:learn"]))
+        tap("openCatalogue", .shows(app.buttons["ankiWebFile"]))
         XCTAssertTrue(app.shown(app.staticTexts["deck:sr-en-hand"]).exists, "a deck of another pair")
         XCTAssertTrue(app.shown(app.staticTexts["deck:sr-ru-words"]).exists)
         XCTAssertTrue(text("Слова · A1 · Карточек: 12 · ").exists)
@@ -89,6 +93,25 @@ final class CatalogueUITests: XCTestCase {
         tap("filter:learn", .shows(app.buttons["choice:head"]))
         XCTAssertTrue(entry("любой (1)").exists)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'choice:' AND identifier != 'choice:head'")).count, 1, "French has no such deck")
+    }
+
+    func testTheWayToAnkiWebStandsWithTheListOrWithoutItAndAFileFromThereIsOfNoDeckListed() throws {
+        for listed in [true, false] {
+            try launch(listed: listed)
+            tap("openCatalogue", .shows(app.buttons["ankiWebFile"]))
+            let link = app.descendants(matching: .any)["ankiWeb"].firstMatch
+            XCTAssertEqual(app.shown(link).value as? String, "https://ankiweb.net/shared/decks")
+            if listed {
+                let filter = app.shown(app.buttons["filter:learn"])
+                XCTAssertLessThan(link.frame.maxY, filter.frame.minY)
+            } else {
+                XCTAssertTrue(text("Каталог не загрузился").exists)
+                XCTAssertFalse(app.buttons["filter:learn"].exists)
+            }
+            tap("ankiWebFile", .shows(fields))
+            tap("previewImport", .shows(review))
+            XCTAssertEqual((app.shown(app.textFields["deckName"]).value as? String)?.hasPrefix("Deck of"), false)
+        }
     }
 
     func testADeckIsAddedWithTheFieldsTheLanguagesAndTheNameOfTheCatalogue() throws {

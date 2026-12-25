@@ -4093,6 +4093,8 @@
  "Открыть страницу колоды": {"en": "Open the deck's page", "sr": "Отвори страницу шпила"},
  "Откройте страницу колоды, скачайте с неё файл и выберите его здесь.": {"en": "Open the deck's page, download the file from it and choose it here.", "sr": "Отворите страницу шпила, преузмите датотеку и изаберите је овде."},
  "Выбрать скачанный файл": {"en": "Choose the downloaded file", "sr": "Изабери преузету датотеку"},
+ "Ещё больше колод есть на сайте AnkiWeb. Выберите там нужную, скачайте файл и откройте его здесь.": {"en": "There are many more decks on the AnkiWeb site. Choose one there, download the file and open it here.", "sr": "Још више шпилова има на сајту AnkiWeb. Изаберите тамо онај који желите, преузмите датотеку и отворите је овде."},
+ "Открыть AnkiWeb": {"en": "Open AnkiWeb", "sr": "Отвори AnkiWeb"},
  "Знаете хорошую колоду или сделали свою? Расскажите нам.": {"en": "Do you know a good deck, or have you made one? Tell us.", "sr": "Знате добар шпил или сте направили свој? Јавите нам."},
  "Предложить колоду": {"en": "Suggest a deck", "sr": "Предложи шпил"},
  "Назад к каталогу": {"en": "Back to the catalogue", "sr": "Назад на каталог"},

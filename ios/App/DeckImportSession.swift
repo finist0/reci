@@ -137,9 +137,11 @@ final class DeckImportSession: ObservableObject {
     private var facts = AnkiFacts()
 
     // The catalogue on screen: its decks, the origins of the decks in the library and the two filters.
+    // failed: the list did not come, and the way to AnkiWeb stands alone.
     struct Browsing {
         let decks: [CatalogueDeck], origins: Set<String>
         var filter: LanguagePair
+        var failed = false
     }
     @Published var browsing: Browsing?
     @Published private(set) var form: CatalogueForm?
@@ -300,7 +302,10 @@ final class DeckImportSession: ObservableObject {
             let db = self.importer
             let list = await Catalogue.load(self.listCopy,get:self.site)
             try Task.checkCancellation()
-            guard let list else { throw CatalogueFailure.catalogueList }
+            guard let list else {
+                self.browsing = Browsing(decks:[],origins:[],filter:Catalogue.noFilter,failed:true)
+                throw CatalogueFailure.catalogueList
+            }
             let origins = try await intakeWorker { try db.origins() }
             self.browsing = Browsing(decks:list.decks,origins:Set(origins.values),filter:Catalogue.noFilter)
             self.message = list.kept ? t("Каталог не обновился. Показан тот, что загрузился раньше.") : ""

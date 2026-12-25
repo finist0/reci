@@ -33,7 +33,7 @@ private struct ImportMailOffer: View {
             Text(ImportMail.invitation)
             Button(t("Написать нам письмо")) {
                 openURL(ImportMail.mailto(text)) { opened in note = opened ? "" : ImportMail.noProgram }
-            }.accessibilityIdentifier("importMail").traceDraft(text)
+            }.accessibilityIdentifier("importMail").traceAddress(ImportMail.mailto(text))
             if !note.isEmpty { Text(note) }
             Text(ImportMail.address).textSelection(.enabled)
             Button(t("Скопировать текст письма")) {
@@ -49,12 +49,13 @@ extension ImportMail {
     static var noProgram: String { t("Нет почтовой программы. Скопируйте текст письма и отправьте его на адрес ниже.") }
 }
 
-private extension View {
-    // UI tests read the link in the accessibility value of its button: they never open a mail program.
-    func traceDraft(_ text: String) -> some View {
+extension View {
+    // UI tests read the link in the accessibility value of its button: they never open a mail program
+    // or a browser.
+    func traceAddress(_ url: URL) -> some View {
         #if DEBUG
         let traced = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
-        return accessibilityValue(traced ? ImportMail.mailto(text).absoluteString : "")
+        return accessibilityValue(traced ? url.absoluteString : "")
         #else
         return self
         #endif

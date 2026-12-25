@@ -35,6 +35,8 @@ public enum Catalogue {
     // The longest link and comment a message takes: with the lines around them it stays under the
     // server's 4000 characters.
     public static let longest = 1000
+    // Where one picks a deck by hand. It is a link for the browser: the app asks that site for nothing.
+    public static let ankiWeb = URL(string: "https://ankiweb.net/shared/decks")!
     private static let roles: Set<String> = ["word", "meaning", "example", "exampleTranslation", "note"]
     private static let hosts: Set<String> = ["raw.githubusercontent.com", "github.com"]
     private static let sizeLimit = 64 * 1024 * 1024

@@ -213,7 +213,7 @@ test("a file or a link left by a download of the catalogue is checked like a new
 
 async function choose(page, id, path) {
     const root = (await page.send("DOM.getDocument")).root.nodeId;
-    const { nodeId } = await page.send("DOM.querySelector", { nodeId: root, selector: row(id) + " input[type=file]" });
+    const { nodeId } = await page.send("DOM.querySelector", { nodeId: root, selector: (id ? row(id) : "dialog fieldset > label") + " input[type=file]" });
     await page.send("DOM.setFileInputFiles", { nodeId, files: [path] });
 }
 
@@ -245,6 +245,26 @@ test("a deck of a page is added from the file chosen by hand", async t => {
     await page.waitFor(`${said}.includes("Сохранить колоду")`);
     assert.equal(await field(page, "Название колоды"), "Deck of Boris");
     assert.deepEqual(await page.eval("window.asked"), []);
+});
+
+test("the way to AnkiWeb stands over the filters, with the list or without it, and a file from there is of no deck listed", async t => {
+    for (const files of [undefined, { "/dict/catalogue.json": "<html>" }]) {
+        const [page] = await app(t, { files });
+        await press(page, "dialog", "Открыть каталог");
+        await page.waitFor(`${said}.includes(${JSON.stringify(files ? "Каталог не загрузился" : "Deck of Boris")}) && document.querySelector("dialog fieldset:enabled")`);
+        const [href, target, over] = await page.eval(`(() => {
+            const a = [...document.querySelectorAll("dialog a")].find(a => a.textContent === "Открыть AnkiWeb");
+            const menu = document.querySelector('[data-menu="Учу"]');
+            return [a.href, a.target, menu && !!(a.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING)];
+        })()`);
+        assert.deepEqual([href, target, over], ["https://ankiweb.net/shared/decks", "_blank", files ? null : true]);
+        assert.match(await page.eval(said), /Ещё больше колод есть на сайте AnkiWeb/);
+        await choose(page, null, deckPath);
+        await press(page, "dialog", "Предпросмотр");
+        await page.waitFor(`${said}.includes("Сохранить колоду")`);
+        assert.doesNotMatch(await field(page, "Название колоды"), /^Deck of/);
+        assert.deepEqual(await page.eval("window.asked"), []);
+    }
 });
 
 test("a dead link is told of by itself, without a message, and a message has the answer chosen", async t => {

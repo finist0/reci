@@ -16,7 +16,8 @@ import java.util.UUID
 import kotlin.coroutines.resume
 
 // The catalogue on screen: its decks, the origins of the decks in the library and the two filters.
-internal class Browsing(val decks: List<CatalogueDeck>, val origins: Set<String>, filter: LanguagePair) {
+// failed: the list did not come, and the way to AnkiWeb stands alone.
+internal class Browsing(val decks: List<CatalogueDeck>, val origins: Set<String>, filter: LanguagePair, val failed: Boolean = false) {
     var filter by mutableStateOf(filter)
 }
 
@@ -270,7 +271,10 @@ internal class ImportSession(val context: Context, val coordinator: ImportCoordi
         message = t("Загрузка каталога…")
         val (list,origins) = withContext(Dispatchers.IO) { coordinator.loadCatalogue() to coordinator.origins() }
         message = ""
-        if (list == null) throw AnkiError("catalogueList")
+        if (list == null) {
+            browsing = Browsing(emptyList(),emptySet(),Catalogue.NO_FILTER,failed=true)
+            throw AnkiError("catalogueList")
+        }
         browsing = Browsing(list.decks,origins.values.toSet(),Catalogue.NO_FILTER)
         if (list.kept) message = t("Каталог не обновился. Показан тот, что загрузился раньше.")
     }

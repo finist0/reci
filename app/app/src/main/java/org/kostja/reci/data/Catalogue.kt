@@ -40,6 +40,8 @@ internal object Catalogue {
     // The longest link and comment a message takes: with the lines around them it stays under the
     // server's 4000 characters.
     const val LONGEST = 1000
+    // Where one picks a deck by hand. It is a link for the browser: the app asks that site for nothing.
+    const val ANKIWEB = "https://ankiweb.net/shared/decks"
     private val ROLES = listOf("word", "meaning", "example", "exampleTranslation", "note")
     private val HOSTS = setOf("raw.githubusercontent.com", "github.com")
     private val ID = Regex("[a-z0-9-]{1,28}")

@@ -457,7 +457,8 @@ async function screen(initial,initialError,changed,school,app) {
         message.textContent = t("Загрузка каталога…");
         const list = await Catalogue.load();
         message.textContent = "";
-        if (!list) throw Error("catalogueList");
+        // The way to AnkiWeb is there without the list too.
+        if (!list) { browsing = {decks:[],origins:[],filter:Catalogue.NO_FILTER,failed:true}; throw Error("catalogueList"); }
         browsing = {...list,origins:[...(await library?.origins())?.values() ?? []],filter:Catalogue.NO_FILTER};
         catalogueView();
         if (list.kept) message.textContent = t("Каталог не обновился. Показан тот, что загрузился раньше.");
@@ -470,7 +471,9 @@ async function screen(initial,initialError,changed,school,app) {
     function catalogueView() {
         dialog.scrollTop = 0;
         body.replaceChildren(node("h3",t("Каталог колод")));
-        const {decks,origins,filter} = browsing, {compare} = new Intl.Collator(locale());
+        body.append(node("p",t("Ещё больше колод есть на сайте AnkiWeb. Выберите там нужную, скачайте файл и откройте его здесь.")),
+            pageLink(Catalogue.ANKIWEB,t("Открыть AnkiWeb")),picker(t("Выбрать скачанный файл")));
+        const {decks,origins,filter,failed} = browsing, {compare} = new Intl.Collator(locale());
         const filters = node("div");
         filters.className = "import-filters";
         for (const [side,label] of [["learn","Учу"],["from","Перевод на"]]) {
@@ -478,9 +481,9 @@ async function screen(initial,initialError,changed,school,app) {
                 .map(([tag,n]) => [tag,(tag === Catalogue.ANY ? t("любой") : languageName(tag)) + " (" + n + ")"]);
             filters.append(select(t(label),options,filter[side],v => { browsing.filter = {...filter,[side]:v}; catalogueView(); }));
         }
-        body.append(filters);
-        const listed = Catalogue.listed(decks,filter,languageName,compare);
-        if (!listed.length) body.append(node("p",t("Ничего не найдено")));
+        if (!failed) body.append(filters);
+        const listed = failed ? [] : Catalogue.listed(decks,filter,languageName,compare);
+        if (!failed && !listed.length) body.append(node("p",t("Ничего не найдено")));
         for (const deck of listed) {
             const item = node("div"), direct = Catalogue.direct(deck);
             item.className = "list-row"; item.dataset.deck = deck.id;

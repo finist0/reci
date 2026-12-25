@@ -22,16 +22,24 @@ internal fun CatalogueView(s: ImportSession, b: Browsing, pick: (CatalogueDeck?)
         Comparator<String> { x, y -> alphabet.compare(languageName(x),languageName(y)) }
     }
     Text(t("Каталог колод"),style=MaterialTheme.typography.titleMedium)
-    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        for ((side,title) in listOf(DeckSide.LEARN to "Учу",DeckSide.FROM to "Перевод на")) {
-            val counts = Catalogue.languages(b.decks,side,b.filter,names).toMap()
-            MenuColumn(t(title),"filter:$side",counts.keys.toList(),side.of(b.filter),
-                { tag -> (if (tag == Catalogue.ANY) t("любой") else languageName(tag)) + " (${counts[tag]})" },Modifier.weight(1f)) { b.filter = side.put(b.filter,it) }
-        }
+    val ctx = LocalContext.current
+    Block("ankiWeb") {
+        Text(t("Ещё больше колод есть на сайте AnkiWeb. Выберите там нужную, скачайте файл и откройте его здесь."))
+        TextButton(onClick={ openLink(ctx,Catalogue.ANKIWEB) }) { Text(t("Открыть AnkiWeb")) }
+        Button(onClick={ pick(null) }) { Text(t("Выбрать скачанный файл")) }
     }
-    val listed = Catalogue.listed(b.decks,b.filter,names)
-    if (listed.isEmpty()) Text(t("Ничего не найдено"))
-    for (deck in listed) key(deck.id) { DeckRow(s,deck,deck.source in b.origins,pick) }
+    if (!b.failed) {
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            for ((side,title) in listOf(DeckSide.LEARN to "Учу",DeckSide.FROM to "Перевод на")) {
+                val counts = Catalogue.languages(b.decks,side,b.filter,names).toMap()
+                MenuColumn(t(title),"filter:$side",counts.keys.toList(),side.of(b.filter),
+                    { tag -> (if (tag == Catalogue.ANY) t("любой") else languageName(tag)) + " (${counts[tag]})" },Modifier.weight(1f)) { b.filter = side.put(b.filter,it) }
+            }
+        }
+        val listed = Catalogue.listed(b.decks,b.filter,names)
+        if (listed.isEmpty()) Text(t("Ничего не найдено"))
+        for (deck in listed) key(deck.id) { DeckRow(s,deck,deck.source in b.origins,pick) }
+    }
     Block("catalogueEnd") {
         Text(t("Знаете хорошую колоду или сделали свою? Расскажите нам."))
         TextButton(onClick={ s.openForm(CatalogueForm.Offer("",course.target,course.native)) }) { Text(t("Предложить колоду")) }

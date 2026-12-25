@@ -20,14 +20,21 @@ struct CatalogueView: View {
     var body: some View {
         let course = model.deck.pair, listed = Catalogue.listed(browsing.decks,browsing.filter,names:byName)
         Section(t("Каталог колод")) {
-            // Side by side, one under the other with the largest texts.
-            let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:10)) : AnyLayout(HStackLayout(alignment:.top,spacing:8))
-            layout {
-                filter(.learn,"Учу","filter:learn")
-                filter(.from,"Перевод на","filter:from")
+            Text(t("Ещё больше колод есть на сайте AnkiWeb. Выберите там нужную, скачайте файл и откройте его здесь."))
+            Link(t("Открыть AnkiWeb"),destination:Catalogue.ankiWeb).accessibilityIdentifier("ankiWeb").traceAddress(Catalogue.ankiWeb)
+            Button(t("Выбрать скачанный файл")) { pick(nil) }.accessibilityIdentifier("ankiWebFile")
+        }
+        if !browsing.failed {
+            Section {
+                // Side by side, one under the other with the largest texts.
+                let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing:10)) : AnyLayout(HStackLayout(alignment:.top,spacing:8))
+                layout {
+                    filter(.learn,"Учу","filter:learn")
+                    filter(.from,"Перевод на","filter:from")
+                }
+                .listRowInsets(EdgeInsets(top:10,leading:10,bottom:10,trailing:10))
+                if listed.isEmpty { Text(t("Ничего не найдено")) }
             }
-            .listRowInsets(EdgeInsets(top:10,leading:10,bottom:10,trailing:10))
-            if listed.isEmpty { Text(t("Ничего не найдено")) }
         }
         ForEach(listed) { deck in row(deck) }
         Section {

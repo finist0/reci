@@ -1,5 +1,8 @@
 package org.kostja.reci
 
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.compose.ui.semantics.SemanticsActions
@@ -120,11 +123,14 @@ class CatalogueUiTest {
     }
     private fun session(use: (ImportSession) -> Unit) = scenario!!.onActivity { use(it.onRetainCustomNonConfigurationInstance() as ImportSession) }
     // The file the system picker would give.
-    private fun choose(deck: String?) {
+    private fun document(): Uri {
         val f = File(ctx.cacheDir, "route-fixtures/modern.apkg").also { file = it }
         f.parentFile!!.mkdirs()
         f.writeBytes(bytes)
-        val uri: Uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".route-fixtures", f)
+        return FileProvider.getUriForFile(ctx, ctx.packageName + ".route-fixtures", f)
+    }
+    private fun choose(deck: String?) {
+        val uri = document()
         session { s -> s.take(DeckInput.Document(uri, deck = deck?.let { id -> s.browsing!!.decks.first { it.id == id } })) }
     }
     private fun counted() = Telemetry.counts().optJSONObject("deaddecks")?.toString()
@@ -150,7 +156,8 @@ class CatalogueUiTest {
         inside("Каталог колод", "libraryCatalogue")
         inside("Создать список", "libraryDecks")
         catalogue()
-        together(listOf("deck:sr-ru-words", "deck:sr-ru-hand", "catalogueEnd"))
+        together(listOf("ankiWeb", "deck:sr-ru-words", "deck:sr-ru-hand", "catalogueEnd"))
+        inside("Открыть AnkiWeb", "ankiWeb")
         inside("Deck of Ana", "deck:sr-ru-words")
     }
 
@@ -227,6 +234,40 @@ class CatalogueUiTest {
         await("Удалить колоду")
         assertFalse(shown("Предложить эту колоду в каталог"))
         assertTrue(asked.isEmpty())
+    }
+
+    @Test fun theWayToAnkiWebStandsWithTheListOrWithoutItAndAFileFromThereIsOfNoDeckListed() {
+        val file = document()
+        val links = CopyOnWriteArrayList<String>()
+        val picked = CopyOnWriteArrayList<Intent>()
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent): Instrumentation.ActivityResult? = when (intent.action) {
+                Intent.ACTION_VIEW -> { links.add(intent.dataString!!); Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null) }
+                Intent.ACTION_OPEN_DOCUMENT -> { picked.add(intent); Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(file)) }
+                else -> null
+            }
+        }
+        inst.addMonitor(monitor)
+        try {
+            catalogue()
+            assertTrue(bounds("ankiWeb").top < bounds("filter:LEARN").top)
+            tap("Открыть AnkiWeb")
+            compose.waitUntil(60_000) { links.size == 1 }
+            tap("Мои колоды")
+            DictUpdate.get = { null }
+            copy.delete()
+            tap("Открыть каталог")
+            await("Каталог не загрузился")
+            assertFalse(shown("Ничего не найдено"))
+            tap("Открыть AnkiWeb")
+            compose.waitUntil(60_000) { links.size == 2 }
+            assertEquals(List(2) { "https://ankiweb.net/shared/decks" }, links.toList())
+            tap("Выбрать скачанный файл", hasAnyAncestor(hasTestTag("ankiWeb")))
+            await("Предпросмотр")
+            assertEquals(1, picked.size)
+            session { s -> assertNull(s.coordinator.deck(s.job!!)) }
+            assertTrue(asked.isEmpty())
+        } finally { inst.removeMonitor(monitor) }
     }
 
     // The process ended with a job in hand: its files stay, and a new session starts from the saved state.
