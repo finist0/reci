@@ -54,8 +54,15 @@ async function press(page, scope, text) {
     await page.waitFor(`[...document.querySelectorAll(${JSON.stringify(scope + " button")})].some(b => b.textContent === ${JSON.stringify(text)} && !b.matches(":disabled"))`);
     await page.tap(scope + " button:enabled", text);
 }
+// The words stand on screen before the deck is read again, and the arrow does nothing until then.
+const saved = page => page.waitFor(`document.querySelector("dialog fieldset:enabled") && document.querySelector("dialog header [role=status]").textContent === "Изменения сохранены"`);
+// The way back to the first view, from one step below it.
+async function toDecks(page) {
+    await page.tap("dialog header button");
+    await page.waitFor(`document.querySelector("dialog fieldset:enabled") && ${said}.includes("Загрузить колоду из файла")`);
+}
 async function open(page) {
-    await press(page, "dialog", "Открыть каталог");
+    await press(page, "dialog", "Выбрать колоду из готового каталога");
     await page.waitFor(`document.querySelector(${JSON.stringify(row("sr-ru-words"))}) && !document.querySelector("dialog fieldset").disabled`);
 }
 async function fill(page, title, value) {
@@ -104,7 +111,7 @@ test("the two filters work together and one alone, and the decks go by the names
     const deck = (id, learn, from) => ({ ...byHand, id, learn, from });
     const decks = [deck("ja", "ja", "en"), deck("fr-uk", "fr", "uk"), deck("fr-en", "fr", "en"), deck("es", "es", "en"), deck("sr", "sr", "ru"), deck("zh", "zh", "ru")];
     const [page] = await app(t, { files: { "/dict/catalogue.json": JSON.stringify({ format: 1, decks }) } });
-    await press(page, "dialog", "Открыть каталог");
+    await press(page, "dialog", "Выбрать колоду из готового каталога");
     const pick = async (menu, value, want) => {
         await page.choose(menu, value);
         await page.waitFor(`document.querySelector('[data-menu="${menu}"]').value === "${value}"`);
@@ -163,7 +170,7 @@ test("the page of a deck stands beside its title and the flag beside its main bu
     for (const deck of [byHand, long]) {
         await page.tap(flagOf(deck.id));
         await page.waitFor(`${said}.includes("Проблема с колодой") && ${said}.includes(${JSON.stringify(deck.title)})`);
-        await press(page, "dialog", "Назад к каталогу");
+        await page.tap("dialog header button");
     }
     assert.deepEqual(page.errors, []);
 });
@@ -180,8 +187,8 @@ test("a deck is added with the fields, the languages and the name of the catalog
     assert.match(await field(page, "Учу"), /· sr$/);
     assert.match(await field(page, "Перевод на"), /· ru$/);
     await press(page, "dialog", "Сохранить колоду");
-    await page.waitFor(`${said}.includes("Изменения сохранены")`);
-    await press(page, "dialog", "Мои колоды");
+    await saved(page);
+    await toDecks(page);
     await open(page);
     const has = id => page.eval(`document.querySelector(${JSON.stringify(row(id))}).innerText.includes("уже есть")`);
     assert.deepEqual([await has("sr-ru-words"), await has("sr-ru-hand")], [true, false]);
@@ -205,8 +212,8 @@ test("an import taken up after a reload is still of the deck of the catalogue", 
         assert.match(await field(page, "Учу"), /· sr$/);
         assert.match(await field(page, "Перевод на"), /· ru$/);
         await press(page, "dialog", "Сохранить колоду");
-        await page.waitFor(`${said}.includes("Изменения сохранены")`);
-        await press(page, "dialog", "Мои колоды");
+        await saved(page);
+        await toDecks(page);
         await open(page);
         assert.match(await page.eval(`document.querySelector(${JSON.stringify(row(id))}).innerText`), /уже есть/);
     }
@@ -215,12 +222,13 @@ test("an import taken up after a reload is still of the deck of the catalogue", 
 test("a pasted link of a release or of a page is an ordinary one, as a page may not fetch it", async t => {
     const [page] = await app(t);
     await open(page);
-    await press(page, "dialog", "Мои колоды");
+    await toDecks(page);
+    await press(page, "dialog", "Загрузить колоду из файла");
     for (const link of [release.file, byHand.page]) {
         await page.waitFor('document.querySelector("dialog fieldset:enabled input[type=url]")');
         await fill(page, "Ссылка HTTPS", link);
         await press(page, "dialog", "Скачать и проверить");
-        await page.waitFor(`document.querySelector("dialog fieldset:enabled") && document.querySelector("dialog > [role=status]").innerText.includes("скачайте файл")`);
+        await page.waitFor(`document.querySelector("dialog fieldset:enabled") && document.querySelector("dialog header [role=status]").innerText.includes("скачайте файл")`);
         assert.doesNotMatch(await page.eval(said), /Сообщить о проблеме|Проверьте интернет/);
     }
     assert.deepEqual(await page.eval("window.asked"), [release.file, byHand.page]);
@@ -234,6 +242,7 @@ test("a file or a link left by a download of the catalogue is checked like a new
         await page.open(server.url);
         await page.eval(`import("./v225/import-inbox.js").then(m => m.stage({ ${left} }, false)).then(() => null)`);
         await enter(page, server, 'return new Response("another file");');
+        if (left.startsWith("link")) await press(page, "dialog", "Продолжить");
         if (left.startsWith("link")) await press(page, "dialog", "Скачать и проверить");
         await page.waitFor(`${said}.includes("изменился после нашей проверки")`);
         assert.deepEqual(await page.eval('import("./v225/import-inbox.js").then(m => m.jobs())'), []);
@@ -262,8 +271,8 @@ test("a file chosen for a deck of a release takes its name and fields only when 
         assert.equal(await told(page), null);
         if (!named) return;
         await press(page, "dialog", "Сохранить колоду");
-        await page.waitFor(`${said}.includes("Изменения сохранены")`);
-        await press(page, "dialog", "Мои колоды");
+        await saved(page);
+        await toDecks(page);
     }
 });
 
@@ -280,7 +289,7 @@ test("a deck of a page is added from the file chosen by hand", async t => {
 test("the way to AnkiWeb stands over the filters, with the list or without it, and a file from there is of no deck listed", async t => {
     for (const files of [undefined, { "/dict/catalogue.json": "<html>" }]) {
         const [page] = await app(t, { files });
-        await press(page, "dialog", "Открыть каталог");
+        await press(page, "dialog", "Выбрать колоду из готового каталога");
         await page.waitFor(`${said}.includes(${JSON.stringify(files ? "Каталог не загрузился" : "Deck of Boris")}) && document.querySelector("dialog fieldset:enabled")`);
         const [href, target, over] = await page.eval(`(() => {
             const a = [...document.querySelectorAll("dialog a")].find(a => a.textContent === "Открыть AnkiWeb");
@@ -357,7 +366,7 @@ test("a problem is chosen before it is sent, and a wrong email is caught", async
     await press(page, "dialog", "Отправить");
     await page.waitFor(`${said}.includes("Проверьте адрес почты")`);
     assert.equal(server.posts.some(p => p.kind === "feedback"), false);
-    await press(page, "dialog", "Назад к каталогу");
+    await page.tap("dialog header button");
     await page.waitFor(`document.querySelector(${JSON.stringify(row("sr-ru-hand"))})`);
 });
 
@@ -379,6 +388,8 @@ test("one's own deck is offered by the button alone", async t => {
 
 const offers = page => page.eval('[...document.querySelectorAll("dialog button")].some(b => b.textContent === "Предложить эту колоду в каталог")');
 async function chooseOwn(page) {
+    await press(page, "dialog", "Загрузить колоду из файла");
+    await page.waitFor("document.querySelector('dialog fieldset:enabled input[type=file]')");
     const root = (await page.send("DOM.getDocument")).root.nodeId;
     const { nodeId } = await page.send("DOM.querySelector", { nodeId: root, selector: "dialog input[type=file]" });
     await page.send("DOM.setFileInputFiles", { nodeId, files: [deckPath] });
@@ -388,21 +399,20 @@ async function chooseOwn(page) {
     await fill(page, "Учу", "fr");
     await fill(page, "Перевод на", "ar");
     await press(page, "dialog", "Сохранить колоду");
-    await page.waitFor(`${said}.includes("Изменения сохранены")`);
+    await saved(page);
 }
 
 test("a deck of one's own is offered for the catalogue after its import and later, by the button alone", async t => {
     const [page, server] = await app(t);
-    await page.waitFor("document.querySelector('dialog fieldset:enabled input[type=file]')");
     await chooseOwn(page);
     await press(page, "dialog", "Предложить эту колоду в каталог");
     assert.match(await field(page, "Учу"), /· fr$/);
     assert.match(await field(page, "Перевод на"), /· ar$/);
     assert.equal(await field(page, "Ссылка HTTPS"), "", "a file has no link");
-    await press(page, "dialog", "Назад");
-    await page.waitFor(`${said}.includes("Изменения сохранены")`);
-    await press(page, "dialog", "Мои колоды");
-    await press(page, "dialog", "Mine · fr → ar");
+    await page.tap("dialog header button");
+    await page.waitFor(`${said}.includes("Удалить колоду")`);
+    await toDecks(page);
+    await page.tap("dialog .deck-door", "Mine");
     await press(page, "dialog", "Предложить эту колоду в каталог");
     await fill(page, "Ссылка HTTPS", "https://github.com/me/deck");
     assert.equal(server.posts.some(p => p.kind === "feedback"), false);
@@ -413,10 +423,9 @@ test("a deck of one's own is offered for the catalogue after its import and late
 
 test("Back takes one step through every view of My decks: the arrow, Escape and the browser", async t => {
     const [page] = await app(t);
-    await page.waitFor("document.querySelector('dialog fieldset:enabled input[type=file]')");
     await chooseOwn(page);
     const ways = { arrow: () => page.tap("dialog header button"), escape: () => page.escape(), browser: () => page.eval("history.back()") };
-    const root = "Открыть каталог";
+    const root = "Выбрать колоду из готового каталога";
     for (const [name, back] of Object.entries(ways)) {
         const step = async (view, depth) => {
             await back();
@@ -446,23 +455,25 @@ test("Back takes one step through every view of My decks: the arrow, Escape and 
         await noImport();
         await step(root, 1);
 
-        await press(page, "dialog", "Mine · fr → ar");
+        await page.tap("dialog .deck-door", "Mine");
         await page.waitFor(`${said}.includes("Удалить колоду")`);
         await press(page, "dialog", "Предложить эту колоду в каталог");
         await step("Удалить колоду", 2);
+        await press(page, "dialog", "Добавить слова");
+        await page.waitFor(`${said}.includes("Сохранить в колоду")`);
+        await step("Удалить колоду", 2);
+        await step(root, 1);
+
+        await press(page, "dialog", "Создать новый список");
+        await page.waitFor(`${said}.includes("Новый список")`);
+        await step(root, 1);
+        await press(page, "dialog", "Загрузить колоду из файла");
+        await page.waitFor("document.querySelector('dialog fieldset:enabled input[type=file]')");
         await choose(page, null, deckPath);
         await taken();
         await step("Поменять поля местами", 3);
-        await step("Удалить колоду", 2);
+        await step("Ссылка HTTPS", 2);
         await noImport();
-        await step(root, 1);
-
-        await press(page, "dialog", "Создать список");
-        await page.waitFor(`${said}.includes("Новый список")`);
-        await step(root, 1);
-        await choose(page, null, deckPath);
-        await taken();
-        await step("Поменять поля местами", 2);
         await step(root, 1);
 
         await back();
@@ -479,13 +490,13 @@ test("a deck of the catalogue is not offered for it", async t => {
     await choose(page, "sr-ru-hand", deckPath);
     await press(page, "dialog", "Предпросмотр");
     await press(page, "dialog", "Сохранить колоду");
-    await page.waitFor(`${said}.includes("Изменения сохранены")`);
+    await saved(page);
     assert.equal(await offers(page), false);
-    await press(page, "dialog", "Мои колоды");
-    await press(page, "dialog", "Deck of Boris · sr → ru");
+    await toDecks(page);
+    await page.tap("dialog .deck-door", "Deck of Boris");
     await page.waitFor(`${said}.includes("Удалить колоду")`);
     assert.equal(await offers(page), false);
-    await press(page, "dialog", "Назад");
+    await toDecks(page);
     await open(page);
     assert.match(await page.eval(`document.querySelector(${JSON.stringify(row("sr-ru-hand"))}).innerText`), /уже есть/);
 });
@@ -494,14 +505,14 @@ test("the list kept from before stands in for one that does not come", async t =
     const files = { "/dict/catalogue.json": list };
     const [page] = await app(t, { files });
     await open(page);
-    await press(page, "dialog", "Мои колоды");
+    await toDecks(page);
     files["/dict/catalogue.json"] = JSON.stringify({ format: 2, decks: [] });
     await open(page);
     assert.match(await page.eval(said), /Показан тот, что загрузился раньше/);
     const [bare] = await app(t, { files: { "/dict/catalogue.json": JSON.stringify({ format: 1, decks: [] }) } });
-    await press(bare, "dialog", "Открыть каталог");
+    await press(bare, "dialog", "Выбрать колоду из готового каталога");
     await bare.waitFor(`${said}.includes("Ничего не найдено")`);
     const [empty] = await app(t, { files });
-    await press(empty, "dialog", "Открыть каталог");
+    await press(empty, "dialog", "Выбрать колоду из готового каталога");
     await empty.waitFor(`${said}.includes("Каталог не загрузился")`);
 });

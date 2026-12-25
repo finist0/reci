@@ -79,9 +79,11 @@ async function useTsvHeader(page,expected) {
     await mappingSample(page,expected);
 }
 async function familyButton(page,name) {
-    await page.waitFor(`[...document.querySelectorAll("dialog button")].some(b => b.textContent.startsWith(${JSON.stringify(name+" · ")}))`);
-    await page.tap("dialog button",name);
+    await page.waitFor(`[...document.querySelectorAll("dialog .deck-door:enabled b")].some(b => b.textContent === ${JSON.stringify(name)})`);
+    await page.tap("dialog .deck-door",name);
+    await opened(page,name);
 }
+const opened = (page,name) => page.waitFor(`document.querySelector("dialog fieldset:enabled h3.deck-name")?.textContent === ${JSON.stringify(name)}`);
 const snapshot = page => page.eval(`(async () => {
     const db = await (await import("./v225/import-library.js")).ImportLibrary.open(indexedDB,false);
     if (!db) return null;
@@ -94,6 +96,7 @@ test("review names the parent course, selects a possible language and explains s
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
+    await button(page,"Загрузить колоду из файла");
     await page.waitFor('document.querySelector("dialog input[type=file]")');
     assert.match(await page.eval('document.querySelector("dialog").innerText'),/CSV, TSV.*HTTPS/);
     const root = (await page.send("DOM.getDocument")).root.nodeId;
@@ -114,6 +117,7 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     const order = await page.eval('[...document.querySelectorAll(".setting")].map(e => e.dataset.act)');
     assert.equal(order[order.indexOf("importdeck")+1],"categories");
     await page.tap('[data-act="importdeck"]');
+    await button(page,"Загрузить колоду из файла");
     await page.waitFor('document.querySelector("dialog input[type=file]")');
     const root = (await page.send("DOM.getDocument")).root.nodeId;
     const {nodeId} = await page.send("DOM.querySelector",{nodeId:root,selector:"dialog input[type=file]"});
@@ -190,32 +194,43 @@ test("picker review resumes, swaps the mapped pair and retries study without a s
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await familyButton(page,"Cours");
-    await value(page,"Название колоды","<b>Renamed</b>");
-    await button(page,"Переименовать");
-    await page.waitFor('document.querySelector("dialog").textContent.includes("Renamed")');
-    assert.equal(await page.eval('!!document.querySelector("dialog button b")'),false);
-    await familyButton(page,"<b>Renamed</b>");
+    await page.tap('dialog button[aria-label="Переименовать"]');
+    await page.waitFor('document.activeElement?.matches("input.deck-name")');
+    await page.eval(`(() => {
+        const input = document.querySelector("input.deck-name");
+        input.value = "<b>Renamed</b>";
+        input.dispatchEvent(new Event("input",{bubbles:true}));
+    })()`);
+    await page.enter();
+    await opened(page,"<b>Renamed</b>");
+    assert.equal(await page.eval('!!document.querySelector("dialog h3 b")'),false);
+    // A file dropped on an open deck makes a deck of its own.
     await page.eval(`(() => {
         const file = new File([${JSON.stringify(readFileSync(tsv,"utf8"))}],"pair.export");
         const dataTransfer = new DataTransfer(); dataTransfer.items.add(file);
         document.querySelector("dialog").dispatchEvent(new DragEvent("drop",{dataTransfer}));
     })()`);
-    await useTsvHeader(page,"pain — bread");
+    await useTsvHeader(page,"bread — pain");
     await button(page,"Предпросмотр");
-    await page.waitFor('document.querySelector("dialog").textContent.includes("Без изменений: 6")');
+    await value(page,"Название колоды","Second");
+    await value(page,"Учу","en"); await value(page,"Перевод на","fr");
     await button(page,"Сохранить колоду");
-    await button(page,"Мои колоды");
-    assert.equal((await snapshot(page)).families[0].id,saved.families[0].id);
+    await opened(page,"Second");
+    const both = (await snapshot(page)).families;
+    assert.deepEqual(both.map(f => f.name),["<b>Renamed</b>","Second"]);
+    assert.deepEqual([both[0].id,both[0].cards],[saved.families[0].id,saved.families[0].cards]);
+    await button(page,"←");
     await familyButton(page,"<b>Renamed</b>");
-    await value(page,"Перевод на","de");
-    await page.eval("window.confirm = () => true");
-    await button(page,"Изменить языки");
-    await page.waitFor('document.querySelector("dialog").textContent.includes("fr → de")');
-    assert.equal((await snapshot(page)).progress.filter(([,p]) => p.fav).length,1);
-    await familyButton(page,"<b>Renamed</b>");
+    await page.eval("window.asked = []; window.confirm = text => { window.asked.push(text); return true; }");
+    await page.choose("Перевод на","de");
+    await page.waitFor(`document.querySelector('dialog fieldset:enabled [data-menu="Перевод на"]')?.value === "de"`);
+    assert.deepEqual(await page.eval("window.asked"),[],"nothing is lost by it, so nothing is asked");
+    const moved = await snapshot(page);
+    assert.deepEqual([moved.families[0].learned,moved.families[0].translation],["fr","de"]);
+    assert.equal(moved.progress.filter(([,p]) => p.fav).length,1);
     await button(page,"Удалить колоду");
     await page.waitFor('document.querySelector("dialog [role=status]").textContent.includes("Изменения сохранены")');
-    assert.equal((await snapshot(page)).families.length,0);
+    assert.deepEqual((await snapshot(page)).families.map(f => f.name),["Second"]);
 });
 
 test("the enabled share target stages a link before navigation and downloads only on confirmation",async t => {
@@ -258,6 +273,7 @@ test("the enabled share target stages a link before navigation and downloads onl
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await page.waitFor('document.querySelector("dialog")?.innerText.includes("Загрузка не завершена")');
+    await button(page,"Продолжить");
     await button(page,"Скачать и проверить");
     await button(page,"Предпросмотр");
     assert.equal(calls,2);
@@ -272,6 +288,7 @@ for (const method of ["add","put"]) test(`cancelling a pasted link during the ${
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
+    await button(page,"Загрузить колоду из файла");
     await page.waitFor('document.querySelector("dialog input[type=url]")');
     await page.waitFor('navigator.serviceWorker.controller?.scriptURL.endsWith("/sw.js")');
     await value(page,"Ссылка HTTPS","https://example.invalid/cards?private=1");
@@ -332,7 +349,7 @@ test("a shared package reaches the offline worker and a quota failure leaves rev
     assert.equal(await page.eval('!!document.querySelector("dialog a")'),false);
     assert.deepEqual((await snapshot(page)).families,[]);
     await button(page,"Сохранить колоду");
-    await page.waitFor('document.querySelector("dialog fieldset").textContent.includes("Изменения сохранены")');
+    await page.waitFor('document.querySelector("dialog [role=status]").textContent.includes("Изменения сохранены")');
     assert.equal((await snapshot(page)).families.length,1);
 });
 
@@ -457,7 +474,7 @@ test("private HTTPS requests require the enabled controller and a retired associ
     })()`);
     await page.waitFor('document.querySelector("dialog input[type=url]")?.value === "https://example.invalid/old?secret=retired"');
     assert.deepEqual(sent,[]);
-    await page.tap(dialog + " header button");
+    await leave(page);
 
     assert.equal(await read("a"),"first");
     files["/web/private.php"] = "second";
@@ -514,6 +531,7 @@ test("a resumed fallback review cannot publish or discard another owner's job",a
     await openSettings(page);
     for (const action of ["Сохранить колоду","Назад"]) {
         await page.tap('[data-act="importdeck"]');
+        await button(page,"Загрузить колоду из файла");
         await page.waitFor('document.querySelector("dialog input[type=file]:enabled")');
         await page.eval(`(() => {
             const dataTransfer = new DataTransfer();
@@ -566,7 +584,7 @@ test("cancelling a claimed share during catalogue discovery removes its URL",asy
     await page.waitFor("window.releaseCatalogue");
     await button(page,"Отмена");
     await page.eval("releaseCatalogue()");
-    await page.waitFor('document.querySelector("dialog input[type=url]")?.value === ""');
+    await page.waitFor('document.querySelector("dialog fieldset:enabled") && !document.querySelector("dialog").innerText.includes("Незавершённый импорт")');
     assert.deepEqual(await page.eval('import("./v225/import-inbox.js").then(m => m.jobs())'),[]);
 });
 
@@ -574,6 +592,7 @@ test("cancelling an opened-file write retires the bytes before mapping",async t 
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
+    await button(page,"Загрузить колоду из файла");
     await page.waitFor('document.querySelector("dialog input[type=file]")');
     await page.eval(`(() => {
         const put = IDBObjectStore.prototype.put;
@@ -608,6 +627,7 @@ test("a damaged deck offers a mail with its diagnostics, which the next import t
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
+    await button(page,"Загрузить колоду из файла");
     await page.waitFor('document.querySelector("dialog input[type=file]:enabled")');
     assert.equal(await page.eval(`!!${mail}`),false);
     await drop(page,'"PK broken"',"Spanish & Co.apkg");
@@ -631,6 +651,7 @@ test("a deck that fails after a download names its link, a cancelled one offers 
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
+    await button(page,"Загрузить колоду из файла");
     await page.waitFor('document.querySelector("dialog input[type=url]:enabled")');
     const link = "https://example.invalid/deck.apkg?token=secret";
     await page.eval(`(() => {
@@ -663,6 +684,7 @@ test("an import left over opens only from «Мои колоды», where «От�
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
+    await button(page,"Загрузить колоду из файла");
     await page.waitFor('document.querySelector("dialog input[type=file]")');
     const root = (await page.send("DOM.getDocument")).root.nodeId;
     const {nodeId} = await page.send("DOM.querySelector",{nodeId:root,selector:"dialog input[type=file]"});
@@ -674,7 +696,7 @@ test("an import left over opens only from «Мои колоды», where «От�
     await page.tap('[data-act="importdeck"]');
     await page.waitFor('document.querySelector("dialog")?.innerText.includes("Незавершённый импорт")');
     await button(page,"Отмена");
-    await page.waitFor('!document.querySelector("dialog").innerText.includes("Незавершённый импорт") && document.querySelector("dialog input[type=file]:enabled")');
+    await page.waitFor('!document.querySelector("dialog").innerText.includes("Незавершённый импорт") && document.querySelector("dialog fieldset:enabled")');
     assert.deepEqual(await page.eval('import("./v225/import-inbox.js").then(i => i.jobs())'),[]);
 });
 
@@ -729,6 +751,7 @@ test("a blocked inbox stays quiet at start and can be retried on entry",async t 
     await page.waitFor('window.alertText?.includes("Не удалось")');
     await page.eval("restoreProbe()");
     await page.tap('[data-act="importdeck"]');
+    await button(page,"Загрузить колоду из файла");
     await page.waitFor('document.querySelector("dialog input[type=file]")');
 });
 
@@ -745,68 +768,6 @@ test("a pending multipart body reserves capacity before another share can read",
         return [new URL(reply.headers.get("Location")).hash,req.bodyUsed,(await inbox.jobs()).length];
     })()`);
     assert.deepEqual(state,["#import-error=busy",false,0]);
-});
-
-test("a subset with padded language tags previews and saves to its original family",async t => {
-    const page = await app(t);
-    const bytes = readFileSync(new URL("../../../tests/anki/modern.apkg",import.meta.url)).toString("base64");
-    const drop = () => page.eval(`(() => {
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(new File([Uint8Array.from(atob(${JSON.stringify(bytes)}),v => v.charCodeAt(0))],"vocab.apkg"));
-        document.querySelector("dialog").dispatchEvent(new DragEvent("drop",{dataTransfer}));
-    })()`);
-    await openSettings(page);
-    await page.tap('[data-act="importdeck"]');
-    await page.waitFor('document.querySelector("dialog input[type=file]")');
-    await drop();
-    await button(page,"Предпросмотр");
-    await value(page,"Название колоды","Subset");
-    await value(page,"Учу","ja"); await value(page,"Перевод на","ru");
-    await button(page,"Сохранить колоду");
-    await button(page,"Мои колоды");
-    const [first] = (await snapshot(page)).families;
-    await familyButton(page,"Subset");
-    await drop();
-    await page.waitFor('Array.from(document.querySelectorAll("dialog label")).some(l => l.textContent.endsWith("Japanese"))');
-    await page.tap("dialog label","Japanese");
-    await button(page,"Предпросмотр");
-    await value(page,"Учу","ja ");
-    const shown = await page.eval('document.querySelector("dialog").innerText');
-    assert.ok(!shown.includes("будут сохранены в новой колоде"),shown);
-    assert.match(shown,/Новых: 0,/);
-    await button(page,"Сохранить колоду");
-    await button(page,"Мои колоды");
-    assert.deepEqual((await snapshot(page)).families.map(f => f.id),[first.id]);
-});
-
-test("a file of new words without field names is saved into its deck",async t => {
-    const page = await app(t);
-    const {stored,file} = JSON.parse(readFileSync(new URL("../../../tests/anki/new-words.json",import.meta.url))).cases[0];
-    const drop = rows => page.eval(`(() => {
-        const dataTransfer = new DataTransfer();
-        dataTransfer.items.add(new File([${JSON.stringify(rows.map(r => r.join("\t")).join("\n"))}],"words.tsv"));
-        document.querySelector("dialog").dispatchEvent(new DragEvent("drop",{dataTransfer}));
-    })()`);
-    await openSettings(page);
-    await page.tap('[data-act="importdeck"]');
-    await page.waitFor('document.querySelector("dialog input[type=file]")');
-    await drop(stored);
-    await button(page,"Предпросмотр");
-    await value(page,"Название колоды","Words");
-    await value(page,"Учу","sr"); await value(page,"Перевод на","en");
-    await button(page,"Сохранить колоду");
-    await button(page,"Мои колоды");
-    const [first] = (await snapshot(page)).families;
-    await familyButton(page,"Words");
-    await drop(file);
-    await button(page,"Предпросмотр");
-    await value(page,"Название колоды","Words");
-    const shown = await page.eval('document.querySelector("dialog").innerText');
-    assert.ok(shown.includes(`Новых: ${file.length},`) && !shown.includes("новой колоде"),shown);
-    await button(page,"Сохранить колоду");
-    await button(page,"Мои колоды");
-    const {families} = await snapshot(page);
-    assert.deepEqual(families.map(f => [f.id,f.cards.length]),[[first.id,stored.length + file.length]]);
 });
 
 test("a deprecated language scope keeps its stars when another family uses the canonical name",async t => {
@@ -872,6 +833,7 @@ test("literal field and section markup stays text through review and study",asyn
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
+    await button(page,"Загрузить колоду из файла");
     await page.waitFor('document.querySelector("dialog input[type=file]")');
     const source = "#separator:Tab\n#html:false\n#deck:<b>Section</b>\n<b>Word</b>\t<b>Gloss</b>";
     await page.eval(`(() => {

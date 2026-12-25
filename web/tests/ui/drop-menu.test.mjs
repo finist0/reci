@@ -305,8 +305,8 @@ test("in the import dialog a field unfolds over itself, and Escape or back close
     const page = await app(t);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
-    await page.waitFor(`[...document.querySelectorAll("dialog button:enabled")].some(b => b.textContent === "Открыть каталог")`);
-    await page.tap("dialog button", "Открыть каталог");
+    await page.waitFor(`[...document.querySelectorAll("dialog button:enabled")].some(b => b.textContent === "Выбрать колоду из готового каталога")`);
+    await page.tap("dialog button", "Выбрать колоду из готового каталога");
     await page.waitFor(`document.querySelector('[data-menu="Учу"]')`);
     for (const close of [() => page.escape(), () => page.eval("history.back()"), () => page.tap("dialog h2")]) {
         await openMenu(page, "Учу");

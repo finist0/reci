@@ -54,6 +54,7 @@ async function press(page, text) {
 }
 async function openImport(page) {
     await page.tap('[data-act="importdeck"]');
+    await press(page, "Загрузить колоду из файла");
     await page.waitFor("document.querySelector('dialog fieldset:enabled input[type=file]')");
 }
 
@@ -62,8 +63,9 @@ test("another language is learned from a deck: the way to the import and back le
     assert.match(await page.eval("document.querySelector('.screen.pair').innerText"), /Можно импортировать колоду Anki для любого языка/);
     await page.tap('.pair-option[data-code="ru"]');
     await openImport(page);
-    assert.match(await page.eval(said), /Открыть каталог/);
-    assert.doesNotMatch(await page.eval(said), /Создать список/, "a list would be of a pair nobody chose");
+    await page.escape();
+    await page.waitFor(`(${said}).includes("Выбрать колоду из готового каталога")`);
+    assert.doesNotMatch(await page.eval(said), /Создать новый список/, "a list would be of a pair nobody chose");
     await page.escape();
     await page.waitFor("!document.querySelector('dialog') && document.querySelector('.screen.pair')");
     assert.deepEqual(await on(page, ".pair-option"), ["ru"], "the choice begun stays");
