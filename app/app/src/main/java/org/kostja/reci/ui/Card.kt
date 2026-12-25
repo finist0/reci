@@ -189,16 +189,23 @@ fun CardScreen(
         }
     }
 
-    // Opens the card if its word is put together and still seen before that. A button pressed
-    // meanwhile does this too: it would leave the word without its answer.
+    // Opens the card if its word is put together and still green before that, and says whether it did.
     fun openBuilt(): Boolean {
         val whole = game?.takeIf { building && !revealed && it.done } ?: return false
         revealed = true
         TypedAnswer.knows(whole.verdict().kind)?.let { onAnswer(if (it) State.KNOWN else State.DONT_KNOW, false) }
         return true
     }
-    val toPrevious: () -> Unit = { if (!openBuilt()) Repo.step(-1) }
-    val toNext: () -> Unit = { if (!openBuilt()) onNext() }
+    // A step from such a word keeps its answer and goes on at once. After a near miss the card opens
+    // and stays: the user is to say whether the word was known.
+    val second = remember { SecondTap() }
+    fun leave(step: () -> Unit) {
+        if (!openBuilt()) return step()
+        if (answered != null) step()
+        second.stepped()
+    }
+    val toPrevious: () -> Unit = { leave { Repo.step(-1) } }
+    val toNext: () -> Unit = { leave(onNext) }
 
     if (building && built != null) LaunchedEffect(w?.key, showId) {
         // The last letter lands before the card opens. No tile flies on a phone without animations.
@@ -208,7 +215,7 @@ fun CardScreen(
     }
 
     val backdrop = remember { WinterBackdrop() }
-    Box(Modifier.fillMaxSize().background(p.bg)) {
+    Box(Modifier.fillMaxSize().background(p.bg).drops(second)) {
         if (winter != null) WinterArtwork(winter, Modifier.matchParentSize(), backdrop = backdrop)
         CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
             Column(

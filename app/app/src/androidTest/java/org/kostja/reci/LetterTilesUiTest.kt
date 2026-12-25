@@ -4,6 +4,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -13,6 +14,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -20,6 +22,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -31,8 +34,10 @@ import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.SchoolList
 import org.kostja.reci.data.State
+import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.WordJson
 import org.kostja.reci.ui.AppActivity
+import org.kostja.reci.ui.FLY_MS
 
 // «Буквами на экране» on the card. Which tiles come is the matter of LetterTilesTest, how they fit
 // a small screen that of CardLayoutTest.
@@ -104,6 +109,8 @@ class LetterTilesUiTest {
         shown()
     }
 
+    private fun counted() = Telemetry.counts().optJSONObject("answers")?.optInt("know") ?: 0
+
     private fun shown() = compose.waitUntil(5_000) { compose.onAllNodesWithTag("letterTiles").fetchSemanticsNodes().isEmpty() }
 
     @Test
@@ -156,6 +163,37 @@ class LetterTilesUiTest {
         assertTrue(built().isNotEmpty())
         finish()
         assertEquals(State.KNOWN, answer())
+    }
+
+    @Test
+    fun nextTappedTwiceWhileTheLastTileFliesKeepsOneAnswerAndGoesOnByOneWord() {
+        open()
+        val before = Prefs.cardCount
+        val known = counted()
+        while (true) {
+            val rest = WORD.drop(built().length)
+            val last = tiles().firstOrNull { it.text == rest }
+            if (last == null) take(true) else {
+                compose.waitUntil(5_000) { compose.onAllNodes(tile and !isEnabled()).fetchSemanticsNodes().isEmpty() }
+                compose.mainClock.autoAdvance = false
+                compose.onNodeWithTag(last.tag).performClick()
+                break
+            }
+        }
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithTag("letterTiles").assertExists()
+        compose.onNodeWithText("Дальше").performTouchInput { click(); click() }
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        val next = Repo.current()!!.key
+        assertNotEquals(WORD, next)
+        // The time of the last letter goes by and brings nothing.
+        compose.mainClock.advanceTimeBy(2L * FLY_MS)
+        compose.waitForIdle()
+        assertEquals(next to before + 1, Repo.current()!!.key to Prefs.cardCount)
+        assertEquals(listOf(State.KNOWN, null), listOf(Repo.answerOf(Repo.word(WORD)!!), answer()))
+        assertEquals(known + 1, counted())
     }
 
     @Test

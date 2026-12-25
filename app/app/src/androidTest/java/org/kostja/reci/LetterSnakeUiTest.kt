@@ -10,6 +10,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -27,6 +31,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -36,10 +41,12 @@ import org.junit.runner.RunWith
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
+import org.kostja.reci.data.Telemetry
 import org.kostja.reci.data.TypedAnswer
 import org.kostja.reci.data.Word
 import org.kostja.reci.data.WordJson
 import org.kostja.reci.ui.AppActivity
+import org.kostja.reci.ui.LANDED_MS
 import org.kostja.reci.ui.WinterTheme
 import org.kostja.reci.ui.chosenEdge
 import org.kostja.reci.ui.finishedEdge
@@ -180,23 +187,86 @@ class LetterSnakeUiTest {
         }
     }
 
+    // Acts while the word is whole and still green, which begins with the last stroke.
+    private fun inGreen(last: List<Int>, act: () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        draw(last)
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        compose.onNodeWithTag("letterSnake").assertExists()
+        act()
+        repeat(2) { compose.mainClock.advanceTimeByFrame() }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    private fun tapTwice(button: String) = compose.onNodeWithText(button).performTouchInput { click(); click() }
+
+    private fun counted(answer: String) = Telemetry.counts().optJSONObject("answers")?.optInt(answer) ?: 0
+
+    // The word left has one answer, one card on; the time of the green goes by and brings nothing.
+    private fun assertLeft(before: Int, answer: State, count: String, was: Int) {
+        val next = Repo.current()!!.key
+        assertNotEquals(WORD, next)
+        compose.mainClock.advanceTimeBy(2L * LANDED_MS)
+        compose.waitForIdle()
+        assertEquals(next, Repo.current()!!.key)
+        assertEquals(before + 1, Prefs.cardCount)
+        assertEquals(listOf(answer, null), listOf(Repo.answerOf(Repo.word(WORD)!!), answer()))
+        assertEquals(was + 1, counted(count))
+        compose.onNodeWithContentDescription("Предыдущее слово").performClick()
+        compose.waitForIdle()
+        assertEquals(WORD to answer, Repo.current()!!.key to answer())
+    }
+
     @Test
-    fun aButtonPressedWhileTheWholeWordIsHeldOpensTheCardWithItsAnswer() {
-        for (button in listOf("Дальше", "Не помню")) {
+    fun nextTappedTwiceInTheGreenKeepsOneAnswerAndGoesOnByOneWord() {
+        open()
+        val way = Way()
+        val before = Prefs.cardCount
+        val known = counted("know")
+        inGreen(way.trail) { tapTwice("Дальше") }
+        assertLeft(before, State.KNOWN, "know", known)
+    }
+
+    @Test
+    fun nextInTheGreenAfterTwoMistakesGoesOnToo() {
+        open()
+        val way = Way()
+        val before = Prefs.cardCount
+        val unknown = counted("dontknow")
+        val (a, b) = way.forks
+        draw(way.trail.take(a + 1) + way.wrong(way.trail[a])!!)
+        draw(way.trail.subList(a, b + 1) + way.wrong(way.trail[b])!!)
+        inGreen(way.trail.drop(b)) { compose.onNodeWithText("Дальше").performClick() }
+        assertLeft(before, State.DONT_KNOW, "dontknow", unknown)
+    }
+
+    @Test
+    fun nextTappedTwiceInTheGreenAfterOneMistakeOpensTheCardWhichStays() {
+        open()
+        val way = Way()
+        val before = Prefs.cardCount
+        val k = way.forks.first()
+        draw(way.trail.take(k + 1) + way.wrong(way.trail[k])!!)
+        inGreen(way.trail.drop(k)) { tapTwice("Дальше") }
+        shown()
+        compose.onNodeWithText("Почти: одна ошибка").assertExists()
+        assertEquals(Triple(WORD, before, null), Triple(Repo.current()!!.key, Prefs.cardCount, answer()))
+    }
+
+    // With no word before, the arrow has nowhere to go.
+    @Test
+    fun theArrowBackAndDontRememberInTheGreenOpenTheCardWithItsAnswer() {
+        for (button in listOf(hasContentDescription("Предыдущее слово"), hasText("Не помню"))) {
             open()
-            val way = Way()
-            compose.mainClock.autoAdvance = false
-            draw(way.trail)
-            repeat(2) { compose.mainClock.advanceTimeByFrame() }
-            compose.onNodeWithTag("letterSnake").assertExists()
-            compose.onNodeWithText(button).performClick()
-            compose.mainClock.autoAdvance = true
+            inGreen(Way().trail) { compose.onNode(button and hasClickAction()).performClick() }
             shown()
             compose.onNodeWithText("Верно").assertExists()
-            assertEquals(button, WORD to State.KNOWN, Repo.current()!!.key to answer())
+            assertEquals(button.description, WORD to State.KNOWN, Repo.current()!!.key to answer())
             activity!!.close()
             Repo.resetAll()
             waitIo()
+            Repo.resetPosition()
         }
     }
 

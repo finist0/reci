@@ -60,7 +60,7 @@ import org.kostja.reci.data.t
 // The word drawn through a field of letters, LetterSnake: «Змейкой из букв» of a card and «Змейка
 // из букв» of the exercises.
 
-// How long the whole line is seen before what follows, and a wrong letter red.
+// How long the whole line is seen before the card opens, and a wrong letter red.
 const val LANDED_MS = 800
 private const val MISSED_MS = 600
 
