@@ -184,7 +184,7 @@ struct CatalogueFormView: View {
         Section {
             if !error.isEmpty { Text(error).foregroundStyle(markDontKnow).accessibilityIdentifier("catalogueError") }
             Button(t("Отправить")) { send() }.accessibilityIdentifier("catalogueSend")
-            Button(t(session.browsing != nil ? "Назад к каталогу" : "Назад")) { session.openForm(nil) }.accessibilityIdentifier("formBack")
+            Button(t(session.browsing != nil ? "Назад к каталогу" : "Назад")) { _ = session.back() }.accessibilityIdentifier("formBack")
         }
     }
 

@@ -234,6 +234,52 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(session.families.count,2)
     }
 
+    func testBackLeavesAnOpenDeckWhenTheLibraryCannotBeRead() async throws {
+        let dir = try directory(), db = DeckImporter(dir:dir), file = dir.appendingPathComponent("words.tsv")
+        try "chat\tcat".write(to:file,atomically:true,encoding:.utf8)
+        var broken = false
+        let session = DeckImportSession(dir:dir,catalogue:{
+            if broken { throw IntakeFailure.read }
+            return try db.catalogue()
+        })
+        session.start(nil)
+        try await waitUntil { !session.busy }
+        session.receive(file)
+        try await waitUntil { !session.busy }
+        try await session.preview()
+        session.learned = "fr"; session.translation = "en"
+        session.save { _ in }
+        try await waitUntil { !session.busy }
+        session.open(try XCTUnwrap(session.families.first))
+        XCTAssertTrue(session.back(),"no step while the deck is read")
+        try await waitUntil { !session.busy }
+        XCTAssertNotNil(session.editing)
+        broken = true
+        XCTAssertTrue(session.back())
+        XCTAssertTrue(session.back(),"a second press at once leaves nothing")
+        try await waitUntil { !session.busy }
+        XCTAssertNil(session.editing)
+        XCTAssertFalse(session.message.isEmpty)
+        XCTAssertFalse(session.back())
+    }
+
+    func testBackClosesAFormBeforeItDropsAFileThatCouldNotBeRead() async throws {
+        let dir = try directory(), file = dir.appendingPathComponent("one.txt"), session = DeckImportSession(dir:dir)
+        try "chat\nchien\n".write(to:file,atomically:true,encoding:.utf8)
+        session.start(nil)
+        try await waitUntil { !session.busy }
+        session.receive(file)
+        try await waitUntil { !session.busy }
+        XCTAssertNil(session.document)
+        XCTAssertTrue(session.textFile)
+        session.openForm(.offer(link:"",LanguagePair(learned:"fr",translation:"en")))
+        XCTAssertTrue(session.back())
+        XCTAssertNil(session.form)
+        XCTAssertTrue(session.textFile)
+        XCTAssertTrue(session.back())
+        XCTAssertNil(session.job)
+    }
+
     func testTheExercisesFollowAnUpdateOfTheirDeck() async throws {
         let dir = try directory(), importer = DeckImporter(dir:dir)
         let profiles = try XCTUnwrap(Bundle.main.url(forResource:"anki-languages",withExtension:"json"))

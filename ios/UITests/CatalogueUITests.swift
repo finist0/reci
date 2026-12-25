@@ -256,8 +256,7 @@ final class CatalogueUITests: XCTestCase {
         tap("formBack", .shows(app.staticTexts["deck:sr-ru-words"]))
     }
 
-    func testADeckOfOnesOwnIsOfferedAfterItsImportByTheButtonAlone() throws {
-        try launch()
+    private func addOwn() {
         tap("importFile", .shows(fields))
         tap("previewImport", .shows(review))
         for id in ["learnedLanguage", "translationLanguage"] {
@@ -268,6 +267,49 @@ final class CatalogueUITests: XCTestCase {
             app.buttons["languageCode"].tap(.hides(field))
         }
         tap("saveImport", .shows(app.buttons["offerThis"]))
+    }
+
+    func testBackTakesOneStepThroughEveryViewOfMyDecks() throws {
+        try launch()
+        addOwn()
+        let back = app.buttons["importBack"], file = app.buttons["importFile"], deck = app.staticTexts["deck:sr-en-hand"]
+        let filter = app.buttons["filter:from"], name = app.textFields["deckName"], words = app.descendants(matching: .any)["listWords"].firstMatch
+        // The preview, then the fields, then where the file was chosen.
+        func backFromAFile(_ id: String, _ from: XCUIElement) {
+            tap(id, .shows(fields))
+            tap("previewImport", .shows(review))
+            back.tap(.shows(fields))
+            back.tap(.hides(fields))
+            XCTAssertTrue(app.shown(from).exists)
+        }
+        tap("openCatalogue", .shows(app.buttons["ankiWebFile"]))
+        pick("filter:from", "английский (1)")
+        tap("deckFlag:sr-en-hand", .shows(app.buttons["problem:other"]))
+        back.tap(.hides(app.buttons["problem:other"]))
+        XCTAssertTrue(app.shown(deck).exists)
+        backFromAFile("deckFile:sr-en-hand", deck)
+        XCTAssertTrue(app.shown(filter).label.hasSuffix(", английский (1)"), "at the same filters")
+        back.tap(.hides(filter))
+        XCTAssertTrue(app.shown(file).exists)
+
+        tap("importFamily", .shows(name))
+        let link = app.textFields["offerLink"]
+        tap("offerThis", .shows(link))
+        back.tap(.hides(link))
+        XCTAssertTrue(app.shown(name).exists)
+        backFromAFile("importFile", name)
+        back.tap(.hides(name))
+
+        tap("makeList", .shows(words))
+        back.tap(.hides(words))
+        backFromAFile("importFile", file)
+        back.tap(.hides(back))
+        XCTAssertTrue(app.buttons["myDecks"].firstMatch.exists)
+    }
+
+    func testADeckOfOnesOwnIsOfferedAfterItsImportByTheButtonAlone() throws {
+        try launch()
+        addOwn()
         let link = app.textFields["offerLink"], error = app.staticTexts["catalogueError"]
         tap("offerThis", .shows(link))
         tap("catalogueSend", .shows(error))

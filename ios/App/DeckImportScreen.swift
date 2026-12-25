@@ -119,7 +119,7 @@ struct DeckImportScreen: View {
                         Button(t("Предпросмотр")) { session.work { try await session.preview() } }
                             .disabled(session.selected.isEmpty || session.maps.isEmpty)
                             .accessibilityIdentifier("previewImport")
-                        Button(t("Отмена")) { session.discard() }
+                        Button(t("Отмена")) { _ = session.back() }
                     } else if session.listing {
                         listDraft
                     } else if let form = session.form {
@@ -268,7 +268,7 @@ struct DeckImportScreen: View {
                 languageButton(false)
                 Button(t("Изменить языки")) { session.confirm(.correct) }
                 Button(t("Удалить колоду"),role:.destructive) { session.confirm(.delete) }
-                Button(t("Назад")) { session.discard(); session.open(nil) }
+                Button(t("Назад")) { _ = session.back() }
             }
         }
         if let offer = session.offer {
@@ -319,7 +319,7 @@ struct DeckImportScreen: View {
         Section {
             if !session.message.isEmpty { Text(session.message).accessibilityIdentifier("importMessage") }
             Button(t("Сохранить список")) { session.saveList(model.repo.words,deck:model.deck,done:model.importedDecksChanged) }.accessibilityIdentifier("saveList")
-            Button(t("Мои колоды")) { session.listing = false }.accessibilityIdentifier("listBack")
+            Button(t("Мои колоды")) { _ = session.back() }.accessibilityIdentifier("listBack")
         }.disabled(session.asking)
     }
     @ViewBuilder private func wiktionary(_ source: Wiktionary.Source) -> some View {
@@ -403,7 +403,7 @@ struct DeckImportScreen: View {
                 if !first { Button(t("Сохранить колоду")) { save(study:false) }.accessibilityIdentifier("saveImport") }
                 Button(t("Сохранить и учить")) { save(study:true) }.accessibilityIdentifier("studyImport")
             }.disabled(r.count == 0 || session.learned.isEmpty || session.translation.isEmpty || session.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-            Button(t("Выбор полей")) { session.review = nil }
+            Button(t("Выбор полей")) { _ = session.back() }
         }
     }
     private func save(study: Bool) {

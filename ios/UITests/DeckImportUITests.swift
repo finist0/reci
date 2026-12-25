@@ -601,20 +601,25 @@ final class DeckImportUITests: XCTestCase {
         app.shown(app.buttons["makeList"]).tap(.shows(words))
         type(words,"кућа")
         let back = app.buttons["importBack"], ask = app.alerts.firstMatch
+        back.tap(.hides(words))
+        XCTAssertFalse(ask.exists, "the list waits in My decks")
         back.tap(.shows(ask))
         ask.buttons["Отмена"].tap(.hides(ask))
+        app.shown(app.buttons["makeList"]).tap(.shows(words))
         // Words still in the box go into the list with the others.
         type(app.textFields["listName"],"Дом\n")
         let family = app.buttons["importFamily"]
         app.shown(app.buttons["saveList"]).tap(.shows(family))
         app.shown(family).tap(.shows(app.staticTexts["Карточек: 1, звёзд: 0, с прогрессом: 0"]))
         // Nothing is left to lose: no question.
+        back.tap(.hides(app.textFields["deckName"]))
         back.tap(.hides(back))
         tap("myDecks")
         app.shown(app.buttons["makeList"]).tap(.shows(words))
         type(words,"око")
+        back.tap(.hides(words))
         back.tap(.shows(ask))
-        ask.buttons["Закрыть"].tap(.hides(words))
+        ask.buttons["Закрыть"].tap(.hides(back))
         // A confirmed loss is a loss.
         tap("myDecks")
         app.shown(app.buttons["makeList"]).tap(.shows(words))

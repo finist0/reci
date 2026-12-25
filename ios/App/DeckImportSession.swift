@@ -208,8 +208,7 @@ final class DeckImportSession: ObservableObject {
     var textFile: Bool { job?.file.map { $0.pathExtension != "apkg" } ?? false }
     func work(_ body: @escaping () async throws -> Void) {
         guard !busy else { return }
-        busy = true; message = ""; savedList = nil; mail = nil; step = nil
-        flag = nil; counted = false; changedPage = nil
+        busy = true; forgetMessage(); savedList = nil; step = nil
         if editing == nil { offer = nil }
         operation = Task {
             defer {
@@ -234,6 +233,11 @@ final class DeckImportSession: ObservableObject {
                 mail = step.flatMap { Self.draft(tried.name,size:tried.size,link:tried.link,step:$0,error:error,facts:facts) }
             }
         }
+    }
+    // What the last action told, with what was offered for it.
+    private func forgetMessage() {
+        message = ""; mail = nil
+        flag = nil; counted = false; changedPage = nil
     }
     static func draft(_ name: String?, size: Int?, link: String?, step: String, error: Error, facts: AnkiFacts = AnkiFacts()) -> String? {
         let code = failure(error)
@@ -313,23 +317,39 @@ final class DeckImportSession: ObservableObject {
     }
     func openForm(_ form: CatalogueForm?) {
         self.form = form
-        message = ""; flag = nil; counted = false; changedPage = nil
+        forgetMessage()
     }
-    // One step back inside the catalogue; false when the screen itself is to be left.
+    // One step back; false when the screen itself is to be left.
     func back() -> Bool {
-        guard !busy, document == nil, review == nil, form != nil || browsing != nil else { return false }
-        if form == nil { browsing = nil }
-        openForm(nil)
+        // Two presses may come before the arrow is seen to be off.
+        guard !busy else { return true }
+        guard !awaitingRecovery else { return false }
+        // The import in hand is on screen: its fields, or its text options alone when it could not be read.
+        let importing = document != nil || textFile && !listing
+        guard importing || form != nil || browsing != nil || listing || editing != nil else { return false }
+        forgetMessage()
+        if review != nil { review = nil }
+        // Over the text options of a file that could not be read.
+        else if form != nil && document == nil { form = nil }
+        else if importing { discard() }
+        // A file that could not be read is of the catalogue, and would hide its button in My decks.
+        else if browsing != nil { discard(); browsing = nil }
+        else if listing { listing = false }
+        else {
+            discard()
+            // Left first: the library may fail to be read.
+            work { try await self.choose(nil); try await self.catalogue() }
+        }
         return true
     }
-    func open(_ f: ImportedFamily?) {
+    func open(_ f: ImportedFamily) {
         work {
             try await self.catalogue()
-            if let f, !self.families.contains(where:{ $0.id == f.id }) { throw IntakeFailure.read }
-            do { try await self.choose(self.families.first { $0.id == f?.id }) }
+            if !self.families.contains(where:{ $0.id == f.id }) { throw IntakeFailure.read }
+            do { try await self.choose(self.families.first { $0.id == f.id }) }
             catch let error as AnkiError where error.code == "staleRevision" {
                 try await self.catalogue()
-                try await self.choose(self.families.first { $0.id == f?.id })
+                try await self.choose(self.families.first { $0.id == f.id })
                 self.message = t("Колода изменилась. Откройте её снова.")
             }
         }
