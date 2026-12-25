@@ -356,7 +356,7 @@ class AppActivity : ComponentActivity() {
                     Screen.Schools -> SchoolsScreen(back)
                     // A card of another deck links to cards of that deck, unless the link names
                     // the deck ("o:"): a word of the current deck's language on it.
-                    is Screen.Detail -> DetailScreen(s.key, back, s.report, onSchools = { go(Screen.Schools) }, deck = s.deck, found = s.found) {
+                    is Screen.Detail -> DetailScreen(s.key, back, s.report, onFavorites = { go(Screen.Words("M:fav")) }, onSchools = { go(Screen.Schools) }, deck = s.deck, found = s.found) {
                         val next = Screen.fromGrammar(it)
                         go(if (s.deck != null && next is Screen.Detail && !it.startsWith("o:")) next.copy(deck = s.deck) else next)
                     }

@@ -1290,6 +1290,7 @@ fun DetailScreen(
     key: String,
     back: () -> Unit,
     report: Boolean = false,
+    onFavorites: () -> Unit = {},
     onSchools: (() -> Unit)? = null,
     // A card of another deck, only looked at (Shown), and what the search that opened the card
     // looked for, marked on it.
@@ -1312,7 +1313,7 @@ fun DetailScreen(
     val other = held ?: alone
     val shown = remember(deck, other) { if (deck == null) Shown() else Shown(other?.deck, other) }
     CompositionLocalProvider(LocalShown provides shown, LocalFound provides found) {
-        if (deck == null) DetailBody(key, back, report, onSchools, onGrammar) else LookBody(key, other, back, onSchools, onGrammar)
+        if (deck == null) DetailBody(key, back, report, onFavorites, onSchools, onGrammar) else LookBody(key, other, back, onSchools, onGrammar)
     }
 }
 
@@ -1343,7 +1344,7 @@ private fun LookBody(key: String, other: OtherDecks.Held?, back: () -> Unit, onS
 }
 
 @Composable
-private fun DetailBody(key: String, back: () -> Unit, report: Boolean, onSchools: (() -> Unit)?, onGrammar: ((String) -> Unit)?) {
+private fun DetailBody(key: String, back: () -> Unit, report: Boolean, onFavorites: () -> Unit, onSchools: (() -> Unit)?, onGrammar: ((String) -> Unit)?) {
     val p = LocalPalette.current
     val w = Repo.word(key)
     // Opened from the flag on the lock card: the report form is up at once.
@@ -1358,7 +1359,7 @@ private fun DetailBody(key: String, back: () -> Unit, report: Boolean, onSchools
                 .clip(RoundedCornerShape(28.dp))
                 .background(p.card)
         ) {
-            CardText(top = 24.dp, onReport = { reporting = true }, onSchools = onSchools) {
+            CardText(top = 24.dp, onReport = { reporting = true }, onSchools = onSchools, star = { Star(w, onList = onFavorites) }) {
                 WordBody(w, slide = false, onGrammar = onGrammar)
             }
         }

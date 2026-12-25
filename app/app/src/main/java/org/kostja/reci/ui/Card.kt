@@ -262,7 +262,7 @@ fun CardScreen(
                                     onReport = { if (onReport != null) onReport(w.key) else reporting = w },
                                     onSchools = onSchools,
                                     star = {
-                                        Star(w, Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp).tourAnchor("card.star"), onList = onFavorites)
+                                        Star(w, Modifier.tourAnchor("card.star"), onList = onFavorites)
                                     },
                                     selectable = onDone == null,
                                 ) {
@@ -592,12 +592,16 @@ private fun DeckChip(word: Word?, onCategories: () -> Unit, modifier: Modifier) 
     }
 }
 
+// In the corner of a card, the one being learned or one opened from anywhere.
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun Star(w: Word, modifier: Modifier, onList: () -> Unit) {
+fun BoxScope.Star(w: Word, modifier: Modifier = Modifier, onList: () -> Unit) {
     val fav = Repo.starred(w)
     Box(
-        modifier
+        Modifier
+            .align(Alignment.TopEnd)
+            .padding(top = 10.dp, end = 10.dp)
+            .then(modifier)
             .size(44.dp)
             .clip(CircleShape)
             // A check box, as the star of a row in the list of starred cards: a screen reader says

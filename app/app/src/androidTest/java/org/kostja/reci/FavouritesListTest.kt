@@ -160,6 +160,23 @@ class FavouritesListTest {
         assertFalse(fav(b))
     }
 
+    // The star of the learning card, with its hold.
+    @Test
+    fun thePageOfAWordHasItsStar() {
+        row(a).performClick()
+        compose.waitForIdle()
+        val star = compose.onNodeWithContentDescription("Избранное")
+        star.assertIsDisplayed().assertIsOn().assertWidthIsAtLeast(44.dp).assertHeightIsAtLeast(44.dp)
+        star.performClick()
+        compose.waitForIdle()
+        star.assertIsOff()
+        assertFalse(fav(a))
+        star.performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Избранное · 2").assertIsDisplayed()
+        compose.onAllNodesWithTag("favStar:${a.key}").assertCountEquals(0)
+    }
+
     @Test
     fun withEveryStarOffTheRowsStayAndThereIsNothingToLearn() {
         listOf(a, b, c).forEach { star(it).performClick() }
