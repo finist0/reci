@@ -229,6 +229,69 @@ test("the keyboard stays on a star it toggles", async t => {
     assert.equal(await focused(), b);
 });
 
+const cardStar = page => page.eval(`(() => {
+    const el = document.querySelector(".screen.detail .star");
+    return el && { on: el.classList.contains("on"), label: el.getAttribute("aria-label"), icon: el.innerHTML };
+})()`);
+
+test("the page of a word has the star of the learning card, wherever it was opened", async t => {
+    const page = await launch();
+    t.after(() => page.close());
+    await page.open(server.url);
+    const learning = await page.eval("(e => ({ label: e.getAttribute('aria-label'), icon: e.innerHTML }))(document.querySelector('.screen.card .star'))");
+    await page.tap('[data-act="search"]');
+    await page.waitFor("document.activeElement?.dataset?.input === 'search'");
+    await page.type("кућа");
+    await page.waitFor(`document.querySelector('.row[data-arg="кућа"]')`);
+    await page.tap('.row[data-arg="кућа"]');
+    await page.waitFor("document.querySelector('.screen.detail')");
+    assert.deepEqual(await cardStar(page), { on: false, ...learning });
+    await page.tap(".screen.detail .star");
+    await page.waitFor("document.querySelector('.screen.detail .star.on')");
+    assert.equal(await fav(page, "кућа"), true);
+    await back(page);
+    await page.waitFor("document.querySelector('.screen.search')");
+    await page.tap('.row[data-arg="кућа"]');
+    await page.waitFor("document.querySelector('.screen.detail .star.on')");
+
+    // A hold opens the favourites, as on the learning card.
+    await page.longPress(".star");
+    await countIs(page, 1);
+    await page.tap('.row[data-arg="кућа"]');
+    await page.waitFor("document.querySelector('.screen.detail .star.on')");
+    await page.tap(".star");
+    await page.waitFor("!document.querySelector('.screen.detail .star.on')");
+    await back(page);
+    await countIs(page, 0);
+    assert.equal(await pressed(page, "кућа"), "false", "the row stays while the list is open");
+    assert.deepEqual(page.errors, []);
+});
+
+test("the star leaves room for a long word and for the title of an article on a narrow screen", async t => {
+    const { page } = await favourites(t);
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 568, deviceScaleFactor: 1, mobile: true });
+    const keys = await page.eval(`import('./v225/repo.js').then(async R => {
+        const longest = ok => R.words.filter(ok).sort((a, b) => b.cyr.length - a.cyr.length)[0];
+        const ws = [longest(w => !/\\s/.test(w.cyr) && !R.isArticle(w)), longest(w => w.pos === "phrase"), R.words.find(w => w.pos === "compare"), R.words.find(w => w.pos === "note")].filter(Boolean);
+        for (const w of ws) if (!R.starred(w)) R.toggleFav(w);
+        return ws.map(w => w.key);
+    })`);
+    assert.ok(keys.length >= 3);
+    for (const key of keys) {
+        await page.waitFor(`document.querySelector(${q(".row", key)})`);
+        await page.tap(`.row[data-arg="${key}"]`);
+        await page.waitFor("document.querySelector('.screen.detail .star.on')");
+        const over = await page.eval(`(() => {
+            const star = document.querySelector(".star").getBoundingClientRect(), range = document.createRange();
+            range.selectNodeContents(document.querySelector("[data-head]"));
+            return [...range.getClientRects()].some(r => r.right > star.left && r.left < star.right && r.bottom > star.top && r.top < star.bottom) || star.right > innerWidth;
+        })()`);
+        assert.equal(over, false, key);
+        await back(page);
+    }
+    assert.deepEqual(page.errors, []);
+});
+
 test("other word lists have no stars", async t => {
     const { page } = await favourites(t);
     await back(page);

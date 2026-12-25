@@ -1152,14 +1152,13 @@ function cardScreen() {
     const letters = asksLetters(w, s), typing = letters || asksTyping(w, s);
     // Once checked, the buttons are there whatever the setting: a near miss is graded by them.
     const verdict = s.revealed ? s.verdict : null;
-    const fav = R.starred(w);
     return head + `
         <div class="card-wrap">
             ${cardScroll(`card-${esc(s.id)}`, w, `
                 ${s.stage ? `<div class="stage" data-tour="card.stage">${esc(s.stage)}</div>` : ""}
                 ${verdict ? verdictBox(w, verdict) : ""}
                 ${wordBody(w, { typing: letters ? builtLine(w, s) : typing ? typingField(w, s) : "", slide: !demo && prefs.cardMode === 2 && !R.isArticle(w), covered: s.covered, hideWord: s.recall && !s.revealed })}`,
-                `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}" data-tour="card.star">${icon(fav ? "star" : "star_border")}</button>`)}
+                starButton(w))}
             ${learnedToast ? toast(learnedToast) : sentToast ? toast(sentToast) : ""}
         </div>
         ${Store.libraryWriteFailed ? toast(t("Не удалось сохранить изменения в колоде")) : unsaved() ? unsavedNotice() : Tour.holds() ? "" : statsNotice()}
@@ -1190,6 +1189,12 @@ const wordProblems = () =>
     [["translation", t("Перевод")], ["stress", t("Ударение")], ["example", t("Пример")], ["forms", t("Род или формы")], ["other", t("Другое")]];
 const articleProblems = () => [["text", t("Ошибка в тексте")], ["other", t("Другое")]];
 const importedProblems = () => [["parse", t("Карточка разобрана с ошибкой")], ["translation", t("Перевод")], ["example", t("Пример")], ["other", t("Другое")]];
+
+// In the corner of a card, the one being learned or one opened from anywhere.
+function starButton(w) {
+    const fav = R.starred(w);
+    return `<button class="star ${fav ? "on" : ""}" ${act("fav", w.key)} data-long="favorites" aria-label="${t("Избранное")}" data-tour="card.star">${icon(fav ? "star" : "star_border")}</button>`;
+}
 
 // The text of a card. The star, the flag and the school button scroll with it; the flag and the
 // school button come after the text, in the bottom corner of a short card and at the end of a
@@ -1940,7 +1945,7 @@ function searchScreen(e) {
 function detailScreen(e) {
     const w = R.word(e.arg);
     if (!w) return `<div class="screen-col">${header("")}</div>`;
-    // A card of another deck is only looked at: it has no answers there.
+    // A card of another deck is only looked at: it has no answers there, and no star.
     if (e.deck) {
         return `<div class="screen-col">${header("", arrows(esc(`${Decks.current().target} → ${Decks.current().native}`)))}
         <div class="card-wrap detail">${cardScroll("detail", w, wordBody(w))}${sentToast ? toast(sentToast) : ""}</div>
@@ -1950,7 +1955,7 @@ function detailScreen(e) {
     }
     e.answered ??= R.answerOf(w);
     return `<div class="screen-col">${header("")}
-        <div class="card-wrap detail">${cardScroll("detail", w, wordBody(w))}
+        <div class="card-wrap detail">${cardScroll("detail", w, wordBody(w), starButton(w))}
             ${e.learned ? toast(learnedText(R.isDue(R.shownProgress(w)))) : sentToast ? toast(sentToast) : ""}</div>
         ${marksRow(e.answered, R.isArticle(w))}
         ${reportDialog(e)}
