@@ -114,13 +114,18 @@ final class ShareAppUITests: XCTestCase {
         let auto = app.buttons["theme-auto"]
         app.chooseThemeTile(auto)
         app.backToSettings()
-        // The Settings margin is painted with the applied palette, outside the panels.
-        let applied = try colour(app.screenshot(), 0.005, 0.5)
         let dark: [UInt8] = [17, 22, 18], light: [UInt8] = [238, 242, 230]
         // Screenshot conversion can round any RGB channel by one level.
         func matches(_ sample: [UInt8], _ expected: [UInt8]) -> Bool {
             sample.count == 3 && expected.count == 3 &&
                 zip(sample, expected).allSatisfy { abs(Int($0.0) - Int($0.1)) <= 1 }
+        }
+        // The Settings margin is painted with the applied palette, outside the panels. The page
+        // is shaded while it slides back in.
+        var applied: [UInt8] = []
+        _ = eventually {
+            applied = (try? colour(app.screenshot(), 0.005, 0.5)) ?? []
+            return matches(applied, light) || matches(applied, dark)
         }
         let isLight = matches(applied, light)
         XCTAssertTrue(isLight || matches(applied, dark), "applied Auto background: \(applied)")
