@@ -1434,6 +1434,8 @@ a.setting { color: inherit; text-decoration: none; }
 .import-dialog button, .import-mail { background: var(--hl); border-radius: .6rem; min-height: 44px; padding: .5rem .85rem; }
 .import-mail { display: inline-flex; align-items: center; }
 .import-dialog button.menu-field { width: 100%; margin-top: .2rem; padding: 6px 10px 6px 14px; border-radius: 10px; background: var(--card); }
+/* The two filters of the catalogue side by side, however narrow: a long name wraps in its field. */
+.import-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .65rem; }
 .import-dialog button:disabled { opacity: .6; }
 .import-dialog textarea {
     display: block; width: 100%; font: inherit; margin-top: .2rem; resize: vertical;

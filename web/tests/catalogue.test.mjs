@@ -37,9 +37,36 @@ test("every deck published is read, and its interface labels are translated", ()
 test("a page fetches only what the other site lets it read", () =>
     assert.deepEqual(ids(shared.good.filter(C.direct)), shared.direct.web));
 
-test("the pairs come by how near they are to the user's own", () => {
-    for (const { learn, from, pairs, want } of shared.pairs)
-        assert.deepEqual(C.pairs(pairs.map(p => ({ learn: p.split("-")[0], from: p.split("-")[1] })), learn, from), want);
+const { names, decks: pairs, lists } = shared.filters;
+const decksOf = list => list.map((pair, id) => ({ id, learn: pair.split("-")[0], from: pair.split("-")[1] }));
+const all = decksOf(pairs);
+const by = ui => [tag => names[ui][tag], new Intl.Collator(ui).compare];
+const entries = list => list.map(([tag, n]) => `${tag}=${n}`);
+
+test("the decks go by the names of their languages, and each menu offers what the other filter leaves", () => {
+    for (const row of lists) {
+        const filter = { learn: row.filter[0], from: row.filter[1] }, what = `${row.ui} ${row.filter}`;
+        for (const side of ["learn", "from"]) assert.deepEqual(entries(C.languages(all, side, filter, ...by(row.ui))), row[side], `${what}: ${side}`);
+        assert.deepEqual(ids(C.listed(all, filter, ...by(row.ui))), row.shown, what);
+    }
+});
+
+test("no choice of a filter leads to an empty list, and its count is that of the list", () => {
+    const [name, compare] = by("ru"), seen = new Set(), next = [C.NO_FILTER];
+    for (let filter; (filter = next.pop());) {
+        if (seen.has(JSON.stringify(filter))) continue;
+        seen.add(JSON.stringify(filter));
+        for (const side of ["learn", "from"]) {
+            const options = C.languages(all, side, filter, name, compare);
+            assert.ok(options.some(([tag]) => tag === filter[side]), "the present value is an entry of the menu");
+            for (const [tag, n] of options) {
+                const chosen = { ...filter, [side]: tag };
+                assert.ok(n > 0 && C.listed(all, chosen, name, compare).length === n, JSON.stringify(chosen));
+                next.push(chosen);
+            }
+        }
+    }
+    assert.ok(seen.size > new Set(pairs).size);
 });
 
 test("the named fields give the mapping, or nothing without the word and the meaning", () => {

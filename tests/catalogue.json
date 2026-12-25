@@ -465,6 +465,23 @@
    ]
   }
  ],
+ "filters": {
+  "comment": "The two filters of the list. decks are pairs, learn-from; names are the names of the languages in an interface language. lists: under a filter, the entries of both menus with their counts and the decks shown, by their places in decks from 0. An empty string is any language.",
+  "names": {
+   "ru": {"en": "английский", "es": "испанский", "it": "итальянский", "ja": "японский", "fr": "французский", "hr": "хорватский", "ru": "русский", "sr": "сербский", "uk": "украинский", "zh": "китайский"},
+   "en": {"en": "English", "es": "Spanish", "it": "Italian", "ja": "Japanese", "fr": "French", "hr": "Croatian", "ru": "Russian", "sr": "Serbian", "uk": "Ukrainian", "zh": "Chinese"},
+   "sr": {"en": "енглески", "es": "шпански", "it": "италијански", "ja": "јапански", "fr": "француски", "hr": "хрватски", "ru": "руски", "sr": "српски", "uk": "украјински", "zh": "кинески"}
+  },
+  "decks": ["en-zh", "fr-uk", "en-ru", "es-en", "fr-en", "hr-en", "it-en", "ja-en", "sr-en", "sr-ru", "zh-ru", "sr-en", "zh-en"],
+  "lists": [
+   {"ui": "ru", "filter": ["sr", "ru"], "learn": ["=3", "en=1", "zh=1", "sr=1"], "from": ["=3", "en=2", "ru=1"], "shown": [9]},
+   {"ui": "ru", "filter": ["", ""], "learn": ["=13", "en=2", "es=1", "it=1", "zh=2", "sr=3", "fr=2", "hr=1", "ja=1"], "from": ["=13", "en=8", "zh=1", "ru=3", "uk=1"], "shown": [0, 2, 3, 6, 12, 10, 8, 11, 9, 4, 1, 5, 7]},
+   {"ui": "ru", "filter": ["fr", ""], "learn": ["=13", "en=2", "es=1", "it=1", "zh=2", "sr=3", "fr=2", "hr=1", "ja=1"], "from": ["=2", "en=1", "uk=1"], "shown": [4, 1]},
+   {"ui": "en", "filter": ["", "ru"], "learn": ["=3", "zh=1", "en=1", "sr=1"], "from": ["=13", "zh=1", "en=8", "ru=3", "uk=1"], "shown": [10, 2, 9]},
+   {"ui": "sr", "filter": ["", "en"], "learn": ["=8", "it=1", "ja=1", "zh=1", "sr=2", "fr=1", "hr=1", "es=1"], "from": ["=13", "en=8", "zh=1", "ru=3", "uk=1"], "shown": [6, 7, 12, 8, 11, 4, 5, 3]},
+   {"ui": "ru", "filter": ["sr", "en"], "learn": ["=8", "es=1", "it=1", "zh=1", "sr=2", "fr=1", "hr=1", "ja=1"], "from": ["=3", "en=2", "ru=1"], "shown": [8, 11]}
+  ]
+ },
  "mapping": [
   {
    "fields": [

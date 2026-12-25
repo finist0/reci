@@ -76,15 +76,24 @@ export function own(decks, origin) {
     return link(origin)?.href ?? "";
 }
 
-// The pairs that have decks, [learn, from, count]: the user's own first, then those of the language
-// they learn, then the rest by their codes.
-export function pairs(decks, learn, from) {
-    const counts = new Map();
-    for (const d of decks) counts.set(d.learn + "-" + d.from, (counts.get(d.learn + "-" + d.from) ?? 0) + 1);
-    const rank = ([l, f]) => (l !== learn ? 2 : f !== from ? 1 : 0);
-    return [...counts].map(([pair, n]) => [...pair.split("-"), n])
-        .sort((a, b) => rank(a) - rank(b) || (a.slice(0, 2).join("-") < b.slice(0, 2).join("-") ? -1 : 1));
+// The two filters of the list, {learn, from}: the language learned and that of the translation, each
+// a code or ANY. They work together or one alone.
+export const ANY = "";
+export const NO_FILTER = { learn: ANY, from: ANY };
+const fits = (d, { learn, from }) => (learn === ANY || d.learn === learn) && (from === ANY || d.from === from);
+
+// The entries of the menu of a side, "learn" or "from", as [code, count]: any, then the languages by
+// their names. Only those with decks under the other filter, so no choice leads to an empty list.
+export function languages(decks, side, filter, name, compare) {
+    const rest = decks.filter(d => fits(d, { ...filter, [side]: ANY })), counts = new Map();
+    for (const d of rest) counts.set(d[side], (counts.get(d[side]) ?? 0) + 1);
+    return [[ANY, rest.length], ...[...counts].sort(([a], [b]) => compare(name(a), name(b)))];
 }
+
+// The decks the filters let through, by the names of the language learned and then of the
+// translation; those of one pair stay in the order of the catalogue.
+export const listed = (decks, filter, name, compare) => decks.filter(d => fits(d, filter))
+    .sort((a, b) => compare(name(a.learn), name(b.learn)) || compare(name(a.from), name(b.from)));
 
 // The fields of a note type the catalogue names, as numbers by role; null for a type without them.
 export function mapping(deck, fields) {

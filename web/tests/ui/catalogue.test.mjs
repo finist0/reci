@@ -72,12 +72,16 @@ async function message(server, page) {
 }
 const deck = `return new Response(Uint8Array.from(atob(${JSON.stringify(bytes.toString("base64"))}), c => c.charCodeAt(0)));`;
 
-test("the catalogue opens on the pair of the course and shows what each deck is", async t => {
+const shown = page => page.eval('[...document.querySelectorAll("dialog [data-deck]")].map(e => e.dataset.deck)');
+
+test("the catalogue opens with the decks of all languages and shows what each deck is", async t => {
     const [page] = await app(t);
     await open(page);
-    assert.deepEqual((await page.menuOptions("Языки")).map(([v, text]) => v + text.slice(-4)), ["sr-ru (2)", "sr-en (1)"]);
-    assert.deepEqual(await page.eval('[...document.querySelectorAll("dialog [data-deck]")].map(e => e.dataset.deck)'), ["sr-ru-words", "sr-ru-hand"]);
+    assert.deepEqual(await page.menuOptions("Учу"), [["", "любой (3)"], ["sr", "сербский (3)"]]);
+    assert.deepEqual(await page.menuOptions("Перевод на"), [["", "любой (3)"], ["en", "английский (1)"], ["ru", "русский (2)"]]);
+    assert.deepEqual(await shown(page), ["sr-en-release", "sr-ru-words", "sr-ru-hand"]);
     const text = await page.eval(`document.querySelector(${JSON.stringify(row("sr-ru-words"))}).innerText`);
+    assert.match(text, /сербский → русский/);
     assert.match(text, /Слова по темам/);
     assert.match(text, /Слова · A1 · Карточек: 12 · [\d,]+ МБ/);
     assert.match(text, /Автор: Ana · Лицензия: CC BY 4\.0/);
@@ -87,10 +91,51 @@ test("the catalogue opens on the pair of the course and shows what each deck is"
     assert.deepEqual(await taken("sr-ru-hand"), [["Сообщить о проблеме"], "https://ankiweb.net/shared/info/1", true]);
     assert.match(await page.eval(`document.querySelector(${JSON.stringify(row("sr-ru-hand"))}).innerText`), /Лицензия: не указана/);
     assert.deepEqual(await taken("sr-ru-words"), [["Скачать и добавить", "Сообщить о проблеме"], "https://github.com/ana/deck", false]);
-    await page.choose("Языки", "sr-en");
+    await page.choose("Перевод на", "en");
     await page.waitFor(`document.querySelector(${JSON.stringify(row("sr-en-release"))})`);
     assert.deepEqual(await taken("sr-en-release"), [["Сообщить о проблеме"], release.file, true]);
     assert.deepEqual(await page.eval("window.asked"), []);
+});
+
+test("the two filters work together and one alone, and the decks go by the names of the languages", async t => {
+    const deck = (id, learn, from) => ({ ...byHand, id, learn, from });
+    const decks = [deck("ja", "ja", "en"), deck("fr-uk", "fr", "uk"), deck("fr-en", "fr", "en"), deck("es", "es", "en"), deck("sr", "sr", "ru"), deck("zh", "zh", "ru")];
+    const [page] = await app(t, { files: { "/dict/catalogue.json": JSON.stringify({ format: 1, decks }) } });
+    await press(page, "dialog", "Открыть каталог");
+    const pick = async (menu, value, want) => {
+        await page.choose(menu, value);
+        await page.waitFor(`document.querySelector('[data-menu="${menu}"]').value === "${value}"`);
+        assert.deepEqual(await shown(page), want, `${menu}: ${value}`);
+    };
+    await page.waitFor(`document.querySelector(${JSON.stringify(row("sr"))})`);
+    assert.deepEqual(await shown(page), ["es", "zh", "sr", "fr-en", "fr-uk", "ja"]);
+    await pick("Перевод на", "ru", ["zh", "sr"]);
+    assert.deepEqual((await page.menuOptions("Учу")).map(([, text]) => text), ["любой (2)", "китайский (1)", "сербский (1)"]);
+    await pick("Перевод на", "", ["es", "zh", "sr", "fr-en", "fr-uk", "ja"]);
+    await pick("Учу", "fr", ["fr-en", "fr-uk"]);
+    assert.deepEqual((await page.menuOptions("Перевод на")).map(([, text]) => text), ["любой (2)", "английский (1)", "украинский (1)"]);
+    await pick("Перевод на", "uk", ["fr-uk"]);
+    await pick("Учу", "", ["fr-uk"]);
+});
+
+test("the two filters stand side by side, also on a narrow phone, and do not overlap", async t => {
+    const [page] = await app(t);
+    await open(page);
+    for (const width of [320, 360, 390]) {
+        await page.send("Emulation.setDeviceMetricsOverride", { width, height: 700, deviceScaleFactor: 1, mobile: true });
+        const [learn, from, dialog] = await page.eval(`[...document.querySelectorAll(".import-filters .menu-field"), document.querySelector("dialog")]
+            .map(e => e.getBoundingClientRect()).map(r => [r.left, r.top, r.right])`);
+        assert.equal(learn[1], from[1], `one row at ${width}`);
+        assert.ok(learn[2] < from[0] && from[2] <= dialog[2], `${width}: ${learn} ${from}`);
+    }
+    // A long name wraps inside its field, and the other field stays beside it.
+    await page.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 700, deviceScaleFactor: 1, mobile: true });
+    await page.choose("Перевод на", "en");
+    await page.waitFor(`document.querySelector('[data-menu="Перевод на"]').value === "en"`);
+    const [learn, from, name] = await page.eval(`['[data-menu="Учу"]', '[data-menu="Перевод на"]', '[data-menu="Перевод на"] .menu-value']
+        .map(s => document.querySelector(s).getBoundingClientRect()).map(r => [r.left, r.top, r.right, r.bottom])`);
+    assert.ok(learn[2] < from[0] && learn[3] === from[3], `one row: ${learn} | ${from}`);
+    assert.ok(name[0] >= from[0] && name[1] >= from[1] && name[2] <= from[2] && name[3] <= from[3], `${name} in ${from}`);
 });
 
 test("a deck is added with the fields, the languages and the name of the catalogue", async t => {
@@ -177,7 +222,7 @@ test("a file chosen for a deck of a release takes its name and fields only when 
     const other = fileURLToPath(new URL("../../../tests/anki/mixed-vocabulary.apkg", import.meta.url));
     for (const [path, sample, named] of [[deckPath, "livre — كتاب", true], [other, " — ", false]]) {
         await open(page);
-        await page.choose("Языки", "sr-en");
+        await page.choose("Перевод на", "en");
         await page.waitFor(`document.querySelector(${JSON.stringify(row("sr-en-release"))})`);
         await choose(page, "sr-en-release", path);
         await page.waitFor(`${said}.includes("Поменять поля местами") && ${said}.includes(${JSON.stringify(sample)})`);
@@ -341,6 +386,9 @@ test("the list kept from before stands in for one that does not come", async t =
     files["/dict/catalogue.json"] = JSON.stringify({ format: 2, decks: [] });
     await open(page);
     assert.match(await page.eval(said), /Показан тот, что загрузился раньше/);
+    const [bare] = await app(t, { files: { "/dict/catalogue.json": JSON.stringify({ format: 1, decks: [] }) } });
+    await press(bare, "dialog", "Открыть каталог");
+    await bare.waitFor(`${said}.includes("Ничего не найдено")`);
     const [empty] = await app(t, { files });
     await press(empty, "dialog", "Открыть каталог");
     await empty.waitFor(`${said}.includes("Каталог не загрузился")`);

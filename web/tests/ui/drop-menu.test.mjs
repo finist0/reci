@@ -307,20 +307,21 @@ test("in the import dialog a field unfolds over itself, and Escape or back close
     await page.tap('[data-act="importdeck"]');
     await page.waitFor(`[...document.querySelectorAll("dialog button:enabled")].some(b => b.textContent === "Открыть каталог")`);
     await page.tap("dialog button", "Открыть каталог");
-    await page.waitFor(`document.querySelector('[data-menu="Языки"]')`);
+    await page.waitFor(`document.querySelector('[data-menu="Учу"]')`);
     for (const close of [() => page.escape(), () => page.eval("history.back()"), () => page.tap("dialog h2")]) {
-        await openMenu(page, "Языки");
-        assertUnfolded(await boxes(page, "Языки"));
+        await openMenu(page, "Учу");
+        assertUnfolded(await boxes(page, "Учу"));
         assert.ok(await page.eval("(r => document.querySelector('.drop-menu').contains(document.elementFromPoint(r.x + r.width / 2, r.y + 20)))(document.querySelector('.drop-menu').getBoundingClientRect())"), "over the dialog");
         await close();
         await page.waitFor("!document.querySelector('.drop-menu')");
         assert.ok(await page.eval("document.querySelector('dialog').open"));
-        assert.equal(await focused(page), "Языки");
-        assert.ok(await page.eval(`document.querySelector('[data-menu="Языки"]').getBoundingClientRect().top >= document.querySelector("dialog header").getBoundingClientRect().bottom`), "not under the header");
+        assert.equal(await focused(page), "Учу");
+        assert.ok(await page.eval(`document.querySelector('[data-menu="Учу"]').getBoundingClientRect().top >= document.querySelector("dialog header").getBoundingClientRect().bottom`), "not under the header");
     }
-    const other = (await page.menuOptions("Языки")).map(([v]) => v).at(-1);
-    await page.choose("Языки", other);
-    assert.equal(await page.eval(`document.querySelector('[data-menu="Языки"]').value`), other);
-    assert.equal(await focused(page), "Языки");
+    await page.choose("Перевод на", "");
+    const other = (await page.menuOptions("Учу")).map(([v]) => v).at(-1);
+    await page.choose("Учу", other);
+    assert.equal(await page.eval(`document.querySelector('[data-menu="Учу"]').value`), other);
+    assert.equal(await focused(page), "Учу");
     assert.deepEqual(page.errors, []);
 });

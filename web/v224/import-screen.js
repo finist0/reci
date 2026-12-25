@@ -100,7 +100,7 @@ async function screen(initial,initialError,changed,school,app) {
     let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
     let draft = null, dictionary, listing = false, columns;
-    // The catalogue on screen: {decks, kept, origins, pair}. Null on the other views.
+    // The catalogue on screen: {decks, kept, origins, filter}. Null on the other views.
     let browsing = null;
     // The import in hand or the open family, if it may be offered for the catalogue: {link, learned, translation}.
     let offer = null;
@@ -458,9 +458,7 @@ async function screen(initial,initialError,changed,school,app) {
         const list = await Catalogue.load();
         message.textContent = "";
         if (!list) throw Error("catalogueList");
-        const {target,native} = current();
-        const [first] = Catalogue.pairs(list.decks,target,native);
-        browsing = {...list,origins:[...(await library?.origins())?.values() ?? []],pair:first && first[0] + "-" + first[1]};
+        browsing = {...list,origins:[...(await library?.origins())?.values() ?? []],filter:Catalogue.NO_FILTER};
         catalogueView();
         if (list.kept) message.textContent = t("Каталог не обновился. Показан тот, что загрузился раньше.");
     }
@@ -472,17 +470,24 @@ async function screen(initial,initialError,changed,school,app) {
     function catalogueView() {
         dialog.scrollTop = 0;
         body.replaceChildren(node("h3",t("Каталог колод")));
-        const {decks,origins,pair} = browsing, {target,native} = current();
-        const options = Catalogue.pairs(decks,target,native).map(([learn,from,n]) =>
-            [learn + "-" + from,languageName(learn) + " → " + languageName(from) + " (" + n + ")"]);
-        body.append(select(t("Языки"),options,pair,v => { browsing.pair = v; catalogueView(); }));
-        for (const deck of decks.filter(d => d.learn + "-" + d.from === pair)) {
+        const {decks,origins,filter} = browsing, {compare} = new Intl.Collator(locale());
+        const filters = node("div");
+        filters.className = "import-filters";
+        for (const [side,label] of [["learn","Учу"],["from","Перевод на"]]) {
+            const options = Catalogue.languages(decks,side,filter,languageName,compare)
+                .map(([tag,n]) => [tag,(tag === Catalogue.ANY ? t("любой") : languageName(tag)) + " (" + n + ")"]);
+            filters.append(select(t(label),options,filter[side],v => { browsing.filter = {...filter,[side]:v}; catalogueView(); }));
+        }
+        body.append(filters);
+        const listed = Catalogue.listed(decks,filter,languageName,compare);
+        if (!listed.length) body.append(node("p",t("Ничего не найдено")));
+        for (const deck of listed) {
             const item = node("div"), direct = Catalogue.direct(deck);
             item.className = "list-row"; item.dataset.deck = deck.id;
             const size = deck.size && Math.max(deck.size / 1048576,.1).toLocaleString(locale(),{minimumFractionDigits:1,maximumFractionDigits:1});
             const about = [Catalogue.KINDS[deck.kind] && t(Catalogue.KINDS[deck.kind]),deck.level,deck.cards && t("Карточек: %d",deck.cards),
                 size && t("%s МБ",size)].filter(Boolean).join(" · ");
-            item.append(node("h4",deck.title),node("p",tOf(deck.about)));
+            item.append(node("h4",deck.title),node("small",languageName(deck.learn) + " → " + languageName(deck.from)),node("p",tOf(deck.about)));
             if (about) item.append(node("small",about));
             item.append(node("small",t("Автор: %s",deck.author) + " · " + t("Лицензия: %s",deck.licence ?? t("не указана"))));
             if (origins.includes(Catalogue.source(deck))) item.append(node("small",t("Эта колода уже есть в «Моих колодах»")));
