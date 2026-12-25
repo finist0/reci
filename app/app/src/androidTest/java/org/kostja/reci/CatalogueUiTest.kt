@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -120,6 +121,27 @@ class CatalogueUiTest {
     private fun message(): JSONObject {
         compose.waitUntil(60_000) { FakeServer.of("feedback").isNotEmpty() }
         return FakeServer.of("feedback").single()
+    }
+
+    private fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+
+    // The panels share both edges, and the round corner is clear of the text.
+    @Test fun thePanelsOfAPageHaveOneWidthAndRoomInside() {
+        await("Открыть каталог")
+        fun together(tags: List<String>) {
+            val first = bounds(tags.first())
+            for (tag in tags) bounds(tag).let { assertEquals(tag, first.left to first.right, it.left to it.right) }
+        }
+        fun inside(text: String, tag: String) {
+            val at = compose.onNodeWithText(text).getUnclippedBoundsInRoot()
+            assertTrue("$text in $tag", at.left - bounds(tag).left >= 15.dp && at.top - bounds(tag).top >= 9.dp)
+        }
+        together(listOf("libraryIntro", "libraryImport", "libraryDecks", "libraryCatalogue"))
+        inside("Каталог колод", "libraryCatalogue")
+        inside("Создать список", "libraryDecks")
+        catalogue()
+        together(listOf("deck:sr-ru-words", "deck:sr-ru-hand", "catalogueEnd"))
+        inside("Deck of Ana", "deck:sr-ru-words")
     }
 
     @Test fun theCatalogueOpensOnThePairOfTheCourse() {

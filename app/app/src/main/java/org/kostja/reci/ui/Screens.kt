@@ -244,11 +244,12 @@ fun GroupTitle(title: String) {
     )
 }
 
+// [margin] is 0 on a page that has margins of its own.
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+fun Panel(modifier: Modifier = Modifier, margin: Dp = 14.dp, content: @Composable () -> Unit) {
     Column(
         Modifier
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = margin)
             .then(modifier)
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))

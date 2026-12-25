@@ -18,22 +18,24 @@ internal fun CatalogueView(s: ImportSession, b: Browsing, pick: (CatalogueDeck?)
     val course = Decks.current
     val pairs = remember(b) { Catalogue.pairs(b.decks.map { it.learn to it.from },course.target,course.native) }
     Text(t("Каталог колод"),style=MaterialTheme.typography.titleMedium)
-    Panel {
+    Panel(margin=0.dp) {
         Field(t("Языки"),pairs.map { (pair,n) -> languageName(pair.first) + " → " + languageName(pair.second) + " ($n)" },
             pairs.indexOfFirst { it.first == b.pair }) { i -> b.pair = pairs[requireNotNull(i)].first }
     }
     for (deck in b.decks.filter { it.learn to it.from == b.pair }) key(deck.id) { DeckRow(s,deck,deck.source in b.origins,pick) }
-    Text(t("Знаете хорошую колоду или сделали свою? Расскажите нам."))
-    TextButton(onClick={ s.openForm(CatalogueForm.Offer("",course.target,course.native)) }) { Text(t("Предложить колоду")) }
-    TextButton(onClick={ s.back() }) { Text(t("Мои колоды")) }
+    Block("catalogueEnd") {
+        Text(t("Знаете хорошую колоду или сделали свою? Расскажите нам."))
+        TextButton(onClick={ s.openForm(CatalogueForm.Offer("",course.target,course.native)) }) { Text(t("Предложить колоду")) }
+        TextButton(onClick={ s.back() }) { Text(t("Мои колоды")) }
+    }
 }
 
 @Composable
 private fun DeckRow(s: ImportSession, deck: CatalogueDeck, added: Boolean, pick: (CatalogueDeck?) -> Unit) {
     val ctx = LocalContext.current
     val small = MaterialTheme.typography.bodySmall
-    Panel(Modifier.testTag("deck:" + deck.id)) {
-        Column(Modifier.padding(horizontal=14.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+    Panel(Modifier.testTag("deck:" + deck.id),margin=0.dp) {
+        Column(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
             Text(deck.title,style=MaterialTheme.typography.titleSmall)
             Text(I18n.of(deck.about))
             val about = listOfNotNull(Catalogue.KINDS[deck.kind]?.let(::t),deck.level,deck.cards?.let { t("Карточек: %d",it) },

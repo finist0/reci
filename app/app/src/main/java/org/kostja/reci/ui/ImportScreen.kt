@@ -68,7 +68,7 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                     val review = s.review
                     if (!s.busy && s.textFile != null && review == null) {
                         val separators = listOf(null,'\t',',',';','|',' ',':')
-                        Panel {
+                        Panel(margin=0.dp) {
                             Field(t("Разделитель"),listOf(t("Автоматически"),"⇥",",",";","|","␣",":"),separators.indexOf(s.separator)) {
                                 s.separator = separators[requireNotNull(it)]
                                 s.reparse()
@@ -144,10 +144,10 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                         }
                         Text(t("Выбор полей"))
                         source.types.values.forEach { type ->
-                            Panel {
+                            Panel(margin=0.dp) {
                                 val m = s.mappings[type.id]
-                                Text(type.name)
-                                Row {
+                                Text(type.name,Modifier.padding(start=16.dp,end=16.dp,top=12.dp))
+                                Row(verticalAlignment=Alignment.CenterVertically) {
                                     Checkbox(checked = m != null, onCheckedChange = {
                                         s.mappings = s.mappings + (type.id to if (it) AnkiReader.suggestType(source,type) else null)
                                     })
@@ -156,10 +156,10 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                                 if (m != null) {
                                     fun change(mapping: AnkiMapping) { s.mappings = s.mappings + (type.id to mapping) }
                                     s.examples[type.id]?.let { (count,fields) ->
-                                        Text(t("Карточек: %d",count))
-                                        Text(fields.getOrNull(m.word).orEmpty() + " — " + fields.getOrNull(m.meaning).orEmpty())
+                                        Text(t("Карточек: %d",count),Modifier.padding(horizontal=16.dp))
+                                        Text(fields.getOrNull(m.word).orEmpty() + " — " + fields.getOrNull(m.meaning).orEmpty(),Modifier.padding(horizontal=16.dp))
                                     }
-                                    TextButton(onClick={ change(m.copy(word=m.meaning,meaning=m.word)) }) { Text(t("Поменять поля местами")) }
+                                    TextButton(onClick={ change(m.copy(word=m.meaning,meaning=m.word)) },modifier=Modifier.padding(horizontal=4.dp)) { Text(t("Поменять поля местами")) }
                                     Field(t("Слово"),type.fields,m.word,excluded=m.meaning) { index ->
                                         val i = requireNotNull(index)
                                         change(m.copy(word=i))
@@ -196,10 +196,10 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                         }
                         s.offer?.let { offer -> TextButton(onClick={ s.openForm(offer) }) { Text(t("Предложить эту колоду в каталог")) } }
                         if (family != null) Text(t("Обновить эту колоду"))
-                        if (family == null && s.families.isEmpty()) ElevatedCard {
-                            Text(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),Modifier.padding(16.dp),style=MaterialTheme.typography.bodyLarge)
+                        if (family == null && s.families.isEmpty()) Block("libraryIntro") {
+                            Text(t("Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды."),style=MaterialTheme.typography.bodyLarge)
                         }
-                        Panel {
+                        Block("libraryImport") {
                             Button(onClick={ pick(null) },modifier=Modifier.fillMaxWidth()) { Text(t("Выбрать файл")) }
                             OutlinedTextField(s.urlField,modifier=Modifier.fillMaxWidth(),lineLimits=TextFieldLineLimits.SingleLine,label={ Text(t("Ссылка HTTPS")) })
                             val host = remember(s.url) { runCatching { s.coordinator.address(s.url).host }.getOrNull() }
@@ -207,11 +207,14 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
                             TextButton(onClick={ s.take(DeckInput.Link(s.url)) },enabled=s.url.isNotBlank()) { Text(t("Скачать и проверить")) }
                         }
                         if (family == null) {
-                            s.families.forEach {
-                                TextButton(onClick={ s.openFamily(it) }) { Text(it.name + " · " + it.learned + " → " + it.translation) }
+                            val listing = s.job == null && !s.first
+                            if (s.families.isNotEmpty() || listing) Block("libraryDecks") {
+                                s.families.forEach {
+                                    TextButton(onClick={ s.openFamily(it) }) { Text(it.name + " · " + it.learned + " → " + it.translation) }
+                                }
+                                if (listing) TextButton(onClick=s::openList) { Text(t("Создать список")) }
                             }
-                            if (s.job == null && !s.first) TextButton(onClick=s::openList) { Text(t("Создать список")) }
-                            if (s.job == null) Panel {
+                            if (s.job == null) Block("libraryCatalogue") {
                                 Text(t("Каталог колод"),style=MaterialTheme.typography.titleMedium)
                                 Text(t("Готовые колоды Anki, которые сделали другие люди."))
                                 Button(onClick=s::openCatalogue) { Text(t("Открыть каталог")) }
@@ -231,6 +234,12 @@ internal fun ImportScreen(s: ImportSession, pick: (CatalogueDeck?) -> Unit, clos
     if (deleting && impact != null) AlertDialog(onDismissRequest={ deleting=false },text={ Text(t("Удалить колоду вместе с её прогрессом и избранным?") + " " + t("Карточек: %d, звёзд: %d, с прогрессом: %d",impact.first,impact.second,impact.third)) },
         confirmButton={ TextButton(onClick={ deleting=false; s.delete() }) { Text(t("Удалить колоду")) } },
         dismissButton={ TextButton(onClick={ deleting=false }) { Text(t("Отмена")) } })
+}
+
+// A panel of the page with room around what it holds.
+@Composable
+internal fun Block(tag: String, content: @Composable () -> Unit) = Panel(Modifier.testTag(tag),margin=0.dp) {
+    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) { content() }
 }
 
 @Composable
@@ -357,7 +366,7 @@ internal fun Language(label: String, value: String, change: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val locale = I18n.locale
     // A list to search in, too long for a menu: the arrow of the rows that open a page.
-    Panel {
+    Panel(margin=0.dp) {
         ValueRow(label,if (value.isEmpty()) "—" else languageName(value),Modifier.testTag("language-" + label).clickable { open=true },end={ OpensArrow() })
     }
     if (!open) return
