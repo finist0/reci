@@ -19,6 +19,8 @@
  "Где найти и изменить мои карточки?": {"en": "Where do I study or change my cards?", "sr": "Где да учим и мењам своје картице?"},
  "Разделы появятся в «Что учим» у выбранной пары языков. Звёзды и «Избранное» у каждой пары свои.": {"en": "Your sections appear in “What to learn” for the chosen language pair. Each pair keeps its own stars and “Favourites”.", "sr": "Одељци ће се појавити у „Шта учимо” за изабрани пар језика. Сваки пар има своје звездице и „Омиљено”."},
  "Откройте свою колоду или список в разделе «Мои колоды»: там можно исправить название, языки и любое слово, добавить слова и убрать лишние. Исправленное слово сохраняет звезду и прогресс. Удаление колоды удаляет и её прогресс.": {"en": "Open your deck or list in “My decks”: there you can correct the name, the languages and any word, add words and remove those you do not need. A corrected word keeps its star and progress. Deleting a deck also deletes its progress.", "sr": "Отворите свој шпил или списак у „Моји шпилови”: тамо можете исправити назив, језике и било коју реч, додати речи и уклонити сувишне. Исправљена реч задржава звездицу и напредак. Брисањем шпила брише се и његов напредак."},
+ "Готовая колода — по кнопке «Выбрать колоду из готового каталога», свой список слов — по кнопке «Создать новый список».": {"en": "For a ready deck, tap “Choose a ready deck from the catalogue”; for a word list of your own, “Make a new list”.", "sr": "За готов шпил додирните „Изабери готов шпил из каталога”, а за сопствени списак речи „Направи нови списак”."},
+ "Колоду на любом языке можно предложить для каталога кнопкой «Предложить колоду» в нём. Нужна ссылка на колоду в интернете.": {"en": "To suggest a deck in any language for the catalogue, tap “Suggest a deck” there. The deck needs a link on the internet.", "sr": "Шпил на било ком језику можете предложити за каталог дугметом „Предложи шпил” у њему. Потребан је линк до шпила на интернету."},
  "Как перенести мои колоды?": {"en": "How do I transfer my decks?", "sr": "Како да пренесем своје шпилове?"},
  "В настройках откройте «Данные и прогресс» и сохраните всю библиотеку в файл .recibackup. В нём будут тексты колод, избранное и прогресс. Восстановление заменит библиотеку после подтверждения. Совместимый файл прогресса содержит только прогресс встроенного словаря выбранного языка.": {"en": "Open “Data and progress” in Settings and export the full library to a .recibackup file. It includes deck text, favourites and progress. Restoring replaces the library after confirmation. A compatible progress file covers only the built-in dictionary for the selected language.", "sr": "У подешавањима отворите „Подаци и напредак” и сачувајте целу библиотеку у датотеку .recibackup. Она садржи текст, омиљене картице и напредак. Враћање копије замењује библиотеку након потврде. Компатибилна датотека напретка обухвата само уграђени речник изабраног језика."},
  "Выберите файл Anki (.apkg), CSV, TSV или TXT либо вставьте прямую HTTPS-ссылку на файл колоды.": {"en": "Choose an Anki package (.apkg), CSV, TSV or TXT file, or paste a direct HTTPS link to the deck file.", "sr": "Изаберите Anki шпил (.apkg), CSV, TSV или TXT датотеку или налепите директан HTTPS линк до шпила."},
@@ -3090,6 +3092,30 @@
   "en": "How to take a card out of the favourites?",
   "sr": "Како уклонити картицу из омиљених?"
  },
+ "Звёздочка есть и на странице слова из поиска. Нет её только у слов колоды, которую вы сейчас не учите.": {
+  "en": "The page of a word from the search has the star too. Only words of a deck you are not learning now have none.",
+  "sr": "Звездица постоји и на страници речи из претраге. Немају је само речи шпила који тренутно не учите."
+ },
+ "Чтобы убрать все карточки сразу, нажмите «Очистить» в самом конце списка. Если в списке идёт поиск, уберутся только найденные. Прогресс останется.": {
+  "en": "To remove all cards at once, tap “Clear” at the very end of the list. While you search in the list, only the cards found are removed. The progress stays.",
+  "sr": "Да уклоните све картице одједном, додирните „Обриши” на самом крају списка. Док претражујете списак, уклањају се само пронађене. Напредак остаје."
+ },
+ "Как собрать слова к уроку?": {
+  "en": "How do I gather words for a lesson?",
+  "sr": "Како да сакупим речи за час?"
+ },
+ "Найдите слово поиском, откройте его и нажмите звёздочку. Так же отметьте остальные.": {
+  "en": "Find a word with the search, open it and tap the star. Mark the others the same way.",
+  "sr": "Пронађите реч претрагом, отворите је и додирните звездицу. Исто тако означите остале."
+ },
+ "В разделе «Мои колоды» нажмите «Создать новый список», впишите название, затем нажмите «Добавить избранное» и «Сохранить список».": {
+  "en": "In “My decks”, tap “Make a new list”, type a name, then tap “Add favourites” and “Save list”.",
+  "sr": "У одељку „Моји шпилови” додирните „Направи нови списак”, упишите назив, затим додирните „Додај омиљено” и „Сачувај списак”."
+ },
+ "Перед следующим уроком нажмите «Очистить» в конце избранного и соберите новые слова. Готовый список останется.": {
+  "en": "Before the next lesson, tap “Clear” at the end of the favourites and gather new words. The finished list stays.",
+  "sr": "Пре следећег часа додирните „Обриши” на крају омиљеног и сакупите нове речи. Готов списак остаје."
+ },
  "Нажмите звёздочку в строке списка. Строка останется, пока список открыт: передумаете — нажмите ещё раз.": {
   "en": "Tap the star in its row of the list. The row stays while the list is open: changed your mind, tap again.",
   "sr": "Додирните звездицу у реду списка. Ред остаје док је списак отворен: ако се предомислите, додирните поново."
@@ -3625,6 +3651,34 @@
  "Можно добавить свою колоду Anki: файл .apkg, текстовую таблицу или ссылку на них. Откройте «Мои колоды» в настройках или в «Что учим», разделы колоды появятся в «Что учим».": {
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
   "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или линк до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
+ },
+ "«Мои колоды» устроены по-новому: вверху ваши колоды и списки, под ними три кнопки — новый список, колода из файла, готовый каталог.": {
+  "en": "“My decks” has a new layout: your decks and lists are at the top, with three buttons under them: a new list, a deck from a file, the ready catalogue.",
+  "sr": "„Моји шпилови” су другачије уређени: горе су ваши шпилови и спискови, а испод њих три дугмета: нови списак, шпил из датотеке, готов каталог."
+ },
+ "Открытая колода или список показывает свои слова: их можно исправить, убрать и добавить. Исправленное слово сохраняет прогресс. Название меняют карандашом, оба языка — в одной строке.": {
+  "en": "An open deck or list shows its words: you can correct, remove and add them. A corrected word keeps its progress. The pencil changes the name, and both languages are in one row.",
+  "sr": "Отворен шпил или списак приказује своје речи: можете да их исправите, уклоните и додате. Исправљена реч задржава напредак. Назив се мења оловком, а оба језика су у једном реду."
+ },
+ "Звёздочка теперь есть и на странице слова, в том числе из поиска, а в конце избранного — кнопка «Очистить». Так удобно собирать слова к уроку: отметьте их звёздочкой и добавьте в новый список кнопкой «Добавить избранное».": {
+  "en": "The star is now on the page of a word too, also when you open it from the search, and the favourites end with a “Clear” button. This helps to gather words for a lesson: star them, then tap “Add favourites” in a new list.",
+  "sr": "Звездица је сада и на страници речи, и када је отворите из претраге, а на крају омиљеног је дугме „Обриши”. Тако лако сакупљате речи за час: означите их звездицом, па у новом списку додирните „Додај омиљено”."
+ },
+ "В длинных списках языков есть поиск. Предложить для каталога можно колоду на любом языке: если его нет в списке, впишите название.": {
+  "en": "The long lists of languages can be searched. You can suggest a deck in any language for the catalogue: if the language is not in the list, type its name.",
+  "sr": "Дуги спискови језика сада имају претрагу. За каталог можете да предложите шпил на било ком језику: ако га нема на списку, упишите назив."
+ },
+ "«Дальше» работает сразу, как только слово собрано верно: ждать, пока погаснет зелёный цвет, не нужно.": {
+  "en": "“Next” works as soon as the word is put together right: no need to wait until the green goes out.",
+  "sr": "„Даље” ради чим је реч тачно састављена: не морате да чекате да се зелена боја угаси."
+ },
+ "Если закрыть неотправленное сообщение о колоде, приложение сначала спросит.": {
+  "en": "The app asks before you close a message about a deck that has not been sent.",
+  "sr": "Апликација прво пита ако затварате поруку о шпилу која није послата."
+ },
+ "Если закрыть неотправленное сообщение о колоде, приложение сначала спросит. А если телефон сам закроет приложение, начатое в «Моих колодах» сохранится.": {
+  "en": "The app asks before you close a message about a deck that has not been sent. If the phone closes the app by itself, what you began in “My decks” is kept.",
+  "sr": "Апликација прво пита ако затварате поруку о шпилу која није послата. Ако телефон сам затвори апликацију, оно што сте започели у „Мојим шпиловима” остаје сачувано."
  },
  "В каталоге колод теперь два фильтра: изучаемый язык и язык перевода. В начале каталога есть ссылка на AnkiWeb, где колод гораздо больше: скачайте там файл и откройте его в приложении.": {
   "en": "The deck catalogue has two filters now: the language learned and the language of the translation. At its top is a link to AnkiWeb, which has many more decks: download a file there and open it in the app.",
