@@ -10,14 +10,19 @@ public enum Backup {
         var prefs = [String:Any]()
         for k in portable { prefs[k] = saved[Store.perLanguage.contains(k) ? d.scoped(k) : k] }
         if let categories = prefs["categories"] as? [String] { prefs["categories"] = categories.filter { !$0.hasPrefix("S:") } }
-        return ["app":"reci","format":1,"exported":ISO8601DateFormatter().string(from:Date()),"prefs":prefs,"progress":progress]
+        var file: [String:Any] = ["app":"reci","format":1,"exported":ISO8601DateFormatter().string(from:Date()),"prefs":prefs,"progress":progress]
+        let journal = Store.studyJournal(of:saved,d.target)
+        Store.setStudyJournal(&file,d.target,journal.days,journal.from)
+        return file
     }
 
     public static func export(_ repo: Repo, date: Date = Date()) throws -> Data {
         let prefs = try JSONSerialization.jsonObject(with: JSONEncoder().encode(repo.prefs))
         let progress = try JSONSerialization.jsonObject(with: JSONEncoder().encode(repo.store.progress))
         let iso = ISO8601DateFormatter()
-        let file: [String: Any] = ["app": "reci", "format": 1, "exported": iso.string(from: date), "prefs": prefs, "progress": progress]
+        var file: [String: Any] = ["app": "reci", "format": 1, "exported": iso.string(from: date), "prefs": prefs, "progress": progress]
+        let journal = repo.store.studyJournal()
+        Store.setStudyJournal(&file, repo.store.deck.target, journal.days, journal.from)
         return try JSONSerialization.data(withJSONObject: file, options: [.sortedKeys])
     }
 
@@ -40,6 +45,9 @@ public enum Backup {
             repo.store.dropFavBefore()
             repo.prefs = prefs
         }
+        // progressReplaced below saves it with the position.
+        let journal = Store.studyJournal(of: obj, repo.store.deck.target)
+        repo.store.setStudyJournal(journal.days, journal.from)
         repo.store.replaceProgress(progress)
         repo.progressReplaced()
         return progress.count

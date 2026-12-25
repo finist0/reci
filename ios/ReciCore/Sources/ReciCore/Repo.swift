@@ -389,6 +389,8 @@ public final class Repo {
         let next = learned ? (p.phase == Repo.learned ? Schedule.passed(p, now: now()) : learnedNow(p, long: true)) : advance(w, p, a)
         guard put(w, next) else { return .rejected }
         ticked[w.key] = nil
+        // Written with the answer below.
+        store.keepStudyDay(StudyDays.numbering(.current)(now()))
         answers[w.key] = Answer(before: before, state: a, learned: learned)
         prefs.pendingAnswer = PendingAnswer(key: w.key, state: a, learned: learned, before: before)
         return .saved
@@ -583,6 +585,7 @@ public final class Repo {
         }
         answers.removeAll()
         ticked.removeAll()
+        store.setStudyJournal([], nil)
         prefs.pendingAnswer = nil
         store.replaceProgress([:])
     }
@@ -677,6 +680,12 @@ public final class Repo {
 
     private var queueKey = ""
     private var queueCache: [Word] = []
+
+    // The pictures of «Мой прогресс», of the same cards as its numbers and the articles.
+    public func progressDays(zone: TimeZone = .current) -> StudyDays {
+        let journal = store.studyJournal()
+        return StudyDays(words.map { (progress($0), $0.isArticle) }, now: now(), zone: zone, kept: journal.days, from: journal.from)
+    }
 
     // The numbers of «Мой прогресс», of the cards of the pair learned now.
     public func progressStats(zone: TimeZone = .current) -> StudyStats {

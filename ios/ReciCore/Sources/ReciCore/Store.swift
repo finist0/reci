@@ -154,6 +154,41 @@ public final class Store {
 
     func dropFavBefore() { stored[deck.scoped("favBefore")] = nil }
 
+    // The days with an answer in the language learned, by number (StudyDays), and the first day they
+    // were kept; nil before the first answer.
+    func studyJournal() -> (days: [Int], from: Int?) { Self.studyJournal(of: stored, deck.target) }
+
+    // What prefs or a progress file keep of the days of a language.
+    static func studyJournal(of saved: [String: Any], _ target: String) -> (days: [Int], from: Int?) {
+        guard let from = (saved["studyDaysFrom"] as? [String: Any])?[target] as? Int else { return ([], nil) }
+        let days = (saved["studyDays"] as? [String: Any])?[target] as? [Int] ?? []
+        return (Set(days).sorted(), from)
+    }
+
+    // The next savePrefs writes it. A widget may have kept a day since the last read.
+    func keepStudyDay(_ day: Int) {
+        if studyJournal().days.contains(day) { return }
+        if let data = try? Data(contentsOf: prefsURL), let saved = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            for k in ["studyDays", "studyDaysFrom"] { stored[k] = saved[k] }
+        }
+        let had = studyJournal()
+        // A clock set back: the records tell the days before the first one kept.
+        if let from = had.from, day < from { return }
+        setStudyJournal(had.days + [day], had.from ?? day)
+    }
+
+    // The next savePrefs writes it.
+    func setStudyJournal(_ days: [Int], _ from: Int?) { Self.setStudyJournal(&stored, deck.target, days, from) }
+
+    static func setStudyJournal(_ saved: inout [String: Any], _ target: String, _ days: [Int], _ from: Int?) {
+        var allDays = saved["studyDays"] as? [String: Any] ?? [:]
+        var allFrom = saved["studyDaysFrom"] as? [String: Any] ?? [:]
+        allDays[target] = from == nil ? nil : Set(days).sorted()
+        allFrom[target] = from
+        saved["studyDays"] = allDays.isEmpty ? nil : allDays
+        saved["studyDaysFrom"] = allFrom.isEmpty ? nil : allFrom
+    }
+
     func publishCourse(_ ids: [String]) {
         let shipped = ids.filter { !$0.hasPrefix("S:") }
         if ids.isEmpty || !shipped.isEmpty {

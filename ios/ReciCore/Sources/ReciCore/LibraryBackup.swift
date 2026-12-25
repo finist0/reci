@@ -349,12 +349,23 @@ public enum LibraryBackup {
             try check(!boolean && (v as? Int).map { (0...maximum).contains($0) } == true)
         }
     }
+    // The days with an answer of the one language of the file: ascending, none before the first one
+    // kept. Both keys or neither.
+    private static func validateDays(_ scope: Object) throws {
+        if scope["studyDays"] == nil && scope["studyDaysFrom"] == nil { return }
+        guard let days = scope["studyDays"] as? [String:[Int]], let from = scope["studyDaysFrom"] as? [String:Int],
+              days.count == 1, from.count == 1, let tag = days.keys.first, let list = days[tag], let start = from[tag],
+              let first = list.first else { throw Backup.Failure.notAProgressFile }
+        try check(start >= 0 && start <= first)
+        try check(zip(list,list.dropFirst()).allSatisfy { $0 < $1 })
+    }
     private static func validate(_ scope: Object, strict: Bool = false, clockMax: Int = Int(Int32.max)) throws {
         guard scope["app"] as? String == "reci", let rows = scope["progress"] as? Object else { throw Backup.Failure.notAProgressFile }
         try check(scope["format"] == nil || scope["format"] as? Int == 1)
         try check(rows.keys.allSatisfy { !$0.isEmpty && !$0.hasPrefix("I:") })
         if strict { for row in rows.values { try validateProgress(row,clockMax:clockMax) } }
         _ = try JSONDecoder().decode([String:Progress].self,from:data(rows))
+        try validateDays(scope)
         try check(scope["prefs"] == nil || scope["prefs"] is NSNull || scope["prefs"] is Object)
         if let p = scope["prefs"] as? Object {
             let preferences = try JSONDecoder().decode(Prefs.self,from:data(p.filter { portable.contains($0.key) }))
@@ -624,6 +635,9 @@ public enum LibraryBackup {
                     else if let settings { prefs[k] = settings[k] }
                 }
                 for k in ["currentKey","pendingAnswer","lastShown","courseSnapshot","favBefore"] { prefs[d.scoped(k)] = nil }
+                // A file of an earlier version has no days: the records tell them.
+                let journal = Store.studyJournal(of:file ?? [:],tag)
+                Store.setStudyJournal(&prefs,tag,journal.days,journal.from)
             }
             if let route = image.route, let a = route["learned"] as? String, let b = route["translation"] as? String {
                 let available = Set(try db.pairs() + Decks.all.map(\.pair))
