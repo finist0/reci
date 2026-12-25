@@ -38,6 +38,8 @@ const errors = {
     wikiBusy:"Викисловарь просит подождать. Повторите позже или впишите перевод сами."
 };
 const roles = ["word","meaning","example","exampleTranslation","note"];
+// Stands for a language in the menus of an offer that is not among them.
+const OTHER = "other";
 // How many words of a deck are drawn at once: a deck may have thousands.
 const PORTION = 50;
 // The languages offered before the others.
@@ -89,6 +91,8 @@ function plate(drawing,label,action) {
     el.insertAdjacentHTML("afterbegin",icon(drawing));
     return el;
 }
+// The sides of a deck by their names on screen.
+const sides = [["learned","Учу"],["translation","Перевод на"]];
 // The draft of the words to add to a deck is kept apart from that of a new list.
 const deckDraft = id => "deck_" + id;
 function toggle(title,on,change) {
@@ -138,6 +142,8 @@ async function screen(initial,shared,initialError,changed,school,app) {
     let name, pickerMarker, correction;
     // The languages chosen in the form on screen, "" for one not chosen yet.
     let pair = {learned:"",translation:""};
+    // The names typed there for languages that are not in the menus.
+    let typed = null;
     let draft = null, dictionary, columns;
     // The view that an import, a form or a failure comes back to.
     let place = "decks";
@@ -382,34 +388,40 @@ async function screen(initial,shared,initialError,changed,school,app) {
     const languageName = tag => tag ? nameOf(tag,locale()) : "";
     // The languages a deck may be set to: those met most first, then the others by their names.
     let named = null;
-    function languageChoices() {
+    function languageChoices(other) {
         const first = [...new Set([...COMMON,...families.flatMap(f => [f.learned,f.translation]).map(canonicalTag)])];
         named ??= languageNames(locale());
-        return [...first.map(tag => [tag,languageName(tag)]),...named.filter(([tag]) => !first.includes(tag))];
+        return [...first.map(tag => [tag,languageName(tag)]),...(other ? [[OTHER,t("Языка нет в списке")]] : []),...named.filter(([tag]) => !first.includes(tag))];
     }
     // The language of a deck stands in its menu whether it is among the others or not.
-    function languageMenu(title,value,pick) {
-        const present = value ? languageName(value) : t("Выберите язык"), own = value && canonicalTag(value);
-        return select(title,[[value,present],...languageChoices().filter(([tag]) => tag !== own)],value,pick,[present]);
+    function languageMenu(title,value,pick,other) {
+        const all = languageChoices(other), own = value && canonicalTag(value);
+        const present = value ? all.find(([tag]) => tag === own)?.[1] ?? languageName(value) : t("Выберите язык");
+        return select(title,[[value,present],...all.filter(([tag]) => tag !== own)],value,pick,[present]);
     }
     // The two languages of a deck in one row; pick gets the side and its new language.
-    function languageRow(of,pick) {
+    function languageRow(of,pick,other = false) {
         const el = node("div"); el.className = "import-filters";
-        for (const [side,title] of [["learned","Учу"],["translation","Перевод на"]])
-            el.append(languageMenu(t(title),of[side],tag => pick(side,tag)));
+        for (const [side,title] of sides) el.append(languageMenu(t(title),of[side],tag => pick(side,tag),other));
         return el;
     }
-    // The row of a form, which keeps the choice in `pair` until the form is sent.
-    function languages(learned,translation,changed = () => {}) {
-        pair = {learned,translation};
-        const draw = () => languageRow(pair,(side,tag) => {
+    // The row of a form, which keeps the choice in `pair` until the form is sent. Only an offer may
+    // name a language that has no code: a deck of the library needs one.
+    function languages(learned,translation,{other = false,changed = () => {}} = {}) {
+        pair = {learned,translation}; typed = {learned:"",translation:""};
+        const draw = () => [languageRow(pair,(side,tag) => {
             pair[side] = tag; message.textContent = "";
-            const next = draw();
-            shown.replaceWith(next); shown = next;
+            const before = shown;
+            shown = draw(); before[0].before(...shown);
+            for (const el of before) el.remove();
             changed(side,tag);
-        });
+        },other),...sides.filter(([side]) => pair[side] === OTHER).map(([side,title]) => {
+            const [label,input] = field(t("%s: какой язык?",t(title)),typed[side]);
+            input.maxLength = 60; input.oninput = () => { typed[side] = input.value; };
+            return label;
+        })];
         let shown = draw();
-        body.append(shown);
+        body.append(...shown);
     }
     function nameField(value) {
         const [label,input] = field(t("Название колоды"),value); input.maxLength = 256;
@@ -769,13 +781,18 @@ async function screen(initial,shared,initialError,changed,school,app) {
     // A deck of the library brings its link, if it came by one, and its languages.
     function offerView(deck) {
         message.textContent = ""; report.replaceChildren(); dialog.scrollTop = 0;
-        body.replaceChildren(node("h3",t("Предложить колоду")),node("p",t("Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию.")));
+        body.replaceChildren(node("h3",t("Предложить колоду")),node("p",t("Нужна ссылка на страницу или файл колоды в интернете. Перед тем как добавить её в каталог, мы проверим колоду и лицензию.")),
+            node("p",t("Предложить можно колоду для любого языка, даже если его нет в приложении.")));
         const [label,link] = field(t("Ссылка HTTPS"),deck?.link);
         link.type = "url"; link.maxLength = Catalogue.LONGEST; body.append(label);
-        languages(deck?.learned ?? current().target,deck?.translation ?? current().native);
+        languages(deck?.learned ?? "",deck?.translation ?? "",{other:true});
         messageForm(t("Коротко о колоде"),t("ссылка и языки колоды, версия приложения, устройство и настройки"),comment => {
             try {
-                return Catalogue.offerText({link:address(link.value),learn:canonicalTag(pair.learned),from:canonicalTag(pair.translation),comment});
+                const url = address(link.value);
+                const [learn,from] = sides.map(([side]) => pair[side] === OTHER ? Catalogue.languageText(typed[side]) : pair[side] && canonicalTag(pair[side]));
+                const missing = sides.filter((_,i) => ![learn,from][i]).map(([,title]) => t(title));
+                if (missing.length) { message.textContent = t("Не указан язык: %s",missing.join(", ")); return null; }
+                return Catalogue.offerText({link:url,learn,from,comment});
             } catch (error) {
                 message.textContent = t(errors[error.message] ?? errors.invalidLanguage);
                 return null;
@@ -994,9 +1011,9 @@ async function screen(initial,shared,initialError,changed,school,app) {
         const suggested = section && section !== "Imported deck" ? section : job.name?.replace(/\.[^.]*$/,"");
         nameField(correction?.name ?? (suggested || t("Импортированная колода")).slice(0,256));
         const defaults = [guess.learned,guess.translation].map(g => g.tag ?? "");
-        languages(correction?.learned ?? defaults[0],correction?.translation ?? defaults[1],(side,tag) => {
+        languages(correction?.learned ?? defaults[0],correction?.translation ?? defaults[1],{changed(side,tag) {
             correction = {...correction,[side]:tag}; update();
-        });
+        }});
         const guesses = [guess.learned,guess.translation].map(g => (languageName(g.tag) || "—") + " · " + t(({likely:"Вероятно",possible:"Возможно"})[g.confidence] || "Не определено"));
         body.append(node("p",t("Определено автоматически") + ": " + guesses.join(" → ")));
         const problem = node("p"); body.append(problem);

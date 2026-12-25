@@ -1,5 +1,5 @@
 {
- "comment": "The catalogue of Anki decks: how each platform reads dict/catalogue.json and what it sends. web/tests/catalogue.test.mjs, CatalogueTest.kt, CatalogueTests.swift and data/scripts/test_check_catalogue.py run it. In \"bad\" the change is made to the first good entry, null taking the field away. In \"own\" the good entries are the catalogue, and want is the link to offer an imported deck with, null for a deck not to offer. In \"known\" want is the id of the good entry a job is of: by the id kept with it, or by the address it came from when it has none.",
+ "comment": "The catalogue of Anki decks: how each platform reads dict/catalogue.json and what it sends. web/tests/catalogue.test.mjs, CatalogueTest.kt, CatalogueTests.swift and data/scripts/test_check_catalogue.py run it. In \"bad\" the change is made to the first good entry, null taking the field away. In \"own\" the good entries are the catalogue, and want is the link to offer an imported deck with, null for a deck not to offer. In \"known\" want is the id of the good entry a job is of: by the id kept with it, or by the address it came from when it has none. In \"languages\" a language typed in the form of an offer goes into the message as sent, empty for none; only the web reads it so far.",
  "good": [
   {
    "id": "sr-en-words",
@@ -553,6 +553,13 @@
    "comment": " ",
    "text": "Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: de → sr"
   }
+ ],
+ "languages": [
+  {"typed": "Старославянский", "sent": "Старославянский"},
+  {"typed": "  Toki \n Pona\t", "sent": "Toki Pona"},
+  {"typed": "\u00a0\u2003 ", "sent": ""},
+  {"typed": "𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷", "sent": "𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷𐐷"},
+  {"typed": "ааааааааааааааааааааааааааааааааааааааааааааааааааааааааааа x", "sent": "ааааааааааааааааааааааааааааааааааааааааааааааааааааааааааа"}
  ],
  "own": [
   {

@@ -377,13 +377,27 @@ test("one's own deck is offered by the button alone", async t => {
     await press(page, "dialog", "Отправить");
     await page.waitFor(`${said}.includes("Введите прямую ссылку HTTPS")`);
     await fill(page, "Ссылка HTTPS", "https://github.com/me/deck");
+    const status = 'document.querySelector("dialog [role=status]").textContent', shownIn = title => page.eval(`document.querySelector('[data-menu="${title}"] .menu-value').textContent`);
+    assert.deepEqual([await shownIn("Учу"), await shownIn("Перевод на")], ["Выберите язык", "Выберите язык"], "not the pair learned");
+    await press(page, "dialog", "Отправить");
+    await page.waitFor(`${status} === "Не указан язык: Учу, Перевод на"`);
+    const first = (await page.menuOptions("Учу")).slice(0, 12).map(([tag]) => tag);
+    assert.deepEqual([first[1], first.indexOf("other")], ["sr", 10], "after the languages met most");
+    await page.choose("Перевод на", "de");
+    await page.choose("Учу", "other");
+    await press(page, "dialog", "Отправить");
+    await page.waitFor(`${status} === "Не указан язык: Учу"`);
+    await fill(page, "Учу: какой язык?", " Старо \t славянский ");
+    // Another choice on the other side leaves what is typed.
+    await page.choose("Перевод на", "ru");
+    assert.equal(await field(page, "Учу: какой язык?"), " Старо \t славянский ");
     await fill(page, "Коротко о колоде", "Моя колода");
     await fill(page, "Почта для ответа, если нужен ответ", "ana@example.org");
     assert.equal(server.posts.some(p => p.kind === "feedback"), false);
     await press(page, "dialog", "Отправить");
     const m = await message(server, page);
     assert.deepEqual([m.kind, m.email, m.text], ["app", "ana@example.org",
-        "Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: sr → ru\n\nМоя колода"]);
+        "Каталог колод: предложена колода\nСсылка: https://github.com/me/deck\nЯзыки: Старо славянский → ru\n\nМоя колода"]);
 });
 
 const offers = page => page.eval('[...document.querySelectorAll("dialog button")].some(b => b.textContent === "Предложить эту колоду в каталог")');

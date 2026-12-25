@@ -82,6 +82,7 @@ test("only a file gone for everyone is told of by itself", () => {
 test("the messages to the developer", () => {
     for (const { deck, problem, comment, text } of shared.flag) assert.equal(C.flagText(byId(deck), problem, comment), text);
     for (const { text, ...said } of shared.offer) assert.equal(C.offerText(said), text);
+    for (const { typed, sent } of shared.languages) assert.equal(C.languageText(typed), sent, typed);
 });
 
 test("a deck of the catalogue is known by its id or its address", () => {
@@ -95,7 +96,7 @@ test("an imported deck is offered unless it came from the catalogue", () => {
 test("the longest message is within the server's 4000 characters", () => {
     const long = "ш".repeat(C.LONGEST), deck = { ...shared.good[0], title: "ш".repeat(256), file: "https://github.com/" + "a".repeat(900) };
     assert.ok(C.flagText(deck, "dead", long).length <= 4000);
-    assert.ok(C.offerText({ link: long, learn: "sr", from: "ru", comment: long }).length <= 4000);
+    assert.ok(C.offerText({ link: long, learn: C.languageText(long), from: C.languageText(long), comment: long }).length <= 4000);
 });
 
 test("the hash of a file", async () =>

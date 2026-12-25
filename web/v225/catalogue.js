@@ -128,6 +128,9 @@ export function flagText(deck, problem, comment) {
         comment.trim() && "\n" + comment.trim()].filter(Boolean).join("\n");
 }
 
+// A language as a person names it, on one line of the message.
+export const languageText = typed => [...typed.replace(/\s+/g, " ").trim()].slice(0, 60).join("").trimEnd();
+
 export function offerText({ link, learn, from, comment }) {
     return ["Каталог колод: предложена колода", "Ссылка: " + link, "Языки: " + learn + " → " + from,
         comment.trim() && "\n" + comment.trim()].filter(Boolean).join("\n");
