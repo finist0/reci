@@ -36,7 +36,8 @@ final class MyDecksUITests: XCTestCase {
     }
     // A list of these words, saved and open as a deck.
     private func make(_ name: String, _ words: String) {
-        tap("makeList", .shows(field("listWords")))
+        // The words may come below the first screen with large letters.
+        tap("makeList", .shows(field("listName")))
         type("listWords", words)
         type("listName", name + "\n")
         tap("saveList", .shows(title))
@@ -81,8 +82,9 @@ final class MyDecksUITests: XCTestCase {
         app.shown(word("pospanko")).tap(.shows(app.buttons["removeWord"]))
         tap("removeWord", .shows(ask))
         XCTAssertFalse(ask.staticTexts["Прогресс и звезда этого слова пропадут."].exists, "it has none")
-        answer("Убрать «pospanko» из колоды?", "Убрать", .hides(word("pospanko")))
+        answer("Убрать «pospanko» из колоды?", "Убрать", .hides(ask))
         message("Изменения сохранены")
+        XCTAssertFalse(word("pospanko").exists || field("editWord").exists)
         app.shown(word("zvrk")).tap(.shows(app.buttons["removeWord"]))
         tap("removeWord", Effect(what: "the last word to be kept") {
             self.app.staticTexts["importMessage"].exists && self.app.staticTexts["importMessage"].label.hasPrefix("В колоде должно остаться хотя бы одно слово")
@@ -205,7 +207,8 @@ final class MyDecksUITests: XCTestCase {
         type("findWord", "\n")
         XCTAssertEqual(app.shown(more).label, "Показать ещё: 50")
         more.tap(.hides(more))
-        XCTAssertTrue(app.shown(word("reč60")).exists)
+        // The next portion is drawn above the button, which tells how many are left.
+        XCTAssertEqual(app.shown(more).label, "Показать ещё: 1")
     }
 
     // As one gathers the words of a lesson: found in the search, starred on their pages, made a list.

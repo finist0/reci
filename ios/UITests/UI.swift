@@ -420,7 +420,7 @@ extension XCUIElement {
     // with nothing done, when the tree shows no such cause. [cutOnly]: the element is hittable
     // and clear of the window edges, and only a cut by its own scroll view counts.
     private func bringIn(_ f: CGRect, cutOnly: Bool) -> String? {
-        guard let tree = try? XCUIApplication().snapshot(), let scroll = scrolls(around: tree)?.last else { return nil }
+        guard let tree = try? XCUIApplication().snapshot(), let around = scrolls(around: tree) else { return nil }
         var cover = uiWindow.maxY
         func walk(_ s: XCUIElementSnapshot) {
             if (s.elementType == .keyboard || s.identifier == "SystemInputAssistantView") && s.frame.intersects(uiWindow) {
@@ -429,6 +429,12 @@ extension XCUIElement {
             for c in s.children { walk(c) }
         }
         walk(tree)
+        // A form as wide as the window is none of those: it counts for what the keyboard covers.
+        func form(_ s: XCUIElementSnapshot) -> CGRect? {
+            if s.elementType == .collectionView && s.frame.contains(CGPoint(x: f.midX, y: f.midY)) { return s.frame }
+            return s.children.lazy.compactMap(form).first
+        }
+        guard let scroll = around.last ?? (cover < uiWindow.maxY ? form(tree) : nil) else { return nil }
         let shown = scroll.intersection(uiWindow.insetBy(dx: 0, dy: edgeMargin))
         let room = CGRect(x: shown.minX, y: shown.minY, width: shown.width, height: min(shown.maxY, cover) - shown.minY)
         guard room.height > 60 else { return nil }
