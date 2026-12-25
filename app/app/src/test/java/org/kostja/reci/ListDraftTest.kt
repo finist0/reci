@@ -48,6 +48,18 @@ class ListDraftTest {
     }
 
     @Test
+    fun theWordsForADeckAreKeptApartWhateverItsIdAndItsLanguages() {
+        val decks = listOf("course", "../sr_ru", "a/b")
+        ListDrafts.write(ctx, ListDraft(ru).apply { name = "К пятнице" })
+        for (id in decks) ListDrafts.write(ctx, ListDraft(ru, id).apply { text = id })
+        fun of(id: String) = runBlocking { ListDrafts.read(ctx, en, id) }
+        for (id in decks) assertEquals(listOf(id, en, id), of(id).let { listOf(it.deck, it.pair, it.text) })
+        assertEquals("К пятнице", read(ru).name)
+        ListDrafts.delete(ctx, en, "course")
+        assertEquals(listOf("", "a/b"), listOf(of("course").text, of("a/b").text))
+    }
+
+    @Test
     fun aDamagedFileGivesANewListWhichIsKeptAgain() {
         ListDrafts.write(ctx, ListDraft(ru).apply { name = "К пятнице" })
         assertEquals("К пятнице", read(ru).name)

@@ -23,8 +23,9 @@ import java.util.concurrent.Executors
 internal operator fun TextFieldState.getValue(owner: Any?, property: KProperty<*>): String = text.toString()
 internal operator fun TextFieldState.setValue(owner: Any?, property: KProperty<*>, value: String) = setTextAndPlaceCursorAtEnd(value)
 
-// A word list being made in My decks for one pair of languages.
-internal class ListDraft(val pair: LanguagePair) {
+// A word list being made in My decks for one pair of languages, or the words to add to the deck of
+// that id.
+internal class ListDraft(val pair: LanguagePair, val deck: String? = null) {
     val nameField = TextFieldState()
     var name by nameField
     val textField = TextFieldState()
@@ -43,8 +44,9 @@ internal class ListDraft(val pair: LanguagePair) {
     }
 }
 
-// The unsaved lists, a file for each pair, so that a list outlives its screen and the process and
-// never opens under another pair. One thread reads and writes them in the order asked.
+// The unsaved lists, a file for each pair and for each deck words are added to, so that a list
+// outlives its screen and the process and never opens under another pair or deck. One thread reads
+// and writes them in the order asked.
 internal object ListDrafts {
     private val io = Executors.newSingleThreadExecutor()
     private val order = io.asCoroutineDispatcher()
@@ -52,15 +54,16 @@ internal object ListDrafts {
     // meanwhile must not read the draft of a list about to be saved.
     val saving = Mutex()
 
-    private fun file(ctx: Context, pair: LanguagePair) =
-        File(ctx.noBackupFilesDir,"list-drafts/" + pair.learned + "_" + pair.translation + ".json")
+    // The languages of a deck may change while its draft waits. A restored deck may have any id.
+    private fun file(ctx: Context, pair: LanguagePair, deck: String?) =
+        File(ctx.noBackupFilesDir,"list-drafts/" + (deck?.let { "deck_" + ImportLibrary.digest(it) } ?: (pair.learned + "_" + pair.translation)) + ".json")
 
     fun write(ctx: Context, d: ListDraft) {
         val name = d.name
         val text = d.text
         val rows = d.rows
         io.execute {
-            val file = file(ctx,d.pair)
+            val file = file(ctx,d.pair,d.deck)
             val part = File(file.path + ".part")
             try {
                 file.parentFile?.mkdirs()
@@ -75,18 +78,17 @@ internal object ListDrafts {
 
     // The list left in this pair, or a new one: also for a file a power loss left empty or another
     // version wrote.
-    suspend fun read(ctx: Context, pair: LanguagePair): ListDraft = saving.withLock {
+    suspend fun read(ctx: Context, pair: LanguagePair, deck: String? = null): ListDraft = saving.withLock {
         withContext(order) {
-            try { parsed(file(ctx,pair).readText(),pair) }
-            catch (_: IOException) { ListDraft(pair) }
-            catch (_: JSONException) { ListDraft(pair) }
+            try { parsed(file(ctx,pair,deck).readText(),ListDraft(pair,deck)) }
+            catch (_: IOException) { ListDraft(pair,deck) }
+            catch (_: JSONException) { ListDraft(pair,deck) }
         }
     }
 
-    private fun parsed(text: String, pair: LanguagePair): ListDraft {
+    private fun parsed(text: String, d: ListDraft): ListDraft {
         val kept = JSONObject(text)
         val rows = kept.getJSONArray("rows")
-        val d = ListDraft(pair)
         d.name = kept.getString("name")
         d.text = kept.getString("text")
         d.rows = List(rows.length()) { i ->
@@ -98,5 +100,5 @@ internal object ListDrafts {
         return d
     }
 
-    fun delete(ctx: Context, pair: LanguagePair) = io.execute { file(ctx,pair).delete() }
+    fun delete(ctx: Context, pair: LanguagePair, deck: String? = null) = io.execute { file(ctx,pair,deck).delete() }
 }
