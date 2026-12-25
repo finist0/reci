@@ -89,6 +89,19 @@ test("Cards: translation only hides the word, word only covers the translation",
     assert.equal(await has(page, ".headword"), true);
 });
 
+test("a covered translation is out of reach of a screen reader until it is uncovered", async t => {
+    const page = await app(t, { storage: { "reci.prefs": JSON.stringify({ currentKey: "кућа", cardMode: 2 }) } });
+    await page.waitFor("document.querySelector('.cover')");
+    const inert = sel => page.eval(`!!document.querySelector(${JSON.stringify(sel)}).closest("[inert]")`);
+    assert.equal(await inert(".meanings"), true);
+    assert.equal(await inert(".cover"), false, "the button cannot be pressed");
+    await page.eval("document.querySelector('.cover').focus()");
+    await page.enter();
+    await page.waitFor("!document.querySelector('.cover')");
+    assert.equal(await inert(".meanings"), false);
+    assert.match(await page.eval("document.activeElement.innerText"), /дом\s+2\s+здание/, "the focus is not on the translation");
+});
+
 test("Words at a time: the cards cycle through that many words", async t => {
     const page = await app(t);
     await settings(page, "learning", '[data-act="activesize"][data-arg="0"]');

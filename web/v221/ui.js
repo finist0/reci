@@ -656,7 +656,7 @@ function wordBody(w, { slide = false, covered = slide, hideWord = false, typing 
             <div><div class="gram">${gramLine(w, true)}</div>${w.forms ? `<div class="forms">${esc(primary(marked(D.formsWithAccents(w.forms, w.formsAcc))))}</div>` : ""}</div>
         </div>
         ${grammarLinks(w)}
-        <div class="meanings-box">${meanings(w, false, linksOf(w))}${covered ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : ""}</div>
+        <div class="meanings-box"><div${covered ? " inert" : ""}>${meanings(w, false, linksOf(w))}</div>${covered ? `<button class="cover" ${act("uncover")}>${t("Показать перевод")}</button>` : ""}</div>
         ${details(w)}`;
 }
 
@@ -2885,6 +2885,8 @@ function render() {
     const focused = document.activeElement?.dataset?.input;
     // Restore focus after a toggle or the theme editor redraws the settings.
     const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme], [data-act=examplenote], [data-act=menu], .letter-tile") ? document.activeElement.dataset : null;
+    // The button over the translation goes when it is pressed: the focus goes on to what it covered.
+    const uncovering = document.activeElement?.matches?.(".cover, .meanings-box");
     drawnWithoutLinks = false;
     applyTheme();
     Season.showIcon(Season.current());
@@ -2934,6 +2936,10 @@ function render() {
         if (input?.selectionStart != null) input.setSelectionRange(input.value.length, input.value.length);
     } else if (toggle) {
         root.querySelector(`[data-act="${toggle.act}"][data-arg="${CSS.escape(toggle.arg)}"]`)?.focus();
+    } else if (uncovering) {
+        const box = root.querySelector(".meanings-box");
+        if (box) box.tabIndex = -1;
+        (box?.querySelector(".cover") ?? box)?.focus({ preventScroll: true });
     }
     if (turned && !Tour.running()) root.querySelector('[data-input="typed"]')?.focus();
     turned = false;
