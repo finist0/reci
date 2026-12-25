@@ -202,8 +202,8 @@ test("a word drawn just before another screen opens is answered", async t => {
     await page.waitFor("document.querySelector('.verdict.right') && document.querySelector('.mark.on')");
 });
 
-test("a whole line is held for a while, and a button pressed meanwhile opens the card with its answer", async t => {
-    for (const act of [null, "next", "giveup"]) {
+test("a whole line is held for a while, and «Не помню» pressed meanwhile opens the card with its answer", async t => {
+    for (const act of [null, "giveup"]) {
         const page = await app(t), { trail } = await way(page);
         await page.eval(`window.waits = [], (set => { window.setTimeout = (run, ms, ...rest) => { window.waits.push(ms); return set(run, ms, ...rest); }; })(window.setTimeout),
             void new MutationObserver((_, o) => {
@@ -217,6 +217,58 @@ test("a whole line is held for a while, and a button pressed meanwhile opens the
         assert.equal(await page.eval("import('./v225/repo.js').then(R => R.current().key)"), WORD, String(act));
         assert.ok(await page.eval("window.waits.includes(800)"));
     }
+});
+
+// Runs in the page at the moment the word is whole and still green.
+const inGreen = (page, run) => page.eval(`void new MutationObserver((_, o) => {
+    if (!document.querySelector(".letter-snake.done")) return;
+    o.disconnect();
+    ${run}
+}).observe(document.querySelector(".letter-snake"), { attributes: true })`);
+const state = page => page.eval(`import('./v225/repo.js').then(async R => {
+    const { prefs } = await import('./v225/store.js');
+    return { key: R.current().key, turned: prefs.cardCount, answer: R.answerOf(R.word("${WORD}")), known: (await import('./v225/telemetry.js')).state.counts.answers?.know ?? 0 };
+})`);
+
+test("«Дальше» and Enter while the word is green keep one answer and go on, a double tap no further", async t => {
+    const click = `document.querySelector('[data-act="next"]').click();`;
+    const enter = `document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));`;
+    for (const act of [click, enter]) {
+        const page = await app(t), { trail } = await way(page), before = await state(page);
+        await inGreen(page, act + act);
+        await page.draw(trail.map(cell));
+        await page.waitFor(`import('./v225/repo.js').then(R => R.current().key !== "${WORD}")`);
+        const after = await state(page);
+        assert.deepEqual([after.turned, after.answer], [before.turned + 1, KNOWN], act);
+        // The time of the green goes by and brings nothing.
+        assert.ok(await page.stays(`import('./v225/repo.js').then(R => R.current().key === ${JSON.stringify(after.key)} && !document.querySelector(".verdict"))`, 1200));
+        const later = await state(page);
+        assert.deepEqual(later, after);
+        assert.equal(later.known - before.known, 1);
+        await page.tap('[data-act="prev"]');
+        await page.waitFor("document.querySelector('.mark.on')");
+        assert.equal((await state(page)).key, WORD);
+        assert.deepEqual(page.errors, []);
+    }
+});
+
+test("after a near miss «Дальше» in the green opens the card, which waits to be graded", async t => {
+    const page = await app(t), { trail, wrong } = await way(page);
+    const k = trail.findIndex(c => wrong(c) !== undefined);
+    await page.draw([...trail.slice(0, k + 1), wrong(trail[k])].map(cell));
+    await page.waitFor("document.querySelector('.letter-tile.tried')");
+    await inGreen(page, `document.querySelector('[data-act="next"]').click(); document.querySelector('[data-act="next"]').click();`);
+    await page.draw(trail.slice(k).map(cell));
+    await page.waitFor("document.querySelector('.verdict.near')");
+    assert.deepEqual([(await state(page)).key, await answer(page)], [WORD, null]);
+});
+
+test("the arrow to the word before in the green keeps the answer, and with no word before opens the card", async t => {
+    const page = await app(t), { trail } = await way(page);
+    await inGreen(page, `document.querySelector('[data-act="prev"]').click();`);
+    await page.draw(trail.map(cell));
+    await page.waitFor("document.querySelector('.verdict.right') && document.querySelector('.mark.on')");
+    assert.deepEqual([(await state(page)).key, await answer(page)], [WORD, KNOWN]);
 });
 
 test("the keyboard draws by letters, and by the arrows and Enter", async t => {

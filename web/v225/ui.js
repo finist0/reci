@@ -791,13 +791,14 @@ function checkTyped(typed) {
     judge(w, Typed.check(typed, w.cyr, learnedTag(w), () => Typed.synonyms(w, R.words)));
 }
 
-function judge(w, verdict) {
+// leaving: the card is left at once and does not wait for the answer to be saved.
+function judge(w, verdict, leaving = false) {
     show.verdict = verdict;
     show.revealed = true;
     if (show.verdict.kind !== Typed.EMPTY) announce(`${verdictText(show.verdict)} ${w.cyr}`);
     schedule();
     const knows = Typed.knows(show.verdict.kind);
-    if (knows !== null) answer(knows ? KNOWN : DONT_KNOW, false);
+    if (knows !== null) answer(knows ? KNOWN : DONT_KNOW, false, leaving);
 }
 
 // --- The word from tiles («Буквами на экране», letter-tiles.js) ---
@@ -923,14 +924,43 @@ function tapTile(id) {
     setTimeout(() => show === s && openBuilt(), calm() ? 0 : FLY_MS);
 }
 
-// Opens the card on screen if its word is put together and still seen before that. A button pressed
-// meanwhile does this too: it would leave the word without its answer.
-function openBuilt() {
+// The letters of the card on screen if its word is put together and still seen before the card opens.
+function builtLetters() {
     const letters = show && !show.revealed && (show.board?.snake ?? show.tiles);
-    if (!letters || !Tiles.done(letters)) return false;
-    judge(R.word(show.key), Tiles.verdict(letters));
-    return true;
+    return letters && Tiles.done(letters) ? letters : null;
 }
+
+// Opens that card, and says whether it did.
+function openBuilt() {
+    const letters = builtLetters();
+    if (letters) judge(R.word(show.key), Tiles.verdict(letters));
+    return !!letters;
+}
+
+// A step from that card: its answer is kept and the step goes on. After a near miss the card opens
+// and stays, as the user is to say whether the word was known. Says whether the card stays.
+function leaveBuilt() {
+    const letters = builtLetters();
+    if (!letters) return false;
+    const verdict = Tiles.verdict(letters);
+    judge(R.word(show.key), verdict, true);
+    stepped = { ...lastTap, at: performance.now() };
+    return Typed.knows(verdict.kind) === null;
+}
+
+// The second tap of a double one, at the same place: after such a step it would pass a word nobody
+// has seen, or answer the next question of an exercise.
+const AGAIN_MS = 400, AGAIN_PX = 24;
+let lastTap = { x: 0, y: 0 }, stepped = null;
+const justStepped = () => !!stepped && performance.now() - stepped.at < AGAIN_MS;
+
+window.addEventListener("click", ev => {
+    const { clientX: x, clientY: y } = ev;
+    if (justStepped() && Math.hypot(x - stepped.x, y - stepped.y) < AGAIN_PX) {
+        ev.preventDefault();
+        ev.stopPropagation();
+    } else lastTap = { x, y };
+}, true);
 
 let heldTimer = 0;
 
@@ -964,8 +994,7 @@ function typeLetter(letter) {
 const LANDED_MS = 800, MISSED_MS = 600;
 
 // A board is a field on the screen: snake, its state; stroke, the line under the finger; held, the
-// letters typed; tag, the language; letter, how a letter is shown; done, what follows the whole word,
-// also under another screen that opened since.
+// letters typed; tag, the language; letter, how a letter is shown; done, what follows the whole word.
 
 // Fewer rows on a small screen, in large letters and lying down, not smaller cells.
 function startSnake(w, s) {
@@ -975,7 +1004,8 @@ function startSnake(w, s) {
 }
 
 const cardBoard = (w, s, snake) => ({ snake, stroke: null, held: "", tag: learnedTag(w), letter: text => text,
-    done: () => show === s && openBuilt() });
+    // The whole line is seen before the card opens, also under another screen that opened since.
+    done: () => setTimeout(() => show === s && openBuilt(), LANDED_MS) });
 
 // The one that takes strokes now, if any.
 function board() {
@@ -1040,8 +1070,7 @@ function liftLine(b, line) {
         return void announce(t("Не подходит"));
     }
     if (!Snake.done(after)) return void announce(b.letter(Snake.built(after)));
-    // The whole line is seen before the card opens.
-    setTimeout(() => b.done(after), LANDED_MS);
+    b.done(after);
 }
 
 // Where the finger is, in cells from the corner of the field.
@@ -2842,8 +2871,17 @@ function settleDrill(run, ok) {
     run.ok = ok;
     if (ok) run.right++;
     else run.wrong.push(run.q.key);
-    render();
+    if (run.board) {
+        // The field stays in its place under the finger, with the word green in it.
+        for (const el of cellEls()) el.disabled = true;
+        root.querySelector(".drill").insertAdjacentHTML("beforeend", drillVerdict(run));
+    } else render();
+    root.querySelector('[data-act="drillnext"]').focus({ preventScroll: true });
 }
+
+const drillVerdict = ({ ok, q }) => `<p class="drill-verdict ${ok ? "right" : "wrong"}" role="status">${esc(t(ok ? "Верно" : "Ошибка"))}${
+    q.type === "snake" ? ": " + esc(primary(q.letters.join(""))) : ""}</p>
+    <button class="primary wide" ${act("drillnext")} autofocus>${esc(t("Дальше"))}</button>`;
 
 const DRILLS = {meaning:"Слово → перевод", word:"Перевод → слово", spelling:"Как пишется", snake:"Змейка из букв", blank:"Пропущенное слово"};
 let drillPool = null, drillDeck = null;
@@ -2878,7 +2916,7 @@ function startDrill(type, f, keys) {
 function nextQuestion(run) {
     const i = run.i + 1, q = i < run.pass.total ? run.pass.next() : null, tag = Decks.current().target;
     const board = q?.type === "snake" ? {snake:Snake.fromField(q, tag), stroke:null, held:"", tag, letter:primary,
-        done:snake => run.board === board && !run.answered && settleDrill(run, !snake.slips.length)} : null;
+        done:snake => settleDrill(run, !snake.slips.length)} : null;
     return Object.assign(run, {i, q, board, answered:false, ok:false, picked:null});
 }
 
@@ -2901,11 +2939,8 @@ function drillScreen(e) {
         body = `<div class="drill-options">${q.options.map((o, i) => `<button class="drill-option${run.answered && i === q.answer ? " right" : ""}${run.answered && i === run.picked && i !== q.answer ? " wrong" : ""}"
             ${act("drillpick", i)}${run.answered ? " disabled" : ""}>${esc(q.type === "meaning" ? native(o) : primary(o))}</button>`).join("")}</div>`;
     }
-    const verdict = run.answered ? `<p class="drill-verdict ${run.ok ? "right" : "wrong"}" role="status">${esc(t(run.ok ? "Верно" : "Ошибка"))}${
-        q.type === "snake" ? ": " + esc(primary(q.letters.join(""))) : ""}</p>
-        <button class="primary wide" ${act("drillnext")} autofocus>${esc(t("Дальше"))}</button>` : "";
     return `<div class="screen-col">${header(t(DRILLS[type]), "", {action:`<span class="drill-count">${run.i + 1} / ${run.pass.total}</span>`})}
-        <div class="drill"><p class="drill-prompt${target ? " target" : ""}">${esc(prompt)}</p>${q.type === "blank" ? `<p class="drill-hint">${esc(native(q.translation))}</p>` : ""}${body}${verdict}</div></div>`;
+        <div class="drill"><p class="drill-prompt${target ? " target" : ""}">${esc(prompt)}</p>${q.type === "blank" ? `<p class="drill-hint">${esc(native(q.translation))}</p>` : ""}${body}${run.answered ? drillVerdict(run) : ""}</div></div>`;
 }
 
 const screens = {
@@ -3347,6 +3382,7 @@ const actions = {
     },
     drillnext: () => {
         nextQuestion(top().run);
+        stepped = { ...lastTap, at: performance.now() };
         render();
     },
     drillagain: which => {
@@ -3464,12 +3500,12 @@ const actions = {
         liftLine(b, Snake.pressCell(b.snake, Number(arg)));
     },
     prev: () => {
-        if (openBuilt()) return;
+        if (leaveBuilt()) return;
         R.step(-1);
         turned = true;
     },
     next: () => {
-        if (openBuilt()) return;
+        if (leaveBuilt()) return;
         R.step(1);
         turned = true;
         const w = R.current();
@@ -3818,11 +3854,12 @@ function afterStudy(result,complete) {
     else complete(result);
 }
 
-async function answer(a, learnedNow) {
+async function answer(a, learnedNow, leaving = false) {
     const e = top(), detail = e.name === "detail", showing = show;
     if (!detail && !showing) return;
     const w = R.word(detail ? e.arg : showing.key);
-    if (!detail && w.family) {
+    // The library writes the showing first anyway: a card that is left does not wait for it.
+    if (!detail && w.family && !leaving) {
         const first = showing.impression;
         if (!await first && first === showing.impression) showing.impression = recordImpression(w);
         if (!await showing.impression || show !== showing || top() !== e) return;
@@ -3873,14 +3910,18 @@ root.addEventListener("keydown", ev => {
     }
 });
 
-// Enter checks the typed word; once it is answered, Enter turns the card. One listener for both:
-// the check takes the field away, and the same key would reach a second one from the page. The
-// Enter that accepts a word of a Japanese or Chinese keyboard is not one: Safari sends it when the
-// composition is over, and only its code 229 tells.
+// Enter checks the typed word; once it is answered or put together, Enter turns the card. One
+// listener for both: the check takes the field away, and the same key would reach a second one from
+// the page. The Enter that accepts a word of a Japanese or Chinese keyboard is not one: Safari sends
+// it when the composition is over, and only its code 229 tells.
 document.addEventListener("keydown", ev => {
-    if (ev.key !== "Enter" || ev.repeat || ev.isComposing || ev.keyCode === 229) return;
+    if (ev.key !== "Enter" || ev.isComposing || ev.keyCode === 229) return;
+    // Held since it answered a question, it would go on from it: the button has the focus by then.
+    if (ev.repeat) return void (ev.target.dataset?.act === "drillnext" && ev.preventDefault());
+    const turns = top().name === "card" && !top().report && !Tour.running() && (ev.target === document.body
+        ? builtLetters() || show?.verdict && show.answered !== null : builtLetters() && ev.target.closest?.(".letter-snake, .letter-tiles"));
     if (ev.target.dataset?.input === "typed") actions.check();
-    else if (ev.target === document.body && top().name === "card" && !top().report && show?.verdict && show.answered !== null && !Tour.running()) actions.next();
+    else if (turns) justStepped() || actions.next();
     else return;
     ev.preventDefault();
 });

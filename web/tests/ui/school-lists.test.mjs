@@ -315,9 +315,24 @@ test("a letter snake is walked from the marked cell through neighbours",async t 
             await page.draw([`.letter-tile[data-arg="${path[0]}"]`]);
             assert.equal(await page.eval('document.querySelectorAll(".letter-tile.on").length'),0);
         }
+        // At the moment the word is whole: the button is there and the field where it was. The last
+        // question is left at that moment, by a double tap.
+        await page.eval(`(() => {
+            const field = document.querySelector(".letter-snake"), place = () => JSON.stringify(field.getBoundingClientRect()), was = place();
+            window.whole = null;
+            new MutationObserver((_, o) => {
+                if (!field.matches(".done")) return;
+                o.disconnect();
+                const next = document.querySelector('[data-act="drillnext"]');
+                window.whole = [!!next, field.isConnected && place() === was, document.activeElement === next, document.querySelectorAll(".drill-verdict").length];
+                if (${i} === 2) { next.click(); next.click(); }
+            }).observe(field, { attributes: true });
+        })()`);
         if (i === 2) await page.draw(path.map(c => `.letter-tile[data-arg="${c}"]`));
         else for (const cell of path) await page.draw([`.letter-tile[data-arg="${cell}"]`]);
-        await page.waitFor('document.querySelector(".drill-verdict")');
+        await page.waitFor("window.whole");
+        assert.deepEqual(await page.eval("window.whole"),[true,true,true,1]);
+        if (i === 2) break;
         assert.equal(await page.eval('document.querySelector(".drill-verdict").textContent.trim()'),(i === 0 ? "Ошибка" : "Верно") + ": " + word);
         await page.tap('[data-act="drillnext"]');
     }

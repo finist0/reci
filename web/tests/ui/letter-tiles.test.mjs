@@ -89,6 +89,28 @@ test("the word built without a mistake is «Знаю», and only the tile taken 
     await page.waitFor(`import('./v225/repo.js').then(R => R.current().key !== ${JSON.stringify(WORD)})`);
 });
 
+test("«Дальше» tapped twice while the last letter flies keeps one answer and goes on by one word", async t => {
+    const page = await app(t);
+    const count = () => page.eval("import('./v225/store.js').then(S => S.prefs.cardCount)"), before = await count();
+    await page.eval(`void new MutationObserver((_, o) => {
+        if (document.querySelector("[data-built]")?.textContent !== "${WORD}") return;
+        o.disconnect();
+        const next = document.querySelector('[data-act="next"]');
+        next.click();
+        next.click();
+    }).observe(document.querySelector("[data-built]"), { childList: true })`);
+    while (await key(page) === WORD) {
+        const line = await built(page);
+        await take(page, true);
+        await page.waitFor(`(document.querySelector('.built')?.textContent ?? null) !== ${JSON.stringify(line)}`);
+    }
+    const now = await key(page);
+    assert.equal(await count(), before + 1);
+    assert.equal(await page.eval(`import('./v225/repo.js').then(R => R.answerOf(R.word("${WORD}")))`), KNOWN);
+    assert.ok(await page.stays(`import('./v225/repo.js').then(R => R.current().key === ${JSON.stringify(now)} && !document.querySelector(".verdict"))`, 800));
+    assert.deepEqual(page.errors, []);
+});
+
 // The tiles in the air, as [letters, how long the flight is, the opacity along it].
 const FLIGHTS = `[...document.querySelectorAll(".letter-tile.flying")].map(e => {
     const { effect } = e.getAnimations()[0];

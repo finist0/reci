@@ -900,7 +900,7 @@ export function answer(w, a, learnedNow = false) {
             due: before.due, showAt: before.showAt ?? 0, ivl: before.ivl ?? 0, ease: before.ease ?? 0, lapses: before.lapses ?? 0,
             learnedAt: before.learnedAt ?? 0,
         };
-        if (!learnedNow) return advance(w, p, a);
+        if (!learnedNow) return advance(w, p, a, showing);
         return p.phase === LEARNED ? Schedule.passed(p, clock.now()) : learned(p, true);
     };
     // Once the card is saved, which for an imported one may be after a reset or in another language.
@@ -910,7 +910,8 @@ export function answer(w, a, learnedNow = false) {
     };
     const publish = () => {
         ticked.delete(w.key);
-        answers.set(w.key,receipt);
+        // Left meanwhile and shown again as a card of its own, the word waits for a new answer.
+        if (prefs.currentKey !== w.key || prefs.cardCount === showing) answers.set(w.key,receipt);
         keepDay();
         if (!w.family || prefs.currentKey === cursor && prefs.cardCount === showing) setPref("pendingAnswer",{key:w.key,...receipt});
     };
@@ -944,8 +945,8 @@ export function restart() {
     restorePending();
 }
 
-function advance(w, p, a) {
-    const n = prefs.cardCount;
+// n: the number of the card, which may have been left before an imported one is saved.
+function advance(w, p, a, n) {
     // «Не показывать» hides an article for good; «Перечитать позже» leaves it in the round.
     if (isArticle(w)) {
         return a === KNOWN ? { ...p, state: KNOWN, phase: LEARNED, streak: 0, step: 0, due: 0 }
