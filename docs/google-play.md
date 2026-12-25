@@ -118,6 +118,7 @@ Manage translations → Add your own translations.
 • Свои карточки повторяются так же, как встроенные, и находятся в поиске.
 • Слова читает голос телефона, если он есть для этого языка.
 • Свой список слов: недостающие переводы приложение ищет в Викисловаре, учить можно столбиком и упражнениями.
+• Слова своих колод и списков можно исправлять, убирать и добавлять.
 • Каталог готовых колод Anki для разных языков.
 • Аудио и картинки из колод не импортируются.
 
@@ -214,6 +215,7 @@ Manage translations → Add your own translations.
 • Ваше картице се понављају исто као уграђене, и претрага их налази.
 • Речи чита глас телефона, ако га има за тај језик.
 • Ваш списак речи: преводе који недостају апликација тражи у Викиречнику, а учи се у колони и кроз вежбе.
+• Речи својих шпилова и спискова можете да исправљате, уклањате и додајете.
 • Каталог готових Anki шпилова за разне језике.
 • Звук и слике из шпилова се не увозе.
 
@@ -301,6 +303,7 @@ YOUR OWN DECKS, ANY LANGUAGE
 • Your cards are repeated like the built-in ones, and the search finds them.
 • The phone's voice reads the words if it has one for the language.
 • Your own word list: the app looks up missing translations in Wiktionary, and you study it as a column or with exercises.
+• Correct, remove and add the words of your decks and lists.
 • A catalog of ready-made Anki decks for different languages.
 • Audio and pictures of a deck are not imported.
 
@@ -398,6 +401,7 @@ VAŠI ŠPILOVI, ZA BILO KOJI JEZIK
 • Vaše kartice se ponavljaju isto kao ugrađene, i pretraga ih nalazi.
 • Reči čita glas telefona, ako ga ima za taj jezik.
 • Vaš spisak reči: prevode koji nedostaju aplikacija traži u Vikirečniku, a uči se u koloni i kroz vežbe.
+• Reči možete da ispravljate, uklanjate i dodajete.
 • Katalog gotovih Anki špilova za razne jezike.
 • Zvuk i slike iz špilova se ne uvoze.
 
@@ -432,7 +436,7 @@ POŠTENO
 |---|---|---|---|---|---|
 | Название | 30 | 30 | 25 | 25 | 26 |
 | Краткое описание | 80 | 76 | 71 | 78 | 72 |
-| Полное описание | 4000 | 3576 | 3621 | 3298 | 3707 |
+| Полное описание | 4000 | 3645 | 3697 | 3359 | 3759 |
 
 ## Что ещё понадобится в Play Console
 

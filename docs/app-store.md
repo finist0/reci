@@ -157,11 +157,12 @@
 
 СВОИ КОЛОДЫ НА ЛЮБОМ ЯЗЫКЕ
 
-• Импорт колод Anki (.apkg) и таблиц CSV, TSV, TXT: английский, немецкий, испанский и любой другой язык.
+• Импорт колод Anki (.apkg) и таблиц CSV, TSV, TXT: английский, немецкий и любой другой язык.
 • Свои карточки повторяются так же, как встроенные, и находятся в поиске.
 • Слова читает голос телефона, если он есть для этого языка.
-• Свой список слов: недостающие переводы приложение ищет в Викисловаре, учить можно столбиком и упражнениями.
-• Каталог готовых колод Anki для разных языков.
+• Свой список слов: недостающие переводы ищутся в Викисловаре, учить можно столбиком и упражнениями.
+• Слова можно исправлять, убирать и добавлять.
+• Каталог готовых колод Anki.
 • Аудио и картинки из колод не импортируются.
 
 ЭКРАН БЛОКИРОВКИ
@@ -281,6 +282,7 @@ VAŠI ŠPILOVI, ZA BILO KOJI JEZIK
 • Vaše kartice se ponavljaju isto kao ugrađene, i pretraga ih nalazi.
 • Reči čita glas telefona, ako ga ima za taj jezik.
 • Vaš spisak reči: prevode koji nedostaju aplikacija traži u Vikirečniku, a uči se u koloni i kroz vežbe.
+• Reči možete da ispravljate, uklanjate i dodajete.
 • Katalog gotovih Anki špilova za razne jezike.
 • Zvuk i slike iz špilova se ne uvoze.
 
@@ -389,6 +391,7 @@ YOUR OWN DECKS, ANY LANGUAGE
 • Your cards are repeated like the built-in ones, and the search finds them.
 • The phone's voice reads the words if it has one for the language.
 • Your own word list: the app looks up missing translations in Wiktionary, and you study it as a column or with exercises.
+• Correct, remove and add the words of your decks and lists.
 • A catalog of ready-made Anki decks for different languages.
 • Audio and pictures of a deck are not imported.
 
@@ -476,7 +479,7 @@ color → colour, catalog → catalogue.
 | Подзаголовок | 30 символов | 29 | 29 | 30 | 30 |
 | Рекламный текст | 170 символов | 153 | 147 | 164 | 164 |
 | Ключевые слова | 100 байт | 99 | 100 | 98 | 93 |
-| Описание | 4000 символов | 3990 | 3947 | 3788 | 3784 |
+| Описание | 4000 символов | 3999 | 3999 | 3849 | 3845 |
 
 ## Что ещё понадобится в App Store Connect
 

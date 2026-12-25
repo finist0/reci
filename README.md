@@ -66,6 +66,7 @@ and return for a check just like the built-in ones. The search works as a dictio
   - the phone's or browser's voice reads the words if it has one for the language.
 - **Your own word lists.** Type or paste words; the app looks up missing translations in
   Wiktionary. Study the list as a column or with five kinds of exercises.
+- **Words of your own decks and lists** can be corrected, removed and added at any time.
 - **A dictionary:**
   - search by word or by translation, in the built-in decks and in your own;
   - pick the pair of languages to search;
@@ -111,16 +112,31 @@ How the next card is chosen, in detail (in Russian): [docs/learning.md](docs/lea
 ## Your own decks
 
 1. Settings → "My decks", or "What to learn" → "My decks".
-2. Choose where the deck comes from:
-   - a file, also from the "Share" menu of another app;
-   - a direct link to a file;
-   - the deck catalogue: Anki decks made by other people, for different languages. Some
-     download in the app, for the others you get the file from the deck's page.
-3. Check the languages and which field is the word and which the translation.
+   Your decks and lists are at the top.
+2. Choose how to add one:
+   - "Make a new list": type or paste words;
+   - "Load a deck from a file": a file or a direct link to one. The "Share" menu of another
+     app can send a file too;
+   - "Choose a ready deck from the catalogue": Anki decks made by other people, for different
+     languages. Some download in the app, for the others you get the file from the deck's
+     page.
+3. For a deck, check the languages and which field is the word and which the translation.
 4. Save. The sections of the deck appear in "What to learn", next to the built-in ones.
 
 Files can be up to 64 MiB. Audio and pictures of a deck are left out. A backup of a whole Anki
 collection does not open: export a deck.
+
+To change a deck or a list, open it in "My decks":
+
+- the pencil changes its name, the two menus under it change the languages;
+- a tap on a word opens it for a correction or removal. A corrected word keeps its progress;
+- new words are added the same way as to a new list.
+
+Words for a school lesson:
+
+1. Find a word with the search, open it and tap the star. Do the same with the others.
+2. "My decks" → "Make a new list" → "Add favourites" → "Save list".
+3. Before the next lesson, tap "Clear" at the end of the favourites. The list stays.
 
 <a id="install"></a>
 ## Installing
