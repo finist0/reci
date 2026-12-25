@@ -35,6 +35,8 @@ upreti uprijeti;uslediti uslijediti;uteha utjeha;utešno utješno;zanovetati zan
 zaposesti zaposjesti;zašuteti zašutjeti
 delimičan djelimičan;nameštaljka namještaljka;sledovanje sljedovanje;zatrudneti zatrudnjeti
 """.replace("\n", ";").strip(";").split(";"))
+# Misspellings a learner may look up: each finds the card that took over the misspelt one.
+TWINS |= {"raščistiti": "rasčistiti", "votka": "vodka", "rendgen": "rentgen"}
 
 # Spellings that are a form of another card too (dijeta, prije), yet mostly these words.
 KEPT = {"dijete", "prije"}

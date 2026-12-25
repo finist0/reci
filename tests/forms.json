@@ -1643,18 +1643,6 @@
    "plAdj": "нови нових новим нове нови новим новим",
    "count": "владар владара владара"
   }},
-  {"card": {"cyr": "водка", "gram": "ж. р.", "forms": "{ген}. водке", "anim": false}, "expect": {
-   "gender": "f",
-   "animate": false,
-   "irregular": false,
-   "special": null,
-   "pluralCollective": false,
-   "sg": "водка водке воци водку - водком воци",
-   "pl": "водке водки водкама водке - водкама водкама",
-   "sgAdj": "нова нове новој нову - новом новој",
-   "plAdj": "нове нових новим нове - новим новим",
-   "count": "водка водке водки"
-  }},
   {"card": {"cyr": "вотка", "gram": "ж. р.", "forms": "", "anim": false}, "expect": {
    "gender": "f",
    "animate": false,

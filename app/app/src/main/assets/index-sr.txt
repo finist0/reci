@@ -3099,7 +3099,6 @@ reci-index 2 sr sr-ru
 осетљив		0najosetljiviji,8a,8e,8i,8ih,8ije,8iji,8im,8o,8og,8oga,8oj,8om,8ome,8u
 најпре		
 споља		
-копиле		5ad,5adi,5ađu,6ta,6tom,6tu
 оцена		5ma,4e,4i,4om,4u
 пасош		5a,5e,5em,5i,5ima,5u
 љубимац		8a,6ca,6ce,6cem,6ci,6cima,6cu,6če
@@ -5010,7 +5009,6 @@ reci-index 2 sr sr-ru
 катедрала		9ma,8e,8i,8om,8u
 константно		
 преноћити		6e,7,7h,7la,7le,7li,7lo,7m,7mo,7o,7smo,7ste,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š,7še
-водка		2ci,5ma,4e,4i,4om,4u
 негативац		9a,7ca,7ce,7cem,7ci,7cima,7cu,7če
 блог		4a,4om,4ova,4ove,4ovi,4ovima,4u
 свакодневан		9na,9ne,9ni,9nih,9nim,9no,9nog,9noga,9noj,9nom,9nome,9nu
@@ -8486,7 +8484,7 @@ reci-index 2 sr sr-ru
 спектакуларан		0najspektakularniji,11na,11ne,11ni,11nih,11nije,11niji,11nim,11no,11nog,11noga,11noj,11nom,11nome,11nu
 беспотребно		
 разбијач		8a,8e,8em,8i,8ima,8u
-домородац		6ca,6ce,6cem,6ci,6cima,6cu,9a,7ci,6če
+домородац		6ca,6ce,6cem,6ci,6cima,6cu,9a,6če
 претрести		7ao,7e,7em,7emo,7ete,7eš,7i,7imo,7ite,7la,7le,7li,7lo,7oh,7osmo,7oste,7oše,7u,6šće,6šćemo,6šćete,6šćeš,6šću
 батеријски		9a,9e,10h,10m,9o,9og,9oga,9oj,9om,9ome,9u
 ласкаво		
@@ -8964,7 +8962,6 @@ reci-index 2 sr sr-ru
 потпала		7ma,6e,6i,6om,6u
 дуо		2a,3m,2u
 претурати		7,7j,7jmo,7jte,7ju,7jući,7la,7le,7li,7lo,7m,7mo,7o,8e,7će,7ćemo,7ćete,7ćeš,7ću,7š
-рентген		7a,7e,7i,7ima,7om,7u
 одступање		9a,10m,9u
 обожаватељка		13ma,12e,12i,12o,12om,12u
 рендгенски		9a,9e,10h,10m,9o,9og,9oga,9oj,9om,9ome,9u
@@ -11923,11 +11920,11 @@ reci-index 2 sr sr-ru
 растезање		9a,10m,9u
 растргнут		9a,9e,9i,9ih,9im,9o,9og,9oga,9oj,9om,9ome,9u
 расхладити се		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,10,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
-расчистити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 рата		4ma,3e,3i,3om,3u
 ратлук		5ci,5cima,6a,6e,6om,6u
 ратосиљати се		9,9h,9j,9jmo,9jte,9ju,9la,9le,9li,9lo,9m,9mo,9o,9smo,9ste,10e,11,9će,9ćemo,9ćete,9ćeš,9ću,9š,9še
 рахатлокум		10a,10e,10i,10ima,10om,10u
+рашчистити		7e,8,8h,8la,8le,8li,8lo,8m,8mo,8o,8smo,8ste,9e,8će,8ćemo,8ćete,8ćeš,8ću,8š,8še
 рајсфершлус		11a,11e,11i,11ima,11om,11u
 рвати се		3la,3le,3li,3lo,3o,5,3će,3ćemo,3ćete,3ćeš,3ću,2e,2em,2emo,2ete,2eš,2i,2imo,2ite,2u,2ući
 рвач		4a,4e,4em,4i,4ima,4u

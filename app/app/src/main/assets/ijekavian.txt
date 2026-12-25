@@ -843,11 +843,13 @@ razume se	razumije
 razumeti	razumjeti	razumij,razumije,razumijem,razumijemo,razumijete,razumiješ,razumijmo,razumijte,razumiju,razumio,razumje,razumjeh,razumjela,razumjele,razumjeli,razumjelo,razumjesmo,razumjeste,razumjevši,razumjeće,razumjećemo,razumjećete,razumjećeš,razumjeću,razumješe
 razumeti se	razumjeti	razumij,razumije,razumijem,razumijemo,razumijete,razumiješ,razumijmo,razumijte,razumiju,razumio,razumje,razumjeh,razumjela,razumjele,razumjeli,razumjelo,razumjesmo,razumjeste,razumjevši,razumjeće,razumjećemo,razumjećete,razumjećeš,razumjeću,razumješe
 razuveriti	razuvjeriti	razuvjere,razuvjeri,razuvjerih,razuvjerim,razuvjerimo,razuvjerismo,razuvjeriste,razuvjerite,razuvjerivši,razuvjeriće,razuvjerićemo,razuvjerićete,razuvjerićeš,razuvjeriću,razuvjeriš,razuvjeriše
+raščistiti	rasčistiti	
 ražani hleb	ražani hljeb	
 redak	rijedak	najrjeđa,najrjeđe,najrjeđeg,najrjeđega,najrjeđem,najrjeđemu,najrjeđi,najrjeđih,najrjeđim,najrjeđima,najrjeđoj,najrjeđom,najrjeđu,rijetka,rijetke,rijetki,rijetkih,rijetkim,rijetkima,rijetko,rijetkog,rijetkoga,rijetkoj,rijetkom,rijetkome,rijetkomu,rijetku,rjeđa,rjeđe,rjeđeg,rjeđega,rjeđem,rjeđemu,rjeđi,rjeđih,rjeđim,rjeđima,rjeđoj,rjeđom,rjeđu
 redosled	redoslijed	redoslijeda,redoslijede,redoslijedom,redoslijedu
 reka	rijeka	rijeci,rijekama,rijeke,rijeko,rijekom,rijeku
 remek delo	remek djelo	
+rendgen	rentgen	
 retka pojava	rijetka pojava	
 retko	rijetko	
 retkost	rijetkost	rijetkosti,rijetkostima,rijetkošću
@@ -1168,6 +1170,7 @@ voditi glavnu reč	voditi glavnu riječ
 voditi poreklo	voditi porijeklo	
 voleo bih da	volio bih da	
 voleti	voljeti	volio,voljeh,voljela,voljele,voljeli,voljelo,voljesmo,voljeste,voljeće,voljećemo,voljećete,voljećeš,voljeću,volješe
+votka	vodka	
 vođen slepo	vođen slijepo	
 vredan	vrijedan	vrijedna,vrijedne,vrijedni,vrijednih,vrijednim,vrijednima,vrijedno,vrijednog,vrijednoga,vrijednoj,vrijednom,vrijednome,vrijednomu,vrijednu
 vredan kao mrav	vrijedan kao mrav	
