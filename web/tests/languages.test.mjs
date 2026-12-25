@@ -1,12 +1,14 @@
-// The languages the menus of "My decks" offer and the search in them (v225/languages.js).
+// The languages the menus of "My decks" offer and the search in them (v225/languages.js); the cases
+// of the search are in tests/languages.json, for the phone apps too.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { findLanguages, languageNames, nameOf } from "../v225/languages.js";
 import { canonicalTag } from "../v225/import-review.js";
 
 const LOCALES = ["ru", "en", "sr", "sr-Latn"];
-const find = (query, locale = "ru") => findLanguages(languageNames(locale), query, locale);
+const find = query => findLanguages(languageNames("ru"), query, "ru");
 
 test("every code is one the library keeps, and none stands for another", () => {
     const tags = languageNames("en").map(([tag]) => tag);
@@ -37,23 +39,12 @@ test("a tag with a country keeps the name the browser gives it", () => {
     assert.equal(nameOf("pt-BR", "en"), "Brazilian Portuguese");
 });
 
-test("a language is found by its name, its own name and its code", () => {
+const { names, cases } = JSON.parse(readFileSync(new URL("../../tests/languages.json", import.meta.url), "utf-8"));
+
+for (const { ui, query, found } of cases) test(`in the menu of ${ui} "${query}" finds ${found.join(", ") || "nothing"}`, () =>
+    assert.deepEqual(findLanguages(names[ui], query, ui), found));
+
+test("the rare languages are found among all", () => {
     assert.equal(find("древнегр")[0], "grc");
-    assert.equal(find("НЕМЕЦ")[0], "de");
-    assert.equal(find("deutsch")[0], "de");
-    assert.equal(find(" grc ")[0], "grc");
-    assert.equal(find("греч").includes("grc"), true, "inside the name");
-    assert.equal(find("de")[0], "de", "the code before the names");
-    assert.deepEqual(find("ъъъ"), []);
-});
-
-test("marks over the letters do not count", () => {
-    assert.equal(find("francais")[0], "fr");
-    assert.equal(find("français")[0], "fr");
-    assert.equal(find("кёльн")[0], "ksh");
-    assert.equal(find("кельн")[0], "ksh");
-});
-
-test("in Serbian both scripts find a language, whichever the names are in", () => {
-    for (const locale of ["sr", "sr-Latn"]) for (const query of ["немач", "nemač", "nemac"]) assert.ok(find(query, locale).includes("de"), `${locale} ${query}`);
+    assert.equal(find("de")[0], "de");
 });

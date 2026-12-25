@@ -1,0 +1,37 @@
+{
+ "comment": "The search in the menus of languages: the entries of a menu, tag and name, by the language of the interface, and what a text finds in them, the best first. A language is found by its own name too, which each app knows by itself.",
+ "names": {
+  "ru": [["sr", "сербский"], ["en", "английский"], ["de", "немецкий"], ["fr", "французский"], ["el", "греческий"], ["grc", "древнегреческий"], ["ksh", "кёльнский"], ["nl", "нидерландский"]],
+  "en": [["sr", "Serbian"], ["de", "German"], ["fr", "French"], ["grc", "Ancient Greek"], ["el", "Greek"], ["ksh", "Colognian"], ["nl", "Dutch"]],
+  "sr": [["sr", "српски"], ["de", "немачки"], ["fr", "француски"], ["el", "грчки"], ["grc", "старогрчки"], ["ksh", "келнски"], ["nl", "холандски"]],
+  "sr-Latn": [["sr", "srpski"], ["de", "nemački"], ["fr", "francuski"], ["el", "grčki"], ["grc", "starogrčki"], ["ksh", "kelnski"], ["nl", "holandski"]]
+ },
+ "cases": [
+  {"ui": "ru", "query": "древнегр", "found": ["grc"]},
+  {"ui": "ru", "query": "НЕМЕЦ", "found": ["de"]},
+  {"ui": "ru", "query": "deutsch", "found": ["de"]},
+  {"ui": "ru", "query": " grc ", "found": ["grc"]},
+  {"ui": "ru", "query": "греч", "found": ["el", "grc"]},
+  {"ui": "ru", "query": "de", "found": ["de", "nl"]},
+  {"ui": "ru", "query": "ks", "found": ["ksh"]},
+  {"ui": "ru", "query": "francais", "found": ["fr"]},
+  {"ui": "ru", "query": "français", "found": ["fr"]},
+  {"ui": "ru", "query": "кёльн", "found": ["ksh"]},
+  {"ui": "ru", "query": "кельн", "found": ["ksh"]},
+  {"ui": "ru", "query": "ελλην", "found": ["el"]},
+  {"ui": "ru", "query": "srpski", "found": []},
+  {"ui": "ru", "query": "ъъъ", "found": []},
+  {"ui": "en", "query": "greek", "found": ["el", "grc"]},
+  {"ui": "en", "query": "српски", "found": ["sr"]},
+  {"ui": "sr", "query": "немач", "found": ["de"]},
+  {"ui": "sr", "query": "nemač", "found": ["de"]},
+  {"ui": "sr", "query": "nemac", "found": ["de"]},
+  {"ui": "sr", "query": "грчк", "found": ["el", "grc"]},
+  {"ui": "sr", "query": "srpski", "found": ["sr"]},
+  {"ui": "sr-Latn", "query": "немач", "found": ["de"]},
+  {"ui": "sr-Latn", "query": "nemač", "found": ["de"]},
+  {"ui": "sr-Latn", "query": "nemac", "found": ["de"]},
+  {"ui": "sr-Latn", "query": "грчк", "found": ["el", "grc"]},
+  {"ui": "sr-Latn", "query": "srpski", "found": ["sr"]}
+ ]
+}
