@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
@@ -100,6 +102,10 @@ private val END = 10.dp
 private val GAP = 8.dp
 private val ICON = 20.dp
 private val shape = RoundedCornerShape(10.dp)
+// More entries than this, and the box of a menu is a list of the entries in sight, with at least
+// this room for it.
+private const val LONG = 40
+private val LONG_ROOM = 320.dp
 
 // The first line of the box lies on the field: Popup is told the place of the field.
 private object OverTheField : PopupPositionProvider {
@@ -135,22 +141,25 @@ private fun ChoiceLine(text: String?, widths: List<String>, tag: String, turned:
 
 // The entries under the first line, their texts under its text.
 @Composable
-private fun <T> ChoiceRows(values: List<T>, label: (T) -> String, tag: String, chip: Boolean, pick: (T) -> Unit) {
-    val p = LocalPalette.current
-    Column {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(p.divider))
-        for (v in values) Box(
-            Modifier
-                .fillMaxWidth()
-                .clickable { pick(v) }
-                .semantics { selected = false }
-                .testTag("$tag:$v")
-                .heightIn(min = 44.dp)
-                .padding(start = if (chip) START + ICON + GAP else START, end = END + ICON + GAP, top = 6.dp, bottom = 6.dp),
-            contentAlignment = Alignment.CenterStart,
-        ) { ArrowText(label(v), fontSize = 16.sp, color = p.text) }
-    }
+private fun <T> ChoiceRows(values: List<T>, label: (T) -> String, tag: String, chip: Boolean, pick: (T) -> Unit) = Column {
+    ChoiceEdge()
+    for (v in values) ChoiceRow(v, label, tag, chip, pick)
 }
+
+@Composable
+private fun ChoiceEdge() = Box(Modifier.fillMaxWidth().height(1.dp).background(LocalPalette.current.divider))
+
+@Composable
+private fun <T> ChoiceRow(v: T, label: (T) -> String, tag: String, chip: Boolean, pick: (T) -> Unit) = Box(
+    Modifier
+        .fillMaxWidth()
+        .clickable { pick(v) }
+        .semantics { selected = false }
+        .testTag("$tag:$v")
+        .heightIn(min = 44.dp)
+        .padding(start = if (chip) START + ICON + GAP else START, end = END + ICON + GAP, top = 6.dp, bottom = 6.dp),
+    contentAlignment = Alignment.CenterStart,
+) { ArrowText(label(v), fontSize = 16.sp, color = LocalPalette.current.text) }
 
 // Whether a choice is open, and what opens it.
 private class Unfolding {
@@ -187,6 +196,8 @@ private fun <T> ChoiceField(
     val spot = remember { arrayOfNulls<LayoutCoordinates>(1) }
     var rest by remember { mutableIntStateOf(0) }
     val others = values.filter { it != value }
+    // Too many to compose at once: the box takes the room there is and draws the entries in sight.
+    val long = lead == null && others.size > LONG
     val screen = LocalWindowInfo.current.containerSize
     // The lowest the box may reach in the window.
     val bottom = with(density) { screen.height - WindowInsets.systemBars.getBottom(density) - EDGE.roundToPx() }
@@ -202,12 +213,13 @@ private fun <T> ChoiceField(
         val at = spot[0]
         if (!unfolding.asked || at == null) return@Box
         // A chip stands above its page: only an entry of a page is brought into view with its list.
-        if (!unfolding.shown) Box(Modifier.width(with(density) { at.size.width.toDp() }).unseen { rest = it }) {
+        if (!unfolding.shown && !long) Box(Modifier.width(with(density) { at.size.width.toDp() }).unseen { rest = it }) {
             ChoiceRows(others, label, tag, lead != null) {}
         }
         LaunchedEffect(Unit) {
             focus.clearFocus()
             withFrameNanos {}
+            if (long) rest = with(density) { LONG_ROOM.roundToPx() }.coerceAtMost(bottom)
             val whole = Rect(0f, 0f, at.size.width.toFloat(), at.size.height + if (lead == null) rest + with(density) { EDGE.toPx() } else 0f)
             requester.bringIntoView(whole)
             withFrameNanos {}
@@ -258,18 +270,19 @@ private fun <T> ChoiceField(
                                 label(head), widths, tag, turned = true,
                                 Modifier.fillMaxWidth().clickable { fold(value) }.semantics { selected = true }.testTag("$tag:$head"), lead, fill = fill,
                             )
-                            Column(
-                                Modifier
-                                    .clipToBounds()
-                                    .layout { rows, limits ->
-                                        val whole = rows.measure(limits)
-                                        val seen = (whole.height * open.value).roundToInt()
-                                        folded[0] = whole.height - seen
-                                        layout(whole.width, seen) { whole.place(0, 0) }
-                                    }
-                                    .heightIn(max = with(density) { room().coerceAtLeast(0).toDp() })
-                                    .verticalScroll(rememberScrollState()),
-                            ) { ChoiceRows(others, label, tag, lead != null, ::fold) }
+                            val unrolled = Modifier
+                                .clipToBounds()
+                                .layout { rows, limits ->
+                                    val whole = rows.measure(limits)
+                                    val seen = (whole.height * open.value).roundToInt()
+                                    folded[0] = whole.height - seen
+                                    layout(whole.width, seen) { whole.place(0, 0) }
+                                }
+                                .heightIn(max = with(density) { room().coerceAtLeast(0).toDp() })
+                            if (long) LazyColumn(unrolled.testTag("$tag:rows")) {
+                                item { ChoiceEdge() }
+                                items(others) { ChoiceRow(it, label, tag, false, ::fold) }
+                            } else Column(unrolled.verticalScroll(rememberScrollState())) { ChoiceRows(others, label, tag, lead != null, ::fold) }
                         }
                     }
                 }
@@ -342,7 +355,7 @@ internal fun <T> MenuColumn(title: String, tag: String, values: List<T>, value: 
     Column(modifier) {
         Column(Modifier.testTag(tag).opens(unfolding).fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
             Text(title, fontSize = 16.sp, color = LocalPalette.current.text, modifier = Modifier.testTag("row:$title"))
-            ChoiceField(unfolding, title, tag, values, value, label, fill = true, onSelect = onSelect)
+            ChoiceField(unfolding, title, tag, values, value, label, widths = emptyList(), fill = true, onSelect = onSelect)
         }
         // As under a MenuChoice.
         if (unfolding.short > 0) Spacer(Modifier.height(with(LocalDensity.current) { unfolding.short.toDp() }))

@@ -1,8 +1,10 @@
 package org.kostja.reci
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,12 +31,14 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso
 import org.junit.Assert.assertEquals
@@ -46,6 +50,7 @@ import org.junit.runner.RunWith
 import org.kostja.reci.ui.ChoiceChip
 import org.kostja.reci.ui.Field
 import org.kostja.reci.ui.MenuChoice
+import org.kostja.reci.ui.MenuColumn
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -172,6 +177,31 @@ class MenuChoiceTest {
         assertTrue(bounds("uilang:menu").bottom <= low)
         compose.onNodeWithTag("uilang:40").performScrollTo().assertIsDisplayed()
         assertEquals("the first line stays", head, bounds("uilang:7"))
+    }
+
+    // Hundreds of languages: only the lines in sight are drawn, under the first line as ever.
+    @Test
+    @Config(qualifiers = "w320dp-h569dp")
+    fun aVeryLongListOfTwoColumnsDrawsTheLinesInSight() {
+        var chosen by mutableStateOf(7)
+        show(above = 300) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (tag in listOf("a", "b")) MenuColumn(tag, tag, (1..300).toList(), chosen, { "Язык $it" }, Modifier.weight(1f)) { chosen = it }
+            }
+        }
+        assertEquals("of one width", bounds("a:field").width, bounds("b:field").width, 1f)
+        tap("b")
+        val head = bounds("b:7")
+        assertEquals(bounds("b:field"), head)
+        assertTrue(bounds("b:menu").bottom <= low)
+        assertTrue("room for several lines", bounds("b:menu").height > 5 * head.height)
+        assertFalse(exists("b:300"))
+        compose.onNodeWithTag("b:rows").performScrollToNode(hasTestTag("b:300"))
+        compose.onNodeWithTag("b:300").assertIsDisplayed()
+        assertEquals("the first line stays", head, bounds("b:7"))
+        tap("b:300")
+        assertFalse(exists("b:menu"))
+        assertEquals(300, chosen)
     }
 
     @Test
