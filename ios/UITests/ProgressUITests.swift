@@ -37,7 +37,10 @@ final class ProgressUITests: XCTestCase {
         XCTAssertTrue(total.label.hasPrefix("1"), total.label)
         fits(weeks)
         XCTAssertFalse(weeks.label.isEmpty || weeks.label.contains("нет"), weeks.label)
-        XCTAssertFalse(weeks.staticTexts.firstMatch.exists, "a day is an element of its own")
+        // XCTest lists the texts inside even when VoiceOver does not enter them: only the element
+        // itself can be checked here.
+        XCTAssertEqual(weeks.elementType, .image)
+        XCTAssertEqual(bars.elementType, .image)
     }
 
     func testTheWordLearnedAndTheDayAreShown() {
