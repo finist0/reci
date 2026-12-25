@@ -16,7 +16,7 @@ const RECENT = 5;
 const HARD = 3;
 
 // The number of a day by the clock of the device.
-export function dayOf(ms) {
+function dayOf(ms) {
     const d = new Date(ms);
     return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / DAY;
 }
@@ -59,17 +59,29 @@ const WEEKS = 5;
 // The day of a number of a day, for the formats of the time zone UTC.
 export const dateOf = day => new Date(day * DAY);
 
-// The words learned by day and the days with cards. words: the records of all cards of the deck,
-// articles too, as { p, article }. journal: the days with an answer, all from the day since on. A
-// record keeps the day it was learned first and the last time it was shown, no more: a day before
-// the journal whose every card came again later has left no trace, so a row that reaches back there
-// is atLeast, and note tells that the weeks do.
-export function studyDays(words, now, journal = [], since = Infinity) {
+// The days the records tell. words: the records of all cards of the deck, articles too, as
+// { p, article }. A record keeps the day it was learned first and the last time it was shown, no
+// more: a day whose every card came again later has left no trace.
+function told(words) {
+    return new Set(words.flatMap(({ p, article }) => [p.last, article ? 0 : firstLearned(p)]).filter(at => at > 0).map(dayOf));
+}
+
+// The journal after an answer, { days, from }. The first one takes the days the records tell: up to
+// the day from some may be missing, 0 when there were none. A day to come is one of a wrong clock.
+export function journalAfter(journal, words, now) {
+    const d = dayOf(now), days = new Set([...(journal?.days ?? told(words))].filter(x => x < d));
+    const from = journal ? Math.min(journal.from, d) : days.size ? d : 0;
+    return { days: [...days, d].sort((a, b) => a - b), from };
+}
+
+// The words learned by day and the days with cards, those of the journal alone or, with none, those
+// the records tell. atLeast: the row may be longer; note: days of the weeks may be missing.
+export function studyDays(words, now, journal = null) {
     const today = dayOf(now), month = day => dateOf(day).getUTCFullYear() * 12 + dateOf(day).getUTCMonth();
-    const learned = PERIODS.map(n => Array(n).fill(0)), days = new Set(journal.filter(d => d >= since && d <= today));
+    const learned = PERIODS.map(n => Array(n).fill(0)), from = journal ? journal.from : today;
+    const days = new Set([...(journal?.days ?? told(words))].filter(d => d <= today));
     for (const { p, article } of words) {
         const first = article ? 0 : firstLearned(p);
-        for (const at of [p.last, first]) if (at > 0 && dayOf(at) <= today && dayOf(at) < since) days.add(dayOf(at));
         if (!first || p.state !== KNOWN || dayOf(first) > today) continue;
         const ago = today - dayOf(first);
         [ago, ago, month(today) - month(dayOf(first))].forEach((back, i) => {
@@ -81,6 +93,6 @@ export function studyDays(words, now, journal = [], since = Infinity) {
     const end = days.has(today) ? today : today - 1;
     while (days.has(end - row)) row++;
     const monday = today - (today + 3) % 7 - (WEEKS - 1) * 7;
-    return { today, learned, row, atLeast: row > 0 && end - row + 1 < since, last: days.size ? Math.max(...days) : null, note: monday < since,
+    return { today, learned, row, atLeast: row > 0 && end - row + 1 <= from, last: days.size ? Math.max(...days) : null, note: monday <= from,
         weeks: Array.from({ length: WEEKS * 7 }, (_, i) => ({ day: monday + i, on: days.has(monday + i) })) };
 }

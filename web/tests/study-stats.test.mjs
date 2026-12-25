@@ -29,7 +29,7 @@ for (const c of cases) {
         const got = studyStats(words, c.now, c.reviewKnown);
         assert.deepEqual({ ...got, hard: got.hard.map(h => h.word) }, c.expect);
         const { today, weeks, ...days } = studyDays(c.words.map(w => ({ p: { ...emptyProgress, ...w.p }, article: ["compare", "note"].includes(w.pos) })),
-            c.now, c.studyDays, c.studyDaysFrom);
+            c.now, c.studyDays && { days: c.studyDays, from: c.studyDaysFrom });
         assert.deepEqual({ ...days, monday: weeks[0].day, on: weeks.filter(d => d.on).map(d => d.day) }, c.days);
     });
 }

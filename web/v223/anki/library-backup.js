@@ -4,7 +4,7 @@ import * as review from "../import-review.js";
 import {ImportLibrary,learnedKey,learnedRows} from "../import-library.js";
 import {all,languageStore} from "../decks.js";
 import {withDate} from "../schedule.js";
-import {emptyProgress,validStars,backupReservation,scopedBackup as storedScope,scopeWrites,legacyProjection,prefsWritten,backupTranslations,backupPair,storedCardCount,backupSettings} from "../store.js";
+import {emptyProgress,validStars,validJournal,backupReservation,scopedBackup as storedScope,scopeWrites,legacyProjection,prefsWritten,backupTranslations,backupPair,storedCardCount,backupSettings} from "../store.js";
 
 const {clockOffset,fullClockMax,storageTag,maxCleanFieldBytes} = review;
 const {residentIdentity} = review;
@@ -85,12 +85,7 @@ export function validateScope(file, clockMax = fullClockMax) {
         const effective = Number.isSafeInteger(Number(seed)) ? Number(seed) : Number(BigInt.asIntN(32,seed));
         check(seed.toString() === file.shuffleSeed64 && BigInt.asIntN(64,seed) === seed && effective === file.prefs?.shuffleSeed);
     }
-    if (file.studyDays !== undefined || file.studyDaysFrom !== undefined) {
-        check(object(file.studyDays) && object(file.studyDaysFrom) && Object.keys(file.studyDays).length === 1);
-        const [[tag,days]] = Object.entries(file.studyDays), from = file.studyDaysFrom;
-        check(Object.keys(from).join() === tag && array(days) && days.length > 0 && Number.isSafeInteger(from[tag]) && from[tag] >= 0);
-        check(days.every((d,i) => Number.isSafeInteger(d) && d >= (i ? days[i-1]+1 : from[tag])));
-    }
+    check(file.studyDays === undefined && file.studyDaysFrom === undefined || validJournal(file));
     for (const [key,p] of Object.entries(file.progress)) {
         check(key && !key.startsWith("I:") && object(p));
         for (const [field,value] of Object.entries(p)) {

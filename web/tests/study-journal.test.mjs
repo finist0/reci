@@ -1,4 +1,4 @@
-// The journal of study days: what writes it, what clears it, and its way through a backup.
+// The journal of study days, tests/study-journal.json and more: what writes it, what clears it, and its way through a backup.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -14,6 +14,8 @@ globalThis.fetch = async url => {
 const S = await import("../v223/store.js");
 const R = await import("../v223/repo.js");
 const B = await import("../v223/anki/library-backup.js");
+const { journalAfter } = await import("../v223/study-stats.js");
+const cases = JSON.parse(readFileSync(new URL("../../tests/study-journal.json", import.meta.url), "utf-8"));
 await R.load();
 
 // Noon of 24 December 2026 and the days after it.
@@ -21,7 +23,7 @@ const FIRST = 20811;
 const go = days => { R.clock.now = () => new Date(2026, 11, 24 + days, 12).getTime(); };
 const words = R.words.filter(w => !R.isArticle(w));
 const saved = (key = "reci.studyDays") => JSON.parse(storage.get(key) ?? "{}");
-const journal = (days, from = days[0]) => ({ studyDays: { sr: days }, studyDaysFrom: { sr: from } });
+const journal = (days, from = 0) => ({ studyDays: { sr: days }, studyDaysFrom: { sr: from } });
 // As import-library.js restores a backup; the app then loads its page anew.
 const restore = scopes => { for (const [k, v] of S.scopeWrites(scopes)) storage.set(k, v); S.rereadBackup(); };
 const fresh = () => { S.clearProgress(); R.restart(); go(0); };
@@ -49,26 +51,54 @@ test("a changed answer leaves the day, an answer to an article counts", () => {
     assert.deepEqual(saved(), journal([FIRST, FIRST + 1]));
 });
 
-test("a clock set back writes no day before the first one", () => {
+for (const c of cases.writing) test("journal: " + c.name, t => {
+    const zone = process.env.TZ;
+    t.after(() => { if (zone === undefined) delete process.env.TZ; else process.env.TZ = zone; });
+    process.env.TZ = c.zone;
+    const words = c.words.map(w => ({ p: { ...S.emptyProgress, ...w.p }, article: ["compare", "note"].includes(w.pos) }));
+    const got = c.answers.reduce((j, now) => journalAfter(j, words, now), c.before && { days: c.before.studyDays, from: c.before.studyDaysFrom });
+    assert.deepEqual({ studyDays: got.days, studyDaysFrom: got.from }, c.after);
+});
+
+test("the days of the records stay in the journal when their cards come again", () => {
     fresh();
+    S.putProgress(words[1].key, { ...S.emptyProgress, seen: 1, last: new Date(2026, 11, 23, 12).getTime() });
     R.answer(words[0], 1);
-    go(-3);
-    R.answer(words[1], 1);
-    assert.deepEqual(saved(), journal([FIRST]));
+    assert.deepEqual(saved(), journal([FIRST - 1, FIRST], FIRST));
+    S.putProgress(words[1].key, { ...S.emptyProgress, seen: 2, last: R.clock.now() });
+    assert.deepEqual([R.progressDays().row, R.progressDays().atLeast], [2, true]);
+});
+
+test("a tick in a list keeps no day", () => {
+    fresh();
+    R.setLearned(words[0], true);
+    assert.deepEqual(saved(), {});
+});
+
+test("a broken journal is read as none, and an answer mends it", () => {
+    for (const c of cases.backups.filter(c => !c.valid)) {
+        fresh();
+        storage.set("reci.studyDays", JSON.stringify(c.file));
+        assert.equal(S.studied("sr"), null, c.name);
+        assert.equal(R.progressDays().row, 0, c.name);
+        assert.equal(B.scopedBackup("sr-ru").studyDays, undefined, c.name);
+        R.answer(words[0], 1);
+        assert.deepEqual(saved(), journal([FIRST]), c.name);
+    }
 });
 
 test("each language has a journal of its own, and a reset clears that one alone", async () => {
     fresh();
     R.answer(words[0], 1);
     await R.switchDeck("ru-sr");
-    assert.deepEqual(S.studied("ru"), { days: [], from: undefined });
+    assert.deepEqual(S.studied("ru"), null);
     go(1);
     R.answer(R.words.find(w => !R.isArticle(w)), 1);
-    assert.deepEqual(saved("ru-sr.reci.studyDays"), { studyDays: { ru: [FIRST + 1] }, studyDaysFrom: { ru: FIRST + 1 } });
+    assert.deepEqual(saved("ru-sr.reci.studyDays"), { studyDays: { ru: [FIRST + 1] }, studyDaysFrom: { ru: 0 } });
     R.resetAll();
-    assert.deepEqual(S.studied("ru"), { days: [], from: undefined });
+    assert.deepEqual(S.studied("ru"), null);
     await R.switchDeck("sr-ru");
-    assert.deepEqual(S.studied("sr"), { days: [FIRST], from: FIRST });
+    assert.deepEqual(S.studied("sr"), { days: [FIRST], from: 0 });
 });
 
 test("the whole library carries the journal of each language", async t => {
@@ -91,18 +121,20 @@ test("a backup carries the journal, and one without it clears it", () => {
     B.validateScope(file);
     S.clearProgress();
     restore([["sr-ru", file]]);
-    assert.deepEqual(S.studied("sr"), { days: [FIRST, FIRST + 1], from: FIRST });
+    assert.deepEqual(S.studied("sr"), { days: [FIRST, FIRST + 1], from: 0 });
     const { studyDays, studyDaysFrom, ...old } = file;
     B.validateScope(old);
     restore([["sr-ru", old]]);
-    assert.deepEqual(S.studied("sr"), { days: [], from: undefined });
+    assert.deepEqual(S.studied("sr"), null);
 });
 
-test("a broken journal is refused", () => {
-    const file = { app: "reci", format: 1, prefs: {}, progress: {} };
-    B.validateScope({ ...file, ...journal([5, 6, 9], 3) });
-    for (const bad of [journal([6, 5]), journal([5, 5]), journal([5.5]), journal([-1]), journal(["5"]), journal([]), journal([5], 6), journal([5], -1),
-        { studyDays: { sr: [5] } }, { studyDaysFrom: { sr: 5 } }, { studyDays: { sr: [5], ru: [5] }, studyDaysFrom: { sr: 5, ru: 5 } },
-        { studyDays: [5], studyDaysFrom: 5 }, { studyDays: {}, studyDaysFrom: {} }, { studyDays: { sr: [5] }, studyDaysFrom: { ru: 5 } }, { studyDays: null, studyDaysFrom: null }])
-        assert.throws(() => B.validateScope({ ...file, ...bad }), /invalidBackup/, JSON.stringify(bad));
+for (const c of cases.backups) test(`a backup, ${c.name}: ${c.valid ? "taken" : "refused"}`, () => {
+    const read = () => B.validateScope({ app: "reci", format: 1, prefs: {}, progress: {}, ...c.file });
+    if (c.valid) read(); else assert.throws(read, /invalidBackup/);
+});
+
+test("a page that a restore has overtaken leaves the restored journal alone", () => {
+    restore([["sr-ru", { ...journal([FIRST]), prefs: {}, progress: {} }]]);
+    S.clearProgress();
+    assert.deepEqual(saved(), journal([FIRST]));
 });

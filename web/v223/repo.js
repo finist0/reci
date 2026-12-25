@@ -9,7 +9,7 @@ import * as G from "./grammar.js";
 import * as Decks from "./decks.js";
 import * as Schedule from "./schedule.js";
 import * as Store from "./store.js";
-import { studyStats, studyDays, dayOf } from "./study-stats.js";
+import { studyStats, studyDays, journalAfter } from "./study-stats.js";
 import { importedSenses } from "./anki/anki-text.js";
 import { plainText, ImportedIndex } from "./anki/anki-markup.js";
 import { fold, stemmer } from "./search.js";
@@ -888,10 +888,13 @@ export function answer(w, a, learnedNow = false) {
         if (!learnedNow) return advance(w, p, a);
         return p.phase === LEARNED ? Schedule.passed(p, clock.now()) : learned(p, true);
     };
+    // Reckoned before the answer changes the record, which may tell a day.
+    const target = Decks.current().target, kept = Store.studied(target);
+    const journal = journalAfter(kept,kept ? [] : dayRecords(),clock.now());
     const publish = () => {
         ticked.delete(w.key);
         answers.set(w.key,receipt);
-        Store.markStudied(Decks.current().target,dayOf(clock.now()));
+        Store.keepStudied(target,journal);
         if (!w.family || prefs.currentKey === cursor && prefs.cardCount === showing) setPref("pendingAnswer",{key:w.key,...receipt});
     };
     if (w.family) return durable(w,calculate,publish);
@@ -901,7 +904,7 @@ export function answer(w, a, learnedNow = false) {
         answers.set(w.key,receipt);
         return value;
     });
-    Store.markStudied(Decks.current().target,dayOf(clock.now()));
+    Store.keepStudied(target,journal);
     setPref("pendingAnswer",{key:w.key,...receipt});
     return true;
 }
@@ -1047,9 +1050,10 @@ export function progressStats() {
     return studyStats(words.filter(w => !isArticle(w)).map(w => ({ word: w, p: progress(w), chosen: learnable(w, cats) })), clock.now(), prefs.reviewKnown);
 }
 
+const dayRecords = () => words.map(w => ({ p: progress(w), article: isArticle(w) }));
+
 export function progressDays() {
-    const { days, from } = Store.studied(Decks.current().target);
-    return studyDays(words.map(w => ({ p: progress(w), article: isArticle(w) })), clock.now(), days, from);
+    return studyDays(dayRecords(), clock.now(), Store.studied(Decks.current().target));
 }
 
 export function resetAll() {

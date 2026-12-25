@@ -8,7 +8,7 @@ const PROGRESS = "reci.progress";
 // of 2.17 still open refuses to save the library once a record has a field it does not know.
 const DATES = "reci.learnedAt";
 // The days with an answer, {studyDays: {sr: [20812]}, studyDaysFrom: {sr: 20812}} by the language
-// learned and the day it was kept from: as a backup of that language has them.
+// learned: up to the second day some may be missing, 0 when none is. A backup has the same.
 const JOURNAL = "reci.studyDays";
 
 // The deck learned before there were others (decks.js).
@@ -543,25 +543,35 @@ export function dropProgress(key) {
     changed();
 }
 
-const journalIn = file => (file.studyDays ? { studyDays: file.studyDays, studyDaysFrom: file.studyDaysFrom } : {});
-
-// The journal of the language learned now, read anew each time: another tab writes it too.
-export function studied(target) {
-    const { studyDays, studyDaysFrom } = read(scoped(JOURNAL));
-    return { days: studyDays?.[target] ?? [], from: studyDaysFrom?.[target] };
+// The two keys of a saved journal: one language, its days in order and studyDaysFrom.
+export function validJournal({ studyDays, studyDaysFrom } = {}) {
+    const plain = o => o !== null && typeof o === "object" && !Array.isArray(o);
+    if (!plain(studyDays) || !plain(studyDaysFrom)) return false;
+    const [[tag, days] = [], ...others] = Object.entries(studyDays), from = studyDaysFrom[tag];
+    return !others.length && Object.keys(studyDaysFrom).join() === tag && Array.isArray(days) && days.length > 0 &&
+        [from, ...days].every(d => Number.isSafeInteger(d) && d >= 0) && days.every((d, i) => !i || d > days[i - 1]);
 }
 
-export function markStudied(target, day) {
-    const { days, from = day } = studied(target);
-    // Before the first day only by a clock set back.
-    if (days.includes(day) || day < from) return;
+const journalIn = file => (validJournal(file) ? { studyDays: file.studyDays, studyDaysFrom: file.studyDaysFrom } : {});
+
+// As the other writes: not from a page that a restore has overtaken.
+function writeJournal(value) {
     if (privatePreferences && (localStorage.getItem("reci.libraryRestore") !== null || !currentGeneration(studyGeneration()))) return;
-    write(scoped(JOURNAL), { studyDays: { [target]: [...days, day].sort((a, b) => a - b) }, studyDaysFrom: { [target]: from } });
+    write(scoped(JOURNAL), value);
 }
+
+// The journal of the language learned now, null when there is none. Read anew each time: another
+// tab writes it too.
+export function studied(target) {
+    const { studyDays, studyDaysFrom } = journalIn(read(scoped(JOURNAL)));
+    return studyDays?.[target] ? { days: studyDays[target], from: studyDaysFrom[target] } : null;
+}
+
+export const keepStudied = (target, { days, from }) => writeJournal({ studyDays: { [target]: days }, studyDaysFrom: { [target]: from } });
 
 export function clearProgress() {
     progress.clear();
-    write(scoped(JOURNAL), {});
+    writeJournal({});
     saveProgress();
     changed();
 }
@@ -581,7 +591,7 @@ export function importData(data) {
         Object.values(data.progress).some(p => p?.favs !== undefined && !validStars(p.favs))) throw new Error("not a progress file");
     progress.clear();
     for (const [k, v] of Object.entries(data.progress)) progress.set(k, sparse({ ...emptyProgress, ...v }));
-    write(scoped(JOURNAL), journalIn(data));
+    writeJournal(journalIn(data));
     saveProgress();
     if (data.prefs) {
         for (const key of favBeforeKeys(stored,scoped(""))) delete stored[key];
