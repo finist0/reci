@@ -407,10 +407,11 @@ final class TapWordUITests: XCTestCase {
         XCTAssertTrue(linkedRow("чистота").appears(within: uiWait), "«чистота» is no link on the card read alone")
         let w = word("Машина")
         XCTAssertTrue(w.appears(within: uiWait), "«Машина» of a card only looked at opens no card")
+        // Before the drags, which push older lines out of the touch log.
+        XCTAssertTrue(eventually { (touchLog() ?? "").contains("deck ru-sr is read") }, "the deck of ru-sr was not read")
         // The word is in view, and the drags that brought it there are over, before the touch that
         // lets the deck in is asked for.
         let target = app.shown(w)
-        XCTAssertTrue(eventually { (touchLog() ?? "").contains("deck ru-sr is read") }, "the deck of ru-sr was not read")
         Reuse.post("rs.finist.reci.uitest-touch")
         XCTAssertTrue(eventually { (touchLog() ?? "").contains("app: armed") }, "the app did not hear that the next touch lets the deck in")
         // Long enough for the deck to take its place, shorter than the hold that copies.

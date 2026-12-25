@@ -169,8 +169,9 @@ final class SearchBothUITests: XCTestCase {
         openSearch()
         if inTexts { app.shown(inText).tap(.value(inText, in: ["Включено", "1"])) }
         type("дом")
-        XCTAssertTrue(app.inList(row(word)), "no row \(word)")
+        // Before the scroll: its drags push older lines out of the touch log.
         XCTAssertTrue(eventually { (touchLog() ?? "").contains("deck ru-sr is read") }, "the deck of ru-sr was not read")
+        XCTAssertTrue(app.inList(row(word)), "no row \(word)")
         let sections = app.descendants(matching: .any)["searchSections"].firstMatch
         let found = sections.label
         let shown = try app.collectionViews.firstMatch.snapshot()
