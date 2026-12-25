@@ -19,13 +19,16 @@ internal object SchoolList {
     // Parts a word from its translation: a tab, or a dash with a plain space on each side.
     private val PAIR_MARK = Regex("\t| [-–—] ")
 
-    // Trimmed, inner runs of whitespace one space. Whitespace by Char.isWhitespace, as JS \s:
-    // a regex \s is ASCII on the JVM and Unicode under ICU.
+    // Whitespace as \s of JS, where the byte order mark is one too: a regex \s is ASCII on the JVM
+    // and Unicode under ICU.
+    private fun blank(c: Char) = c.isWhitespace() || c == '\uFEFF'
+
+    // Trimmed, inner runs of whitespace one space.
     fun squeeze(text: String): String {
         val out = StringBuilder(text.length)
         var gap = false
         for (c in text) {
-            if (c.isWhitespace()) gap = out.isNotEmpty()
+            if (blank(c)) gap = out.isNotEmpty()
             else {
                 if (gap) out.append(' ')
                 gap = false
@@ -45,7 +48,7 @@ internal object SchoolList {
         if (!mark) return line
         val start = i + 1
         var end = start
-        while (end < line.length && line[end].isWhitespace()) end++
+        while (end < line.length && blank(line[end])) end++
         return if (end > start) line.substring(end) else line
     }
 
@@ -59,7 +62,7 @@ internal object SchoolList {
             out += Entry(word, meanings)
         }
         for (raw in text.lines()) {
-            val line = unmarked(raw.trim())
+            val line = unmarked(raw.trim(::blank))
             val pair = PAIR_MARK.find(line)
             if (pair != null) add(squeeze(line.substring(0, pair.range.first)), parts(line.substring(pair.range.last + 1), ',', ';'))
             else for (part in line.split(',', ';')) add(squeeze(part), emptyList())

@@ -440,6 +440,20 @@
  "split": [
   [
    "sr",
+   "\ufeff1. кућа\r\n-\ufeffmolim\ufeff",
+   [
+    [
+     "кућа",
+     []
+    ],
+    [
+     "molim",
+     []
+    ]
+   ]
+  ],
+  [
+   "sr",
    "кућа, molim; ćerka\nkuća\r\nKUĆA",
    [
     [

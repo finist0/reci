@@ -45,7 +45,7 @@
   {"name": "a card both changed and removed is removed",
    "edit": {"changed": [{"id": "I:4", "word": ""}], "removed": ["I:4"]}, "after": {"I:4": null}, "sources": [], "written": []},
   {"name": "any space is one space, and a carriage return alone ends a line",
-   "edit": {"changed": [{"id": "I:1", "word": "\u00a0добар\u00a0\u3000дан\u2028", "meaning": "добрый\u00a0день\rздравствуйте\u3000;\u2028 привет"}]},
+   "edit": {"changed": [{"id": "I:1", "word": "\ufeff\u00a0добар\u00a0\ufeff\u3000дан\u2028\ufeff", "meaning": "добрый\u00a0день\rздравствуйте\u3000;\u2028 привет"}]},
    "after": {"I:1": ["I:1", "g:one", "добар дан", "добрый день\nздравствуйте; привет", "Ово је [кућа].", "Это дом.", "note", ["S:a"]]}, "sources": [], "written": ["I:1"]},
   {"name": "a semicolon in the word is part of it",
    "edit": {"changed": [{"id": "I:4", "word": "пас;  псето"}]},
