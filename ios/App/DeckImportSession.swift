@@ -753,24 +753,27 @@ final class DeckImportSession: ObservableObject {
     // Until what was typed before is on screen again, its file is not deleted for the lack of it.
     private var typedRead = false
     private func restoreTyped() async throws {
+        if let typed = drafts.typed() {
+            // All is read before any of it is on screen, or the app could write a part over the whole.
+            var told: CatalogueDeck?
+            if let id = typed.message?.deck { told = await knownDeck(nil,id:id) }
+            if let id = typed.deck { try await load(id) }
+            if let deck {
+                enterDeck()
+                query = typed.query; shown = max(typed.shown,Self.portion)
+                newName = typed.name
+                edit = typed.edit.flatMap { e in deck.words.contains { $0.id == e.id } ? e : nil }
+            }
+            if let message = typed.message {
+                // A deck no longer in the catalogue has no problem to tell of.
+                if let told { form = .flag(told,problem:message.fields.problem) }
+                else if message.deck == nil {
+                    form = .offer(link:message.fields.link,LanguagePair(learned:message.fields.learned,translation:message.fields.translation))
+                }
+                if form != nil { filled = message }
+            }
+        }
         typedRead = true
-        guard let typed = drafts.typed() else { return }
-        if let id = typed.deck { try await load(id) }
-        if let deck {
-            enterDeck()
-            query = typed.query; shown = max(typed.shown,Self.portion)
-            newName = typed.name
-            edit = typed.edit.flatMap { e in deck.words.contains { $0.id == e.id } ? e : nil }
-        }
-        guard let message = typed.message else { return }
-        if let id = message.deck {
-            // A deck no longer in the catalogue has no problem to tell of.
-            guard let deck = await knownDeck(nil,id:id) else { return }
-            form = .flag(deck,problem:message.fields.problem)
-        } else {
-            form = .offer(link:message.fields.link,LanguagePair(learned:message.fields.learned,translation:message.fields.translation))
-        }
-        filled = message
     }
     private func keepDraft() {
         guard let pair = draft.pair else { return }
@@ -887,7 +890,7 @@ final class DeckImportSession: ObservableObject {
         }
     }
     // A change of the open deck, which stays on the screen. What was typed for it goes by `done`,
-    // only once it is stored.
+    // only once it is stored, and what was typed meanwhile stays.
     private func change(_ action: @escaping (DeckImporter,ImportedFamily,Int) throws -> Void, done: @escaping () -> Void = {}) {
         guard let family = deck?.family else { return }
         let db = importer, version = revision
@@ -905,11 +908,12 @@ final class DeckImportSession: ObservableObject {
         newName = deck?.family.name
     }
     func saveName() {
-        guard !busy, let name = newName?.trimmingCharacters(in:.whitespacesAndNewlines) else { return }
+        guard !busy, let typed = newName else { return }
+        let name = typed.trimmingCharacters(in:.whitespacesAndNewlines)
         forgetMessage()
         if name.isEmpty { message = t("Введите название колоды") }
         else if name == deck?.family.name { newName = nil }
-        else { change({ try $0.rename($1.id,name:name,revision:$2) },done:{ self.newName = nil }) }
+        else { change({ try $0.rename($1.id,name:name,revision:$2) },done:{ if self.newName == typed { self.newName = nil } }) }
     }
     // The cards keep their progress in other languages. The language of the other side trades places.
     func setLanguage(_ side: DeckSide, _ tag: String) {
@@ -928,7 +932,7 @@ final class DeckImportSession: ObservableObject {
     func saveWord() {
         guard !busy, let edit else { return }
         guard edit.changed else { forgetMessage(); self.edit = nil; return }
-        change({ _ = try $0.revise($1.id,edit.edits,revision:$2) },done:{ self.edit = nil })
+        change({ _ = try $0.revise($1.id,edit.edits,revision:$2) },done:{ self.edit = self.edit?.typedSince(edit) })
     }
     // The word being corrected is taken out after a question, which `show` asks: whether its star or
     // progress goes too. The last word stays.

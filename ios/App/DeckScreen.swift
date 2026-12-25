@@ -293,7 +293,7 @@ private struct WordEditor: View {
     }
     @ViewBuilder private var buttons: some View {
         button("Сохранить","saveWord") { session.saveWord() }
-        button("Отмена","cancelWord") { session.endEdit() }
+        button("Отмена","cancelWord") { session.edit = nil }
         button("Убрать","removeWord") {
             session.askRemoval { word,begun in
                 ask(Question(text:t("Убрать «%s» из колоды?",word.word),more:begun ? t("Прогресс и звезда этого слова пропадут.") : "",yes:t("Убрать")) { session.removeWord() })

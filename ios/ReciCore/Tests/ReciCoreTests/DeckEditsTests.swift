@@ -258,4 +258,19 @@ final class DeckEditsTests: XCTestCase {
         try db.correct("deck", learned: "sr", translation: "ru", expected: db.revision())
         XCTAssertEqual(try studied("sr"), before)
     }
+
+    // Typed while a save ran: the texts just stored are those to compare with from then on.
+    func testWhatIsTypedAfterASaveBeganIsAnEditOfTheStoredTexts() throws {
+        var saved = WordEdit(DeckWord(id: "I:1", word: "кућа", meaning: "дом"))
+        saved.word = "дом"
+        XCTAssertNil(saved.typedSince(saved))
+        var now = saved
+        now.meaning = "здание"
+        XCTAssertEqual(now.typedSince(saved)?.edits, DeckEdits(changed: [.init(id: "I:1", meaning: "здание")]))
+        now = saved
+        now.word = "кућа"
+        XCTAssertEqual(now.typedSince(saved)?.edits, DeckEdits(changed: [.init(id: "I:1", word: "кућа")]), "back to the first text is a change too")
+        let other = WordEdit(DeckWord(id: "I:2", word: "воз", meaning: "поезд"))
+        XCTAssertEqual(other.typedSince(saved), other, "another word opened meanwhile")
+    }
 }

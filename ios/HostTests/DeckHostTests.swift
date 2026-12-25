@@ -347,6 +347,48 @@ final class DeckHostTests: XCTestCase {
         XCTAssertEqual(last.view,.decks,"nothing is left to go back to")
     }
 
+    func testWhatIsTypedWhileASaveRunsStays() async throws {
+        let session = DeckImportSession(dir:try directory())
+        let deck = try await opened(session)
+        session.openWord(deck.words[0])
+        session.edit?.word = "dom"
+        try await edited(session) { session.saveWord(); session.edit?.word = "domovi" }
+        XCTAssertEqual(session.deck?.words.first?.word,"dom")
+        XCTAssertEqual(session.edit?.word,"domovi")
+        XCTAssertTrue(session.unsaved)
+        try await edited(session) { session.saveWord() }
+        XCTAssertEqual(session.deck?.words.first?.word,"domovi")
+        XCTAssertNil(session.edit)
+        session.rename()
+        session.newName = "К субботе"
+        try await edited(session) { session.saveName(); session.newName = "К субботе 2" }
+        XCTAssertEqual(session.deck?.family.name,"К субботе")
+        XCTAssertEqual(session.newName,"К субботе 2")
+    }
+
+    func testTextThatCouldNotBeShownYetIsNotDeleted() async throws {
+        let dir = try directory(), session = DeckImportSession(dir:dir), db = DeckImporter(dir:dir)
+        let deck = try await opened(session)
+        session.openWord(deck.words[0])
+        session.edit?.word = "dom"
+        session.keepTexts()
+        var reads = 0
+        let failing = DeckImportSession(dir:dir,catalogue:{
+            reads += 1
+            if reads > 1 { throw AnkiError("staleRevision") }
+            return try db.catalogue()
+        })
+        failing.start(nil)
+        try await waitUntil { !failing.busy }
+        XCTAssertEqual(reads,2)
+        XCTAssertNil(failing.edit)
+        failing.keepTexts()
+        let next = DeckImportSession(dir:dir)
+        next.start(nil)
+        try await waitUntil { !next.busy }
+        XCTAssertEqual(next.edit?.word,"dom")
+    }
+
     // A message stands over a deck or over none, and a file that came first does not lose it.
     func testAMessageNotSentIsOnScreenAgainInTheNextSession() async throws {
         let dir = try directory(), session = DeckImportSession(dir:dir), offer = CatalogueForm.offer(link:"",LanguagePair(learned:"fr",translation:"en"))

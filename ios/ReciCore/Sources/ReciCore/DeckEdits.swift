@@ -20,7 +20,7 @@ extension DeckWord {
 // A word being corrected: the texts of its fields, and those they had first.
 public struct WordEdit: Codable, Equatable, Sendable {
     public let id: String
-    private let oldWord, oldMeaning: String
+    private var oldWord, oldMeaning: String
     public var word, meaning: String
 
     public init(_ w: DeckWord) {
@@ -37,6 +37,15 @@ public struct WordEdit: Codable, Equatable, Sendable {
     public var changed: Bool { typedWord != nil || typedMeaning != nil }
     // Only what was typed: the other text keeps its formatting.
     public var edits: DeckEdits { DeckEdits(changed: [.init(id: id, word: typedWord, meaning: typedMeaning)]) }
+
+    // What was typed after `saved` was sent to be stored, as an edit of the stored texts; nil if nothing.
+    public func typedSince(_ saved: WordEdit) -> WordEdit? {
+        guard id == saved.id else { return self }
+        var next = self
+        next.oldWord = saved.word
+        next.oldMeaning = saved.meaning
+        return next.changed ? next : nil
+    }
 }
 
 // An edit of the words of a deck, which ImportLibrary.revise stores in one transaction. The rules
