@@ -8,6 +8,12 @@ import SwiftUI
 private let freshTime = 0.3
 let flyTime = 0.4
 
+// How long the whole word is seen before its card opens. "-uitest-held" keeps it till a button is
+// pressed: a UI test takes longer than that to press one.
+func landedTime(_ seconds: Double) -> Double {
+    ProcessInfo.processInfo.arguments.contains("-uitest-held") ? 60 : seconds
+}
+
 // What the screen has room for: how many tiles and the most letters on one, rows of the snake and
 // the most letters in its cell. Large letters and a small screen take fewer and shorter ones, not
 // smaller buttons. A screen is small by its whole height, as on the web, with the bars and a keyboard.

@@ -294,6 +294,7 @@ private struct SystemAppearance: UIViewRepresentable {
         override func didMoveToWindow() {
             super.didMoveToWindow()
             if let model { applyWindowStyle(model.windowStyle) }
+            if let window { TapShield.cover(window) }
             guard scene !== window?.windowScene else { return }
             if let registration { scene?.unregisterForTraitChanges(registration) }
             scene = window?.windowScene

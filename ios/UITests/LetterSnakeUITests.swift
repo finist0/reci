@@ -121,13 +121,56 @@ final class LetterSnakeUITests: XCTestCase {
         XCTAssertTrue(field.cells().isEmpty)
     }
 
-    func testAButtonPressedWhileTheWholeWordIsHeldOpensTheCardWithItsAnswer() throws {
-        for button in ["next", "giveUp"] {
-            open(["-uitest-held"])
-            let way = try Way(field.cells(), word)
-            field.draw(way.trail)
-            reads(word)
-            XCTAssertFalse(verdict.exists)
+    // Draws the word with this many mistakes; it stays green until a button is pressed.
+    private func drawHeld(mistakes: Int = 0) throws {
+        open(["-uitest-held"])
+        let way = try Way(field.cells(), word)
+        var at = 0
+        for k in way.forks.prefix(mistakes) {
+            if k == 0 { field.tap(way.trail[0]) } else { field.draw(Array(way.trail[at...k])) }
+            reads(letters(k + 1))
+            let bad = try XCTUnwrap(way.wrong(k))
+            field.tap(bad)
+            XCTAssertTrue(eventually { field.cells()[bad].tried }, "no mistake at \(bad)")
+            at = k
+        }
+        field.draw(Array(way.trail.dropFirst(at)))
+        reads(word)
+        XCTAssertFalse(verdict.exists)
+    }
+
+    // One step back stands the word left, with its answer: a second step on would leave another there.
+    private func assertLeft(_ answer: String) {
+        XCTAssertTrue(eventually { self.line != word }, "the word stays")
+        XCTAssertFalse(verdict.exists)
+        app.buttons["Предыдущее слово"].firstMatch.tap(.selected(mark(answer)))
+    }
+
+    func testNextTappedTwiceInTheGreenKeepsTheAnswerAndGoesOnByOneWord() throws {
+        try drawHeld()
+        app.buttons["next"].firstMatch.doubleTap()
+        assertLeft("markKnow")
+    }
+
+    func testNextInTheGreenAfterTwoMistakesGoesOnToo() throws {
+        try drawHeld(mistakes: 2)
+        app.buttons["next"].firstMatch.tap()
+        assertLeft("markDontKnow")
+    }
+
+    func testNextTappedTwiceInTheGreenAfterOneMistakeOpensTheCardWhichStays() throws {
+        try drawHeld(mistakes: 1)
+        app.buttons["next"].firstMatch.doubleTap()
+        XCTAssertTrue(verdict.appears(within: uiWait))
+        XCTAssertFalse(eventually(uiQuiet) { !verdict.exists }, "the card went on")
+        XCTAssertEqual(verdict.label, "Почти: одна ошибка")
+        XCTAssertFalse(app.shown(mark("markKnow")).isSelected || mark("markDontKnow").isSelected)
+    }
+
+    // With no word before, the arrow has nowhere to go.
+    func testTheArrowBackAndDontRememberInTheGreenOpenTheCardWithItsAnswer() throws {
+        for button in ["Предыдущее слово", "giveUp"] {
+            try drawHeld()
             app.buttons[button].firstMatch.tap(.shows(verdict))
             XCTAssertEqual(verdict.label, "Верно", button)
             XCTAssertTrue(app.shown(mark("markKnow")).isSelected, button)

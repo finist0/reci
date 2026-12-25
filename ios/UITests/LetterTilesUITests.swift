@@ -55,7 +55,7 @@ final class LetterTilesUITests: XCTestCase {
 
     // Takes a tile the word goes on with after [line], or one it does not; the line after it.
     @discardableResult
-    private func take(_ right: Bool, after line: String = "", of word: String = "пробудити") -> Tile {
+    private func take(_ right: Bool, after line: String = "", of word: String = "пробудити", held: Bool = false) -> Tile {
         let rest = word.dropFirst(line.count)
         let now = still()
         guard let x = now.first(where: { !$0.tried && rest.hasPrefix($0.text) == right }) else {
@@ -65,7 +65,7 @@ final class LetterTilesUITests: XCTestCase {
         let next = line + x.text
         app.buttons[x.id].tap(Effect(what: "\(x.name) to be taken or refused") { [self] in
             guard right else { return tiles().contains { $0.id == x.id && $0.tried } }
-            return next == word ? verdict.exists : built.exists && built.label == next
+            return next == word && !held ? verdict.exists : built.exists && built.label == next
         })
         return x
     }
@@ -112,6 +112,18 @@ final class LetterTilesUITests: XCTestCase {
         XCTAssertEqual(verdict.label, "Верно")
         XCTAssertTrue(app.shown(mark("markKnow")).isSelected)
         XCTAssertTrue(tiles().isEmpty)
+    }
+
+    // One step back stands the word left: a second step on would leave another there.
+    func testNextTappedTwiceAsTheLastTileLandsKeepsTheAnswerAndGoesOnByOneWord() {
+        open(word, ["-uitest-held"])
+        var line = ""
+        while line != word { line += take(true, after: line, held: true).text }
+        XCTAssertFalse(verdict.exists)
+        app.buttons["next"].firstMatch.doubleTap()
+        XCTAssertTrue(eventually { !built.exists || built.label != word }, "the word stays")
+        XCTAssertFalse(verdict.exists)
+        app.buttons["Предыдущее слово"].firstMatch.tap(.selected(mark("markKnow")))
     }
 
     func testOneWrongTileLeavesTheAnswerToTheUser() {

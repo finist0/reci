@@ -652,8 +652,13 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // From a word put together and still green the answer is kept and the step made at once. After a
+    // near miss the card opens and stays: the user is to say whether the word was known.
     func step(_ delta: Int) {
-        if openBuilt() { return }
+        if openBuilt() {
+            TapShield.stepped()
+            if showing?.answered == nil { return }
+        }
         repo.step(delta)
         syncShowing()
         turnedTo = asksTyping ? showing?.id : nil
@@ -742,7 +747,7 @@ final class AppModel: ObservableObject {
         showing?.tiles = now
         guard now.done else { return how }
         Task { @MainActor in
-            if !UIAccessibility.isReduceMotionEnabled { try? await Task.sleep(nanoseconds: UInt64(flyTime * 1e9)) }
+            if !UIAccessibility.isReduceMotionEnabled { try? await Task.sleep(nanoseconds: UInt64(landedTime(flyTime) * 1e9)) }
             settle(s.id)
         }
         return how
@@ -753,8 +758,8 @@ final class AppModel: ObservableObject {
         if showing?.id == id { _ = openBuilt() }
     }
 
-    // Opens the card if its word is put together and still seen before that. A button pressed
-    // meanwhile does this too: it would leave the word without its answer.
+    // Opens the card with its answer if its word is put together and still green before that, and
+    // says whether it did.
     private func openBuilt() -> Bool {
         guard asksLetters, let s = showing else { return false }
         let v: TypedAnswer.Verdict, slips: Int

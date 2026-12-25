@@ -4,9 +4,8 @@ import SwiftUI
 // The word drawn through a field of letters, LetterSnake: «Змейкой из букв» of a card and «Змейка
 // из букв» of the exercises.
 
-// How long the whole line is seen before what follows, and a wrong letter red. "-uitest-held" keeps
-// the line till a button is pressed: a UI test takes longer than that to press one.
-private let landedTime = ProcessInfo.processInfo.arguments.contains("-uitest-held") ? 60 : 0.8
+// How long the whole line is seen before the card opens, and a wrong letter red.
+private let greenTime = 0.8
 private let missedTime = 0.6
 
 // A field on the screen. lang: the language of the letters; letter: how one is shown; over: what
@@ -85,7 +84,7 @@ final class SnakeBoard: ObservableObject {
         }
         guard after.done else { return say(letter(LetterSnake.built(after))) }
         Task { @MainActor in
-            try? await Task.sleep(nanoseconds: UInt64(landedTime * 1e9))
+            try? await Task.sleep(nanoseconds: UInt64(landedTime(greenTime) * 1e9))
             over(after)
         }
     }
