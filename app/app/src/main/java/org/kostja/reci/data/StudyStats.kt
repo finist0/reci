@@ -129,9 +129,9 @@ class StudyDays(
             cards.flatMapTo(HashSet()) { (p, article) -> listOf(p.last, learnedFirst(p, article)).filter { it > 0 }.map { dayOf(it, zone) } }
 
         // The journal after an answer on a day; records: the days they told before it.
-        fun answered(journal: Journal?, day: Long, records: () -> Set<Long>): Journal {
+        fun answered(journal: Journal?, day: Long, records: Set<Long>): Journal {
             if (journal == null) {
-                val before = records().filter { it < day }.sorted()
+                val before = records.filter { it < day }.sorted()
                 return Journal(before + day, if (before.isEmpty()) 0L else day)
             }
             // Later days were written by a clock that ran ahead.

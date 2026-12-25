@@ -422,10 +422,10 @@ object Prefs {
 
     // The main thread answers, another one resets.
     @Synchronized
-    internal fun keepStudyDay(day: Long, records: () -> Set<Long>) {
-        val kept = studyJournal()
+    internal fun keepStudyDay(day: Long, records: Set<Long>, deck: Deck = Decks.current) {
+        val kept = studyJournal(deck)
         if (kept != null && kept.days.last() == day && kept.from <= day) return
-        sp.edit { putStudyDays(this, StudyDays.answered(kept, day, records), Decks.current) }
+        sp.edit { putStudyDays(this, StudyDays.answered(kept, day, records), deck) }
         changed()
     }
 

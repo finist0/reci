@@ -621,9 +621,11 @@ object Repo {
         // An answer is meant: a tick after it starts from it, not from before it.
         val undo = historyUndo(w)
         ticked.remove(w.key)
-        val zone = ZoneId.systemDefault()
-        Prefs.keepStudyDay(StudyDays.dayOf(now(), zone)) { StudyDays.recorded(cardRecords(), zone) }
-        update(w,undo) { cur ->
+        val at = now()
+        val deck = Decks.current
+        var keepDay: () -> Unit = {}
+        update(w,undo,saved = { keepDay() }) { cur ->
+            keepDay = studyDay(at, deck)
             val before = answers[w.key]?.before ?: cur
             answers[w.key] = Answer(before, a, learned)
             val p = cur.copy(
@@ -639,6 +641,18 @@ object Repo {
         }
         savePending(w.key)
         return true
+    }
+
+    // Writes the day of an answer into the journal, once its card is saved. Called when the cards are
+    // loaded and before the answer changes its record, as the first answer takes the days they tell.
+    private fun studyDay(at: Long, deck: Deck): () -> Unit {
+        // The cards of another language, switched to before the answer was taken, tell nothing of it.
+        if (Decks.current.store != deck.store) return {}
+        val zone = ZoneId.systemDefault()
+        val records = if (Prefs.studyJournal(deck) == null) StudyDays.recorded(cardRecords(), zone) else emptySet()
+        val seen = resets
+        // The save of an imported card may end after a reset, which that answer must not undo.
+        return { if (resets == seen) Prefs.keepStudyDay(StudyDays.dayOf(at, zone), records, deck) }
     }
 
     // The answer to the card on screen outlives the process, so that a changed answer after a
@@ -823,6 +837,8 @@ object Repo {
         onLibraryWriteError()
     }
 
+    @Volatile private var resets = 0
+
     fun resetAll() {
         if (restoringBackup) return
         io.execute {
@@ -840,6 +856,7 @@ object Repo {
             answers.clear()
             ticked.clear()
             Prefs.pendingAnswer = ""
+            resets++
             Prefs.replaceStudyDays(null)
             version.intValue++
         }

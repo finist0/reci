@@ -11,13 +11,19 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.AnkiMapping
+import org.kostja.reci.data.AnkiReader
+import org.kostja.reci.data.AnkiText
 import org.kostja.reci.data.Backup
+import org.kostja.reci.data.ImportLibrary
 import org.kostja.reci.data.LibraryBackup
 import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Progress
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.State
 import org.kostja.reci.data.StudyDays
+import org.kostja.reci.data.Word
+import org.kostja.reci.data.WordJson
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
@@ -45,6 +51,14 @@ class StudyJournalTest {
     private fun switchTo(id: String) {
         Repo.switchDeck(id)
         awaitLoad()
+    }
+
+    private fun ownCard(library: ImportLibrary): Word {
+        val preview = AnkiReader.map(AnkiText.read("#columns:Word\tMeaning\nкактус\tкактус\n".toByteArray()), mapOf("Text" to AnkiMapping(0, 1)))
+        library.commit("Own", "sr", "ru", preview, "own", library.revision)
+        Repo.refreshLibrary()
+        awaitLoad()
+        return Repo.words.single { it.imported }
     }
 
     @Before
@@ -110,6 +124,70 @@ class StudyJournalTest {
         Repo.markShown(words().first { it.key == key })
         Repo.answer(words()[1], State.DONT_KNOW)
         assertEquals(listOf(first - 4, first - 1, first, first + 1) to first, kept())
+    }
+
+    @Test
+    fun anAnswerBeforeTheCardsAreLoadedTakesTheDaysToo() {
+        val at = Repo.now()
+        val card = words()[0]
+        val day = 86_400_000L
+        Repo.replaceProgress(mapOf(words()[5].key to Progress(State.KNOWN, phase = Repo.LEARNED, ivl = 7, due = at, learnedAt = at - 4 * day, last = at - day)))
+        Prefs.setCurrent(0, card.key, WordJson.write(card))
+        synchronized(Repo) {
+            // The load waits for this monitor, and the lock screen has the saved card alone.
+            Repo::class.java.getDeclaredField("loaded").apply { isAccessible = true }.set(Repo, null)
+            assertTrue(Repo.answer(requireNotNull(Repo.current()), State.DONT_KNOW))
+            assertFalse(Repo.isLoaded)
+            assertNull(kept())
+            // The day is that of the answer, whenever the load ends.
+            go(1)
+        }
+        awaitLoad()
+        assertEquals(listOf(first - 4, first - 1, first) to first, kept())
+    }
+
+    @Test
+    fun anImportedCardKeepsTheDayOnceItIsSaved() {
+        val notify = Repo.onLibraryWriteError
+        var failures = 0
+        Repo.onLibraryWriteError = { failures++ }
+        try {
+            ImportLibrary(RuntimeEnvironment.getApplication()).use { library ->
+                val card = ownCard(library)
+                Repo.answer(card, State.KNOWN)
+                assertNull(kept())
+                // Saved after a switch, the day still goes to the language of the answer.
+                switchTo("ru-sr")
+                assertEquals(listOf(first) to 0L, kept())
+                assertNull(kept("ru"))
+                switchTo("sr-ru")
+
+                library.delete("own", library.revision)
+                go(1)
+                Repo.answer(card, State.DONT_KNOW)
+                awaitLoad()
+                assertEquals(1, failures)
+                assertEquals(listOf(first) to 0L, kept())
+
+                Repo.answer(card, State.DONT_KNOW)
+                Repo.answer(words().first { !it.imported }, State.DONT_KNOW)
+                awaitLoad()
+                assertEquals(2, failures)
+                assertEquals("another answer earned the day", listOf(first, first + 1) to 0L, kept())
+            }
+        } finally {
+            Repo.onLibraryWriteError = notify
+        }
+    }
+
+    @Test
+    fun aResetBeforeAnImportedCardIsSavedStands() {
+        ImportLibrary(RuntimeEnvironment.getApplication()).use { library ->
+            Repo.answer(ownCard(library), State.KNOWN)
+            Repo.resetAll()
+            awaitLoad()
+            assertNull(kept())
+        }
     }
 
     @Test
@@ -197,7 +275,7 @@ class StudyJournalTest {
                 .map { Backup.decode(it.getJSONObject("p")) to (it.optString("pos") in setOf("compare", "note")) }
             var kept = c.optJSONObject("before")?.let(::journal)
             val answers = c.getJSONArray("answers")
-            for (i in 0 until answers.length()) kept = StudyDays.answered(kept, StudyDays.dayOf(answers.getLong(i), zone)) { StudyDays.recorded(words, zone) }
+            for (i in 0 until answers.length()) kept = StudyDays.answered(kept, StudyDays.dayOf(answers.getLong(i), zone), StudyDays.recorded(words, zone))
             val after = journal(c.getJSONObject("after"))
             assertEquals(c.getString("name"), after.days to after.from, kept?.let { it.days to it.from })
         }
