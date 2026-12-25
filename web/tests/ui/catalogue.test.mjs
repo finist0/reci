@@ -384,7 +384,19 @@ test("one's own deck is offered by the button alone", async t => {
     const first = (await page.menuOptions("Учу")).slice(0, 12).map(([tag]) => tag);
     assert.deepEqual([first[1], first.indexOf("other")], ["sr", 10], "after the languages met most");
     await page.choose("Перевод на", "de");
-    await page.choose("Учу", "other");
+    // The way to name a language stays whatever is typed.
+    await page.tap('[data-menu="Учу"]');
+    for (const [text, none] of [["а", ""], ["ъъъ", "Ничего не найдено"]]) {
+        const [last, seen, says] = await page.eval(`(() => {
+            const line = document.querySelector(".menu-search"), rest = document.querySelector(".menu-rest");
+            line.value = ${JSON.stringify(text)};
+            line.dispatchEvent(new Event("input", { bubbles: true }));
+            const at = rest.lastChild.getBoundingClientRect(), box = rest.getBoundingClientRect();
+            return [rest.lastChild.dataset.value, at.top >= box.top && at.bottom <= box.bottom + 1, document.querySelector(".menu-none").textContent];
+        })()`);
+        assert.deepEqual([last, seen, says], ["other", true, none], text);
+    }
+    await page.tap('.drop-menu [data-value="other"]');
     await press(page, "dialog", "Отправить");
     await page.waitFor(`${status} === "Не указан язык: Учу"`);
     await fill(page, "Учу: какой язык?", " Старо \t славянский ");

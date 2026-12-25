@@ -1434,6 +1434,12 @@ a.setting { color: inherit; text-decoration: none; }
 .import-dialog button, .import-mail { background: var(--hl); border-radius: .6rem; min-height: 44px; padding: .5rem .85rem; }
 .import-mail { display: inline-flex; align-items: center; }
 .import-dialog button.menu-field { width: 100%; margin-top: .2rem; padding: 6px 10px 6px 14px; border-radius: 10px; background: var(--card); }
+/* The line a long menu is searched by, and what it says. */
+.import-dialog input.menu-search { min-height: 44px; margin: 0; padding: 6px 14px; border: 0; border-top: 1px solid var(--divider); border-radius: 0; font-size: max(16px, 1rem); outline-offset: -2px; -webkit-user-select: text; user-select: text; }
+/* It takes no room before there is something to say. */
+.import-dialog .menu-none { margin: 0; padding: 10px 14px; border-top: 1px solid var(--divider); color: var(--secondary); }
+.import-dialog .menu-none:empty { display: none; }
+.menu-kept { position: sticky; bottom: 0; background: var(--card); border-top: 1px solid var(--divider); }
 /* The two filters of the catalogue side by side, however narrow: a long name wraps in its field. */
 .import-filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: .65rem; }
 .import-dialog button:disabled { opacity: .6; }

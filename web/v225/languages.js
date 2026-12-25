@@ -1,7 +1,7 @@
-// The languages a deck may be in, by their names.
+// The languages a deck may be in: their names and the search in the menus of "My decks".
 
 import { NAMES } from "./language-names.js";
-import { textToLatin } from "./data.js";
+import { textToLatin, toLatin } from "./data.js";
 
 const COLUMNS = ["ru", "en", "sr"];
 let table = null;
@@ -20,4 +20,21 @@ export function nameOf(tag, locale) {
 export function languageNames(locale) {
     const { compare } = new Intl.Collator(locale);
     return [...rows().keys()].map(tag => [tag, nameOf(tag, locale)]).sort((a, b) => compare(a[1], b[1]));
+}
+
+// The tags of the entries [tag, name] that a query finds by the name, by the language's own name or
+// by the code: first the code itself, then the names that start with it. Marks over letters do not
+// count, and with the interface in Serbian neither does its script.
+export function findLanguages(entries, query, locale) {
+    const serbian = locale.startsWith("sr");
+    const key = s => (serbian ? toLatin(s) : s).normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    const wanted = key(query.trim());
+    const rank = ([tag, name]) => {
+        const names = [name, rows().get(tag)?.[3] ?? ""].map(key), code = tag.toLowerCase();
+        if (code === wanted) return 0;
+        if (names.some(n => n.startsWith(wanted))) return 1;
+        return names.some(n => n.includes(wanted)) || code.startsWith(wanted) ? 2 : 3;
+    };
+    const ranks = entries.map(entry => [entry[0], rank(entry)]);
+    return [0, 1, 2].flatMap(at => ranks.filter(r => r[1] === at).map(r => r[0]));
 }

@@ -269,6 +269,101 @@ test("a language not guessed is asked for, and one without a code of two letters
     assert.deepEqual(page.errors, []);
 });
 
+const found = page => page.eval('[...document.querySelectorAll(".drop-menu .menu-rest [role=option]")].map(o => o.dataset.value)');
+const search = (page, text) => page.eval(`(() => {
+    const line = document.querySelector(".drop-menu .menu-search");
+    line.value = ${JSON.stringify(text)};
+    line.dispatchEvent(new Event("input", { bubbles: true }));
+})()`);
+const openLanguages = async (page, name = "Учу") => {
+    await page.tap(`[data-menu="${name}"]`);
+    await page.waitFor('document.querySelector(".drop-menu .menu-search")');
+};
+
+test("a language is searched in its menu under the present one, by its name, its own name and its code", async t => {
+    const page = await app(t, [list]);
+    await open(page, "К пятнице");
+    await openLanguages(page);
+    assert.deepEqual(await page.eval('[...document.querySelector(".drop-menu").children].slice(0, 3).map(e => e.className)'), ["menu-head", "menu-search", "menu-rest"]);
+    assert.equal(await page.eval('document.querySelector(".menu-head .menu-value").textContent'), "сербский");
+    const all = await found(page);
+    assert.ok(all.length > 400 && !all.includes("sr"), String(all.length));
+    for (const [text, tag] of [["НЕМ", "de"], ["francais", "fr"], ["grc", "grc"], ["абхаз", "ab"]]) {
+        await search(page, text);
+        assert.equal((await found(page))[0], tag, text);
+    }
+    await search(page, "ъъъ");
+    assert.deepEqual([await found(page), await page.eval('document.querySelector(".menu-none").textContent')], [[], "Ничего не найдено"]);
+    await search(page, "");
+    assert.deepEqual([await found(page), await page.eval('document.querySelector(".menu-none").offsetHeight')], [all, 0]);
+    // The line stays while the list goes.
+    const top = () => page.eval('document.querySelector(".menu-search").getBoundingClientRect().top');
+    const before = await top();
+    await page.eval('document.querySelector(".menu-rest").scrollTop = 4000');
+    assert.equal(await top(), before);
+    await search(page, "древнегр");
+    await page.tap('.drop-menu [data-value="grc"]');
+    await saved(page);
+    assert.deepEqual((await library(page))[0].pair, ["grc", "ru"]);
+    assert.deepEqual(page.errors, []);
+});
+
+test("the keyboard goes through a searched menu: letters into the line, arrows, Enter and Escape", async t => {
+    const page = await app(t, [list]);
+    await open(page, "К пятнице");
+    const at = () => page.eval('(e => e.className === "menu-search" ? "line" : e.dataset.value ?? e.dataset.menu)(document.activeElement)');
+    await openLanguages(page);
+    await page.eval('document.querySelector(".menu-head").focus()');
+    await page.key("ArrowDown", 40);
+    assert.equal(await at(), "line");
+    await page.key("ArrowDown", 40);
+    assert.equal(await at(), "ru", "the first of the list");
+    await page.key("ArrowUp", 38);
+    assert.equal(await at(), "line");
+    await page.type("итал");
+    assert.equal((await found(page))[0], "it");
+    await page.escape();
+    assert.deepEqual([await at(), await page.eval('!!document.querySelector(".drop-menu") || !document.querySelector("dialog").open')], ["Учу", false]);
+    await openLanguages(page);
+    assert.ok((await found(page)).length > 400, "what was typed is forgotten");
+    await page.eval('document.querySelector(".menu-search").focus()');
+    await page.enter();
+    assert.ok(await page.eval('!!document.querySelector(".drop-menu")'), "an empty line chooses nothing");
+    // The present value is not in the list below, and the next best is not what was typed.
+    await page.type("ъъъ");
+    await page.enter();
+    assert.ok(await page.eval('!!document.querySelector(".drop-menu")'), "nothing found chooses nothing");
+    await search(page, "сербский");
+    assert.notEqual((await found(page))[0], "sr");
+    await page.enter();
+    assert.deepEqual([await at(), await page.eval('!!document.querySelector(".drop-menu")')], ["Учу", false]);
+    assert.deepEqual((await library(page))[0].pair, ["sr", "ru"]);
+    await openLanguages(page);
+    await page.eval('document.querySelector(".menu-search").focus()');
+    await page.type("итал");
+    await page.enter();
+    await saved(page);
+    assert.deepEqual((await library(page))[0].pair, ["it", "ru"]);
+    assert.deepEqual(page.errors, []);
+});
+
+test("a searched menu keeps over the keyboard of a phone, and its text is not zoomed", async t => {
+    const page = await app(t, [list]);
+    await open(page, "К пятнице");
+    await openLanguages(page);
+    await page.eval(`(() => {
+        const v = visualViewport;
+        Object.defineProperty(v, "height", { configurable: true, get: () => 460 });
+        v.dispatchEvent(new Event("resize"));
+    })()`);
+    const { bottom, height, field, line, size } = await page.eval(`(() => { const box = document.querySelector(".drop-menu").getBoundingClientRect();
+        return { bottom: box.bottom, height: document.querySelector(".menu-rest").clientHeight, field: document.querySelector('[data-menu="Учу"]').getBoundingClientRect().top - box.top,
+            line: document.querySelector(".menu-search").getBoundingClientRect().bottom, size: parseFloat(getComputedStyle(document.querySelector(".menu-search")).fontSize) }; })()`);
+    assert.ok(bottom <= 460 && height >= 44 && line < 460, `${bottom} ${height} ${line}`);
+    assert.ok(Math.abs(field) < 1, "still over its field");
+    assert.ok(size >= 16);
+});
+
 test("Back leads to the decks when the open one was deleted in another tab during an import", async t => {
     const page = await app(t, [list]);
     await open(page, "К пятнице");

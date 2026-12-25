@@ -54,7 +54,9 @@ export function field(name, { title, options, value }, { lead = "", widths = opt
 }
 
 // options: [value, text] of each entry; pick gets the value of another entry than the one chosen.
-export function open(button, { title, options, value, pick }) {
+// A long list has a line to search it under the first one: find(text) gives the values it finds, the
+// best first, `kept` is a value that stays whatever is typed, and `none` says that nothing is found.
+export function open(button, { title, options, value, pick, search }) {
     close();
     // Its key may be pressed when it is scrolled off the screen.
     button.scrollIntoView({ block: "nearest" });
@@ -76,8 +78,11 @@ export function open(button, { title, options, value, pick }) {
         return entry(o, [text], "");
     }));
     rest.setAttribute("role", "none");
-    const items = [head, ...rest.children], texts = [present, ...others].map(o => o[1]);
-    const list = element("div", `menu-box drop-menu ${button.querySelector(".ic:first-child") ? "led" : ""}`, head, rest);
+    const entries = [...rest.children], texts = [present, ...others].map(o => o[1]);
+    const line = search ? searchLine(search) : null;
+    // What the arrows go through, from the top down.
+    let items = [head, ...(line ? [line] : []), ...entries];
+    const list = element("div", `menu-box drop-menu ${button.querySelector(".ic:first-child") ? "led" : ""}`, head, ...(line ? [line] : []), rest);
     list.id = "drop-menu";
     list.setAttribute("role", "listbox");
     list.setAttribute("aria-label", title);
@@ -85,7 +90,7 @@ export function open(button, { title, options, value, pick }) {
     (dialog ?? document.body).append(list);
 
     const abort = new AbortController();
-    const menu = shown = { list, head, rest, button, abort, dialog, at: null };
+    const menu = shown = { list, head, line, rest, button, abort, dialog, at: null };
     const find = () => {
         if (!menu.button?.isConnected)
             menu.button = (dialog ?? document).querySelector(`[data-menu="${CSS.escape(button.dataset.menu)}"]`);
@@ -117,10 +122,13 @@ export function open(button, { title, options, value, pick }) {
         const r = menu.button.getBoundingClientRect();
         if (Math.abs(r.top - menu.at.top) > 1 || Math.abs(r.left - menu.at.left) > 1) close();
     });
-    listen(window, "resize", () => {
+    const resized = () => {
         makeRoom();
         place();
-    });
+    };
+    listen(window, "resize", resized);
+    // The keyboard of a phone takes the room of the list, and the page is not told of it otherwise.
+    if (line && globalThis.visualViewport) for (const type of ["resize", "scroll"]) listen(visualViewport, type, resized);
     // The way back of a phone cancels the dialog; where it may be refused, it closes the menu alone.
     if (dialog) listen(dialog, "cancel", ev => {
         close();
@@ -145,9 +153,30 @@ export function open(button, { title, options, value, pick }) {
         const item = ev.target.closest("[role=option]");
         if (item) choose(item.dataset.value);
     });
+    // What the line finds, the best first, the present value too.
+    let found = [];
+    if (line) {
+        const none = element("p", "menu-none");
+        none.setAttribute("role", "status");
+        rest.after(none);
+        line.addEventListener("input", () => {
+            const query = line.value.trim();
+            found = query ? search.find(query).filter(v => v !== search.kept) : [];
+            const kept = entries.find(e => e.dataset.value === search.kept);
+            // The value chosen is above: found, it is not said to be missing.
+            const seen = query ? [...found.map(v => entries.find(e => e.dataset.value === v)).filter(Boolean), ...(kept ? [kept] : [])] : entries;
+            kept?.classList.toggle("menu-kept", !!query);
+            none.textContent = query && !found.length ? search.none : "";
+            rest.replaceChildren(...seen);
+            rest.scrollTop = 0;
+            items = [head, line, ...seen];
+        });
+    }
     let typed = "", typedAt = 0;
     list.addEventListener("keydown", ev => {
-        const i = items.indexOf(document.activeElement);
+        // The keys of a method of input are its own.
+        if (ev.isComposing) return;
+        const i = items.indexOf(document.activeElement), writing = !!line && document.activeElement === line;
         const letter = ev.key.length === 1 && ev.key !== " " && !ev.ctrlKey && !ev.altKey && !ev.metaKey;
         let to = null;
         if (ev.key === "Tab") {
@@ -156,6 +185,9 @@ export function open(button, { title, options, value, pick }) {
             return;
         } else if (ev.key === "ArrowDown") to = Math.min(i + 1, items.length - 1);
         else if (ev.key === "ArrowUp") to = Math.max(i - 1, 0);
+        // The rest is typed into the line, and so is a letter over an entry: it comes there by itself.
+        else if (writing && ev.key !== "Enter" && ev.key !== "Escape") return void ev.stopPropagation();
+        else if (line && (letter || ev.key === "Backspace")) return void line.focus({ preventScroll: true });
         else if (ev.key === "Home") to = 0;
         else if (ev.key === "End") to = items.length - 1;
         else if (letter) {
@@ -168,7 +200,10 @@ export function open(button, { title, options, value, pick }) {
         ev.preventDefault();
         ev.stopPropagation();
         if (ev.key === "Escape") close();
-        else if (ev.key === "Enter" || ev.key === " ") {
+        else if (writing && ev.key === "Enter") {
+            // The best of what is found; the present value closes the list and changes nothing.
+            if (!ev.repeat && found.length) choose(found[0]);
+        } else if (ev.key === "Enter" || ev.key === " ") {
             // A key held since it opened the menu would choose at once.
             if (!ev.repeat && i >= 0) choose(items[i].dataset.value);
         } else if (to !== null) focus(items[to]);
@@ -178,9 +213,21 @@ export function open(button, { title, options, value, pick }) {
     makeRoom();
     place();
     if (!shown) return;
-    focus(head);
+    // With a finger the list is seen first: the line would bring the keyboard over it.
+    focus(line && !matchMedia("(pointer: coarse)").matches ? line : head);
     turn(shown, list.offsetHeight, true);
 }
+
+// The line a long list is searched by. An iPhone zooms the page to a smaller text than 16px.
+function searchLine({ label }) {
+    const input = element("input", "menu-search");
+    for (const [k, v] of [["type", "text"], ["placeholder", label], ["aria-label", label], ["autocomplete", "off"], ["autocapitalize", "off"], ["spellcheck", "false"], ["enterkeyhint", "go"], ["dir", "auto"]])
+        input.setAttribute(k, v);
+    return input;
+}
+
+// The lowest line of the screen that a menu may take: over the keyboard, if it is searched.
+const low = ({ line }) => (line && globalThis.visualViewport ? Math.min(innerHeight, visualViewport.offsetTop + visualViewport.height) : innerHeight) - EDGE;
 
 // The first text from `from` on, and round again, that starts with what was typed; null for none.
 export function startsWith(texts, typed, from) {
@@ -207,7 +254,7 @@ function makeRoom() {
     const header = dialog?.querySelector("header");
     const top = header ? header.getBoundingClientRect().bottom : page.getBoundingClientRect().top;
     const up = lift({ top: field.top, bottom: field.bottom + list.offsetHeight - head.offsetHeight },
-        { top: Math.max(0, top) + EDGE, bottom: innerHeight - EDGE });
+        { top: Math.max(0, top) + EDGE, bottom: low(shown) });
     const short = Math.ceil(up - (page.scrollHeight - page.clientHeight - page.scrollTop));
     if (short > 0) {
         shown.lengthened = page;
@@ -218,14 +265,15 @@ function makeRoom() {
 
 // The box over the field, to the pixel. A chip has no text while it is closed and so is narrower
 // than its box.
-function lay({ list, head, rest }, button) {
+function lay(menu, button) {
+    const { list, head, line, rest } = menu;
     const field = button.getBoundingClientRect(), chip = !button.querySelector(".menu-text").offsetParent;
     Object.assign(list.style, { top: `${field.top}px`, left: `${field.left}px`, width: chip ? "max-content" : `${field.width}px`,
         maxWidth: `${innerWidth - EDGE - field.left}px` });
-    const line = field.height - 2 * list.clientTop;
-    head.style.minHeight = `${line}px`;
-    list.style.setProperty("--line", `${line}px`);
-    rest.style.maxHeight = `${innerHeight - EDGE - field.bottom}px`;
+    const height = field.height - 2 * list.clientTop;
+    head.style.minHeight = `${height}px`;
+    list.style.setProperty("--line", `${height}px`);
+    rest.style.maxHeight = `${Math.max(0, low(menu) - field.bottom - (line?.offsetHeight ?? 0))}px`;
 }
 
 function place() {
@@ -260,12 +308,14 @@ function fold(menu, name) {
 
 // Within the menu only: scrollIntoView would move the page under it too.
 function focus(item) {
-    const { rest, head } = shown;
+    const { rest } = shown;
     item.focus({ preventScroll: true });
-    if (item === head) return;
-    const box = rest.getBoundingClientRect(), at = item.getBoundingClientRect();
+    if (!rest.contains(item)) return;
+    const box = rest.getBoundingClientRect(), at = item.getBoundingClientRect(), kept = rest.querySelector(".menu-kept");
+    // The entry that stays lies over the end of the list.
+    const bottom = kept && kept !== item ? kept.getBoundingClientRect().top : box.bottom;
     if (at.top < box.top) rest.scrollTop -= box.top - at.top;
-    else if (at.bottom > box.bottom) rest.scrollTop += at.bottom - box.bottom;
+    else if (at.bottom > bottom) rest.scrollTop += at.bottom - bottom;
 }
 
 // Whether there was a menu to close. The focus goes back to its button.

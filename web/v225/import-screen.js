@@ -3,7 +3,7 @@ import { ImportLibrary, canonicalTag } from "./import-library.js";
 import { address, linkName, stage, renew, claim, jobs, discard, replace, download, limit } from "./import-inbox.js";
 import { impact, roleLabels as labels } from "./import-review.js";
 import { shownMeaning } from "./deck-edits.js";
-import { languageNames, nameOf } from "./languages.js";
+import { findLanguages, languageNames, nameOf } from "./languages.js";
 import { importedSenses } from "./anki/anki-text.js";
 import { plainText } from "./anki/anki-markup.js";
 import { fold } from "./search.js";
@@ -69,11 +69,11 @@ function field(title,value) {
     input.value = value || ""; input.dir = "auto"; input.autocomplete = "off"; label.append(input);
     return [label,input];
 }
-function select(title,options,current,change,widths) {
+function select(title,options,current,change,{widths,search} = {}) {
     const label = node("label",title);
     const show = value => {
         const el = Menu.field(title,{title,options,value},{widths});
-        el.onclick = () => Menu.open(el,{title,options,value,pick(value) { show(value); change(value); }});
+        el.onclick = () => Menu.open(el,{title,options,value,search,pick(value) { show(value); change(value); }});
         label.replaceChildren(title,el);
     };
     show(current);
@@ -397,7 +397,8 @@ async function screen(initial,shared,initialError,changed,school,app) {
     function languageMenu(title,value,pick,other) {
         const all = languageChoices(other), own = value && canonicalTag(value);
         const present = value ? all.find(([tag]) => tag === own)?.[1] ?? languageName(value) : t("Выберите язык");
-        return select(title,[[value,present],...all.filter(([tag]) => tag !== own)],value,pick,[present]);
+        const search = {label:t("Найти язык"),none:t("Ничего не найдено"),kept:OTHER,find:query => findLanguages(all,query,locale())};
+        return select(title,[[value,present],...all.filter(([tag]) => tag !== own)],value,pick,{widths:[present],search});
     }
     // The two languages of a deck in one row; pick gets the side and its new language.
     function languageRow(of,pick,other = false) {
