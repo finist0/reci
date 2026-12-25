@@ -80,6 +80,14 @@ func eventually(_ timeout: TimeInterval = uiWait, _ holds: () -> Bool) -> Bool {
     }
 }
 
+// Two frames are the same to half a point: the frame of a view that did not move may come back from
+// another layout with another rounding.
+func assertSame(_ a: CGRect, _ b: CGRect, _ what: String, file: StaticString = #filePath, line: UInt = #line) {
+    for (x, y) in [(a.minX, b.minX), (a.minY, b.minY), (a.width, b.width), (a.height, b.height)] {
+        XCTAssertEqual(x, y, accuracy: 0.5, "\(what): \(a) and \(b)", file: file, line: line)
+    }
+}
+
 // Whether [holds] does all the while until [timeout] runs out.
 private func throughout(_ timeout: TimeInterval, _ holds: () -> Bool) -> Bool {
     let end = Date().addingTimeInterval(timeout)

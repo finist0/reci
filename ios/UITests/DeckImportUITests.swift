@@ -560,7 +560,8 @@ final class DeckImportUITests: XCTestCase {
             XCTAssertEqual(verdict.label,"Верно: " + word)
             // The word stays green in its place, and the button is in reach without scrolling.
             let after = field.cells()
-            XCTAssertEqual(after.map(\.frame),before.map(\.frame))
+            XCTAssertEqual(after.count,before.count)
+            for (now,was) in zip(after,before) { assertSame(now.frame,was.frame,"the cell " + was.name) }
             XCTAssertEqual(after.indices.filter { after[$0].on },path.sorted())
             XCTAssertTrue(next.isHittable,"\(next.frame)")
             if question == 1 {

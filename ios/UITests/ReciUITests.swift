@@ -274,7 +274,7 @@ final class ReciUITests: XCTestCase {
         let panel = app.element("searchKeys")
         XCTAssertEqual(toggle.label, "Скрыть буквы")
         XCTAssertEqual(toggle.value as? String, "Развёрнуто", "VoiceOver hears that the letters are out")
-        XCTAssertEqual(toggle.frame.size, CGSize(width: 44, height: 44), "a 44pt target around the circle")
+        assertSame(toggle.frame, CGRect(origin: toggle.frame.origin, size: CGSize(width: 44, height: 44)), "a 44pt target around the circle")
         XCTAssertTrue(panel.exists)
         field.takeFocus()
         field.typeText("ку")
@@ -293,7 +293,8 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(app.buttons["letter:ћ"].exists, "hidden, no letter is left to tap or focus")
         XCTAssertEqual(toggle.label, "Показать буквы")
         XCTAssertEqual(toggle.value as? String, "Свёрнуто")
-        XCTAssertEqual([picker.frame, toggle.frame], fixed)
+        assertSame(picker.frame, fixed[0], "the picker")
+        assertSame(toggle.frame, fixed[1], "the letters icon")
         XCTAssertLessThanOrEqual(row.frame.minY, out.minY - height + 1, "the results move up by the height of the letters")
         XCTAssertGreaterThanOrEqual(row.frame.minY, top - 1, "and no higher than where the letters began")
         XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true, "the field keeps the keyboard")
@@ -302,7 +303,8 @@ final class ReciUITests: XCTestCase {
 
         toggle.tap(.shows(panel))
         XCTAssertTrue(panel.appears(within: uiWait))
-        XCTAssertEqual([picker.frame, toggle.frame], fixed)
+        assertSame(picker.frame, fixed[0], "the picker")
+        assertSame(toggle.frame, fixed[1], "the letters icon")
         XCTAssertEqual(row.frame.minY, out.minY, accuracy: 1)
         XCTAssertEqual(toggle.label, "Скрыть буквы")
         XCTAssertEqual(toggle.value as? String, "Развёрнуто")
@@ -428,7 +430,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertGreaterThanOrEqual(first.frame.minY, rest.maxY - 1, "at the top nothing is under the letters")
 
         app.collectionViews.firstMatch.swipeUp()
-        XCTAssertEqual(panel.frame, rest, "the letters stay where they were")
+        assertSame(panel.frame, rest, "the letters stay where they were")
         XCTAssertTrue(eventually {
             self.app.cells.allElementsBoundByIndex.contains { $0.frame.minY < rest.maxY && $0.frame.maxY > rest.minY }
         }, "results pass under the letters")
@@ -522,8 +524,8 @@ final class ReciUITests: XCTestCase {
     private func checkClearButton(after field: XCUIElement) {
         XCTAssertTrue(clearButton.appears(within: uiWait), "no button with text in the field")
         XCTAssertEqual(clearButton.label, "Очистить")
-        XCTAssertEqual(clearButton.frame.size, CGSize(width: 44, height: 44))
         let b = clearButton.frame, f = field.frame
+        assertSame(b, CGRect(origin: b.origin, size: CGSize(width: 44, height: 44)), "a 44pt target")
         XCTAssertTrue(f.minY <= b.midY && b.midY <= f.maxY, "the button is in the row of the field: \(b) \(f)")
         XCTAssertGreaterThan(b.midX, f.midX, "the button is at the end of the field")
         XCTAssertLessThanOrEqual(b.maxX, app.windows.firstMatch.frame.maxX)

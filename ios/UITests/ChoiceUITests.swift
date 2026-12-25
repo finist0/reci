@@ -15,12 +15,6 @@ final class ChoiceUITests: XCTestCase {
         app.launchArguments = fresh
     }
 
-    private func assertSame(_ a: CGRect, _ b: CGRect, _ what: String) {
-        for (x, y) in [(a.minX, b.minX), (a.minY, b.minY), (a.width, b.width), (a.height, b.height)] {
-            XCTAssertEqual(x, y, accuracy: 0.5, "\(what): \(a) and \(b)")
-        }
-    }
-
     // In a form the field is told with the frame of its whole row, and it stands in the middle of it.
     private func assertInRow(_ line: CGRect, _ row: CGRect) {
         XCTAssertTrue(row.contains(line), "\(line) in \(row)")
