@@ -3604,6 +3604,22 @@
   "en": "You can add your own Anki deck: an .apkg file, a text table or a link to one. Open “My decks” in Settings or in “What to learn”; the deck's sections appear in “What to learn”.",
   "sr": "Можете да додате свој Anki шпил: датотеку .apkg, текстуалну табелу или линк до њих. Отворите „Моји шпилови” у подешавањима или у „Шта учимо”, одељци шпила ће се појавити у „Шта учимо”."
  },
+ "Русское слово в тексте открывается касанием и в тех формах, которые раньше не находились: «счастьем», «деньгами», «потрясающего».": {
+  "en": "A Russian word in a text now opens by a tap in forms that were not found before, too: “счастьем”, “деньгами”, “потрясающего”.",
+  "sr": "Руска реч у тексту отвара се додиром и у облицима који раније нису били пронађени: „счастьем”, „деньгами”, „потрясающего”."
+ },
+ "TalkBack открывает и карточки слов на вашем языке: они есть в действиях текста.": {
+  "en": "TalkBack opens the cards of words in your language, too: find them in the actions of the text.",
+  "sr": "TalkBack отвара и картице речи на вашем језику: налазе се у радњама текста."
+ },
+ "VoiceOver не читает перевод, пока он закрыт, и открывает карточки слов на вашем языке: они есть в действиях текста.": {
+  "en": "VoiceOver does not read a translation while it is covered, and it opens the cards of words in your language: find them in the actions of the text.",
+  "sr": "VoiceOver не чита превод док је покривен, а отвара и картице речи на вашем језику: налазе се у радњама текста."
+ },
+ "Программа чтения с экрана не читает перевод, пока он закрыт.": {
+  "en": "A screen reader does not read a translation while it is covered.",
+  "sr": "Читач екрана не чита превод док је покривен."
+ },
  "Кнопка «?» с пояснением к примеру появилась ещё у 270 с лишним частых сербских слов с переводом на русский.": {
   "en": "The “?” button with an explanation of an example has come to over 270 more frequent Serbian words, in the deck with Russian translations.",
   "sr": "Дугме „?” са објашњењем примера добило је још преко 270 честих српских речи, у шпилу са преводом на руски."
