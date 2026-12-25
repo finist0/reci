@@ -61,7 +61,13 @@ struct CatalogueView: View {
         let facts = [deck.kind.flatMap { Catalogue.kinds[$0] }.map { t($0) },deck.level,deck.cards.map { t("Карточек: %d",$0) },size].compactMap { $0 }
         return Section {
             VStack(alignment:.leading,spacing:4) {
-                Text(deck.title).font(.headline).accessibilityIdentifier("deck:" + deck.id)
+                HStack(spacing:8) {
+                    Text(deck.title).font(.headline).accessibilityIdentifier("deck:" + deck.id).frame(maxWidth:.infinity,alignment:.leading)
+                    if let url = URL(string:deck.page) {
+                        Link(destination:url) { icon("arrow.up.right.square") }.buttonStyle(.borderless)
+                            .accessibilityLabel(t("Страница колоды")).accessibilityIdentifier("deckPage:" + deck.id).traceAddress(url)
+                    }
+                }
                 Text(name(deck.learn) + " → " + name(deck.from)).font(.footnote)
                 Text(I18n.lang == "sr" && I18n.latin ? Translit.textToLatin(about) : about)
                 if !facts.isEmpty { Text(facts.joined(separator:" · ")).font(.footnote) }
@@ -70,19 +76,26 @@ struct CatalogueView: View {
                     Text(t("Эта колода уже есть в «Моих колодах»")).font(.footnote).accessibilityIdentifier("deckAdded:" + deck.id)
                 }
             }
-            if deck.file != nil {
-                Button(t("Скачать и добавить")) { session.acquire(file:nil,deck:deck) }.accessibilityIdentifier("deckGet:" + deck.id)
-                page(deck,"Страница колоды")
-            } else {
+            if deck.file == nil {
                 Text(t("Откройте страницу колоды, скачайте с неё файл и выберите его здесь."))
-                page(deck,"Открыть страницу колоды")
-                Button(t("Выбрать скачанный файл")) { pick(deck) }.accessibilityIdentifier("deckFile:" + deck.id)
+                if let url = URL(string:deck.page) { Link(t("Открыть страницу колоды"),destination:url) }
             }
-            Button(t("Сообщить о проблеме")) { session.openForm(.flag(deck,problem:nil)) }.accessibilityIdentifier("deckFlag:" + deck.id)
+            HStack(spacing:8) {
+                if deck.file != nil { main("Скачать и добавить","deckGet:" + deck.id) { session.acquire(file:nil,deck:deck) } }
+                else { main("Выбрать скачанный файл","deckFile:" + deck.id) { pick(deck) } }
+                Button { session.openForm(.flag(deck,problem:nil)) } label: { icon("flag") }.buttonStyle(.borderless)
+                    .accessibilityLabel(t("Сообщить о проблеме")).accessibilityIdentifier("deckFlag:" + deck.id)
+            }
         }
     }
-    @ViewBuilder private func page(_ deck: CatalogueDeck, _ title: String) -> some View {
-        if let url = URL(string:deck.page) { Link(t(title),destination:url) }
+    // Two buttons of one row of a form: borderless, or a tap anywhere in the row would press both.
+    private func main(_ title: String, _ id: String, _ action: @escaping () -> Void) -> some View {
+        Button(action:action) {
+            Text(t(title)).multilineTextAlignment(.leading).frame(maxWidth:.infinity,minHeight:44,alignment:.leading).contentShape(Rectangle())
+        }.buttonStyle(.borderless).accessibilityIdentifier(id)
+    }
+    private func icon(_ name: String) -> some View {
+        Image(systemName:name).font(.ui(18)).foregroundStyle(model.palette.faint).frame(width:44,height:44).contentShape(Rectangle())
     }
 }
 

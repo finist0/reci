@@ -74,6 +74,24 @@ final class CatalogueUITests: XCTestCase {
         app.buttons["importBack"].tap(.shows(app.buttons["importFile"]))
     }
 
+    func testThePageOfADeckStandsBesideItsTitleAndTheFlagBesideItsMainButton() throws {
+        try launch()
+        openCatalogue()
+        for (id, main, page) in [("sr-ru-words", "deckGet:", "https://github.com/ana/deck"), ("sr-ru-hand", "deckFile:", "https://ankiweb.net/shared/info/1")] {
+            let link = app.descendants(matching: .any)["deckPage:" + id].firstMatch, flag = app.buttons["deckFlag:" + id]
+            for (icon, name, beside) in [(link, "Страница колоды", app.staticTexts["deck:" + id]), (flag, "Сообщить о проблеме", app.buttons[main + id])] {
+                let at = app.shown(icon).frame, left = beside.frame
+                XCTAssertEqual(icon.label, name)
+                XCTAssertLessThanOrEqual(left.maxX, at.minX + 0.1, "\(id): \(left) \(at)")
+                XCTAssertTrue(left.minY < at.maxY && at.minY < left.maxY, "\(id): \(left) \(at)")
+                XCTAssertGreaterThanOrEqual(min(at.width, at.height), 43.9, "\(id): \(at)")
+            }
+            XCTAssertEqual(app.shown(link).value as? String, page)
+        }
+        tap("deckFlag:sr-ru-hand", .shows(app.buttons["problem:other"]))
+        XCTAssertTrue(app.staticTexts["Deck of Boris"].exists)
+    }
+
     func testAFilterOffersTheLanguagesWithDecksUnderTheOtherAndTheDecksGoByTheNames() throws {
         try launch()
         openCatalogue()
