@@ -56,6 +56,7 @@
  "Слова войдут в раздел «%s».": {"en": "The words will go to the section “%s”.", "sr": "Речи ће ући у одељак „%s”."},
  "Слова не добавлены. Закрыть и потерять их?": {"en": "The words are not added. Close and lose them?", "sr": "Речи нису додате. Затворити и изгубити их?"},
  "Исправление не сохранено. Закрыть без него?": {"en": "The correction is not saved. Close without it?", "sr": "Исправка није сачувана. Затворити без ње?"},
+ "Сообщение не отправлено. Закрыть без него?": {"en": "The message has not been sent. Close without it?", "sr": "Порука није послата. Затворити без ње?"},
  "Убрать «%s» из колоды?": {"en": "Remove “%s” from the deck?", "sr": "Уклонити „%s” из шпила?"},
  "Прогресс и звезда этого слова пропадут.": {"en": "The progress and the star of this word will be lost.", "sr": "Напредак и звездица ове речи биће изгубљени."},
  "Введите название колоды": {"en": "Enter the name of the deck", "sr": "Унесите назив шпила"},

@@ -156,6 +156,8 @@ async function screen(initial,shared,initialError,changed,school,app) {
     let folded = null;
     // The catalogue on screen: {decks, kept, origins, filter}.
     let browsing = null;
+    // Whether the form of a message on screen has something typed or chosen in it, null for no form.
+    let filled = null;
     // The open deck, if it may be offered for the catalogue: {link, learned, translation}.
     let offer = null;
     // Columns read the deck from the study projection, which holds the pair learned.
@@ -238,8 +240,15 @@ async function screen(initial,shared,initialError,changed,school,app) {
     });
     const unsaved = () => editing && (editing.word !== editing.was.word || editing.meaning !== editing.was.meaning) ||
         renaming !== null && renaming.trim() !== family.name;
-    // Whether the open deck may be left, or another word opened: what is typed is lost only by a yes.
+    // Whether the form of a message may be left: what is typed is lost only by a yes.
+    function dropForm() {
+        if (filled?.() && !confirm(t("Сообщение не отправлено. Закрыть без него?"))) return false;
+        filled = null;
+        return true;
+    }
+    // The same for the open deck, also where another word is opened, and for a form over it.
     function abandon() {
+        if (!dropForm()) return false;
         if (unsaved() && !confirm(t("Исправление не сохранено. Закрыть без него?"))) return false;
         editing = renaming = null;
         return true;
@@ -750,8 +759,8 @@ async function screen(initial,shared,initialError,changed,school,app) {
         body.append(node("p",t("Знаете хорошую колоду или сделали свою? Расскажите нам.")),button(t("Предложить колоду"),() => offerView()));
     }
     // The end of a form for a message: the comment, the email and the buttons. text() gives the
-    // message, or null with the reason on screen.
-    function messageForm(comment,goes,text) {
+    // message, or null with the reason on screen; answers() gives what else is filled in.
+    function messageForm(comment,goes,text,answers) {
         const label = node("label",comment), input = node("textarea");
         input.rows = 4; input.dir = "auto"; input.maxLength = Catalogue.LONGEST; label.append(input);
         const [mailLabel,mail] = field(t("Почта для ответа, если нужен ответ"),T.state.email);
@@ -763,11 +772,14 @@ async function screen(initial,shared,initialError,changed,school,app) {
                 if (email && !T.isEmail(email)) { message.textContent = t("Проверьте адрес почты"); return; }
                 run(async () => {
                     const sent = await T.sendFeedback({kind:"app",text:words},email,app());
+                    filled = null;
                     show();
                     message.textContent = t(sent ? "Спасибо! Сообщение отправлено" : "Сообщение уйдёт, когда появится интернет");
                 });
             }));
-        view(under() + 1,show);
+        const now = () => JSON.stringify([input.value.trim(),mail.value.trim(),answers()]), before = now();
+        filled = () => now() !== before;
+        view(under() + 1,() => { if (dropForm()) show(); });
     }
     function flagView(deck,problem = "") {
         message.textContent = ""; report.replaceChildren(); dialog.scrollTop = 0;
@@ -778,7 +790,7 @@ async function screen(initial,shared,initialError,changed,school,app) {
             if (problem) return Catalogue.flagText(deck,problem,comment);
             message.textContent = t("Выберите, что не так");
             return null;
-        });
+        },() => problem);
     }
     // A deck of the library brings its link, if it came by one, and its languages.
     function offerView(deck) {
@@ -799,7 +811,7 @@ async function screen(initial,shared,initialError,changed,school,app) {
                 message.textContent = t(errors[error.message] ?? errors.invalidLanguage);
                 return null;
             }
-        });
+        },() => [link.value.trim(),pair,typed]);
     }
     function listView() {
         place = "list";

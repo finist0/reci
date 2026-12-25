@@ -366,8 +366,47 @@ test("a problem is chosen before it is sent, and a wrong email is caught", async
     await press(page, "dialog", "Отправить");
     await page.waitFor(`${said}.includes("Проверьте адрес почты")`);
     assert.equal(server.posts.some(p => p.kind === "feedback"), false);
-    await page.tap("dialog header button");
-    await page.waitFor(`document.querySelector(${JSON.stringify(row("sr-ru-hand"))})`);
+});
+
+test("what was typed into a form of a message is lost only by a yes, an untouched one is left at once", async t => {
+    const [page] = await app(t);
+    await open(page);
+    await page.eval("window.questions = []; window.confirm = text => { window.questions.push(text); return window.yes; }; null");
+    const ways = { arrow: () => page.tap("dialog header button"), escape: () => page.escape(), browser: () => page.eval("history.back()") };
+    const views = {
+        "Предложить колоду": { open: () => press(page, "dialog", "Предложить колоду"), fill: [
+            ["Ссылка HTTPS", "https://github.com/me/deck"], ["Коротко о колоде", "Моя"], ["Почта для ответа, если нужен ответ", "ana@example.org"], ["Учу", "de"]] },
+        "Проблема с колодой": { open: () => page.tap(flagOf("sr-ru-hand")), fill: [["Подробнее, если нужно", "Не то"], ["Что не так?", "other"]] },
+    };
+    const left = () => page.waitFor(`document.querySelector(${JSON.stringify(row("sr-ru-hand"))})`);
+    for (const [title, view] of Object.entries(views)) {
+        const opened = async () => {
+            await view.open();
+            await page.waitFor(`document.querySelector("dialog fieldset:enabled h3")?.textContent === ${JSON.stringify(title)}`);
+        };
+        for (const back of Object.values(ways)) {
+            await opened();
+            await back();
+            await left();
+        }
+        assert.deepEqual(await page.eval("window.questions"), [], title);
+        for (const [name, value] of view.fill) {
+            await opened();
+            if (/^(Учу|Что)/.test(name)) await page.choose(name, value); else await fill(page, name, value);
+            for (const [way, back] of Object.entries(ways)) {
+                await page.eval("window.yes = false; null");
+                await back();
+                await page.waitFor("window.questions.length === 1");
+                assert.deepEqual(await page.eval("window.questions.splice(0)"), ["Сообщение не отправлено. Закрыть без него?"], `${name}, ${way}`);
+                assert.equal(await field(page, name), value, `${name}, ${way}`);
+            }
+            await page.eval("window.yes = true; null");
+            await page.escape();
+            await left();
+            assert.equal(await page.eval("window.questions.splice(0).length"), 1);
+        }
+    }
+    assert.deepEqual(page.errors, []);
 });
 
 test("one's own deck is offered by the button alone", async t => {
