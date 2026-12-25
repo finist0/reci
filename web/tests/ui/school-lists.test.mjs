@@ -291,17 +291,16 @@ test("an unsaved list is not lost by Back or Escape, nor the words still in the 
     await type(page,'document.querySelector("dialog textarea")',"pospanko – соня");
     await page.eval('window.confirmed = []; window.confirm = text => { window.confirmed.push(text); return false; }');
     const question = "Список не сохранён. Закрыть и потерять его?";
-    await button(page,"←");
-    assert.deepEqual(await page.eval("window.confirmed"),[question]);
-    await page.escape();
-    assert.deepEqual(await page.eval("window.confirmed"),[question,question]);
-    assert.deepEqual((await rows(page)).map(r => r[0]),["кућа"]);
-    // The browser lets a page hold back only one Escape in a row: the next one closes the dialog,
-    // and the list waits in My decks.
-    for (let i = 0; i < 3 && await page.eval('!!document.querySelector("dialog")'); i++) await page.escape();
-    await page.waitFor('!document.querySelector("dialog")');
-    await page.tap('[data-act="importdeck"]');
-    await button(page,"Создать список");
+    for (const back of [() => button(page,"←"),() => page.escape(),() => page.eval("history.back()")]) {
+        await back();
+        await page.waitFor('document.querySelector("dialog").innerText.includes("Создать список")');
+        assert.deepEqual(await page.eval("window.confirmed"),[],"the list waits in My decks");
+        await back();
+        await page.waitFor("window.confirmed.length");
+        assert.deepEqual(await page.eval("window.confirmed.splice(0)"),[question]);
+        await button(page,"Создать список");
+        assert.deepEqual((await rows(page)).map(r => r[0]),["кућа"]);
+    }
     assert.deepEqual((await rows(page)).map(r => r[0]),["кућа"]);
     assert.equal(await page.eval('document.querySelector("dialog textarea").value'),"pospanko – соня");
     const asked = await page.eval("window.confirmed.length");
@@ -345,6 +344,7 @@ test("a list is forgotten when its loss is confirmed",async t => {
     await type(page,'document.querySelector("dialog textarea")',"кућа");
     await button(page,"Добавить слова");
     await page.eval('window.confirm = () => true');
+    await button(page,"Мои колоды");
     await button(page,"←");
     await page.waitFor('!document.querySelector("dialog")');
     await page.tap('[data-act="importdeck"]');

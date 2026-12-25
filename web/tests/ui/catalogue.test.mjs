@@ -381,6 +381,68 @@ test("a deck of one's own is offered for the catalogue after its import and late
     await page.waitFor(`${said}.includes("Спасибо! Сообщение отправлено") && ${said}.includes("Удалить колоду")`);
 });
 
+test("Back takes one step through every view of My decks: the arrow, Escape and the browser", async t => {
+    const [page] = await app(t);
+    await page.waitFor("document.querySelector('dialog fieldset:enabled input[type=file]')");
+    await chooseOwn(page);
+    const ways = { arrow: () => page.tap("dialog header button"), escape: () => page.escape(), browser: () => page.eval("history.back()") };
+    const root = "Открыть каталог";
+    for (const [name, back] of Object.entries(ways)) {
+        const step = async (view, depth) => {
+            await back();
+            await page.waitFor(`${said}.includes(${JSON.stringify(view)}) && document.querySelector("dialog fieldset:enabled") && history.state.depth === ${2 + depth}`)
+                .catch(e => { throw new Error(`${name}, back to ${view}: ${e.message}`); });
+        };
+        const taken = async () => {
+            await page.waitFor(`${said}.includes("Поменять поля местами")`);
+            await press(page, "dialog", "Предпросмотр");
+            await page.waitFor(`${said}.includes("Определено автоматически")`);
+        };
+        const noImport = async () => assert.deepEqual(await page.eval('import("./v224/import-inbox.js").then(m => m.jobs())'), []);
+        // The deck just saved is on screen the first time.
+        if (name === "arrow") await step(root, 1);
+
+        await press(page, "dialog", root);
+        await page.choose("Перевод на", "en");
+        await page.waitFor(`document.querySelectorAll("dialog [data-deck]").length === 1`);
+        await press(page, row("sr-en-release"), "Сообщить о проблеме");
+        await page.waitFor(`${said}.includes("Проблема с колодой")`);
+        await step("Каталог колод", 2);
+        await choose(page, "sr-en-release", deckPath);
+        await taken();
+        await step("Поменять поля местами", 3);
+        await step("Каталог колод", 2);
+        assert.deepEqual(await shown(page), ["sr-en-release"], "at the same filters");
+        await noImport();
+        await step(root, 1);
+
+        await press(page, "dialog", "Mine · fr → ar");
+        await page.waitFor(`${said}.includes("Удалить колоду")`);
+        await press(page, "dialog", "Предложить эту колоду в каталог");
+        await step("Удалить колоду", 2);
+        await choose(page, null, deckPath);
+        await taken();
+        await step("Поменять поля местами", 3);
+        await step("Удалить колоду", 2);
+        await noImport();
+        await step(root, 1);
+
+        await press(page, "dialog", "Создать список");
+        await page.waitFor(`${said}.includes("Новый список")`);
+        await step(root, 1);
+        await choose(page, null, deckPath);
+        await taken();
+        await step("Поменять поля местами", 2);
+        await step(root, 1);
+
+        await back();
+        await page.waitFor("!document.querySelector('dialog') && document.querySelector('.screen.settings') && history.state.depth === 2");
+        await page.tap('[data-act="importdeck"]');
+        await page.waitFor(`${said}.includes(${JSON.stringify(root)}) && document.querySelector("dialog fieldset:enabled")`);
+    }
+    assert.deepEqual(page.errors, []);
+});
+
 test("a deck of the catalogue is not offered for it", async t => {
     const [page] = await app(t);
     await open(page);

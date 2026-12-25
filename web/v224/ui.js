@@ -204,6 +204,8 @@ function back() {
 }
 
 window.addEventListener("popstate", e => {
+    // Back in "My decks" is a step of that dialog (dialog-steps.js).
+    if (document.querySelector(".import-dialog")) return;
     // Back during a tour skips it.
     if (Tour.popped(e.state)) return;
     const depth = Math.max(1, e.state?.depth ?? 1);
@@ -3218,15 +3220,17 @@ async function openImport() {
     importOpen = true;
     try {
         const {openLibraryScreen} = await import("./import-screen.js");
+        let study = false;
         const columns = await openLibraryScreen(async publication => {
             await R.importChanged(publication);
             if (publication) {
                 show = null;
                 if (Decks.pairPending()) Decks.pairChosen();
-                home();
+                study = true;
             }
         },{deck:Decks.current,first:Decks.pairPending,words:() => R.words,favourites:() => R.words.filter(w => R.inCategory(w,"M:fav"))},
             () => VERSION);
+        if (study) home();
         if (columns) go("columns", columns);
     } catch { alert(t("Не удалось прочитать или сохранить колоду")); }
     finally {

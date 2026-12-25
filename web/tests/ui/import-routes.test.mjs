@@ -27,6 +27,15 @@ async function button(page,text) {
     // During a download the «Отмена» of the import left before it stays on screen, disabled.
     await page.tap(dialog+" button:enabled:not([hidden])",text);
 }
+// Back through all views of the dialog and out of it. A closed dialog stays in the page, out of
+// sight, until the browser is back at the entry under it.
+async function leave(page) {
+    for (;;) {
+        await page.waitFor(`!document.querySelector("${dialog}") || document.querySelector("${dialog}[open] header button:enabled")`);
+        if (!await page.eval(`!!document.querySelector("${dialog}")`)) return;
+        await page.eval(`document.querySelector("${dialog}[open] header button:enabled")?.click()`);
+    }
+}
 async function value(page,title,value) {
     const field = `[...document.querySelectorAll("dialog[open] label")].find(label =>
         label.textContent === ${JSON.stringify(title)} && label.control?.matches("input:enabled"))?.control`;
@@ -253,7 +262,7 @@ test("the enabled share target stages a link before navigation and downloads onl
     await button(page,"Предпросмотр");
     assert.equal(calls,2);
     await page.waitFor('document.querySelector("dialog").textContent.includes("Определено автоматически")');
-    await page.tap(dialog + " header button");
+    await leave(page);
     assert.equal(await snapshot(page),null);
     assert.deepEqual(await page.eval('import("./v224/import-inbox.js").then(i => i.jobs())'),[]);
     assert.ok(!(await page.eval('(async () => (await (await caches.open("reci")).keys()).map(r => r.url))()')).includes(address));
@@ -525,13 +534,11 @@ test("a resumed fallback review cannot publish or discard another owner's job",a
             await other.claim(job.id);
             if (${JSON.stringify(action)} === "Сохранить колоду") await other.discard(job.id);
         })()`);
-        if (action === "Назад") await page.tap(dialog + ' header button[aria-label="Назад"]');
-        else await button(page,action);
         if (action === "Сохранить колоду") {
+            await button(page,action);
             await page.waitFor('document.querySelector("dialog [role=status]")?.textContent.includes("другой импорт")');
-            await page.tap(dialog + " header button");
         }
-        await page.waitFor('!document.querySelector("dialog.import-dialog")');
+        await leave(page);
         assert.deepEqual((await snapshot(page))?.families ?? [],[]);
         if (action === "Назад") await page.eval(`(async () => {
             const other = await import("./v224/import-inbox.js?takeover");

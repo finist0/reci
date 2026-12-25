@@ -9,6 +9,7 @@ import * as Mail from "./import-mail.js";
 import * as T from "./telemetry.js";
 import * as Catalogue from "./catalogue.js";
 import * as Menu from "./menu.js";
+import { steps } from "./dialog-steps.js";
 
 const {separate,impact} = review;
 const {residentIdentity} = review;
@@ -85,7 +86,7 @@ async function screen(initial,initialError,changed,school,app) {
     const dialog = node("dialog"), title = node("h2",t("Мои колоды")), message = node("p"), report = node("div");
     dialog.className = "import-dialog"; dialog.setAttribute("aria-label",title.textContent);
     message.setAttribute("role","status");
-    const body = node("fieldset"), list = node("datalist"), close = button("←",() => leave());
+    const body = node("fieldset"), list = node("datalist"), close = button("←",() => back());
     list.id = "import-language-codes";
     const cancel = button(t("Отмена"),() => controller?.abort());
     const header = node("header");
@@ -95,7 +96,12 @@ async function screen(initial,initialError,changed,school,app) {
     dialog.append(header,message,report,body,list,cancel);
     document.body.append(dialog);
     const ended = new Promise(resolve => dialog.addEventListener("close",resolve,{once:true}));
-    dialog.oncancel = event => { event.preventDefault(); if (!busy) leave(undefined,!event.cancelable); };
+    // Back of a phone is one of the history then, and Escape a key like others. A browser that knows
+    // no closedby may cancel the dialog by Back.
+    dialog.setAttribute("closedby","none");
+    const escape = event => { if (event.key === "Escape" && !event.isComposing) { event.preventDefault(); back(); } };
+    document.addEventListener("keydown",escape);
+    dialog.oncancel = event => { event.preventDefault(); if (event.cancelable) back(); else if (!busy) leave(undefined,true); };
     let job = initial, worker, controller, busy = false, library, family, revision = 0, families = [], progress;
     let doc, mappings, selected, editingType, options, result, comparison, counts, publication, retryStudy = false;
     let name, learned, translation, pickerMarker, correction;
@@ -143,6 +149,26 @@ async function screen(initial,initialError,changed,school,app) {
         if (job) await discard(job.id);
         forgetJob();
     }
+    // The import is given up, also one that another tab has discarded.
+    async function drop() {
+        try { await retire(); }
+        catch (error) { if (error.code !== "lostReview") throw error; forgetJob(); }
+    }
+    // What one step back from the view on screen does; from the first one it closes the dialog.
+    let up = leave;
+    const way = steps(window,back);
+    function back() {
+        if (busy || Menu.close()) return;
+        message.textContent = ""; report.replaceChildren();
+        return up();
+    }
+    function view(depth,above) { up = above; way.show(depth); }
+    function shut() {
+        way.show(0);
+        dialog.close();
+    }
+    // How deep the view is that an import or a form is opened from.
+    const under = () => publication || family || listing || browsing ? 2 : 1;
     // An unsaved list is lost only by a yes. A second Escape or Back closes the dialog whatever the
     // page says; the list then stays.
     function leave(study,forced = false) {
@@ -150,12 +176,11 @@ async function screen(initial,initialError,changed,school,app) {
             if ((draft.rows.length || draft.text.trim()) && !confirm(t("Список не сохранён. Закрыть и потерять его?"))) return;
             forgetDraft();
         }
-        run(async () => {
+        return run(async () => {
             await pickerMarker;
-            try { await retire(); }
-            catch (error) { if (error.code !== "lostReview") throw error; }
+            await drop();
             columns = study;
-            dialog.close();
+            shut();
         });
     }
     async function run(fn,canCancel = false) {
@@ -171,7 +196,7 @@ async function screen(initial,initialError,changed,school,app) {
                 if (error.message === "staleRevision" && !publication) {
                     await catalogue(job?.target ?? family?.id);
                     if (doc) { result = null; mappingView(); } else libraryView();
-                } else if (listing) {
+                } else if (listing && !doc) {
                     listView();
                 } else if (browsing && !doc) {
                     catalogueView();
@@ -365,6 +390,8 @@ async function screen(initial,initialError,changed,school,app) {
     }
     function libraryView() {
         listing = false; browsing = null;
+        view(under(),publication ? () => run(async () => { await changed(); await catalogue(); publication = null; libraryView(); }) :
+            family ? () => run(async () => { await drop(); await catalogue(); libraryView(); }) : leave);
         // The message is at the top, and the header would cover what a kept position shows first.
         dialog.scrollTop = 0;
         body.replaceChildren();
@@ -372,7 +399,7 @@ async function screen(initial,initialError,changed,school,app) {
             body.append(node("p",t("Изменения сохранены")));
             if (retryStudy) body.append(button(t("Сохранить и учить"),() => run(study)));
             if (offer) body.append(offerButton());
-            body.append(button(t("Мои колоды"),() => run(async () => { await changed(); await catalogue(); publication = null; libraryView(); })));
+            body.append(button(t("Мои колоды"),back));
             return;
         }
         if (family) {
@@ -384,7 +411,7 @@ async function screen(initial,initialError,changed,school,app) {
             body.append(button(t("Изменить языки"),() => run(() => managed("correct"))),
                 button(t("Удалить колоду"),() => run(() => managed("delete"))));
             if (offer) body.append(offerButton());
-            body.append(button(t("Назад"),() => run(async () => { await retire(); await catalogue(); libraryView(); })));
+            body.append(button(t("Назад"),back));
         } else {
             for (const f of families) body.append(button(f.name + " · " + f.learned + " → " + f.translation,
                 () => run(async () => { await retire(); await catalogue(f.id); libraryView(); })));
@@ -469,6 +496,8 @@ async function screen(initial,initialError,changed,school,app) {
         return el;
     }
     function catalogueView() {
+        // A file that could not be read is of the catalogue, and would hide its button in My decks.
+        view(2,() => run(async () => { await drop(); libraryView(); }));
         dialog.scrollTop = 0;
         body.replaceChildren(node("h3",t("Каталог колод")));
         body.append(node("p",t("Ещё больше колод есть на сайте AnkiWeb. Выберите там нужную, скачайте файл и откройте его здесь.")),
@@ -504,7 +533,7 @@ async function screen(initial,initialError,changed,school,app) {
             body.append(item);
         }
         body.append(node("p",t("Знаете хорошую колоду или сделали свою? Расскажите нам.")),button(t("Предложить колоду"),() => offerView()),
-            button(t("Мои колоды"),libraryView));
+            button(t("Мои колоды"),back));
     }
     // The end of a form for a message: the comment, the email and the buttons. text() gives the
     // message, or null with the reason on screen.
@@ -523,7 +552,8 @@ async function screen(initial,initialError,changed,school,app) {
                     firstView();
                     message.textContent = t(sent ? "Спасибо! Сообщение отправлено" : "Сообщение уйдёт, когда появится интернет");
                 });
-            }),button(t(browsing ? "Назад к каталогу" : "Назад"),() => { message.textContent = ""; firstView(); }));
+            }),button(t(browsing ? "Назад к каталогу" : "Назад"),back));
+        view(under() + 1,firstView);
     }
     function flagView(deck,problem = "") {
         message.textContent = ""; report.replaceChildren(); dialog.scrollTop = 0;
@@ -554,6 +584,7 @@ async function screen(initial,initialError,changed,school,app) {
     }
     function listView() {
         listing = true;
+        view(2,libraryView);
         body.replaceChildren();
         const d = school.deck(), lang = d.target;
         const index = () => dictionary ??= List.dictionaryIndex(school.words(),lang);
@@ -589,7 +620,7 @@ async function screen(initial,initialError,changed,school,app) {
             item.append(button(t("Убрать"),() => { draft.rows.splice(i,1); listView(); }));
             body.append(item);
         });
-        body.append(button(t("Сохранить список"),() => { if (draft.text.trim()) addTyped(); saveList(); }),button(t("Мои колоды"),libraryView));
+        body.append(button(t("Сохранить список"),() => { if (draft.text.trim()) addTyped(); saveList(); }),button(t("Мои колоды"),back));
     }
     // Only the words listed in the confirmation leave the device, one request each. Found rows keep
     // their place when a later word fails.
@@ -652,7 +683,7 @@ async function screen(initial,initialError,changed,school,app) {
             toggle(t("Первая строка содержит названия полей"),!!options.header,v => reparse("header",v)));
     }
     function mappingView() {
-        listing = false;
+        view(under() + 1,() => run(async () => { await drop(); firstView(); }));
         body.replaceChildren(); textOptions();
         if (job?.target && !family) body.append(node("p",t("Исходная колода удалена. Подтвердите новый импорт.")));
         const branches = new Map();
@@ -720,6 +751,7 @@ async function screen(initial,initialError,changed,school,app) {
         },true)));
     }
     function confirmView() {
+        view(under() + 2,mappingView);
         body.replaceChildren();
         const {guess,skipped:sk} = result;
         body.append(node("h3",t("Предпросмотр")),node("p",t("Карточек: %d",result.count)));
@@ -765,7 +797,7 @@ async function screen(initial,initialError,changed,school,app) {
         update();
         for (const [label,studyNow] of [["Сохранить колоду",false],["Сохранить и учить",true]].slice(school.first() ? 1 : 0))
             body.append(button(t(label),() => run(() => save(studyNow))));
-        body.append(button(t("Выбор полей"),mappingView));
+        body.append(button(t("Выбор полей"),back));
     }
     async function save(studyNow) {
         step = "save";
@@ -793,7 +825,7 @@ async function screen(initial,initialError,changed,school,app) {
     async function study() {
         await changed(publication);
         retryStudy = false;
-        dialog.close();
+        shut();
     }
     dialog.ondragover = e => e.preventDefault();
     dialog.ondrop = e => { e.preventDefault(); if (!publication && e.dataTransfer.files.length === 1) run(() => accept(e.dataTransfer.files[0]),true); };
@@ -823,6 +855,8 @@ async function screen(initial,initialError,changed,school,app) {
         await ended;
         return columns;
     } finally {
+        await way.end();
+        document.removeEventListener("keydown",escape);
         keepDraft();
         document.removeEventListener("visibilitychange",keepDraft);
         removeEventListener("pagehide",keepDraft);
