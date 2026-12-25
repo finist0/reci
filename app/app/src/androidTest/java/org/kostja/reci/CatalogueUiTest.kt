@@ -101,8 +101,11 @@ class CatalogueUiTest {
     private fun shown(text: String) = compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     private fun await(text: String) = compose.waitUntil(60_000) { shown(text) }
     private fun row(id: String) = hasAnyAncestor(hasTestTag("deck:$id"))
-    private fun tap(text: String, inside: SemanticsMatcher? = null) {
-        val button = (hasText(text) and hasClickAction() and isEnabled()).let { if (inside == null) it else it and inside }
+    private fun tap(text: String, inside: SemanticsMatcher? = null) =
+        tap((hasText(text) and hasClickAction() and isEnabled()).let { if (inside == null) it else it and inside })
+    // The page or the flag of a deck, an icon.
+    private fun tapIcon(name: String, id: String) = tap(hasContentDescription(name) and hasClickAction() and row(id))
+    private fun tap(button: SemanticsMatcher) {
         compose.waitUntil(60_000) { compose.onAllNodes(button).fetchSemanticsNodes().size == 1 }
         compose.onNode(button).performSemanticsAction(SemanticsActions.OnClick)
         compose.waitForIdle()
@@ -182,6 +185,38 @@ class CatalogueUiTest {
         compose.onNodeWithContentDescription("Назад").performClick()
         await("Открыть каталог")
         assertTrue(asked.isEmpty())
+    }
+
+    @Test fun thePageOfADeckStandsBesideItsTitleAndTheFlagBesideItsMainButton() {
+        val links = CopyOnWriteArrayList<String>()
+        val monitor = object : Instrumentation.ActivityMonitor() {
+            override fun onStartActivity(intent: Intent) =
+                if (intent.action == Intent.ACTION_VIEW) Instrumentation.ActivityResult(Activity.RESULT_CANCELED, null).also { links.add(intent.dataString!!) } else null
+        }
+        val title = "Deck of a name so long that no phone and no tablet, held in either hand, has room for all of it on one line of its screen"
+        val long = JSONObject(added.toString()).put("id", "sr-ru-long").put("title", title)
+        DictUpdate.get = { url -> JSONObject().put("format", 1).put("decks", JSONArray(listOf(added, byHand, long))).toString().toByteArray().takeIf { url.endsWith("/catalogue.json") } }
+        catalogue()
+        fun at(what: SemanticsMatcher, id: String) = compose.onNode(what and row(id)).getUnclippedBoundsInRoot()
+        for ((id, name, main) in listOf(Triple("sr-ru-words", "Deck of Ana", "Скачать и добавить"), Triple("sr-ru-hand", "Deck of Boris", "Выбрать скачанный файл"),
+            Triple("sr-ru-long", title, "Скачать и добавить"))) {
+            val page = at(hasContentDescription("Страница колоды"), id)
+            val flag = at(hasContentDescription("Сообщить о проблеме"), id)
+            // 48 dp, less the part of a pixel a screen may round off.
+            for ((beside, icon) in listOf(at(hasText(name), id) to page, at(hasText(main), id) to flag)) {
+                assertTrue("$id: $beside | $icon", beside.right <= icon.left && beside.top < icon.bottom && icon.top < beside.bottom)
+                assertTrue("$id: $icon", icon.right - icon.left >= 47.dp && icon.bottom - icon.top >= 47.dp && icon.right <= bounds("deck:$id").right)
+            }
+            assertTrue(page.bottom <= flag.top)
+        }
+        inst.addMonitor(monitor)
+        try {
+            tapIcon("Страница колоды", "sr-ru-hand")
+            compose.waitUntil(60_000) { links.toList() == listOf("https://ankiweb.net/shared/info/1") }
+        } finally { inst.removeMonitor(monitor) }
+        tapIcon("Сообщить о проблеме", "sr-ru-hand")
+        await("Проблема с колодой")
+        assertTrue(shown("Deck of Boris"))
     }
 
     @Test fun aFilterOffersTheLanguagesWithDecksUnderTheOther() {
@@ -336,7 +371,7 @@ class CatalogueUiTest {
 
     @Test fun theFormsKeepWhatIsWrittenWhenTheScreenTurns() {
         catalogue()
-        tap("Сообщить о проблеме", row("sr-ru-hand"))
+        tapIcon("Сообщить о проблеме", "sr-ru-hand")
         compose.onNodeWithTag("problem:other").performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithTag("comment").performTextReplacement("Половина карточек пустая")
         compose.onNodeWithTag("email").performTextReplacement("ana@example.org")
@@ -402,7 +437,7 @@ class CatalogueUiTest {
 
     @Test fun aProblemIsChosenBeforeItIsSentAndAWrongEmailIsCaught() {
         catalogue()
-        tap("Сообщить о проблеме", row("sr-ru-hand"))
+        tapIcon("Сообщить о проблеме", "sr-ru-hand")
         tap("Отправить")
         await("Выберите, что не так")
         compose.onNodeWithTag("problem:other").performSemanticsAction(SemanticsActions.OnClick)

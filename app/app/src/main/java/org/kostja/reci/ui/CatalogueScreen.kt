@@ -1,15 +1,19 @@
 package org.kostja.reci.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import org.kostja.reci.R
 import org.kostja.reci.data.*
 import java.text.Collator
 
@@ -47,13 +51,21 @@ internal fun CatalogueView(s: ImportSession, b: Browsing, pick: (CatalogueDeck?)
     }
 }
 
+// What fills a line of a deck, with an icon at its end.
+@Composable
+private fun DeckLine(@DrawableRes icon: Int, name: String, open: () -> Unit, content: @Composable () -> Unit) =
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalAlignment=Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) { content() }
+        IconButton(onClick=open,modifier=Modifier.size(48.dp)) { Icon(painterResource(icon),name,tint=LocalPalette.current.faint,modifier=Modifier.size(22.dp)) }
+    }
+
 @Composable
 private fun DeckRow(s: ImportSession, deck: CatalogueDeck, added: Boolean, pick: (CatalogueDeck?) -> Unit) {
     val ctx = LocalContext.current
     val small = MaterialTheme.typography.bodySmall
     Panel(Modifier.testTag("deck:" + deck.id),margin=0.dp) {
         Column(Modifier.padding(horizontal=16.dp,vertical=10.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Text(deck.title,style=MaterialTheme.typography.titleSmall)
+            DeckLine(R.drawable.ic_open_in_new,t("Страница колоды"),{ openLink(ctx,deck.page) }) { Text(deck.title,style=MaterialTheme.typography.titleSmall) }
             Text(languageName(deck.learn) + " → " + languageName(deck.from),style=small)
             Text(I18n.of(deck.about))
             val about = listOfNotNull(Catalogue.KINDS[deck.kind]?.let(::t),deck.level,deck.cards?.let { t("Карточек: %d",it) },
@@ -61,15 +73,14 @@ private fun DeckRow(s: ImportSession, deck: CatalogueDeck, added: Boolean, pick:
             if (about.isNotEmpty()) Text(about,style=small)
             Text(t("Автор: %s",deck.author) + " · " + t("Лицензия: %s",deck.licence ?: t("не указана")),style=small)
             if (added) Text(t("Эта колода уже есть в «Моих колодах»"),style=small)
-            if (deck.file != null) {
-                Button(onClick={ s.take(DeckInput.Link(deck.file,deck)) }) { Text(t("Скачать и добавить")) }
-                TextButton(onClick={ openLink(ctx,deck.page) }) { Text(t("Страница колоды")) }
-            } else {
+            if (deck.file == null) {
                 Text(t("Откройте страницу колоды, скачайте с неё файл и выберите его здесь."))
                 TextButton(onClick={ openLink(ctx,deck.page) }) { Text(t("Открыть страницу колоды")) }
-                Button(onClick={ pick(deck) }) { Text(t("Выбрать скачанный файл")) }
             }
-            TextButton(onClick={ s.openForm(CatalogueForm.Flag(deck,null)) }) { Text(t("Сообщить о проблеме")) }
+            DeckLine(R.drawable.ic_flag,t("Сообщить о проблеме"),{ s.openForm(CatalogueForm.Flag(deck,null)) }) {
+                if (deck.file != null) Button(onClick={ s.take(DeckInput.Link(deck.file,deck)) },modifier=Modifier.fillMaxWidth()) { Text(t("Скачать и добавить")) }
+                else Button(onClick={ pick(deck) },modifier=Modifier.fillMaxWidth()) { Text(t("Выбрать скачанный файл")) }
+            }
         }
     }
 }
