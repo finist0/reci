@@ -140,7 +140,7 @@
 РУССКИЙ
 
 • Почти 9 000 слов с ударениями, формами и примерами.
-• 450 разборов похожих слов и заметок о языке и обычаях.
+• 490 разборов похожих слов и заметок о языке и обычаях.
 • Больше 19 000 примеров с переводом.
 
 В ОБОИХ ЯЗЫКАХ
@@ -253,7 +253,7 @@ Ruski liči na srpski, i ta sličnost često vara. Ruske kartice sa prevodom na 
 RUSKI
 
 • Skoro 9.000 reči sa akcentima, oblicima i primerima.
-• 450 poređenja sličnih reči i beleški o jeziku i običajima: „идти ili ехать?“
+• 490 poređenja sličnih reči i beleški o jeziku i običajima: „идти ili ехать?“
 • Više od 19.000 primera sa prevodom.
 • Priručnik ruske gramatike na srpskom: 25 tema sa tabelama.
 
@@ -371,7 +371,7 @@ SERBIAN WITH ENGLISH TRANSLATIONS
 RUSSIAN WITH ENGLISH TRANSLATIONS
 
 • Almost 9,000 words with stress marks, forms and examples.
-• 350 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
+• 380 comparisons and notes: идти or ехать, and why Russian has no "is" in the present tense.
 • Over 18,000 examples with translations.
 
 ALSO INSIDE
