@@ -236,7 +236,8 @@ private fun <T> LongRows(others: List<T>, search: MenuSearch<T>?, value: T, labe
     if (search != null) LaunchedEffect(search) { withContext(Dispatchers.Default) { search.find("-") } }
     val kept = search?.kept?.takeIf { it != value }
     Column(modifier) {
-        if (search != null) SearchLine(typed, search.label, tag) { if (found != null) seen.firstOrNull()?.let(pick) }
+        // The best match may be the value chosen, which is not among the others: the box only folds then.
+        if (search != null) SearchLine(typed, search.label, tag) { found?.firstOrNull()?.let { best -> pick(if (best in others) best else value) } }
         LazyColumn(Modifier.weight(1f, fill = false).testTag("$tag:rows"), rows) {
             item { ChoiceEdge() }
             items(seen) { ChoiceRow(it, label, tag, false, pick) }

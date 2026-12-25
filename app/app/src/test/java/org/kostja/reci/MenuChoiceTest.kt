@@ -252,6 +252,13 @@ class MenuChoiceTest {
         compose.onNodeWithTag("a:search").performImeAction()
         compose.waitForIdle()
         assertTrue(exists("a:menu"))
+        // The value chosen is the best match here: the box folds, and the next one is not taken for it.
+        type("7")
+        compose.onNodeWithTag("a:search").performImeAction()
+        compose.waitForIdle()
+        assertFalse(exists("a:menu"))
+        assertEquals(7, chosen)
+        tap("a")
         type("12")
         compose.onNodeWithTag("a:search").performImeAction()
         compose.waitForIdle()
