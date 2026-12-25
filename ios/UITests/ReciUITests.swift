@@ -108,7 +108,9 @@ extension XCUIApplication {
         func all(_ s: XCUIElementSnapshot) -> [CGRect] {
             (s.elementType == .scrollView ? [s.frame] : []) + s.children.flatMap(all)
         }
+        func frames(_ s: XCUIElementSnapshot) -> [CGRect] { [s.frame] + s.children.flatMap(frames) }
         let first = look()
+        var tree = first.tree
         var seen = first.seen
         var around = first.tree.map(all) ?? []
         if case let .at(_, scrolls) = seen { around = scrolls }
@@ -121,7 +123,7 @@ extension XCUIApplication {
         // as the screen is none, and the widest of all in it may be one inside a row, narrower than
         // the element.
         func lookAgain() {
-            seen = look().seen
+            (seen, tree) = look()
             if case let .at(_, scrolls) = seen { column = span(scrolls) }
         }
         let origin = coordinate(withNormalizedOffset: .zero)
@@ -138,6 +140,10 @@ extension XCUIApplication {
         // is dragged by just the distance that brings the element to the middle of the room.
         var lastUp: Bool?
         var turned = false
+        // A form makes only the rows near the screen: an element not in the tree is looked for further
+        // down, and up once a swipe moves nothing.
+        var down = true
+        var stood: [CGRect]?
         for _ in 0..<15 {
             if case .moving = seen {
                 lookAgain()
@@ -165,6 +171,12 @@ extension XCUIApplication {
                 swipedAt = f
             } else {
                 swipedAt = nil
+                let now = tree.map(frames)
+                if now == stood { down.toggle() }
+                stood = now
+                up = down
+                // Not a swipe: at the top of a sheet that one would close it.
+                if !up { by = screen.height * 0.3 }
             }
             sent = ProcessInfo.processInfo.systemUptime
             if let by {

@@ -207,13 +207,13 @@ final class CatalogueUITests: XCTestCase {
         XCTAssertTrue(text("по ссылке больше нет").exists)
         report.tap(.shows(app.buttons["problem:dead"]))
         XCTAssertTrue(app.buttons["problem:dead"].isSelected)
-        app.buttons["importBack"].tap(.shows(app.staticTexts["deck:sr-ru-words"]))
+        app.buttons["importBack"].tap(.hides(app.buttons["problem:dead"]))
         XCTAssertFalse(told.exists)
         tap("deckGet:sr-ru-words", .shows(report))
         XCTAssertFalse(told.exists, "counted once")
         report.tap(.shows(app.buttons["problem:dead"]))
         tap("catalogueSend", .shows(app.descendants(matching: .any)["sentToast"].firstMatch))
-        XCTAssertTrue(app.staticTexts["deck:sr-ru-words"].exists)
+        XCTAssertTrue(app.shown(app.staticTexts["deck:sr-ru-words"]).exists)
     }
 
     func testAFileOtherThanTheOneCheckedIsNotAdded() throws {
@@ -274,6 +274,17 @@ final class CatalogueUITests: XCTestCase {
         XCTAssertEqual(ask.label, "Сообщение не отправлено. Закрыть без него?")
         ask.buttons[button].tap(effect)
         XCTAssertTrue(eventually { !ask.exists })
+    }
+
+    func testTheCatalogueStaysAtItsPlaceUnderAMessage() throws {
+        try launch()
+        openCatalogue()
+        let deck = app.shown(app.staticTexts["deck:sr-ru-hand"]), flag = app.shown(app.buttons["deckFlag:sr-ru-hand"])
+        let before = deck.frame.minY
+        flag.tap(.shows(app.buttons["problem:other"]))
+        XCTAssertFalse(deck.exists, "VoiceOver reads the message alone")
+        app.buttons["importBack"].tap(.shows(deck))
+        XCTAssertEqual(deck.frame.minY, before, accuracy: 1)
     }
 
     private func addOwn() {

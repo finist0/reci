@@ -72,6 +72,8 @@ struct DeckImportScreen: View {
     @State private var confirmWiktionary = false
     @State private var question: Question?
     @State private var asking = false
+    // How many times the catalogue was shown with something told.
+    @State private var told = 0
     let pending: DeckJob?
     @Environment(\.locale) private var locale
     let model: AppModel
@@ -142,6 +144,7 @@ struct DeckImportScreen: View {
 
     private var page: some View {
         let open = session.view == .deck && !studying
+        let listed = session.view == .catalogue && !studying && !session.busy
         return VStack(spacing:0) {
             Header(title:t("Мои колоды"),back:goBack,id:"importBack").disabled(session.busy || studying).padding(.top,6)
                 .overlay(alignment:.trailing) { if open && session.busy { ProgressView().padding(.trailing,20) } }
@@ -158,12 +161,31 @@ struct DeckImportScreen: View {
                     DeckView(model:model,session:session,deck:deck,first:first,ask:ask) { id in leave { columns(id) } }
                         .opacity(open ? 1 : 0).allowsHitTesting(open).accessibilityHidden(!open)
                 }
-                if !open { form.id(session.view) }
+                // The catalogue too, under a message, a file or a download begun from it.
+                if let browsing = session.browsing {
+                    catalogue(browsing,listed:listed).opacity(listed ? 1 : 0).allowsHitTesting(listed).accessibilityHidden(!listed)
+                }
+                if !open && !listed { form.id(session.view) }
             }
             .scrollContentBackground(.hidden)
         }
     }
 
+    // What is told stands above the first deck, so the form then begins at its top again.
+    private func catalogue(_ browsing: DeckImportSession.Browsing, listed: Bool) -> some View {
+        Form {
+            Group {
+                if listed {
+                    notes
+                    if savedStudy != nil { again }
+                    if session.unread { textOptions }
+                }
+                CatalogueView(model:model,session:session,browsing:browsing,pick:pick)
+            }.listRowBackground(model.palette.panel)
+        }
+        .id(told)
+        .onChange(of:listed ? session.message : "") { _,now in if !now.isEmpty { told += 1 } }
+    }
     private var form: some View {
         let panel = model.palette.panel
         return Form {
@@ -222,10 +244,9 @@ struct DeckImportScreen: View {
             }
         case .form: if let form = session.form { CatalogueFormView(model:model,session:session,form:form).listRowBackground(panel) }
         case .list: listDraft.listRowBackground(panel)
-        case .catalogue: if let browsing = session.browsing { CatalogueView(model:model,session:session,browsing:browsing,pick:pick).listRowBackground(panel) }
         case .file: FileView(model:model,session:session,pick:pick)
         case .decks: DecksView(model:model,session:session,first:first)
-        case .deck: EmptyView()
+        case .deck, .catalogue: EmptyView()
         }
     }
 
