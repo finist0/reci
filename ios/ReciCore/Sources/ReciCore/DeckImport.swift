@@ -49,7 +49,7 @@ extension ImportLibrary {
         for row in values where !row[0].isEmpty {
             let p = try JSONDecoder().decode(Progress.self,from:Data(row[0].utf8))
             if p.fav { stars += 1 }
-            if p.seen > 0 || p.phase != 0 || p.state != Mark.new { studied += 1 }
+            if Self.begun(p) { studied += 1 }
         }
         return DeckImpact(cards:values.count,stars:stars,studied:studied)
     }
@@ -243,6 +243,8 @@ public struct DeckPublication {
 
 public struct DeckCatalogue {
     public var revision: Int, families: [ImportedFamily]
+    // How many cards each of them has.
+    public var sizes = [String:Int]()
 }
 
 public struct DeckImporter {
@@ -268,7 +270,7 @@ public struct DeckImporter {
         guard exists else { return DeckCatalogue(revision:0,families:[]) }
         let db = try ImportLibrary(dir:dir,create:false)
         var result = DeckCatalogue(revision:0,families:[])
-        try db.transaction(readOnly:true) { result = try DeckCatalogue(revision:db.revision(),families:db.families()) }
+        try db.transaction(readOnly:true) { result = try DeckCatalogue(revision:db.revision(),families:db.families(),sizes:db.sizes()) }
         return result
     }
     public func history(_ id: String) throws -> [String:[String?]] { try ImportLibrary(dir:dir,create:false).mappings(id) }

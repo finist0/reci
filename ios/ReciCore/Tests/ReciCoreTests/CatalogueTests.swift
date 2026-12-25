@@ -84,6 +84,12 @@ final class CatalogueTests: XCTestCase {
         XCTAssertNil(Catalogue.mapping(try XCTUnwrap(read.first { $0.fields == nil }), ["Serbian", "English"]))
     }
 
+    func testALanguageTheListLacksIsSentAsOneShortLine() {
+        for row in rows("languages") {
+            XCTAssertEqual(Catalogue.languageText(row["typed"] as! String), row["sent"] as? String)
+        }
+    }
+
     func testTheReasonsAndTheMessagesFollowTheSharedCases() throws {
         let read = try decks()
         for row in rows("gone") { XCTAssertEqual(Catalogue.gone(row["error"] as! String, status: row["status"] as? Int), row["want"] as? String, "\(row)") }

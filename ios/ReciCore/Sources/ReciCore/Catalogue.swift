@@ -172,6 +172,12 @@ public enum Catalogue {
     public static func offerText(_ link: String, learn: String, from: String, _ comment: String) -> String {
         message(["Каталог колод: предложена колода", "Ссылка: " + link, "Языки: " + learn + " → " + from], comment)
     }
+    // The longest name of a language the list lacks, in code points as the web version counts them.
+    public static let longestLanguage = 60
+    // Such a name as the message takes it: on one line, for the lines of the message are read apart.
+    public static func languageText(_ typed: String) -> String {
+        SchoolList.squeeze(String(String.UnicodeScalarView(SchoolList.squeeze(typed).unicodeScalars.prefix(longestLanguage))))
+    }
     private static func message(_ lines: [String], _ comment: String) -> String {
         let more = comment.trimmingCharacters(in: .whitespacesAndNewlines)
         return lines.joined(separator: "\n") + (more.isEmpty ? "" : "\n\n" + more)

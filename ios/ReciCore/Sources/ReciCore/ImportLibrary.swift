@@ -232,6 +232,20 @@ final class ImportLibrary {
             try checkCatalogueSize()
         }
     }
+    // How many cards each deck has.
+    func sizes() throws -> [String: Int] {
+        try rows("SELECT family,count(*) FROM cards GROUP BY family").reduce(into: [:]) { $0[$1[0]] = Int($1[1]) }
+    }
+    func sectionNames(_ family: String) throws -> [String] {
+        try rows("SELECT name FROM sections WHERE family=? ORDER BY rowid", [family]).map { $0[0] }
+    }
+    // Whether a card has progress or a star to lose.
+    func begun(_ card: String) throws -> Bool {
+        guard let text = try rows("SELECT value FROM progress WHERE card=?", [card]).first?.first else { return false }
+        let p = try JSONDecoder().decode(Progress.self, from: Data(text.utf8))
+        return p.fav || Self.begun(p)
+    }
+    static func begun(_ p: Progress) -> Bool { p.seen > 0 || p.phase != 0 || p.state != Mark.new }
     // The words of a deck in its order.
     func words(_ family: String) throws -> [DeckWord] {
         try rows("SELECT id,word,meaning FROM cards WHERE family=? ORDER BY rowid", [family]).map { DeckWord(id: $0[0], word: $0[1], meaning: $0[2]) }

@@ -136,6 +136,26 @@ final class DeckEditsTests: XCTestCase {
         }
     }
 
+    func testADeckTellsItsSizeItsSectionsAndWhichCardsHaveProgressToLose() throws {
+        let (dir, db) = try library(), importer = DeckImporter(dir: dir)
+        XCTAssertEqual(try importer.catalogue().sizes, ["deck": cards.count, "other": 1])
+        XCTAssertEqual(try importer.sectionNames("deck"), sections.map { $0[2] })
+        func store(_ change: (inout ReciCore.Progress) -> Void) throws {
+            var p = ReciCore.Progress()
+            change(&p)
+            try db.rows("UPDATE progress SET value=? WHERE card='I:1'", [String(decoding: try JSONEncoder().encode(p), as: UTF8.self)])
+        }
+        XCTAssertTrue(try importer.begun("I:1"))
+        try store { $0.fav = true }
+        XCTAssertTrue(try importer.begun("I:1"), "a star alone")
+        try store { $0.seen = 1 }
+        XCTAssertTrue(try importer.begun("I:1"), "progress alone")
+        try store { _ in }
+        XCTAssertFalse(try importer.begun("I:1"))
+        try db.rows("DELETE FROM progress WHERE card='I:1'")
+        XCTAssertFalse(try importer.begun("I:1"))
+    }
+
     // The spaces where Foundation and JavaScript differ.
     func testASpaceIsThatOfTheWeb() {
         XCTAssertEqual(DeckEdits.typedWord("\u{FEFF}а\u{FEFF}\u{B}б\u{85}в\u{200B}"), "а б\u{85}в\u{200B}")

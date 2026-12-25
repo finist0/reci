@@ -58,6 +58,12 @@ extension DeckImporter {
     // The words of a deck in its order.
     public func words(_ id: String) throws -> [DeckWord] { try ImportLibrary(dir: dir, create: false).words(id) }
 
+    // The sections of a deck in its order; added words go into the last one.
+    public func sectionNames(_ id: String) throws -> [String] { try ImportLibrary(dir: dir, create: false).sectionNames(id) }
+
+    // Whether removing the card loses progress or a star.
+    public func begun(_ card: String) throws -> Bool { try ImportLibrary(dir: dir, create: false).begun(card) }
+
     // Gives how many words were added.
     public func revise(_ id: String, _ edits: DeckEdits, revision: Int) throws -> Int {
         try ImportLibrary(dir: dir, create: false).revise(id, edits, expected: revision)
