@@ -179,7 +179,7 @@
 • Ошиблись — кнопка «назад» вернёт карточку, и ответ можно поменять.
 • Режимы «только перевод» и «только слово».
 • Поиск по слову и по переводу, сербские слова находятся и по иекавскому написанию.
-• «Мой прогресс»: сколько выучено, сколько проверок впереди, какие слова труднее.
+• «Мой прогресс»: выученное по дням, дни подряд, проверки впереди, трудные слова.
 • Избранное.
 • Восемь цветовых тем, светлые и тёмные.
 • Исправления карточек приходят сами, без обновления приложения.
@@ -298,7 +298,7 @@ PRAKTIČNO
 • Dug pritisak na „Znam“ odmah označava poznatu reč kao naučenu.
 • Pogrešili ste? Dugme „nazad“ vraća karticu, i odgovor može da se promeni.
 • Pretraga po reči i po prevodu, srpske reči se nalaze i po ijekavskom obliku.
-• „Moj napredak“: koliko je naučeno, koliko provera predstoji, koje su reči najteže.
+• „Moj napredak“: naučeno po danima, dani zaredom, koliko provera predstoji, koje su reči najteže.
 • Omiljeno.
 • Osam tema boja, svetle i tamne.
 • Ispravke kartica stižu same, bez ažuriranja aplikacije.
@@ -405,7 +405,7 @@ HANDY
 • A long press on "Know" marks a word you already know as learned.
 • Answered by mistake? The back button brings the card back, and the answer can be changed.
 • Search by word or by translation; Serbian words are found by their Ijekavian spelling too.
-• "My progress": words learned, checks to come, the hardest words.
+• "My progress": words learned by day, days in a row, checks to come, the hardest words.
 • Favorites.
 • Eight color themes, light and dark.
 • Card fixes arrive by themselves, without an app update.
@@ -476,7 +476,7 @@ color → colour, catalog → catalogue.
 | Подзаголовок | 30 символов | 29 | 29 | 30 | 30 |
 | Рекламный текст | 170 символов | 153 | 147 | 164 | 164 |
 | Ключевые слова | 100 байт | 99 | 100 | 98 | 93 |
-| Описание | 4000 символов | 3990 | 3933 | 3766 | 3762 |
+| Описание | 4000 символов | 3990 | 3947 | 3788 | 3784 |
 
 ## Что ещё понадобится в App Store Connect
 

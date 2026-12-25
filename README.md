@@ -70,8 +70,9 @@ and return for a check just like the built-in ones. The search works as a dictio
   - search by word or by translation, in the built-in decks and in your own;
   - pick the pair of languages to search;
   - Serbian words are found by their Ijekavian spelling too: *vrijeme* finds *време*.
-- **My progress:** how many words are learned and in progress, how many checks are coming,
-  which words are the hardest.
+- **My progress:** how many words are learned and in progress, words learned by day,
+  days with cards and days in a row, how many checks are coming, which words are the
+  hardest.
 - **Four ways to answer.** Choose one in Settings, "Cards and learning", "How to answer":
   - buttons: recall the word, then open it;
   - letters on the screen: build the word from letters and parts of it, some of them wrong;

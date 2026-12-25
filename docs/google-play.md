@@ -129,7 +129,7 @@ Manage translations → Add your own translations.
 • Долгое нажатие на «Знаю»: слово сразу выучено.
 • Кнопка «назад» возвращает карточку, ответ можно поменять.
 • Поиск по слову и по переводу, сербские слова находятся и по иекавскому написанию.
-• «Мой прогресс»: сколько выучено, сколько проверок впереди, какие слова труднее.
+• «Мой прогресс»: выученное по дням, дни подряд, проверки впереди, трудные слова.
 • Избранное.
 • Восемь цветовых тем, светлые и тёмные.
 • Исправления карточек приходят сами, без обновления приложения.
@@ -226,7 +226,7 @@ Manage translations → Add your own translations.
 • Дуг притисак на „Знам“: реч је одмах научена.
 • Дугме „назад“ враћа картицу, одговор може да се промени.
 • Претрага по речи и по преводу, српске речи се налазе и по ијекавском облику.
-• „Мој напредак“: колико је научено, колико провера предстоји, које су речи најтеже.
+• „Мој напредак“: научено по данима, дани заредом, колико провера предстоји, које су речи најтеже.
 • Омиљено.
 • Осам тема боја, светле и тамне.
 • Исправке картица стижу саме, без ажурирања апликације.
@@ -311,7 +311,7 @@ HANDY
 • A long press on "Know" marks a word you already know as learned.
 • The back button brings the last card back, and the answer can be changed.
 • Search by word or by translation; Serbian words are found by their Ijekavian spelling too.
-• "My progress": words learned, checks to come, the hardest words.
+• "My progress": words learned by day, days in a row, checks to come, the hardest words.
 • Favorites.
 • Eight color themes, light and dark.
 • Card fixes arrive by themselves, without an app update.
@@ -409,7 +409,7 @@ PRAKTIČNO
 • Dug pritisak na „Znam“ odmah označava poznatu reč kao naučenu.
 • Pogrešili ste? Dugme „nazad“ vraća karticu, i odgovor može da se promeni.
 • Pretraga po reči i po prevodu, srpske reči se nalaze i po ijekavskom obliku.
-• „Moj napredak“: koliko je naučeno, koliko provera predstoji, koje su reči najteže.
+• „Moj napredak“: naučeno po danima, dani zaredom, koliko provera predstoji, koje su reči najteže.
 • Omiljeno.
 • Osam tema boja, svetle i tamne.
 • Ispravke kartica stižu same, bez ažuriranja aplikacije.
@@ -432,7 +432,7 @@ POŠTENO
 |---|---|---|---|---|---|
 | Название | 30 | 30 | 25 | 25 | 26 |
 | Краткое описание | 80 | 76 | 71 | 78 | 72 |
-| Полное описание | 4000 | 3576 | 3607 | 3276 | 3693 |
+| Полное описание | 4000 | 3576 | 3621 | 3298 | 3707 |
 
 ## Что ещё понадобится в Play Console
 
