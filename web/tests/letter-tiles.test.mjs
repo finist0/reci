@@ -216,7 +216,7 @@ test("a tile flies and a finished snake is seen for the same time in the three a
     };
     const kotlin = "app/app/src/main/java/org/kostja/reci/ui/", swift = "ios/App/";
     const fly = [time("web/v225/ui.js", /\bFLY_MS = (\d+)/), time(kotlin + "TileAnswer.kt", /\bFLY_MS = (\d+)/), time(swift + "LetterTilesView.swift", /\bflyTime = ([\d.]+)/) * 1000];
-    const landed = [time("web/v225/ui.js", /\bLANDED_MS = (\d+)/), time(kotlin + "SnakeAnswer.kt", /\bLANDED_MS = (\d+)/), time(swift + "LetterSnakeView.swift", /\blandedTime = .*?([\d.]+)\n/) * 1000];
+    const landed = [time("web/v225/ui.js", /\bLANDED_MS = (\d+)/), time(kotlin + "SnakeAnswer.kt", /\bLANDED_MS = (\d+)/), time(swift + "LetterSnakeView.swift", /\bgreenTime = ([\d.]+)/) * 1000];
     assert.deepEqual(fly, [400, 400, 400]);
     assert.deepEqual(landed, [800, 800, 800]);
 });
