@@ -12,8 +12,6 @@ struct WinterThemesRow<Change: View>: View {
     let palette: Palette
     let choose: (WinterTheme) -> Void
     let change: Change
-    // The screen at the start of the row.
-    @State private var at: WinterTheme?
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.accessibilityReduceMotion) private var still
 
@@ -26,23 +24,27 @@ struct WinterThemesRow<Change: View>: View {
         self.palette = palette
         self.choose = choose
         self.change = change()
-        _at = State(initialValue: chosen)
     }
 
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            // Not lazy: there are six, and a test finds a screen that is out of sight.
-            HStack(alignment: .top, spacing: 14) {
-                ForEach(WinterTheme.allCases, id: \.self) { theme in page(theme) }
+        ScrollViewReader { row in
+            ScrollView(.horizontal, showsIndicators: false) {
+                // Not lazy: there are six, and a test finds a screen that is out of sight.
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(WinterTheme.allCases, id: \.self) { theme in page(theme) }
+                }
+                .scrollTargetLayout()
             }
-            .scrollTargetLayout()
-        }
-        .contentMargins(.horizontal, 18, for: .scrollContent)
-        .scrollTargetBehavior(.viewAligned)
-        .scrollPosition(id: $at, anchor: .leading)
-        .accessibilityIdentifier("winterRow")
-        .onChange(of: chosen) { _, now in
-            if let now { withAnimation(still ? nil : .default) { at = now } }
+            .contentMargins(.horizontal, 18, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
+            .accessibilityIdentifier("winterRow")
+            // Not scrollPosition(id:): a row just made stays at its start whatever the first value.
+            .onAppear {
+                if let chosen { row.scrollTo(chosen, anchor: .leading) }
+            }
+            .onChange(of: chosen) { _, now in
+                if let now { withAnimation(still ? nil : .default) { row.scrollTo(now, anchor: .leading) } }
+            }
         }
     }
 
