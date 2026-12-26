@@ -278,7 +278,7 @@ test("a letter snake is walked from the marked cell through neighbours",async t 
         const word = await page.eval(`(${JSON.stringify(words)})[document.querySelector(".drill-prompt").textContent]`);
         const path = await page.eval(`(() => {
             const letters = [...${JSON.stringify(words)}[document.querySelector(".drill-prompt").textContent]];
-            const cells = [...document.querySelectorAll(".letter-snake .letter-tile")], size = Math.round(Math.sqrt(cells.length));
+            const cells = [...document.querySelectorAll(".letter-snake .letter-tile")], size = Number(document.querySelector(".letter-snake").style.getPropertyValue("--cols"));
             const walk = trail => {
                 if (trail.length === letters.length) return trail;
                 const at = trail.at(-1);
@@ -299,7 +299,7 @@ test("a letter snake is walked from the marked cell through neighbours",async t 
             await page.draw([`.letter-tile[data-arg="${path[0] ? 0 : 1}"]`]);
             assert.equal(await page.eval('document.querySelectorAll(".letter-tile.tried, .letter-tile.on").length'),0);
             const [k, bad] = await page.eval(`(() => {
-                const path = ${JSON.stringify(path)}, cells = [...document.querySelectorAll(".letter-snake .letter-tile")], size = Math.round(Math.sqrt(cells.length));
+                const path = ${JSON.stringify(path)}, cells = [...document.querySelectorAll(".letter-snake .letter-tile")], size = Number(document.querySelector(".letter-snake").style.getPropertyValue("--cols"));
                 for (let k = 0; k < path.length - 1; k++) for (const c of [path[k] - size, path[k] + 1, path[k] + size, path[k] - 1]) {
                     if (c >= 0 && c < cells.length && !path.includes(c) && Math.abs(c % size - path[k] % size) < 2 && cells[c].textContent !== cells[path[k + 1]].textContent) return [k, c];
                 }

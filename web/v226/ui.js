@@ -755,7 +755,9 @@ function stageLabel(w) {
 const learnedTag = w => w.learned ?? Decks.current().target;
 
 // Whether the card on screen waits for its word to be typed.
-const asksTyping = (w, s) => prefs.typeAnswer && s.recall && !s.revealed && Typed.typeable(w.cyr, w.pos, learnedTag(w));
+const asksTyping = (w, s) => prefs.typeAnswer && s.recall && !s.revealed && typeable(w);
+
+const typeable = w => Typed.typeable(w.cyr, w.pos, learnedTag(w));
 
 const typingField = (w, s) => `
     <div class="typing">
@@ -781,7 +783,7 @@ function verdictBox(w, v) {
     if (v.kind === Typed.EMPTY) return "";
     const tags = { marked: "u", extra: "del", missing: "ins" };
     const letters = v.kind === Typed.RIGHT || !v.diff.length ? "" : `<div class="compared" lang="${esc(learnedTag(w))}" dir="auto">${v.diff.map(([type, text]) =>
-        tags[type] ? `<${tags[type]}>${esc(text)}</${tags[type]}>` : esc(text)).join("")}</div>`;
+        tags[type] ? `<${tags[type]}>${text === " " ? SPACE : esc(text)}</${tags[type]}>` : esc(text)).join("")}</div>`;
     return `<div class="verdict ${v.kind}"><b>${verdictText(v)}</b>${letters}${v.kind === Typed.NEAR ? `<div class="note">${t("Оцените сами: «Знаю» или «Не знаю»")}</div>` : ""}</div>`;
 }
 
@@ -810,7 +812,7 @@ let tilePool = { words: null, list: [] };
 
 function poolOfTiles() {
     if (tilePool.words !== R.words) {
-        const words = R.words.filter(w => Typed.typeable(w.cyr, w.pos, learnedTag(w))), step = Math.ceil(words.length / 300);
+        const words = R.words.filter(typeable), step = Math.ceil(words.length / 300);
         tilePool = { words: R.words, list: words.filter((_, i) => i % step === 0).map(w => w.cyr) };
     }
     return tilePool.list;
@@ -835,11 +837,11 @@ function startTiles(w, s) {
 // letters stay with the showing of the card, so the way back from another screen finds them as they
 // were. A word the snake has no field for gets the tiles.
 function asksLetters(w, s) {
-    if (!(prefs.letterTiles || prefs.letterSnake) || prefs.typeAnswer || !s.recall || s.revealed || !Typed.typeable(w.cyr, w.pos, learnedTag(w))) return "";
+    if (!(prefs.letterTiles || prefs.letterSnake) || prefs.typeAnswer || !s.recall || s.revealed) return "";
     const how = `${prefs.letterSnake} ${prefs.latinFirst}`;
     if (s.lettersHow !== how) {
-        const snake = prefs.letterSnake ? startSnake(w, s) : null;
-        Object.assign(s, { lettersHow: how, board: snake && cardBoard(w, s, snake), tiles: snake ? null : startTiles(w, s), held: "" });
+        const board = prefs.letterSnake ? startSnake(w, s) : null;
+        Object.assign(s, { lettersHow: how, board, tiles: board || !typeable(w) ? null : startTiles(w, s), held: "" });
     }
     return s.board ? "snake" : s.tiles ? "tiles" : "";
 }
@@ -996,11 +998,14 @@ const LANDED_MS = 800, MISSED_MS = 600;
 // A board is a field on the screen: snake, its state; stroke, the line under the finger; held, the
 // letters typed; tag, the language; letter, how a letter is shown; done, what follows the whole word.
 
-// Fewer rows on a small screen, in large letters and lying down, not smaller cells.
+// Fewer rows on a small screen, in large letters and lying down.
+const snakeRows = () => innerHeight <= 480 ? (innerHeight < 350 ? 3 : 4) : Store.cardScale(prefs.wordSize) > 1.25 || innerHeight < 700 ? 4 : 5;
+
+// What no other way takes is a phrase here too: a card of an own deck does not say that it is one.
 function startSnake(w, s) {
-    const scale = Store.cardScale(prefs.wordSize);
-    const rows = innerHeight <= 480 ? (innerHeight < 350 ? 3 : 4) : scale > 1.25 || innerHeight < 700 ? 4 : 5;
-    return Snake.start({ ...cardOfTiles(w), rows, longest: scale > 1.1 ? 2 : 3 }, Tiles.seedOf(s.id));
+    const longest = Store.cardScale(prefs.wordSize) > 1.1 ? 2 : 3;
+    const snake = Snake.start({ ...cardOfTiles(w), phrase: !typeable(w), rows: snakeRows(), longest }, Tiles.seedOf(s.id));
+    return snake && cardBoard(w, s, snake);
 }
 
 const cardBoard = (w, s, snake) => ({ snake, stroke: null, held: "", tag: learnedTag(w), letter: text => text,
@@ -1024,16 +1029,20 @@ function drawnText(b) {
 
 const linePoints = b => lineOf(b).map(c => `${c % b.snake.cols + 0.5},${Math.floor(c / b.snake.cols) + 0.5}`).join(" ");
 
+// A space has to be seen as one.
+const SPACE = '<span class="open-box"> </span>';
+const cellText = (b, text) => (text === " " ? SPACE : esc(b.letter(text)));
+
 // One cell at a time is in the order of the Tab key; the arrows go to the others.
 function snakeField(b, off = false) {
     const { cols, rows, cells, tried } = b.snake, line = lineOf(b), home = line.at(-1) ?? b.snake.first;
-    return `<div class="letter-snake${Snake.done(b.snake) ? " done" : ""}" style="--cols:${cols};--rows:${rows}" role="group" aria-label="${t("Проведите по буквам слова")}">
+    return `<div class="letter-snake${cols > 3 && rows > 4 ? " tall" : ""}${Snake.done(b.snake) ? " done" : ""}" style="--cols:${cols};--rows:${rows}" role="group" aria-label="${t("Проведите по буквам слова")}">
         <svg viewBox="0 0 ${cols} ${rows}" aria-hidden="true"><polyline points="${linePoints(b)}"/></svg>${cells.map((text, i) =>
         `<button class="letter-tile${line.includes(i) ? " on" : ""}${tried.includes(i) ? " tried" : ""}${i === b.snake.first ? " start" : ""}${text.length > 2 ? " long" : ""}" ${act("cell", i)} tabindex="${i === home ? 0 : -1}"
-            aria-pressed="${line.includes(i)}" lang="${esc(b.tag)}" dir="auto" aria-label="${esc(cellName(b, i))}"${off ? " disabled" : ""}>${esc(b.letter(text))}</button>`).join("")}</div>`;
+            aria-pressed="${line.includes(i)}" lang="${esc(b.tag)}" dir="auto" aria-label="${esc(cellName(b, i))}"${off ? " disabled" : ""}>${cellText(b, text)}</button>`).join("")}</div>`;
 }
 
-const cellName = (b, i) => tileName(b.letter(b.snake.cells[i]), b.tag) + (i === b.snake.first ? `, ${t("Начало слова")}` : "") + (b.snake.tried.includes(i) ? `: ${t("не подходит")}` : "");
+const cellName = (b, i) => ({ " ": t("Пробел"), "-": t("Дефис") }[b.snake.cells[i]] ?? tileName(b.letter(b.snake.cells[i]), b.tag)) + (i === b.snake.first ? `, ${t("Начало слова")}` : "") + (b.snake.tried.includes(i) ? `: ${t("не подходит")}` : "");
 const cellEls = () => [...root.querySelectorAll(".letter-snake .letter-tile")];
 
 // The cells stay under the finger: only their looks follow the line.
@@ -2910,7 +2919,7 @@ function drillsScreen(e) {
 // stay in the session: the schedule of ordinary study does not change.
 function startDrill(type, f, keys) {
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-    return nextQuestion({pass:Drill.pass(drillDeckOf(f), type, seed, keys), i:-1, right:0, wrong:[]});
+    return nextQuestion({pass:Drill.pass(drillDeckOf(f), type, seed, keys, snakeRows()), i:-1, right:0, wrong:[]});
 }
 
 function nextQuestion(run) {
@@ -3929,8 +3938,11 @@ document.addEventListener("keydown", ev => {
 // The tiles and the snake are taken from the keyboard as well, whatever has the focus but a field.
 document.addEventListener("keydown", ev => {
     if (ev.isComposing || ev.repeat || (ev.ctrlKey || ev.altKey || ev.metaKey) && !ev.getModifierState("AltGraph")) return;
-    if (!/^[\p{L}1-9]\p{M}*$/u.test(ev.key) || ev.target.closest?.("input, textarea, select, dialog, .modal")) return;
+    if (ev.target.closest?.("input, textarea, select, dialog, .modal")) return;
     const b = board();
+    // Space is also what presses the button in focus, and what scrolls the card.
+    const gap = Tiles.isGap(ev.key) && b?.snake.word.units.includes(ev.key) && !(ev.key === " " && ev.target.closest?.("button, a, [tabindex]"));
+    if (!gap && !/^[\p{L}1-9]\p{M}*$/u.test(ev.key)) return;
     if (Tour.running() || !(b ? !b.stroke && !Snake.done(b.snake) : top().name === "card" && !top().report && show?.tiles) || !root.querySelector(".letter-snake, .letter-tiles") || root.querySelector(".modal")) return;
     ev.preventDefault();
     typeLetter(ev.key);

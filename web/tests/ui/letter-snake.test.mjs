@@ -294,7 +294,16 @@ test("the keyboard draws by letters, and by the arrows and Enter", async t => {
 });
 
 test("a letter typed before the word is finished by Enter takes nothing more", async t => {
-    const word = "експлодирати", page = await app(t, { currentKey: word }), { trail, all } = await way(page, word), last = trail.at(-1);
+    const word = "експлодирати";
+    let page, trail, all, last;
+    // Three rows lay it in pieces, cut anew at every showing.
+    for (let cardCount = 0; cardCount < 12; cardCount++) {
+        page = await app(t, { currentKey: word, cardCount }, [568, 320]);
+        ({ trail, all } = await way(page, word));
+        last = trail.at(-1);
+        if ([...all[last]].length > 1) break;
+        await page.close();
+    }
     assert.ok([...all[last]].length > 1, "its last cell waits for a second letter");
     await page.draw(trail.slice(0, -1).map(cell));
     await page.waitFor(`document.querySelector('.built > span').textContent === ${JSON.stringify(word.slice(0, -all[last].length))}`);
@@ -305,6 +314,26 @@ test("a letter typed before the word is finished by Enter takes nothing more", a
     // The card opens later than the letter would have been looked for.
     await page.waitFor("document.querySelector('.verdict.right')");
     assert.equal(await answer(page), KNOWN);
+    assert.deepEqual(page.errors, []);
+});
+
+test("a phrase lies in the field with its spaces, drawn by the line and by the keyboard", async t => {
+    const page = await app(t);
+    const phrase = await page.eval("import('./v226/repo.js').then(R => R.words.find(w => w.pos === 'phrase' && /^[^ ]+ [^ ]+$/.test(w.cyr) && !/[,.!?…]/.test(w.cyr) && w.cyr.length < 12).cyr)");
+    for (const keyboard of [false, true]) {
+        await page.eval(`import('./v226/repo.js').then(async R => (await import('./v226/store.js')).setPrefs({ cardCount: ${keyboard ? 9 : 8}, currentKey: R.words.find(w => w.cyr === ${JSON.stringify(phrase)}).key }))`);
+        await page.waitFor("[...document.querySelectorAll('.letter-snake .letter-tile')].some(e => e.textContent === ' ') && document.querySelector('.built > span').textContent === ''");
+        const { trail, all } = await way(page, phrase.toLowerCase()), space = trail.find(c => all[c] === " ");
+        assert.equal(all.filter(x => x === " ").length, 1, "a space is never a wrong cell");
+        assert.equal(await page.eval(`document.querySelector(${JSON.stringify(cell(space))}).ariaLabel`), "Пробел");
+        const box = await page.eval(`(() => { const r = document.querySelector(${JSON.stringify(cell(space) + " .open-box")}).getBoundingClientRect(); return [r.width, r.height]; })()`);
+        assert.ok(box[0] >= 10 && box[1] >= 4, `the space is seen: ${box}`);
+        if (keyboard) {
+            await page.eval("document.activeElement.blur()");
+            for (const x of phrase.toLowerCase()) for (const type of ["keyDown", "keyUp"]) await page.send("Input.dispatchKeyEvent", { type, key: x, text: type === "keyDown" ? x : undefined });
+        } else await page.draw(trail.map(cell));
+        await page.waitFor("document.querySelector('.verdict.right')");
+    }
     assert.deepEqual(page.errors, []);
 });
 
