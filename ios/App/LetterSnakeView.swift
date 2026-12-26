@@ -35,7 +35,12 @@ final class SnakeBoard: ObservableObject {
     var text: String { LetterSnake.built(state, trail) }
 
     func name(_ cell: Int) -> String {
-        tileName(letter(state.cells[cell]), lang) + (cell == state.first ? ", " + t("Начало слова") : "")
+        let name = switch state.cells[cell] {
+        case " ": t("Пробел")
+        case "-": t("Дефис")
+        default: tileName(letter(state.cells[cell]), lang)
+        }
+        return name + (cell == state.first ? ", " + t("Начало слова") : "")
             + (state.tried.contains(cell) ? ": " + t("не подходит") : "")
     }
 
@@ -121,7 +126,8 @@ struct SnakeField: View {
     var body: some View {
         let s = board.state, line = board.trail
         let color = s.done ? model.palette.known : model.palette.buttonFill
-        let side = max(40, min(70, room.width / CGFloat(s.columns), room.height / CGFloat(s.rows)))
+        // Five rows of four and more have smaller cells, so that the card above keeps its lines.
+        let side = max(40, min(s.columns > 3 && s.rows > 4 ? 62 : 70, room.width / CGFloat(s.columns), room.height / CGFloat(s.rows)))
         VStack(spacing: 0) {
             ForEach(0..<s.rows, id: \.self) { row in
                 HStack(spacing: 0) {
@@ -164,7 +170,13 @@ private struct SnakeCell: View {
         let text = board.letter(board.state.cells[cell])
         // Never wider than the cell of the smallest screen.
         let size = text.count > 2 ? min(17 * k, side * 0.3) : min(22 * k, side * 0.42)
-        Text(verbatim: text).font(.serif(size, .semibold)).lineLimit(1).fixedSize()
+        Group {
+            if text == " " {
+                OpenBox().stroke(lineWidth: OpenBox.line).frame(width: size * 0.9, height: size * 0.4)
+            } else {
+                Text(verbatim: text).font(.serif(size, .semibold)).lineLimit(1).fixedSize()
+            }
+        }
             .foregroundStyle(on ? (board.state.done ? p.markLabel : p.buttonLabel) : missed ? .white : tried ? markDontKnow : p.word)
             .frame(width: side - 6, height: side - 6)
             .background {
@@ -192,6 +204,29 @@ private struct SnakeCell: View {
             .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
             .accessibilityAction { board.pressCell(cell) }
             .accessibilityIdentifier("cell:\(cell)")
+    }
+}
+
+// A space has to be seen as one: a box without its top.
+struct OpenBox: Shape {
+    static let line: CGFloat = 2
+
+    func path(in rect: CGRect) -> Path {
+        let r = rect.insetBy(dx: Self.line / 2, dy: Self.line / 2)
+        return Path { way in
+            way.addLines([CGPoint(x: r.minX, y: rect.minY), CGPoint(x: r.minX, y: r.maxY), CGPoint(x: r.maxX, y: r.maxY), CGPoint(x: r.maxX, y: rect.minY)])
+        }
+    }
+
+    // The same among the letters of a text, in the colour of the text.
+    static func inText(_ size: CGFloat) -> Text {
+        let frame = CGRect(x: 0, y: 0, width: size * 0.9, height: size * 0.4)
+        let image = UIGraphicsImageRenderer(size: frame.size).image { _ in
+            let way = UIBezierPath(cgPath: OpenBox().path(in: frame).cgPath)
+            way.lineWidth = line
+            way.stroke()
+        }
+        return Text(Image(uiImage: image).renderingMode(.template))
     }
 }
 

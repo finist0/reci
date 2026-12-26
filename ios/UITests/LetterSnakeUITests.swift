@@ -26,6 +26,9 @@ struct SnakeOnScreen {
         return out.sorted { $0.0 < $1.0 }.map(\.1)
     }
 
+    var columns: Int { Self.columns(cells()) }
+    static func columns(_ cells: [Cell]) -> Int { Set(cells.map { $0.frame.minX.rounded() }).count }
+
     private func place(_ frame: CGRect) -> XCUICoordinate {
         app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: frame.midY))
     }
@@ -78,7 +81,7 @@ final class LetterSnakeUITests: XCTestCase {
         let count: Int
 
         init(_ cells: [SnakeOnScreen.Cell], _ word: String) throws {
-            let columns = Set(cells.map { $0.frame.minX.rounded() }).count
+            let columns = SnakeOnScreen.columns(cells)
             func from(_ trail: [Int], _ rest: Substring) -> [Int]? {
                 if rest.isEmpty { return trail }
                 for i in Way.beside(trail[trail.count - 1], columns, cells.count) where !trail.contains(i) && rest.hasPrefix(cells[i].text) {

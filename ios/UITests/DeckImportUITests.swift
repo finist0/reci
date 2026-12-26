@@ -537,13 +537,13 @@ final class DeckImportUITests: XCTestCase {
             let word = try XCTUnwrap(words[app.staticTexts["drillPrompt"].label])
             let letters = word.map { String($0) }
             let before = field.cells(), names = before.map(\.name), grid = names.map { String($0.prefix { $0 != "," }) }
-            let size = Int(Double(grid.count).squareRoot())
+            let columns = field.columns
             let start = try XCTUnwrap(names.firstIndex { $0.contains("Начало слова") })
             func walk(_ path: [Int]) -> [Int]? {
                 if path.count == letters.count { return path }
                 let last = path[path.count - 1]
                 for i in grid.indices where !path.contains(i) && grid[i] == letters[path.count] {
-                    if abs(last / size - i / size) + abs(last % size - i % size) == 1, let done = walk(path + [i]) { return done }
+                    if abs(last / columns - i / columns) + abs(last % columns - i % columns) == 1, let done = walk(path + [i]) { return done }
                 }
                 return nil
             }

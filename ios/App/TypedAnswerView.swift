@@ -81,9 +81,10 @@ struct VerdictBox: View {
                     .foregroundStyle(verdict.kind == .wrong ? markDontKnow : verdict.kind == .near ? p.accent : p.known)
                     .accessibilityIdentifier("verdict")
                 if verdict.kind != .right && !verdict.diff.isEmpty {
-                    verdict.diff.reduce(Text(verbatim: "")) { $0 + run($1) }
+                    verdict.diff.reduce(Text(verbatim: "")) { $0 + run($1, 22 * k) }
                         .font(.serif(22 * k, .semibold)).foregroundStyle(p.text)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(verdict.diff.map(\.text).joined())
                         .accessibilityIdentifier("compared")
                 }
                 if verdict.kind == .near {
@@ -94,8 +95,9 @@ struct VerdictBox: View {
         }
     }
 
-    private func run(_ r: TypedAnswer.Run) -> Text {
-        let text = Text(verbatim: r.text)
+    private func run(_ r: TypedAnswer.Run, _ size: CGFloat) -> Text {
+        // A space alone would not be seen.
+        let text = r.kind != .equal && r.text == " " ? OpenBox.inText(size) : Text(verbatim: r.text)
         switch r.kind {
         case .equal: return text
         case .marked: return text.underline()

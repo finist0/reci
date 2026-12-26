@@ -192,6 +192,9 @@ struct DrillScreen: View {
     let family: String
     @State private var deck: SchoolExercises.Deck?
     @State private var run: SchoolExercises.Run?
+    // The rows of a snake there is room for. A pass keeps those of its start: with others the numbers
+    // of its seed would give other questions.
+    @State private var rows = 5
 
     var body: some View {
         VStack(spacing: 0) {
@@ -210,6 +213,11 @@ struct DrillScreen: View {
                 }
             }
         }
+        .background {
+            GeometryReader { screen in
+                Color.clear.onChange(of: LetterRoom(screen, wordSize: model.prefs.wordSize).rows, initial: true) { _, now in rows = now }
+            }
+        }
         .background(model.palette.bg.ignoresSafeArea())
         .task {
             guard run == nil else { return }
@@ -226,7 +234,7 @@ struct DrillScreen: View {
 
     private func start(only: Set<String>? = nil) {
         guard let deck else { return }
-        run = SchoolExercises.Run(deck, kind, seed: .random(in: 0...UInt32.max), only: only)
+        run = SchoolExercises.Run(deck, kind, seed: .random(in: 0...UInt32.max), only: only, high: rows)
     }
 
     @ViewBuilder private func ask(_ q: SchoolExercises.Question, _ run: SchoolExercises.Run, _ size: CGSize) -> some View {
