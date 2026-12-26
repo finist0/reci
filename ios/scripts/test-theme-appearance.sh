@@ -12,7 +12,7 @@ trap 'xcrun simctl ui "$device" appearance "$original"' EXIT
 TEST_RUNNER_RECI_LIVE_APPEARANCE=1 NSUnbufferedIO=YES xcodebuild test \
     -scheme Reci -destination "platform=iOS Simulator,id=$device" \
     -parallel-testing-enabled NO \
-    -only-testing:ReciUITests/ShareAppUITests/testAutoPreviewMatchesItsAppliedSurfaceUnderAnOppositeOverride |
+    -only-testing:ReciUITests/ShareAppUITests/testAutoFollowsTheAppearanceOfTheSystem |
 (
     count=0
     while IFS= read -r line; do

@@ -142,7 +142,7 @@ final class GlassUITests: XCTestCase {
         XCTAssertEqual(app.shown(dimmer).label, "Затемнение карточки")
         XCTAssertTrue(preview.appears(within: uiWait), "no preview")
         // Tall enough for the picture to show round the mock card.
-        XCTAssertEqual(preview.frame.height, 150, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(preview.frame.height, 149)
         let before = percent(bar)
         XCTAssertNotNil(before, "the slider reads \(String(describing: bar.value))")
         let dimBefore = percent(app.shown(dimmer))
@@ -166,7 +166,7 @@ final class GlassUITests: XCTestCase {
         XCTAssertNotEqual(low, dimBefore)
         XCTAssertTrue(eventually { self.reads(0, low) }, "the preview shows \(String(describing: preview.value)), not 0/\(String(describing: low))")
 
-        // The editor's zoomed artwork must leave the thumbnail strip reachable.
+        // The editor's zoomed artwork must leave the palettes reachable.
         let night = app.shown(app.buttons["theme-Ноћ"])
         let editor = app.otherElements["row:glassEditor"]
         let palettes = app.otherElements["row:palettes"]
@@ -179,6 +179,30 @@ final class GlassUITests: XCTestCase {
         XCTAssertTrue(app.shown(slider).exists)
         XCTAssertEqual(percent(slider), 0, "the value belongs to the setting, not to the theme")
         XCTAssertEqual(percent(dimmer), low)
+    }
+
+    // The sliders take the place of the row at its height, and «Применить» brings the row back.
+    func testTheGlassOpensInThePlaceOfTheRow() {
+        openSettings()
+        let aurora = app.buttons["theme-winter-aurora"], row = app.scrollViews["winterRow"], place = app.otherElements["row:winterThemes"]
+        app.chooseThemeTile(aurora)
+        let height = place.frame.height
+        editTheme()
+        XCTAssertFalse(row.exists)
+        XCTAssertEqual(place.frame.height, height, accuracy: height / 10)
+        drag(app.shown(slider), to: 0.9)
+        XCTAssertTrue(eventually { (self.percent(self.slider) ?? 0) > 70 }, "the slider stays at \(String(describing: slider.value))")
+        let set = percent(slider)
+        app.shown(app.buttons["applyTheme"]).tap(.shows(row))
+        XCTAssertFalse(slider.exists)
+        XCTAssertTrue(aurora.isSelected)
+        editTheme()
+        XCTAssertEqual(percent(slider), set)
+        // The page left with the sliders open begins with the row again.
+        app.backToSettings()
+        app.enterSettings("themes")
+        XCTAssertTrue(row.exists)
+        XCTAssertFalse(slider.exists)
     }
 
     // The mock card shows the picture under it frosted: with the most blur the box looks other than

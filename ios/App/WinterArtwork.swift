@@ -7,14 +7,15 @@ import UIKit
 
 struct WinterArtwork: View {
     let theme: WinterTheme
-    var preview = false
+    // The picture of half the size, for a screen in small.
+    var small = false
     var cardBackground = false
 
     // UI tests look for the picture of the card as an element of its own.
     private static let exposed = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-uitest") }
 
     var body: some View {
-        if let image = Self.image(theme, preview: preview) {
+        if let image = Self.image(theme, small: small) {
             // The picture fills the space and keeps its proportions; what does not fit is cut off.
             Color.clear.overlay {
                 Image(uiImage: image).resizable().scaledToFill()
@@ -25,47 +26,51 @@ struct WinterArtwork: View {
         }
     }
 
-    // The size of the tile of a theme in the settings, which shows a corner of its picture.
-    static let tileWidth: CGFloat = 42
-    static let tileHeight: CGFloat = 66
-
     // The file of a theme in the app bundle; nil where the bundle lacks it.
-    static func url(_ theme: WinterTheme) -> URL? {
+    nonisolated private static func url(_ theme: WinterTheme) -> URL? {
         Bundle.main.url(forResource: theme.rawValue, withExtension: "webp", subdirectory: "winter")
     }
 
     // Decoded once: the card is drawn again at every word and at every change of the screen.
     private static let cache = NSCache<NSString, UIImage>()
+    // All the small screens stand side by side: at full size their pictures would take four times the
+    // memory. They are kept while the page of the themes is open.
+    private static let smallCache = NSCache<NSString, UIImage>()
 
     // The decoded picture, from the cache: what the frosted glass draws once more under the card.
-    static func image(_ theme: WinterTheme, preview: Bool) -> UIImage? {
-        let key = "\(theme.rawValue)\(preview ? "#preview" : "")" as NSString
-        if let hit = cache.object(forKey: key) { return hit }
-        guard let url = url(theme) else { return nil }
-        let image = preview ? thumbnail(url, theme) : UIImage(contentsOfFile: url.path)
-        if let image { cache.setObject(image, forKey: key) }
+    static func image(_ theme: WinterTheme, small: Bool) -> UIImage? {
+        let kept = small ? smallCache : cache, key = theme.rawValue as NSString
+        if let hit = kept.object(forKey: key) { return hit }
+        let image = small ? half(theme) : url(theme).flatMap { UIImage(contentsOfFile: $0.path) }
+        if let image { kept.setObject(image, forKey: key) }
         return image
     }
 
-    // The picture of a tile: the corner of the picture it shows, decoded large enough that the
-    // corner is still sharp on the tile.
-    private static func thumbnail(_ url: URL, _ theme: WinterTheme) -> UIImage? {
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 600,
-        ]
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
-        return UIImage(cgImage: tileCorner(image, theme))
+    // Reads the picture of a small screen ahead, off the main thread. True once it is there.
+    static func loadSmall(_ theme: WinterTheme) async -> Bool {
+        let key = theme.rawValue as NSString
+        if smallCache.object(forKey: key) != nil { return true }
+        guard let image = await Reader.shared.half(theme), !Task.isCancelled else { return false }
+        smallCache.setObject(image, forKey: key)
+        return true
     }
 
-    // The corner of the picture a tile shows, in the proportions of the tile: tileShare of its
-    // width at the right, at the top or, for a theme of the bottom, at the bottom.
-    private static func tileCorner(_ image: CGImage, _ theme: WinterTheme) -> CGImage {
-        let w = Int((Double(image.width) * WinterTheme.tileShare).rounded(.down))
-        let h = min(image.height, Int((CGFloat(w) * tileHeight / tileWidth).rounded(.down)))
-        let rect = CGRect(x: image.width - w, y: theme.tileBottom ? image.height - h : 0, width: w, height: h)
-        return image.cropping(to: rect) ?? image
+    static func forgetSmall() { smallCache.removeAllObjects() }
+
+    // One picture at a time: each is decoded at its full size first.
+    private actor Reader {
+        static let shared = Reader()
+        func half(_ theme: WinterTheme) -> UIImage? { Task.isCancelled ? nil : WinterArtwork.half(theme) }
+    }
+
+    nonisolated private static func half(_ theme: WinterTheme) -> UIImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 1170,
+        ]
+        guard let url = url(theme), let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
     }
 }
 
@@ -78,6 +83,8 @@ struct WinterBackdrop: Equatable {
     var radius: CGFloat
     // "Затемнение карточки" (Glass.dimmed): how dark the tint of the surfaces is.
     var dim: Int = Glass.defaultDim
+    // A screen in small, whose picture is of half the size.
+    var small = false
 
     static let space = "winterScreen"
 }
@@ -105,6 +112,8 @@ enum GlassCopy {
         c.countLimit = 6
         return c
     }()
+    // The copies of the small screens, kept while the page of the themes is open.
+    private static let smallCache = NSCache<NSString, UIImage>()
     private static var making: [String: Task<UIImage?, Never>] = [:]
     nonisolated(unsafe) private static let context = CIContext()
 
@@ -132,20 +141,25 @@ enum GlassCopy {
 
     // The copy if it is made already: a surface that appears draws it at once, with no frame of
     // the tint alone.
-    static func cached(_ theme: WinterTheme, pixels: Int) -> UIImage? {
-        cache.object(forKey: "\(theme.rawValue)#\(pixels)" as NSString)
+    static func cached(_ b: WinterBackdrop, pixels: Int) -> UIImage? {
+        kept(b).object(forKey: key(b, pixels) as NSString)
     }
 
-    static func image(_ theme: WinterTheme, pixels: Int) async -> UIImage? {
-        let key = "\(theme.rawValue)#\(pixels)"
-        if let hit = cache.object(forKey: key as NSString) { return hit }
-        if let task = making[key] { return await task.value }
-        guard let picture = WinterArtwork.image(theme, preview: false) else { return nil }
+    private static func kept(_ b: WinterBackdrop) -> NSCache<NSString, UIImage> { b.small ? smallCache : cache }
+    private static func key(_ b: WinterBackdrop, _ pixels: Int) -> String { "\(b.theme.rawValue)#\(pixels)\(b.small ? "#small" : "")" }
+
+    static func forgetSmall() { smallCache.removeAllObjects() }
+
+    static func image(_ b: WinterBackdrop, pixels: Int) async -> UIImage? {
+        let id = key(b, pixels)
+        if let hit = cached(b, pixels: pixels) { return hit }
+        if let task = making[id] { return await task.value }
+        guard let picture = WinterArtwork.image(b.theme, small: b.small) else { return nil }
         let task = Task.detached(priority: .userInitiated) { blur(picture, sigma: CGFloat(pixels)) }
-        making[key] = task
+        making[id] = task
         let made = await task.value
-        making[key] = nil
-        if let made { cache.setObject(made, forKey: key as NSString) }
+        making[id] = nil
+        if let made { kept(b).setObject(made, forKey: id as NSString) }
         return made
     }
 
@@ -180,9 +194,9 @@ private struct GlassLayer<S: Shape>: View {
     @State private var copy: (theme: WinterTheme, image: UIImage)?
 
     var body: some View {
-        if let b = backdrop, b.radius > 0, let picture = WinterArtwork.image(b.theme, preview: false),
+        if let b = backdrop, b.radius > 0, let picture = WinterArtwork.image(b.theme, small: b.small),
            let pixels = GlassCopy.pixels(b, picture) {
-            let shown = GlassCopy.cached(b.theme, pixels: pixels) ?? copy.flatMap { $0.theme == b.theme ? $0.image : nil }
+            let shown = GlassCopy.cached(b, pixels: pixels) ?? copy.flatMap { $0.theme == b.theme ? $0.image : nil }
             GeometryReader { g in
                 let mine = g.frame(in: .named(WinterBackdrop.space))
                 if let shown {
@@ -197,7 +211,7 @@ private struct GlassLayer<S: Shape>: View {
                 }
             }
             .task(id: "\(b.theme.rawValue)#\(pixels)") {
-                if let hit = GlassCopy.cached(b.theme, pixels: pixels) {
+                if let hit = GlassCopy.cached(b, pixels: pixels) {
                     copy = (b.theme, hit)
                     return
                 }
@@ -206,7 +220,7 @@ private struct GlassLayer<S: Shape>: View {
                 try? await Task.sleep(for: .milliseconds(80))
                 if Task.isCancelled { return }
                 // A step left while its copy was made keeps the copy of the step it went to.
-                if let made = await GlassCopy.image(b.theme, pixels: pixels), !Task.isCancelled { copy = (b.theme, made) }
+                if let made = await GlassCopy.image(b, pixels: pixels), !Task.isCancelled { copy = (b.theme, made) }
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)

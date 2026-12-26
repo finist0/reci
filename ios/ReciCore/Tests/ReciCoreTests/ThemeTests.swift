@@ -128,9 +128,6 @@ final class ThemeTests: XCTestCase {
         let winter = Fixtures.json("tests/winter-themes.json") as! [String: Any]
         XCTAssertEqual(WinterTheme.allCases.map(\.title), winter["titles"] as? [String])
         XCTAssertEqual(WinterTheme.allCases.map(\.glassFocus), winter["glassFocus"] as? [Int])
-        let tile = winter["tile"] as! [String: Any]
-        XCTAssertEqual(WinterTheme.tileShare, tile["share"] as? Double)
-        XCTAssertEqual(WinterTheme.allCases.filter(\.tileBottom).map(\.rawValue), tile["bottom"] as? [String])
         let o = winter["palette"] as! [String: Any]
         let p = WinterTheme.palette
         XCTAssertEqual(p.name, o["name"] as? String)

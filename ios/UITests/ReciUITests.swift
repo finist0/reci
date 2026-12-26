@@ -197,7 +197,9 @@ extension XCUIApplication {
             let room = scrolls + [screen]
             let left = room.map(\.minX).max() ?? screen.minX, right = room.map(\.maxX).min() ?? screen.maxX
             if f.minX >= max(left - 1, column.minX) && f.maxX <= min(right + 1, column.maxX) { break }
-            drag(at: CGVector(dx: column.midX, dy: f.midY), by: CGVector(dx: (f.midX > column.midX ? -1 : 1) * column.width / 3, dy: 0))
+            // A row of wide pages goes back to the page it stood at after a drag of less than half of one.
+            let step = f.width > column.width / 2 ? min(abs(f.midX - column.midX), column.width * 0.8) : column.width / 3
+            drag(at: CGVector(dx: column.midX, dy: f.midY), by: CGVector(dx: (f.midX > column.midX ? -1 : 1) * step, dy: 0))
             lookAgain()
         }
         if case .moving = seen { lookAgain() }
@@ -1194,14 +1196,9 @@ final class ReciUITests: XCTestCase {
                 if screen == "Тема", context.contains("selectedWinterPage") {
                     let slider = app.sliders["glassBlur"]
                     app.shown(app.buttons["Изменить"]).tap(.shows(slider))
-                    try assertRows(context.union(["editorOpen"]))
-                    let choose = app.buttons["chooseTheme"]
-                    app.shown(app.buttons["theme-Кајмак"]).tap(Effect(what: "preview of Кајмак") {
-                        choose.isEnabled && choose.label.contains("Кајмак")
-                    })
-                    XCTAssertTrue(app.buttons["theme-winter-fir"].isSelected)
-                    XCTAssertEqual(choose.value as? String, "2 / 15")
-                    try assertRows(context.subtracting(["selectedWinterPage"]))
+                    try assertRows(context.subtracting(["selectedWinterPage"]).union(["editorOpen"]))
+                    app.shown(app.buttons["applyTheme"]).tap(.hides(slider))
+                    try assertRows(context)
                 }
                 if screen == "Обратная связь" {
                     app.shown(app.buttons["helpTheAuthor"]).tap(.shows(app.navigationBars["Помочь автору"]))
@@ -1251,23 +1248,20 @@ final class ReciUITests: XCTestCase {
         try checkLayout([])
     }
 
-    func testSwipePreviewsAPaletteBeforeChoosingIt() {
+    func testASwipeOverTheWinterThemesChoosesNoneAndATapOnAPaletteChoosesAtOnce() {
         openSettings()
         app.enterSettings("themes")
-        let auto = app.buttons["theme-auto"]
-        if !auto.isSelected { app.chooseThemeTile(auto) }
-        let choose = app.buttons["chooseTheme"]
-        XCTAssertTrue(choose.label.contains("Выбрано"))
-        app.shown(app.descendants(matching: .any)["themePager"].firstMatch).swipeLeft()
-        XCTAssertTrue(eventually { choose.label.contains("Кајмак") && choose.label.contains("Выбрать") })
+        let auto = app.buttons["theme-auto"], first = app.buttons["theme-winter-snow"]
+        app.chooseThemeTile(auto)
+        let left = app.shown(first).frame.minX
+        app.scrollViews["winterRow"].swipeLeft()
+        XCTAssertTrue(eventually { first.frame.minX < left - 100 }, "the row stands still")
         XCTAssertTrue(auto.isSelected)
+        app.chooseThemeTile(app.buttons["theme-Кајмак"])
+        XCTAssertFalse(auto.isSelected)
         app.backToSettings()
         app.enterSettings("themes")
-        XCTAssertTrue(auto.isSelected)
-        XCTAssertTrue(choose.label.contains("Авто"))
-        app.shown(app.descendants(matching: .any)["themePager"].firstMatch).swipeLeft()
-        app.shown(choose).tap(.selected(app.buttons["theme-Кајмак"]))
-        XCTAssertTrue(choose.label.contains("Выбрано"))
+        XCTAssertTrue(app.buttons["theme-Кајмак"].isSelected)
     }
 
     func testTranslationOnlyModeHidesTheWord() {
@@ -1466,7 +1460,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertTrue(theme("auto").isSelected)
     }
 
-    // A winter tile picked is marked and the card shows its picture; both stay after a restart.
+    // A winter theme picked is marked and the card shows its picture; both stay after a restart.
     // The picture comes from the app bundle by the app's own lookup, so a theme whose file is
     // missing from the bundle shows no picture and fails here: all six are tried.
     func testAWinterThemeIsPickedAndItsPictureIsInTheBundle() throws {
@@ -1494,7 +1488,7 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(app.images["winterArtwork"].exists)
     }
 
-    // In the season of snow a phone that never picked a theme opens on the fir branch, its tile
+    // In the season of snow a phone that never picked a theme opens on the fir branch, its screen
     // marked; ReciCore's ThemeTests check the rest of the year.
     func testAFreshInstallGetsTheFirBranchInWinter() {
         app.terminate()
@@ -1508,25 +1502,35 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(theme("auto").isSelected)
     }
 
-    // A winter tile shows a corner of its picture; a title of two words takes two lines, so its tile
-    // stands taller than one of a word, and VoiceOver reads the title whole.
-    func testATwoWordWinterTitleTakesTwoLines() throws {
+    // The winter themes stand in one line as large screens, the edge of the next one in sight, and
+    // VoiceOver hears the title and the place of each.
+    func testTheWinterThemesStandInARowAsLargeScreens() throws {
         let url = try XCTUnwrap(Bundle(for: ReciUITests.self).url(forResource: "winter-themes", withExtension: "json"))
         let winter = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
         let modes = try XCTUnwrap(winter["modes"] as? [String])
         let titles = try XCTUnwrap(winter["titles"] as? [String])
         openSettings()
         app.enterSettings("themes")
-        let one = try XCTUnwrap(zip(modes, titles).first { !$0.1.contains(" ") }).0
-        let short = theme(one).frame.height
-        let top = theme(one).frame.minY
-        for (mode, title) in zip(modes, titles) {
-            let tile = theme(mode)
-            XCTAssertEqual(tile.label, title, mode)
-            if title.contains(" ") { XCTAssertGreaterThan(tile.frame.height, short + 8, mode) }
-            // The tiles stand in one line, whatever their titles.
-            XCTAssertEqual(tile.frame.minY, top, accuracy: 1, mode)
+        let row = app.scrollViews["winterRow"].frame
+        let first = theme(modes[0]).frame, second = app.buttons["theme-\(modes[1])"].frame
+        XCTAssertTrue(first.width >= 199 && first.width <= 301, "\(first)")
+        XCTAssertEqual(first.height, first.width * 1.75, accuracy: 1)
+        XCTAssertTrue(second.minX > first.maxX && second.minX < row.maxX - 10, "the next at \(second) in \(row)")
+        for (i, (mode, title)) in zip(modes, titles).enumerated() {
+            let screen = theme(mode)
+            XCTAssertEqual(screen.label, title)
+            XCTAssertEqual(screen.value as? String, "\(i + 1) / \(modes.count)")
+            XCTAssertEqual(screen.frame.minY, first.minY, accuracy: 1, mode)
         }
+        // The page opens at the chosen one, and its button chooses as the screen does.
+        let last = try XCTUnwrap(modes.last), title = try XCTUnwrap(titles.last)
+        let choose = app.buttons["Выбрать, \(title)"]
+        app.shown(choose).tap(.selected(app.buttons["theme-\(last)"]))
+        XCTAssertFalse(choose.exists)
+        app.backToSettings()
+        app.enterSettings("themes")
+        let page = app.scrollViews["winterRow"].frame
+        XCTAssertTrue(eventually { page.insetBy(dx: -1, dy: -1).contains(self.app.buttons["theme-\(last)"].frame) }, "the chosen one is out of sight")
     }
 
     // An option of the open menu, not a menu row whose value reads the same.

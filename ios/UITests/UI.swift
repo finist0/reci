@@ -681,12 +681,9 @@ extension XCUIApplication {
         }
     }
 
+    // A tap chooses a theme at once.
     func chooseThemeTile(_ tile: XCUIElement) {
-        guard !tile.isSelected else { return }
-        let choose = buttons["chooseTheme"]
-        shown(tile).tap(Effect(what: "theme ready to choose") { choose.isEnabled && choose.label.contains(tile.label) })
-        XCTAssertFalse(tile.isSelected)
-        shown(choose).tap(.selected(tile))
+        if !tile.isSelected { shown(tile).tap(.selected(tile)) }
     }
 
     func backToSettings() {

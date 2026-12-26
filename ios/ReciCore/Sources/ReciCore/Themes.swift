@@ -101,12 +101,6 @@ public enum WinterTheme: String, CaseIterable {
         }
     }
 
-    // The tile of a theme in the settings shows a corner of its picture, tileShare of its width,
-    // in the proportions of the tile: the right top one, where the themes draw their subject, or,
-    // with tileBottom, the right bottom one. The whole screen shrunk to a tile shows nothing.
-    public static let tileShare = 0.5
-    public var tileBottom: Bool { self == .drifts }
-
     // Where the right of the picture is busiest, in percent from the top: the preview of the
     // glass in the settings shows that part, so the mock card lies over something to blur.
     public var glassFocus: Int {

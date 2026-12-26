@@ -81,10 +81,12 @@ struct SettingsScreen: View {
     @Environment(\.scenePhase) private var phase
     var lockGuide = false
     var page: SettingsPage = .root
-    @State private var previewTheme = 0
     // The period of «Выучено по дням», of StudyDays.periods.
     @State private var period = 1
     @State private var editingTheme = false
+    // VoiceOver: the first slider or «Изменить», once it comes in the place of the button just pressed.
+    @AccessibilityFocusState private var themeFocus: String?
+    @State private var refocus = false
     @State private var message: String?
     // The glass slider under the finger and its value, shown by the slider and the preview at once
     // and set when the finger lets go or the slider rests (GlassHold). Setting it at every step
@@ -116,7 +118,7 @@ struct SettingsScreen: View {
                         case .data: dataContent
                         case .feedback: feedbackContent
                         case .about: aboutContent
-                        case .themes: themePicker(height: geometry.size.height * 0.5)
+                        case .themes: themesContent(geometry.size)
                         }
                         Spacer(minLength: 28)
                     }
@@ -209,7 +211,7 @@ struct SettingsScreen: View {
         Group {
             GroupTitle(text: t("Оформление"))
             Panel {
-                section(.themes, themeTitle(chosenTheme))
+                section(.themes, themeTitle)
                 Line()
                 if deck.hasSerbian {
                     choice(t("Алфавит"), [t("Кириллица"), "Latinica"], prefs.latinFirst ? 1 : 0) { i in model.set { $0.latinFirst = i == 1 } }
@@ -345,99 +347,50 @@ struct SettingsScreen: View {
         navRow(t(target.rawValue), summary, id: "section-\(target)") { router.go(.settingsPage(target)) }
     }
 
-    private var chosenTheme: Int {
-        if let winter = model.prefs.winterTheme, let i = WinterTheme.allCases.firstIndex(of: winter) {
-            return 1 + palettes.count + i
-        }
-        return model.prefs.currentThemeMode == "auto" ? 0 : 1 + (palettes.indices.contains(model.prefs.theme) ? model.prefs.theme : 2)
+    private var themeTitle: String {
+        if let winter = model.prefs.winterTheme { return t(winter.title) }
+        return model.prefs.currentThemeMode == "auto" ? t("Авто") : (palettes.indices.contains(model.prefs.theme) ? palettes[model.prefs.theme] : palettes[2]).name
     }
 
-    private func themeTitle(_ index: Int) -> String {
-        if index == 0 { return t("Авто") }
-        if index <= palettes.count { return palettes[index - 1].name }
-        return t(WinterTheme.allCases[index - palettes.count - 1].title)
-    }
-
-    private func pickTheme(_ mode: String, _ palette: Int) {
-        model.set { $0.pickTheme(mode, palette) }
-        previewTheme = chosenTheme
-        editingTheme = false
-    }
-
-    private func themePicker(height: CGFloat) -> some View {
-        let count = 1 + palettes.count + WinterTheme.allCases.count
+    // The winter themes, large and first; one place holds either the row of them or the glass of the
+    // chosen one, at one height. Then the palettes.
+    private func themesContent(_ page: CGSize) -> some View {
+        let p = model.palette, winter = model.prefs.winterTheme
+        let width = SmallCardScreen.width(in: page)
         return Panel {
-            TabView(selection: $previewTheme) {
-                ForEach(0..<count, id: \.self) { index in
-                    let winter = index > palettes.count ? WinterTheme.allCases[index - palettes.count - 1] : nil
-                    let palette = winter != nil ? Palette(WinterTheme.palette) : palettes[index == 0 ? (model.systemDark ? 7 : 2) : index - 1]
-                    GeometryReader { geometry in
-                        let size = geometry.size
-                        let artHeight = max(size.height, size.width * Self.artworkAspect)
-                        let frame = CGRect(x: 0, y: (size.height - artHeight) * CGFloat(winter?.glassFocus ?? 0) / 100,
-                                           width: size.width, height: artHeight)
-                        let backdrop = winter.map {
-                            WinterBackdrop(theme: $0, frame: frame,
-                                          radius: CGFloat(Glass.radius(model.prefs.glassBlur)), dim: model.prefs.glassDim)
-                        }
-                        ZStack {
-                            palette.bg
-                            if let winter {
-                                Color.clear.overlay(alignment: .topLeading) {
-                                    WinterArtwork(theme: winter).frame(width: frame.width, height: frame.height)
-                                        .offset(y: frame.minY)
-                                }.clipped()
-                            }
-                            mockCard(palette).frame(height: height / 3).padding(.horizontal, 24)
-                        }
-                        .environment(\.winterBackdrop, backdrop)
-                        .coordinateSpace(name: WinterBackdrop.space)
-                    }.tag(index)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .automatic))
-            .frame(height: height)
-            .accessibilityIdentifier("themePager")
-            .layoutRow("themePager")
-            Button {
-                if previewTheme > palettes.count {
-                    pickTheme(WinterTheme.allCases[previewTheme - palettes.count - 1].rawValue, WinterTheme.fallback)
-                } else if previewTheme == 0 {
-                    pickTheme("auto", 2)
-                } else {
-                    pickTheme("palette", previewTheme - 1)
-                }
-            } label: {
-                HStack {
-                    Text(themeTitle(previewTheme)).font(.headline).foregroundStyle(model.palette.text)
-                    Spacer()
-                    Text(t(previewTheme == chosenTheme ? "Выбрано" : "Выбрать")).font(.body.weight(.semibold))
-                }.padding(.horizontal, 18).padding(.vertical, 12)
-            }
-            .disabled(previewTheme == chosenTheme)
-            .accessibilityValue("\(previewTheme + 1) / \(count)")
-            .accessibilityIdentifier("chooseTheme")
-            .layoutRow("chooseTheme")
-            if previewTheme == chosenTheme && model.prefs.winterTheme != nil {
-                navRow(t("Изменить"), nil, titleFont: .body) { editingTheme.toggle() }
-                if editingTheme {
-                    glassBlur.layoutRow("glassEditor")
+            VStack(alignment: .leading, spacing: 10) {
+                Text(t("Зимняя ночь")).font(.body).foregroundStyle(p.text).padding(.horizontal, 18)
+                if editingTheme, let winter {
+                    glassEditor(winter, height: width * SmallCardScreen.shape + SmallCardScreen.caption)
+                        .layoutRow("glassEditor")
                         .contentShape([.interaction, .accessibility], Rectangle())
                         .onDisappear { glassHold.flush("left editor") }
+                } else {
+                    WinterThemesRow(chosen: winter, width: width, blur: Glass.clamp(model.prefs.glassBlur), dim: Glass.clampDim(model.prefs.glassDim),
+                                    palette: p, choose: { theme in
+                        guard theme != winter else { return }
+                        refocus = true
+                        model.set { $0.pickTheme(theme.rawValue, WinterTheme.fallback) }
+                    }) {
+                        ThemeButton(title: t("Изменить"), palette: p) { editingTheme = true }
+                            .accessibilityFocused($themeFocus, equals: "change")
+                            .onAppear {
+                                if refocus { themeFocus = "change" }
+                                refocus = false
+                            }
+                            .layoutRow("Изменить")
+                            .layoutPriority(1)
+                    }
                 }
             }
+            .padding(.vertical, 12)
+            .layoutRow("winterThemes")
             themes.layoutRow("palettes")
-            winterThemes.layoutRow("winterThemes")
         }
-        .onChange(of: previewTheme) { _, page in
-            if UIAccessibility.isVoiceOverRunning {
-                UIAccessibility.post(notification: .pageScrolled, argument: "\(themeTitle(page)), \(page + 1) / \(count)")
-            }
-        }
-        .onAppear { previewTheme = chosenTheme }
-        .onChange(of: chosenTheme) { _, new in
-            previewTheme = new
-            editingTheme = false
+        .onChange(of: winter) { editingTheme = false }
+        .onDisappear {
+            WinterArtwork.forgetSmall()
+            GlassCopy.forgetSmall()
         }
     }
 
@@ -636,13 +589,13 @@ struct SettingsScreen: View {
             SideScroll(id: "themes") {
                 HStack(spacing: 12) {
                     themeButton(t("Авто"), mode == "auto", [palettes[2].bg, palettes[7].bg], [palettes[2].accent, palettes[7].accent], id: "auto") {
-                        previewTheme = 0
+                        model.set { $0.pickTheme("auto", 2) }
                     }
                     ForEach(palettes.indices, id: \.self) { i in
                         let pal = palettes[i]
                         themeButton(pal.name, model.prefs.winterTheme == nil && mode != "auto" && model.prefs.theme == i, [pal.bg], [pal.accent],
                                     id: pal.name) {
-                            previewTheme = i + 1
+                            model.set { $0.pickTheme("palette", i) }
                         }
                     }
                 }
@@ -650,47 +603,6 @@ struct SettingsScreen: View {
             }
         }
         .padding(.vertical, 12)
-    }
-
-    private var winterThemes: some View {
-        let p = model.palette
-        return VStack(alignment: .leading, spacing: 10) {
-            Text(t("Зимняя ночь")).font(.body).foregroundStyle(p.text).padding(.horizontal, 18)
-            SideScroll(id: "winterThemes") {
-                // At the top: a title of two lines makes its tile taller than the others.
-                HStack(alignment: .top, spacing: 12) {
-                    ForEach(WinterTheme.allCases, id: \.rawValue) { theme in
-                        let on = model.prefs.winterTheme == theme
-                        let shape = RoundedRectangle(cornerRadius: 8)
-                        Button {
-                            if let index = WinterTheme.allCases.firstIndex(of: theme) { previewTheme = 1 + palettes.count + index }
-                        } label: {
-                            // The tile shows a corner of the picture (WinterArtwork); a title of
-                            // two words takes two lines, so the tiles stand close.
-                            VStack(spacing: 4) {
-                                WinterArtwork(theme: theme, preview: true).frame(width: WinterArtwork.tileWidth, height: WinterArtwork.tileHeight)
-                                    .background(Color(hex: WinterTheme.palette.bg)).clipShape(shape)
-                                    .overlay(shape.stroke(on ? p.accent : p.divider, lineWidth: on ? 2 : 1))
-                                Text(twoLines(t(theme.title))).font(.caption).foregroundStyle(on ? p.accent : p.secondary)
-                                    .fixedSize()
-                                    .multilineTextAlignment(.center)
-                            }
-                        }
-                        .accessibilityLabel(t(theme.title))
-                        .accessibilityIdentifier("theme-\(theme.rawValue)")
-                        .accessibilityAddTraits(on ? .isSelected : [])
-                    }
-                }
-                .padding(.horizontal, 14)
-            }
-        }
-        .padding(.vertical, 12)
-    }
-
-    // The first space of a title made a line break.
-    private func twoLines(_ title: String) -> String {
-        guard let space = title.range(of: " ") else { return title }
-        return title.replacingCharacters(in: space, with: "\n")
     }
 
     private func themeButton(_ name: String, _ on: Bool, _ bg: [Color], _ accent: [Color], id: String, action: @escaping () -> Void) -> some View {
@@ -710,19 +622,27 @@ struct SettingsScreen: View {
     // "Матовость стекла" and "Затемнение карточки": a small card over the picture of the chosen
     // theme, frosted and shaded by the two sliders at once and by the same surfaces as the real
     // card; the real card takes the values too.
-    private var glassBlur: some View {
+    private func glassEditor(_ theme: WinterTheme, height: CGFloat) -> some View {
         let blur = glassDraft?.id == "glassBlur" ? glassDraft!.value : Glass.clamp(model.prefs.glassBlur)
         let dim = glassDraft?.id == "glassDim" ? glassDraft!.value : Glass.clampDim(model.prefs.glassDim)
         return VStack(alignment: .leading, spacing: 10) {
-            if let theme = model.prefs.winterTheme { glassPreview(theme, blur, dim) }
+            // What the sliders and the button leave of the height.
+            glassPreview(theme, blur, dim, height: max(150, height - 200))
             glassSlider(t("Матовость стекла"), blur, Double(Glass.min)...Double(Glass.max), id: "glassBlur") { v in
                 model.set { $0.glassBlur = v }
             }
             glassSlider(t("Затемнение карточки"), dim, Double(Glass.minDim)...Double(Glass.maxDim), id: "glassDim") { v in
                 model.set { $0.glassDim = v }
             }
+            ThemeButton(title: t("Применить"), palette: model.palette) {
+                refocus = true
+                editingTheme = false
+            }
+            .accessibilityIdentifier("applyTheme")
         }
-        .padding(.horizontal, 18).padding(.vertical, 12)
+        .padding(.horizontal, 18)
+        .frame(minHeight: height, alignment: .top)
+        .onAppear { themeFocus = "glassBlur" }
     }
 
     // A title with the value, and a smooth slider under it.
@@ -758,22 +678,21 @@ struct SettingsScreen: View {
                 .tint(p.accent)
                 .accessibilityLabel(title)
                 .accessibilityIdentifier(id)
+                .accessibilityFocused($themeFocus, equals: id)
         }
     }
 
     // The pictures are drawn for a phone screen of these proportions.
     private static let artworkAspect: CGFloat = 2340.0 / 1080.0
-    private static let previewHeight: CGFloat = 150
     private static let previewZoom: CGFloat = 1.6
 
     // The preview shows the picture previewZoom times as wide as its box and in its own
     // proportions, its right side at the height where the theme draws its subject
     // (WinterTheme.glassFocus), so the mock card lies over something to blur. The frosted glass
     // of the card draws the same part of the picture: the backdrop is where the picture lies.
-    private func glassPreview(_ theme: WinterTheme, _ value: Int, _ dim: Int) -> some View {
+    private func glassPreview(_ theme: WinterTheme, _ value: Int, _ dim: Int, height: CGFloat) -> some View {
         let p = model.palette
         let radius = CGFloat(Glass.radius(value))
-        let height = Self.previewHeight
         return GeometryReader { g in
             let w = g.size.width * Self.previewZoom
             let h = w * Self.artworkAspect
@@ -781,7 +700,7 @@ struct SettingsScreen: View {
             mockCard(p)
                 // Preserve room for the single-line word and capsule on compact screens.
                 .padding(.horizontal, min(36, max(0, (g.size.width - 300) / 2)))
-                .padding(.vertical, 36)
+                .frame(height: 78)
                 .frame(width: g.size.width, height: height)
                 .background(alignment: .topLeading) {
                     WinterArtwork(theme: theme)
@@ -857,12 +776,12 @@ struct SettingsScreen: View {
     }
 
     // UI tests find a row by its title, or by an id that stays the same in every interface language.
-    private func navRow(_ title: String, _ summary: String?, id: String? = nil, titleFont: Font = .ui(16), action: @escaping () -> Void) -> some View {
+    private func navRow(_ title: String, _ summary: String?, id: String? = nil, action: @escaping () -> Void) -> some View {
         let p = model.palette
         return Button(action: action) {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(titleFont).foregroundStyle(p.text)
+                    Text(title).font(.ui(16)).foregroundStyle(p.text)
                     if let summary { Text(summary).font(.ui(13)).foregroundStyle(p.secondary) }
                 }
                 .multilineTextAlignment(.leading)
