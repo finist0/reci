@@ -49,7 +49,7 @@ TABLE
 }
 '''
 for path, template in [
-    ("web/v225/anki/anki-entities.js", js),
+    ("web/v226/anki/anki-entities.js", js),
     ("app/app/src/main/java/org/kostja/reci/data/AnkiEntities.kt", kt),
     ("ios/ReciCore/Sources/ReciCore/AnkiEntities.swift", swift),
 ]:

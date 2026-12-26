@@ -49,7 +49,7 @@ public struct WordEdit: Codable, Equatable, Sendable {
 }
 
 // An edit of the words of a deck, which ImportLibrary.revise stores in one transaction. The rules
-// are those of web/v225/deck-edits.js; tests/deck-edits.json has the cases for all three apps.
+// are those of web/v226/deck-edits.js; tests/deck-edits.json has the cases for all three apps.
 public struct DeckEdits: Equatable, Sendable {
     // The texts as typed, nil for one that stays.
     public struct Changed: Equatable, Sendable {

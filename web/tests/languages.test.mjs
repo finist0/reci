@@ -1,11 +1,11 @@
-// The languages the menus of "My decks" offer and the search in them (v225/languages.js); the cases
+// The languages the menus of "My decks" offer and the search in them (v226/languages.js); the cases
 // of the search are in tests/languages.json, for the phone apps too.
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { findLanguages, languageNames, nameOf } from "../v225/languages.js";
-import { canonicalTag } from "../v225/import-review.js";
+import { findLanguages, languageNames, nameOf } from "../v226/languages.js";
+import { canonicalTag } from "../v226/import-review.js";
 
 const LOCALES = ["ru", "en", "sr", "sr-Latn"];
 const find = query => findLanguages(languageNames("ru"), query, "ru");

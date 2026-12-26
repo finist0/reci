@@ -8,7 +8,7 @@ internal data class DeckWord(val id: String, val word: String, val meaning: Stri
 }
 
 // An edit of the words of a deck, which ImportLibrary.revise stores in one transaction. The rules
-// are those of web/v225/deck-edits.js; tests/deck-edits.json has the cases for all three apps.
+// are those of web/v226/deck-edits.js; tests/deck-edits.json has the cases for all three apps.
 // changed: the texts as typed, null for one that stays. added: words that all have a translation;
 // one the deck has is not added again. removed: the ids of cards.
 internal class DeckEdits(val changed: List<Changed> = emptyList(), val added: List<SchoolList.Row> = emptyList(),

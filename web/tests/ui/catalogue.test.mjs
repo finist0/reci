@@ -240,12 +240,12 @@ test("a file or a link left by a download of the catalogue is checked like a new
     // Left when the page is closed between the download and the check, and during the download.
     for (const left of [`file: new File(["another file"], "words.apkg"), origin: ${JSON.stringify(raw)}`, `link: ${JSON.stringify(raw)}`]) {
         await page.open(server.url);
-        await page.eval(`import("./v225/import-inbox.js").then(m => m.stage({ ${left} }, false)).then(() => null)`);
+        await page.eval(`import("./v226/import-inbox.js").then(m => m.stage({ ${left} }, false)).then(() => null)`);
         await enter(page, server, 'return new Response("another file");');
         if (left.startsWith("link")) await press(page, "dialog", "Продолжить");
         if (left.startsWith("link")) await press(page, "dialog", "Скачать и проверить");
         await page.waitFor(`${said}.includes("изменился после нашей проверки")`);
-        assert.deepEqual(await page.eval('import("./v225/import-inbox.js").then(m => m.jobs())'), []);
+        assert.deepEqual(await page.eval('import("./v226/import-inbox.js").then(m => m.jobs())'), []);
     }
     assert.deepEqual(await told(page), { "sr-ru-words:sum": 1 });
 });
@@ -337,7 +337,7 @@ test("a file other than the one checked is not added", async t => {
     await page.waitFor(`${said}.includes("изменился после нашей проверки")`);
     assert.equal(await page.eval('document.querySelector("dialog > div a").href'), added.page);
     assert.deepEqual(await told(page), { "sr-ru-words:sum": 1 });
-    assert.deepEqual(await page.eval('import("./v225/import-inbox.js").then(m => m.jobs())'), []);
+    assert.deepEqual(await page.eval('import("./v226/import-inbox.js").then(m => m.jobs())'), []);
 });
 
 test("without an answer, or with statistics off, nothing is told", async t => {
@@ -502,7 +502,7 @@ test("Back takes one step through every view of My decks: the arrow, Escape and 
             await press(page, "dialog", "Предпросмотр");
             await page.waitFor(`${said}.includes("Определено автоматически")`);
         };
-        const noImport = async () => assert.deepEqual(await page.eval('import("./v225/import-inbox.js").then(m => m.jobs())'), []);
+        const noImport = async () => assert.deepEqual(await page.eval('import("./v226/import-inbox.js").then(m => m.jobs())'), []);
         // The deck just saved is on screen the first time.
         if (name === "arrow") await step(root, 1);
 

@@ -35,7 +35,7 @@ import org.kostja.reci.R
 import org.kostja.reci.data.*
 
 // The views of My decks that show one's own decks: all of them, and an open one with its words. The
-// counterpart of decksView and deckView in web/v225/import-screen.js.
+// counterpart of decksView and deckView in web/v226/import-screen.js.
 
 // A way to another view, with an icon before its name.
 @Composable

@@ -3,15 +3,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mergePreview } from "../v225/import-library.js";
+import { mergePreview } from "../v226/import-library.js";
 
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 const storage = new Map([["reci.prefs", JSON.stringify({ deck: "sr-ru" })]]);
 globalThis.localStorage = { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) };
 globalThis.document = { addEventListener() {} };
 globalThis.fetch = async url => ({ ok: true, json: async () => JSON.parse(read(url)), text: async () => read(url) });
-const R = await import("../v225/repo.js");
-const S = await import("../v225/store.js");
+const R = await import("../v226/repo.js");
+const S = await import("../v226/store.js");
 
 // An own deck of these words, learned alone, with its first card on the screen.
 async function start(words) {

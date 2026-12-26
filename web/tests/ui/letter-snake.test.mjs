@@ -12,7 +12,7 @@ after(() => server.close());
 
 const WORD = "пробудити", KNOWN = 3, DONT_KNOW = 1;
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
-const answer = page => page.eval("import('./v225/repo.js').then(R => R.answerOf(R.current()))");
+const answer = page => page.eval("import('./v226/repo.js').then(R => R.answerOf(R.current()))");
 const built = page => page.eval("document.querySelector('.built > span')?.textContent ?? null");
 const cells = page => page.eval("[...document.querySelectorAll('.letter-snake .letter-tile')].map(e => e.textContent)");
 const line = page => page.eval("[...document.querySelectorAll('.letter-snake .on')].length");
@@ -62,7 +62,7 @@ test("the word is drawn with one line, and is «Знаю» without a lift of the
     await page.waitFor("document.querySelector('.verdict.right') && document.querySelector('.mark.on')");
     await page.lift();
     assert.equal(await answer(page), KNOWN);
-    assert.equal(await page.eval("import('./v225/repo.js').then(R => R.current().key)"), WORD, "the line turns no card");
+    assert.equal(await page.eval("import('./v226/repo.js').then(R => R.current().key)"), WORD, "the line turns no card");
 });
 
 test("a chosen cell and a finished one have an edge in every theme, the marked one too", async t => {
@@ -153,7 +153,7 @@ test("a finger the system takes away makes no mistake, a redraw leaves it its li
     await page.waitFor("!document.querySelector('.letter-snake .on')");
     assert.equal(await has(page, ".letter-tile.tried"), false);
     await page.draw(trail.slice(0, 2).map(cell), { lift: false });
-    await page.eval("import('./v225/store.js').then(S => S.setPref('accentMode', 0))");
+    await page.eval("import('./v226/store.js').then(S => S.setPref('accentMode', 0))");
     await page.waitFor("document.querySelectorAll('.letter-snake .on').length === 2");
     const p = await page.point(cell(trail[2]));
     await page.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [p] });
@@ -197,7 +197,7 @@ test("a word drawn just before another screen opens is answered", async t => {
     }).observe(document.querySelector(".letter-snake"), { attributes: true })`);
     await page.draw(trail.map(cell));
     await page.waitFor("!document.querySelector('.letter-snake')");
-    await page.waitFor(`import('./v225/repo.js').then(R => R.answerOf(R.current()) === ${KNOWN})`);
+    await page.waitFor(`import('./v226/repo.js').then(R => R.answerOf(R.current()) === ${KNOWN})`);
     await page.tap('[data-act="back"]');
     await page.waitFor("document.querySelector('.verdict.right') && document.querySelector('.mark.on')");
 });
@@ -214,7 +214,7 @@ test("a whole line is held for a while, and «Не помню» pressed meanwhil
         await page.draw(trail.map(cell));
         await page.waitFor("document.querySelector('.verdict.right') && document.querySelector('.mark.on')");
         assert.equal(await answer(page), KNOWN, String(act));
-        assert.equal(await page.eval("import('./v225/repo.js').then(R => R.current().key)"), WORD, String(act));
+        assert.equal(await page.eval("import('./v226/repo.js').then(R => R.current().key)"), WORD, String(act));
         assert.ok(await page.eval("window.waits.includes(800)"));
     }
 });
@@ -225,9 +225,9 @@ const inGreen = (page, run) => page.eval(`void new MutationObserver((_, o) => {
     o.disconnect();
     ${run}
 }).observe(document.querySelector(".letter-snake"), { attributes: true })`);
-const state = page => page.eval(`import('./v225/repo.js').then(async R => {
-    const { prefs } = await import('./v225/store.js');
-    return { key: R.current().key, turned: prefs.cardCount, answer: R.answerOf(R.word("${WORD}")), known: (await import('./v225/telemetry.js')).state.counts.answers?.know ?? 0 };
+const state = page => page.eval(`import('./v226/repo.js').then(async R => {
+    const { prefs } = await import('./v226/store.js');
+    return { key: R.current().key, turned: prefs.cardCount, answer: R.answerOf(R.word("${WORD}")), known: (await import('./v226/telemetry.js')).state.counts.answers?.know ?? 0 };
 })`);
 
 test("«Дальше» and Enter while the word is green keep one answer and go on, a double tap no further", async t => {
@@ -237,11 +237,11 @@ test("«Дальше» and Enter while the word is green keep one answer and go 
         const page = await app(t), { trail } = await way(page), before = await state(page);
         await inGreen(page, act + act);
         await page.draw(trail.map(cell));
-        await page.waitFor(`import('./v225/repo.js').then(R => R.current().key !== "${WORD}")`);
+        await page.waitFor(`import('./v226/repo.js').then(R => R.current().key !== "${WORD}")`);
         const after = await state(page);
         assert.deepEqual([after.turned, after.answer], [before.turned + 1, KNOWN], act);
         // The time of the green goes by and brings nothing.
-        assert.ok(await page.stays(`import('./v225/repo.js').then(R => R.current().key === ${JSON.stringify(after.key)} && !document.querySelector(".verdict"))`, 1200));
+        assert.ok(await page.stays(`import('./v226/repo.js').then(R => R.current().key === ${JSON.stringify(after.key)} && !document.querySelector(".verdict"))`, 1200));
         const later = await state(page);
         assert.deepEqual(later, after);
         assert.equal(later.known - before.known, 1);
@@ -321,8 +321,8 @@ test("the setting is one of four, and a word of three letters gets the tiles", a
     await page.tap('[data-act="back"]');
     await page.waitFor("document.querySelector('.letter-snake')");
     assert.equal(await has(page, ".letter-tiles"), false);
-    const short = await page.eval("Promise.all([import('./v225/repo.js'), import('./v225/typed-answer.js')]).then(([R, T]) => R.words.find(w => w.cyr.length === 3 && T.typeable(w.cyr, w.pos, 'sr')).key)");
-    await page.eval(`import('./v225/store.js').then(S => S.setPrefs({ currentKey: ${JSON.stringify(short)} }))`);
+    const short = await page.eval("Promise.all([import('./v226/repo.js'), import('./v226/typed-answer.js')]).then(([R, T]) => R.words.find(w => w.cyr.length === 3 && T.typeable(w.cyr, w.pos, 'sr')).key)");
+    await page.eval(`import('./v226/store.js').then(S => S.setPrefs({ currentKey: ${JSON.stringify(short)} }))`);
     await page.waitFor("document.querySelector('.letter-tiles')");
 });
 

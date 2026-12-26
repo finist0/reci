@@ -19,7 +19,7 @@ async function app(t, decks = []) {
     t.after(() => page.close());
     await page.open(server.url);
     if (decks.length) await page.eval(`(async decks => {
-        const { ImportLibrary } = await import("./v225/import-library.js");
+        const { ImportLibrary } = await import("./v226/import-library.js");
         const db = await ImportLibrary.open();
         for (const { words, ...deck } of decks) {
             const cards = words.map(([word, meaning], i) => ({ guid: "w" + i, word, meaning, sections: [{ id: "list", name: deck.name }] }));
@@ -56,7 +56,7 @@ const fill = (page, title, text) => page.eval(`(() => {
     input.dispatchEvent(new Event("input", { bubbles: true }));
 })()`);
 const library = page => page.eval(`(async () => {
-    const db = await (await import("./v225/import-library.js")).ImportLibrary.open(indexedDB, false);
+    const db = await (await import("./v226/import-library.js")).ImportLibrary.open(indexedDB, false);
     const s = await db.snapshot();
     db.channel?.close(); db.db.close();
     return s.families.map(f => ({ name: f.name, pair: [f.learned, f.translation], sections: f.sections.map(x => x.name),
@@ -109,7 +109,7 @@ test("a name is typed over in its place, and Escape gives it up", async t => {
     assert.equal(await page.eval('document.querySelector("dialog h3.deck-name").textContent'), "К субботе");
     const [deck] = await library(page);
     assert.deepEqual([deck.name, deck.sections], ["К субботе", ["К субботе"]]);
-    await page.waitFor(`import("./v225/repo.js").then(R => R.importedSections.some(([, name]) => name === "К субботе"))`);
+    await page.waitFor(`import("./v226/repo.js").then(R => R.importedSections.some(([, name]) => name === "К субботе"))`);
 });
 
 test("the two languages stand in one row and are changed at once, the same one on both sides trades places", async t => {
@@ -155,7 +155,7 @@ test("a word is corrected in its place and keeps its progress and star", async t
     assert.deepEqual((await words(page))[0], ["ку̏ћа", "дом"]);
     const [after] = await library(page);
     assert.deepEqual(after.cards, [[before.cards[0][0], "ку̏ћа", "дом", true, 2], ...before.cards.slice(1)]);
-    await page.waitFor(`import("./v225/repo.js").then(R => R.words.some(w => w.family && w.meanings[0] === "дом"))`);
+    await page.waitFor(`import("./v226/repo.js").then(R => R.words.some(w => w.family && w.meanings[0] === "дом"))`);
 });
 
 test("a correction not saved is not lost by a step back or another word without a question", async t => {
@@ -179,7 +179,7 @@ test("a correction not saved is not lost by a step back or another word without 
 
 test("clearing the favourites takes the star off a word of one's own deck too and keeps its progress", async t => {
     const page = await app(t, [list]);
-    await page.eval(`import("./v225/repo.js").then(R => R.toggleFav(R.word("молим")))`);
+    await page.eval(`import("./v226/repo.js").then(R => R.toggleFav(R.word("молим")))`);
     await page.tap("dialog header button");
     await page.waitFor('!document.querySelector("dialog")');
     await page.tap('[data-act="back"]');
@@ -195,7 +195,7 @@ test("clearing the favourites takes the star off a word of one's own deck too an
     await page.tap(".modal button", "Очистить");
     await page.waitFor("/Избранное · 0/.test(document.querySelector('.head h1').textContent)");
     assert.deepEqual((await library(page))[0].cards.map(c => c.slice(3)), [[false, 2], [false, 0], [false, 0]]);
-    assert.equal(await page.eval(`import("./v225/repo.js").then(R => R.starred(R.word("молим")))`), false);
+    assert.equal(await page.eval(`import("./v226/repo.js").then(R => R.starred(R.word("молим")))`), false);
     assert.deepEqual(page.errors, []);
 });
 
@@ -395,7 +395,7 @@ test("Back leads to the decks when the open one was deleted in another tab durin
     await press(page, "Предпросмотр");
     await languages(page, "fr", "sr");
     await page.eval(`(async () => {
-        const db = await (await import("./v225/import-library.js")).ImportLibrary.open();
+        const db = await (await import("./v226/import-library.js")).ImportLibrary.open();
         await db.delete("list", await db.revision());
         db.channel?.close(); db.db.close();
     })().then(() => null)`);

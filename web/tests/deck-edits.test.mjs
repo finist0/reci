@@ -3,9 +3,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ImportLibrary, learnedKey } from "../v225/import-library.js";
-import { revised, renamed, shownMeaning } from "../v225/deck-edits.js";
-import { encode, readLibrary } from "../v225/anki/library-backup.js";
+import { ImportLibrary, learnedKey } from "../v226/import-library.js";
+import { revised, renamed, shownMeaning } from "../v226/deck-edits.js";
+import { encode, readLibrary } from "../v226/anki/library-backup.js";
 
 const f = JSON.parse(readFileSync(new URL("../../tests/deck-edits.json", import.meta.url), "utf8"));
 const card = ([id, source, ...texts], i) => {

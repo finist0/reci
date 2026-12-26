@@ -35,8 +35,8 @@ const rows = page => page.eval(`[...document.querySelectorAll("dialog .list-row"
 
 test("a list made from pasted words and the favourites is saved as a private deck of the pair",async t => {
     const page = await app(t);
-    await page.eval(`import("./v225/repo.js").then(R => R.toggleFav(R.word("молим")))`);
-    await page.waitFor(`import("./v225/repo.js").then(R => R.starred(R.word("молим")))`);
+    await page.eval(`import("./v226/repo.js").then(R => R.toggleFav(R.word("молим")))`);
+    await page.waitFor(`import("./v226/repo.js").then(R => R.starred(R.word("молим")))`);
     await openSettings(page);
     await page.tap('[data-act="importdeck"]');
     await button(page,"Создать новый список");
@@ -62,7 +62,7 @@ test("a list made from pasted words and the favourites is saved as a private dec
     await opened(page,"К пятнице");
     assert.equal(await status(page),"Изменения сохранены");
 
-    const saved = await page.eval(`import("./v225/import-library.js").then(async ({ImportLibrary}) => {
+    const saved = await page.eval(`import("./v226/import-library.js").then(async ({ImportLibrary}) => {
         const db = await ImportLibrary.open(indexedDB,false);
         const s = await db.snapshot();
         db.channel?.close(); db.db.close();
@@ -74,7 +74,7 @@ test("a list made from pasted words and the favourites is saved as a private dec
         ["g:","кућа","дом; кућа-здание"],
         ["g:","молим","пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)"],
         ["g:","nepoznato","neznano"]]]);
-    await page.waitFor(`import("./v225/repo.js").then(R => R.importedSections.some(([,name]) => name === "К пятнице"))`);
+    await page.waitFor(`import("./v226/repo.js").then(R => R.importedSections.some(([,name]) => name === "К пятнице"))`);
 });
 
 test("words found in the search become a list by way of the favourites, which are then cleared for the next one",async t => {
@@ -184,7 +184,7 @@ test("Wiktionary is asked only for the confirmed words without a translation",as
     await page.eval(`[...document.querySelectorAll("dialog .list-row")].at(-1).querySelector("button").click()`);
     await button(page,"Сохранить список");
     await opened(page,"Вики");
-    const card = await page.eval(`import("./v225/import-library.js").then(async ({ImportLibrary}) => {
+    const card = await page.eval(`import("./v226/import-library.js").then(async ({ImportLibrary}) => {
         const db = await ImportLibrary.open(indexedDB,false);
         const s = await db.snapshot();
         db.channel?.close(); db.db.close();

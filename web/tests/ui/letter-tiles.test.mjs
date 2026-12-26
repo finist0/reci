@@ -11,8 +11,8 @@ after(() => server.close());
 
 const WORD = "пробудити", KNOWN = 3, DONT_KNOW = 1;
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
-const answer = page => page.eval("import('./v225/repo.js').then(R => R.answerOf(R.current()))");
-const key = page => page.eval("import('./v225/repo.js').then(R => R.current().key)");
+const answer = page => page.eval("import('./v226/repo.js').then(R => R.answerOf(R.current()))");
+const key = page => page.eval("import('./v226/repo.js').then(R => R.current().key)");
 const built = page => page.eval("document.querySelector('.built')?.textContent ?? null");
 const tiles = page => page.eval("[...document.querySelectorAll('.letter-tiles .letter-tile')].map(e => ({ id: e.dataset.arg, text: e.textContent }))");
 
@@ -86,12 +86,12 @@ test("the word built without a mistake is «Знаю», and only the tile taken 
     assert.equal(await answer(page), KNOWN);
     assert.equal(await has(page, ".letter-tiles"), false);
     await page.enter();
-    await page.waitFor(`import('./v225/repo.js').then(R => R.current().key !== ${JSON.stringify(WORD)})`);
+    await page.waitFor(`import('./v226/repo.js').then(R => R.current().key !== ${JSON.stringify(WORD)})`);
 });
 
 test("«Дальше» tapped twice while the last letter flies keeps one answer and goes on by one word", async t => {
     const page = await app(t);
-    const count = () => page.eval("import('./v225/store.js').then(S => S.prefs.cardCount)"), before = await count();
+    const count = () => page.eval("import('./v226/store.js').then(S => S.prefs.cardCount)"), before = await count();
     await page.eval(`void new MutationObserver((_, o) => {
         if (document.querySelector("[data-built]")?.textContent !== "${WORD}") return;
         o.disconnect();
@@ -106,8 +106,8 @@ test("«Дальше» tapped twice while the last letter flies keeps one answer
     }
     const now = await key(page);
     assert.equal(await count(), before + 1);
-    assert.equal(await page.eval(`import('./v225/repo.js').then(R => R.answerOf(R.word("${WORD}")))`), KNOWN);
-    assert.ok(await page.stays(`import('./v225/repo.js').then(R => R.current().key === ${JSON.stringify(now)} && !document.querySelector(".verdict"))`, 800));
+    assert.equal(await page.eval(`import('./v226/repo.js').then(R => R.answerOf(R.word("${WORD}")))`), KNOWN);
+    assert.ok(await page.stays(`import('./v226/repo.js').then(R => R.current().key === ${JSON.stringify(now)} && !document.querySelector(".verdict"))`, 800));
     assert.deepEqual(page.errors, []);
 });
 
@@ -263,8 +263,8 @@ test("Latin letters and a phrase", async t => {
     assert.match(await page.eval("document.querySelector('.letter-tiles').textContent"), /^[a-zčćšžđ]+$/);
     await finish(page, "probuditi");
     await page.waitFor("document.querySelector('.verdict.right')");
-    const phrase = await page.eval("import('./v225/repo.js').then(R => R.words.find(w => w.pos === 'phrase').key)");
-    await page.eval(`import('./v225/store.js').then(S => S.setPrefs({ currentKey: ${JSON.stringify(phrase)} }))`);
+    const phrase = await page.eval("import('./v226/repo.js').then(R => R.words.find(w => w.pos === 'phrase').key)");
+    await page.eval(`import('./v226/store.js').then(S => S.setPrefs({ currentKey: ${JSON.stringify(phrase)} }))`);
     await page.waitFor("document.querySelector('.reveal[data-act=reveal]')");
     assert.equal(await has(page, ".letter-tiles"), false);
 });

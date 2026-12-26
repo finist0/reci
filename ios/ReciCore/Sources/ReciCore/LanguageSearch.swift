@@ -1,6 +1,6 @@
 import Foundation
 
-// The search in the menus of languages of My decks, as web/v225/languages.js and LanguageSearch of
+// The search in the menus of languages of My decks, as web/v226/languages.js and LanguageSearch of
 // the Android app; tests/languages.json holds the cases.
 public struct LanguageSearch: Sendable {
     // The tag, its name and the language's own name as they are compared, and the code.

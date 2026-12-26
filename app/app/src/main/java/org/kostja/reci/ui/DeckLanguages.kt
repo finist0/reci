@@ -45,7 +45,7 @@ internal object DeckLanguages {
     }
 }
 
-// The search in the menus of languages, as web/v225/languages.js; tests/languages.json holds the
+// The search in the menus of languages, as web/v226/languages.js; tests/languages.json holds the
 // cases. [names] are the tags with their names in the language of the interface, [ui].
 internal class LanguageSearch(names: () -> List<Pair<String,String>>, private val ui: Locale) {
     // Of each tag its name, the language's own name and the code. Gathered once, by the first search.

@@ -15,7 +15,7 @@ async function favourites(t) {
     const page = await launch();
     t.after(() => page.close());
     await page.open(server.url);
-    const keys = await page.eval(`import('./v225/repo.js').then(R => {
+    const keys = await page.eval(`import('./v226/repo.js').then(R => {
         const ws = R.words.filter(w => w.pos !== "note" && w.pos !== "compare" && w.meanings.length).slice(-3);
         ws.forEach(R.toggleFav);
         return ws.map(w => w.key);
@@ -29,7 +29,7 @@ const q = (sel, key) => JSON.stringify(`${sel}[data-arg="${key}"]`);
 const title = page => page.eval("document.querySelector('.screen .head h1').textContent");
 const pressed = (page, key) => page.eval(`document.querySelector(${q(".row-star", key)})?.getAttribute("aria-pressed") ?? null`);
 const hasRow = (page, key) => page.eval(`!!document.querySelector(${q(".row", key)})`);
-const fav = (page, key) => page.eval(`import('./v225/repo.js').then(R => R.starred(R.word(${JSON.stringify(key)})))`);
+const fav = (page, key) => page.eval(`import('./v226/repo.js').then(R => R.starred(R.word(${JSON.stringify(key)})))`);
 const icon = (page, key) => page.eval(`document.querySelector(${q(".row-star", key)}).innerHTML`);
 const has = (page, sel) => page.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const star = (page, key) => page.tap(`.row-star[data-arg="${key}"]`);
@@ -126,8 +126,8 @@ test("Learn only these skips the word unstarred in the list", async t => {
     await star(page, b);
     await page.tap(".learn-fav");
     await page.waitFor("!!document.querySelector('.screen.card .star')");
-    assert.deepEqual(await page.eval("import('./v225/store.js').then(S => S.prefs.categories)"), ["M:fav"]);
-    const shown = await page.eval(`import('./v225/repo.js').then(R => {
+    assert.deepEqual(await page.eval("import('./v226/store.js').then(S => S.prefs.categories)"), ["M:fav"]);
+    const shown = await page.eval(`import('./v226/repo.js').then(R => {
         const seen = new Set();
         for (let i = 0; i < 6; i++) {
             seen.add(R.current()?.key);
@@ -138,7 +138,7 @@ test("Learn only these skips the word unstarred in the list", async t => {
     assert.deepEqual(shown, [a, c].sort());
 });
 
-const learnt = page => page.eval("import('./v225/repo.js').then(R => R.categories())");
+const learnt = page => page.eval("import('./v226/repo.js').then(R => R.categories())");
 const learnButton = page => page.eval("document.querySelector('.learn-fav')?.textContent ?? null");
 const onCard = page => page.waitFor("!!document.querySelector('.deck') && !document.querySelector('.learn-fav')");
 
@@ -165,7 +165,7 @@ test("the empty card screen offers the way back when no favourite is left", asyn
     const before = await learnt(page);
     await page.tap(".learn-fav");
     await onCard(page);
-    await page.eval(`import('./v225/repo.js').then(R => {
+    await page.eval(`import('./v226/repo.js').then(R => {
         for (const key of ${JSON.stringify([a, b, c])}) R.toggleFav(R.word(key));
         R.step(1);
     })`);
@@ -177,7 +177,7 @@ test("the empty card screen offers the way back when no favourite is left", asyn
 
 test("favourites chosen as the whole set by hand lead to the choice of sections", async t => {
     const { page } = await favourites(t);
-    await page.eval("import('./v225/repo.js').then(R => R.setCategories(['M:fav'], 0))");
+    await page.eval("import('./v226/repo.js').then(R => R.setCategories(['M:fav'], 0))");
     await page.waitFor("document.querySelector('.learn-fav')?.textContent === 'Выбрать слова'");
     await page.tap(".learn-fav");
     await page.waitFor("!!document.querySelector('[data-act=\"learn\"]')");
@@ -186,7 +186,7 @@ test("favourites chosen as the whole set by hand lead to the choice of sections"
 test("the search of the list finds an unstarred row", async t => {
     const { page, a, b, c } = await favourites(t);
     await star(page, b);
-    const plain = await page.eval(`import('./v225/repo.js').then(R => R.word(${JSON.stringify(b)}).cyr.replace(/[\\u0300-\\u036f]/g, ""))`);
+    const plain = await page.eval(`import('./v226/repo.js').then(R => R.word(${JSON.stringify(b)}).cyr.replace(/[\\u0300-\\u036f]/g, ""))`);
     await page.tap('[data-input="list"]');
     await page.type(plain);
     assert.ok(await hasRow(page, b));
@@ -197,7 +197,7 @@ test("the search of the list finds an unstarred row", async t => {
 
 test("a word unstarred outside the list keeps its row, one starred there joins it", async t => {
     const { page, b } = await favourites(t);
-    const d = await page.eval(`import('./v225/repo.js').then(R => {
+    const d = await page.eval(`import('./v226/repo.js').then(R => {
         R.toggleFav(R.word(${JSON.stringify(b)}));
         const d = R.words.find(w => w.pos !== "note" && w.pos !== "compare" && w.meanings.length);
         R.toggleFav(d);
@@ -270,7 +270,7 @@ test("the page of a word has the star of the learning card, wherever it was open
 test("the star leaves room for a long word and for the title of an article on a narrow screen", async t => {
     const { page } = await favourites(t);
     await page.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 568, deviceScaleFactor: 1, mobile: true });
-    const keys = await page.eval(`import('./v225/repo.js').then(async R => {
+    const keys = await page.eval(`import('./v226/repo.js').then(async R => {
         const longest = ok => R.words.filter(ok).sort((a, b) => b.cyr.length - a.cyr.length)[0];
         const ws = [longest(w => !/\\s/.test(w.cyr) && !R.isArticle(w)), longest(w => w.pos === "phrase"), R.words.find(w => w.pos === "compare"), R.words.find(w => w.pos === "note")].filter(Boolean);
         for (const w of ws) if (!R.starred(w)) R.toggleFav(w);
@@ -296,7 +296,7 @@ const question = page => page.eval("document.querySelector('.modal .dialog-title
 
 test("the favourites are cleared from the end of the list after a question with their number", async t => {
     const { page, a, b, c } = await favourites(t);
-    const progress = await page.eval(`Promise.all([import('./v225/repo.js'), import('./v225/store.js')]).then(([R, S]) => {
+    const progress = await page.eval(`Promise.all([import('./v226/repo.js'), import('./v226/store.js')]).then(([R, S]) => {
         R.setLearned(R.word(${JSON.stringify(a)}), true);
         S.putProgress(${JSON.stringify(b)}, { ...S.getProgress(${JSON.stringify(b)}), favs: { ru: true, en: true } });
         return R.progress(R.word(${JSON.stringify(a)})).state;
@@ -316,14 +316,14 @@ test("the favourites are cleared from the end of the list after a question with 
     await countIs(page, 0);
     assert.deepEqual(await page.eval("[...document.querySelectorAll('.row, .clear-fav, .learn-fav, .modal')].length"), 0);
     for (const key of [a, b, c]) assert.equal(await fav(page, key), false);
-    const kept = await page.eval(`import('./v225/store.js').then(S => [S.getProgress(${JSON.stringify(a)}).state, S.getProgress(${JSON.stringify(b)}).favs])`);
+    const kept = await page.eval(`import('./v226/store.js').then(S => [S.getProgress(${JSON.stringify(a)}).state, S.getProgress(${JSON.stringify(b)}).favs])`);
     assert.deepEqual(kept, [progress, { ru: false, en: true }], "the progress and the star of the other pair stay");
     assert.deepEqual(page.errors, []);
 });
 
 test("with a search in the list only the words it shows are cleared", async t => {
     const { page, a, b, c } = await favourites(t);
-    const word = await page.eval(`import('./v225/repo.js').then(R => R.word(${JSON.stringify(b)}).cyr)`);
+    const word = await page.eval(`import('./v226/repo.js').then(R => R.word(${JSON.stringify(b)}).cyr)`);
     await page.eval(`(() => { const i = document.querySelector('[data-input="list"]'); i.value = ${JSON.stringify(word)}; i.dispatchEvent(new Event("input", { bubbles: true })); })()`);
     await page.waitFor("document.querySelectorAll('.row').length === 1");
     await page.tap(".clear-fav");

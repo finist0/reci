@@ -13,10 +13,10 @@ globalThis.document = { addEventListener() {}, visibilityState: "visible" };
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const read = path => JSON.parse(readFileSync(resolve(ROOT, path), "utf-8"));
-const L = await import("../v225/lemmas.js");
-const { parse } = await import("../v225/repo.js");
-const { nounForms, CASES } = await import("../v225/forms.js");
-const { fold } = await import("../v225/search.js");
+const L = await import("../v226/lemmas.js");
+const { parse } = await import("../v226/repo.js");
+const { nounForms, CASES } = await import("../v226/forms.js");
+const { fold } = await import("../v226/search.js");
 
 const fixture = read("tests/lemmas.json");
 const decks = read("app/app/src/main/assets/decks.json");

@@ -2,7 +2,7 @@ import SwiftUI
 import ReciCore
 
 // The views of «Мои колоды» that show one's own decks: all of them, a deck from a file and an open one
-// with its words. The counterpart of decksView and deckView in web/v225/import-screen.js.
+// with its words. The counterpart of decksView and deckView in web/v226/import-screen.js.
 
 // A question over the screen: what is lost or removed by `act`, which a yes begins.
 struct Question {

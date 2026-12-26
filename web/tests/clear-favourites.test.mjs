@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { mergePreview } from "../v225/import-library.js";
+import { mergePreview } from "../v226/import-library.js";
 
 const read = name => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 const { clear } = JSON.parse(read("../tests/pair-stars.json"));
@@ -31,8 +31,8 @@ const db = {
         for (const id of ids) state.progress.set(id, { ...state.progress.get(id), fav: false });
     },
 };
-const R = await import("../v225/repo.js");
-const S = await import("../v225/store.js");
+const R = await import("../v226/repo.js");
+const S = await import("../v226/store.js");
 const [a, b] = family.cards.map(c => c.id);
 const key = k => ({ "I:a": a, "I:b": b })[k] ?? k;
 const own = cards => new Map(Object.entries(cards).map(([k, p]) => [key(k), p]));
