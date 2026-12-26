@@ -84,8 +84,7 @@ final class LetterTilesUITests: XCTestCase {
             app.enterSettings("learning")
             let mode = app.buttons["Перевод"].firstMatch
             if !mode.isSelected { mode.tap(.selected(mode)) }
-            let value = app.buttons[label].firstMatch
-            app.shown(value).tap(.selected(value))
+            app.chooseWay(label)
             app.backToSettings()
             app.buttons["back"].firstMatch.tap(.shows(app.buttons["next"].firstMatch))
         }

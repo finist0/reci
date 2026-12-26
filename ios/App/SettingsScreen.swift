@@ -897,42 +897,48 @@ struct SettingsScreen: View {
             .layoutRow(title)
     }
 
-    // «Как отвечать»: what asks for the hidden word. Its names take two lines on a phone, which a
-    // segmented control has no room for.
+    // «Как отвечать»: what asks for the hidden word, each on or off by itself. The names take two lines
+    // on a phone, which a segmented control has no room for.
     private var answering: some View {
         let p = model.palette
-        let prefs = model.prefs
         let title = t("Как отвечать")
-        let options = [t("Кнопками"), t("Буквами на экране"), t("Змейкой из букв"), t("С клавиатуры")]
-        let selected = prefs.typeAnswer ? 3 : prefs.letterSnake ? 2 : prefs.letterTiles ? 1 : 0
-        let notes = [t("Вспомните слово и откройте его кнопкой."), t("Соберите слово из букв и слогов: среди них есть лишние."),
-                     t("Проведите по буквам слова: следующая всегда рядом, сбоку, сверху или снизу."), t("Напишите слово в поле.")]
-        func value(_ i: Int) -> some View {
-            Button {
-                model.set {
-                    $0.letterTiles = i == 1
-                    $0.letterSnake = i == 2
-                    $0.typeAnswer = i == 3
+        let plates: [(way: AnswerWays.Way, name: String, note: String)] = [
+            (.buttons, t("Кнопками"), t("Вспомните слово и откройте его кнопкой.")),
+            (.tiles, t("Буквами на экране"), t("Соберите слово из букв и слогов: среди них есть лишние.")),
+            (.snake, t("Змейкой из букв"), t("Проведите по буквам слова: следующая всегда рядом, сбоку, сверху или снизу.")),
+            (.typing, t("С клавиатуры"), t("Напишите слово в поле."))]
+        let ways = AnswerWays.chosen(model.prefs.answerWays)
+        let note = model.prefs.cardMode == 2 ? t("В режиме «Слово» вводить нечего")
+            : ways.count > 1 ? t("Карточки берут эти способы по очереди. Если способ не подходит слову, оно берёт следующий.")
+            : plates.first { $0.way == ways[0] }?.note ?? ""
+        func plate(_ i: Int) -> some View {
+            let (way, name, _) = plates[i], on = ways.contains(way)
+            return Button { model.set { $0.answerWays = AnswerWays.tapped($0.answerWays, way) } } label: {
+                HStack(spacing: 5) {
+                    if on { Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).accessibilityHidden(true) }
+                    Text(name).font(.ui(14, on ? .semibold : .regular)).multilineTextAlignment(.center)
                 }
-            } label: {
-                Text(options[i]).font(.ui(14, i == selected ? .semibold : .regular)).foregroundStyle(i == selected ? p.accent : p.secondary)
-                    .multilineTextAlignment(.center).padding(.horizontal, 6).padding(.vertical, 8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(i == selected ? p.card : .clear))
-                    .contentShape(Rectangle())
+                .foregroundStyle(on ? p.accent : p.secondary)
+                .padding(.horizontal, 6).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(RoundedRectangle(cornerRadius: 14).fill(on ? p.card : .clear))
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(i == selected ? .isSelected : [])
+            .buttonStyle(TileStyle())
+            // One way stays on.
+            .disabled(on && ways.count == 1)
+            .accessibilityLabel(name)
+            .accessibilityAddTraits(on ? .isSelected : [])
         }
         return VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.ui(16)).foregroundStyle(p.text)
-            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
-                GridRow { value(0); value(1) }
-                GridRow { value(2); value(3) }
+            Grid(horizontalSpacing: 3, verticalSpacing: 3) {
+                GridRow { plate(0); plate(1) }
+                GridRow { plate(2); plate(3) }
             }
             .fixedSize(horizontal: false, vertical: true)
             .padding(3).background(RoundedRectangle(cornerRadius: 17).fill(p.panel))
-            Text(prefs.cardMode == 2 ? t("В режиме «Слово» вводить нечего") : notes[selected]).font(.ui(13)).foregroundStyle(p.secondary)
+            Text(note).font(.ui(13)).foregroundStyle(p.secondary)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
         .layoutRow(title)

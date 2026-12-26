@@ -24,12 +24,8 @@ public struct Prefs: Codable, Equatable {
     public var activeSize = 20
     public var cardCount = 0
     public var useMarks = true
-    // Where a card hides the word, a field to type it instead of the button that shows it.
-    public var typeAnswer = false
-    // There, tiles with letters to put the word together; typeAnswer wins over it.
-    public var letterTiles = false
-    // Or a field of letters to draw it through; it wins over letterTiles.
-    public var letterSnake = false
+    // The ways of answering that are on where a card hides the word (AnswerWays).
+    public var answerWays = AnswerWays.Way.buttons.rawValue
     public var reviewKnown = true
     // 0: full accentuation (ку̏ћа), 1: stressed syllable only (ку́ћа), 2: none.
     public var accentMode = 1
@@ -81,7 +77,7 @@ public struct Prefs: Codable, Equatable {
 
     enum CodingKeys: String, CodingKey, CaseIterable {
         case deckId = "deck"
-        case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, typeAnswer, letterTiles, letterSnake, reviewKnown, accentMode, accentKey
+        case uiLang, latinFirst, showBothScripts, autoSpeak, cardMode, activeSize, cardCount, useMarks, answerWays, reviewKnown, accentMode, accentKey
         case theme, wordSize, order, shuffleSeed, currentKey, categories, todayDate, todayCount
         case lockMode, lastShown, pendingAnswer
         case themeMode
@@ -101,9 +97,7 @@ public struct Prefs: Codable, Equatable {
         activeSize = try c.decodeIfPresent(Int.self, forKey: .activeSize) ?? d.activeSize
         cardCount = try c.decodeIfPresent(Int.self, forKey: .cardCount) ?? d.cardCount
         useMarks = try c.decodeIfPresent(Bool.self, forKey: .useMarks) ?? d.useMarks
-        typeAnswer = try c.decodeIfPresent(Bool.self, forKey: .typeAnswer) ?? d.typeAnswer
-        letterTiles = try c.decodeIfPresent(Bool.self, forKey: .letterTiles) ?? d.letterTiles
-        letterSnake = try c.decodeIfPresent(Bool.self, forKey: .letterSnake) ?? d.letterSnake
+        answerWays = try c.decodeIfPresent(String.self, forKey: .answerWays) ?? d.answerWays
         reviewKnown = try c.decodeIfPresent(Bool.self, forKey: .reviewKnown) ?? d.reviewKnown
         accentMode = try c.decodeIfPresent(Int.self, forKey: .accentMode) ?? d.accentMode
         accentKey = try c.decodeIfPresent(Bool.self, forKey: .accentKey) ?? d.accentKey

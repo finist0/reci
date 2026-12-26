@@ -670,6 +670,17 @@ extension XCUIApplication {
         XCTAssertTrue(destination.appears(within: uiWait))
     }
 
+    // Leaves only this way of answering on, on the page with the plates of «Как отвечать». The last one
+    // on takes no tap, so the others go off after it.
+    func chooseWay(_ name: String) {
+        let way = buttons[name].firstMatch
+        if !shown(way).isSelected { way.tap(.selected(way)) }
+        for other in ["Кнопками", "Буквами на экране", "Змейкой из букв", "С клавиатуры"] where other != name {
+            let plate = buttons[other].firstMatch
+            if shown(plate).isSelected { plate.tap(.turned(plate)) }
+        }
+    }
+
     func chooseThemeTile(_ tile: XCUIElement) {
         guard !tile.isSelected else { return }
         let choose = buttons["chooseTheme"]

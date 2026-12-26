@@ -104,6 +104,10 @@ public final class Store {
         let dec = JSONDecoder()
         stored = (try? Data(contentsOf: prefsURL)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
         lastLocal = stored
+        // The way of answering chosen in 2.25 or before. A widget may answer before the app is opened:
+        // it saves all the settings, so it has to read that way too.
+        stored = AnswerWays.upgraded(stored)
+        let upgraded = stored["answerWays"] as? String != lastLocal["answerWays"] as? String
         reconcileCursors()
         // A first start picks a deck by the phone's language. Earlier users learned the first
         // deck before there was a choice.
@@ -131,7 +135,7 @@ public final class Store {
         }
         prefs = p
         progress = (try? Data(contentsOf: progressURL(d))).flatMap { try? dec.decode([String: Progress].self, from: $0) } ?? [:]
-        if migrateSettings && (settle || pairDeck == nil) { savePrefs() }
+        if migrateSettings && (settle || pairDeck == nil || upgraded) { savePrefs() }
     }
 
     var legacyCourseEdited: Bool {

@@ -600,7 +600,7 @@ public enum LibraryBackup {
             var prefs = try read(dir,"prefs.json")
             for tag in tags.sorted() {
                 let d = deck(tag), file = image.scopes[tag]
-                var settings = file?["prefs"] as? Object
+                var settings = (file?["prefs"] as? Object).map(AnswerWays.upgraded)
                 if image.tables == nil {
                     if settings == nil { settings = Backup.project(d,prefs:prefs,progress:[:])["prefs"] as? Object }
                     if settings?["cardCount"] == nil { settings?["cardCount"] = prefs[d.scoped("cardCount")] }

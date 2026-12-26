@@ -1299,7 +1299,7 @@ final class ReciUITests: XCTestCase {
         openSettings()
         app.enterSettings("learning")
         reach(app.buttons["Перевод"].firstMatch).tap(.selected(app.buttons["Перевод"].firstMatch))
-        reach(app.buttons["С клавиатуры"].firstMatch).tap(.selected(app.buttons["С клавиатуры"].firstMatch))
+        app.chooseWay("С клавиатуры")
         for title in more {
             let row = app.switches[title].firstMatch
             let on = reach(row).value as? String == "1"

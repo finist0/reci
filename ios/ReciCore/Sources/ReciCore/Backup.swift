@@ -32,7 +32,7 @@ public enum Backup {
         else { throw Failure.notAProgressFile }
         let progress = try JSONDecoder().decode([String: Progress].self, from: JSONSerialization.data(withJSONObject: progressObj))
         if let prefsObj = obj["prefs"] as? [String: Any] {
-            var prefs = try JSONDecoder().decode(Prefs.self, from: JSONSerialization.data(withJSONObject: prefsObj))
+            var prefs = try JSONDecoder().decode(Prefs.self, from: JSONSerialization.data(withJSONObject: AnswerWays.upgraded(prefsObj)))
             prefs.currentKey = nil
             prefs.lastShown = ""
             prefs.pendingAnswer = nil

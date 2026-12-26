@@ -18,11 +18,19 @@ struct Showing {
     var mode: Int
     // Counted as shown: not while the card tour shows its own card over it.
     var counted = false
-    // The word as it is built from tiles or drawn through a field, with the way and the alphabet it
-    // is asked in.
+    // The way it is answered, nil until the screen tells what it has room for, and the word as it is
+    // built from tiles or drawn through a field.
+    var way: AnswerWays.Way? = nil
     var tiles: LetterTiles.State? = nil
     var snake: SnakeBoard? = nil
-    var lettersAsked = [Bool]()
+    // What the way was chosen by: the setting, and whether the letters are Latin.
+    struct Asked: Equatable {
+        let ways: String
+        let latin: Bool
+    }
+    var asked: Asked? = nil
+    // The turns before this showing took its own, if it took one.
+    var turnsBefore: AnswerWays.Turns? = nil
     // What was typed or built for the word, once it is checked.
     var verdict: TypedAnswer.Verdict? = nil
 }
@@ -83,7 +91,7 @@ final class AppModel: ObservableObject {
             try? FileManager.default.removeItem(at: DeckJob.inbox(base: DeckImportSession.intakeDirectory))
             try? FileManager.default.removeItem(at: ListDrafts(base: DeckImportSession.intakeDirectory).dir)
             UserDefaults.standard.removeObject(forKey: Self.newsSeen)
-            for k in Self.introKeys { UserDefaults.standard.removeObject(forKey: k) }
+            for k in Self.introKeys + [Self.turnsKey] { UserDefaults.standard.removeObject(forKey: k) }
             crash.clear()
         }
         // UI tests cannot crash the app on purpose; "-uitest-crash" stands for a crash at the last start.
@@ -116,13 +124,14 @@ final class AppModel: ObservableObject {
             p.wordSize = n
             repo.prefs = p
         }
-        // UI tests: "-uitest-tiles" asks for the words by «Буквами на экране», "-uitest-snake" by
-        // «Змейкой из букв».
-        if args.contains("-uitest-tiles") || args.contains("-uitest-snake") {
+        // UI tests: "-uitest-ways tiles,snake" asks for the words by these ways of answering in turn,
+        // "-uitest-tiles" and "-uitest-snake" by that one alone.
+        let ways = args.firstIndex(of: "-uitest-ways").flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
+            ?? (args.contains("-uitest-tiles") ? "tiles" : args.contains("-uitest-snake") ? "snake" : nil)
+        if let ways {
             var p = repo.prefs
             p.cardMode = 1
-            p.letterTiles = args.contains("-uitest-tiles")
-            p.letterSnake = args.contains("-uitest-snake")
+            p.answerWays = ways
             repo.prefs = p
         }
         // UI tests: "-uitest-cover" shows the word first, its translation covered.
@@ -637,7 +646,7 @@ final class AppModel: ObservableObject {
             s.stage = stageLabel(w)
             showing = s
         }
-        layLetters()
+        askWay()
         // Counted once it is seen: the card tour shows its own card over it.
         if showing?.counted == false && !TourEngine.shared.holdsCard {
             if w.imported {
@@ -675,55 +684,99 @@ final class AppModel: ObservableObject {
     }
 
     // «С клавиатуры»: whether the card on screen waits for its word to be typed.
-    var asksTyping: Bool {
-        prefs.typeAnswer && typeable
-    }
-
-    private var typeable: Bool {
-        guard let s = showing, s.recall, !s.revealed, let w = repo.word(s.key) else { return false }
-        return isTypeable(w)
-    }
+    var asksTyping: Bool { showing?.revealed == false && showing?.way == .typing }
 
     private func isTypeable(_ w: Word) -> Bool { TypedAnswer.typeable(w.cyr, pos: w.pos, lang: w.importedLearned ?? deck.target) }
 
     // «Буквами на экране» and «Змейкой из букв»: whether the card on screen waits for its word to be
-    // put together. Not so where there is nothing to choose from (LetterTiles.start).
+    // put together.
     var asksLetters: Bool { showing?.revealed == false && (showing?.tiles != nil || showing?.snake != nil) }
 
     // What the card screen has room for, told by the screen, which may still be too low as the app
     // starts. A word begun keeps its letters.
     func makeRoom(_ room: LetterRoom) {
-        if room != letterRoom, let s = showing, !(s.tiles?.begun ?? s.snake?.state.begun ?? true) { showing?.lettersAsked = [] }
+        if room != letterRoom, var s = showing, !s.revealed, !(s.tiles?.begun ?? s.snake?.state.begun ?? false) {
+            // A phrase has no field on a low screen. The turn taken then is given back, for the way
+            // to be chosen by the screen as it is.
+            if let before = s.turnsBefore, let old = letterRoom, room.rows > old.rows { answerTurns = before }
+            (s.asked, s.tiles, s.snake, s.turnsBefore) = (nil, nil, nil, nil)
+            showing = s
+        }
         letterRoom = room
-        layLetters()
+        askWay()
     }
 
     private var letterRoom: LetterRoom?
 
-    // The letters of the card on screen follow from its showing, so they are the same after a restart.
-    private func layLetters() {
-        guard let room = letterRoom, var s = showing, !s.revealed, let w = repo.word(s.key) else { return }
-        guard prefs.letterTiles || prefs.letterSnake, !prefs.typeAnswer, typeable else {
-            guard s.tiles != nil || s.snake != nil else { return }
-            s.tiles = nil
-            s.snake = nil
+    // The turns of the ways of answering. They are of this phone alone and in no progress file.
+    private static let turnsKey = "answerTurns"
+    private var answerTurns: AnswerWays.Turns {
+        get { UserDefaults.standard.data(forKey: Self.turnsKey).flatMap { try? JSONDecoder().decode(AnswerWays.Turns.self, from: $0) } ?? AnswerWays.Turns() }
+        set {
+            let encoder = JSONEncoder()
+            // UITestRestart compares what is kept by its bytes.
+            encoder.outputFormatting = .sortedKeys
+            UserDefaults.standard.set(try? encoder.encode(newValue), forKey: Self.turnsKey)
+        }
+    }
+
+    // How the card on screen waits for its word. The way is kept with its showing, over a restart
+    // too, and the letters follow from the showing, so both are the same then. The settings may turn
+    // the way off meanwhile, or change the letters to the other script.
+    private func askWay() {
+        guard var s = showing, !s.revealed, let w = repo.word(s.key) else { return }
+        guard s.recall else {
+            guard s.asked != nil else { return }
+            (s.way, s.asked, s.tiles, s.snake) = (nil, nil, nil, nil)
             showing = s
             return
         }
-        let latin = !w.imported && deck.target == "sr" && prefs.latinFirst
-        let asked = [prefs.letterSnake, latin]
-        if (s.tiles != nil || s.snake != nil) && s.lettersAsked == asked { return }
-        s.lettersAsked = asked
-        let lang = w.importedLearned ?? deck.target, seed = LetterTiles.seedOf(s.id), native = w.importedTranslation ?? deck.native
-        let others = TypedAnswer.synonyms(w, repo.words), id = s.id
-        // A word the snake has no field for gets the tiles.
-        let field = !prefs.letterSnake ? nil : LetterSnake.start(
-            w.cyr, lang: lang, seed: seed, meanings: w.meanings, native: native, latin: latin,
-            others: others, pool: poolOfTiles(), rows: room.rows, longest: room.longestInCell)
-        s.snake = field.map { SnakeBoard($0, lang: lang) { [weak self] _ in self?.settle(id) } }
-        s.tiles = field != nil ? nil : LetterTiles.start(
-            w.cyr, lang: lang, seed: seed, meanings: w.meanings, native: native, latin: latin,
-            others: others, pool: poolOfTiles(), count: room.tiles, longest: room.longest)
+        let asked = Showing.Asked(ways: prefs.answerWays, latin: !w.imported && deck.target == "sr" && prefs.latinFirst)
+        guard s.asked != asked else { return }
+        let letters = AnswerWays.chosen(asked.ways).contains { $0 == .tiles || $0 == .snake }
+        guard letterRoom != nil || !letters else { return }
+        let turns = answerTurns, was = turns.wayOf(s.id), typeable = isTypeable(w), id = s.id
+        let lang = w.importedLearned ?? deck.target, seed = LetterTiles.seedOf(id), native = w.importedTranslation ?? deck.native
+        let others = letters ? TypedAnswer.synonyms(w, repo.words) : [], pool = letters ? poolOfTiles() : []
+        // Each is made only when the turn comes to it. Those of this showing go on in the same script.
+        var tiles = s.asked?.latin == asked.latin ? s.tiles : nil, snake = s.asked?.latin == asked.latin ? s.snake : nil
+        // What no other way takes is a phrase here too: a card of an own deck does not say that it is
+        // one.
+        func field(_ rows: Int, _ longest: Int) -> LetterSnake.State? {
+            LetterSnake.start(
+                w.cyr, lang: lang, seed: seed, meanings: w.meanings, native: native, latin: asked.latin,
+                others: others, pool: pool, rows: rows, longest: longest, phrase: !typeable)
+        }
+        func suits(_ way: AnswerWays.Way) -> Bool {
+            switch way {
+            case .buttons: return true
+            case .typing: return typeable
+            case .tiles:
+                if tiles == nil, typeable, let room = letterRoom {
+                    tiles = LetterTiles.start(
+                        w.cyr, lang: lang, seed: seed, meanings: w.meanings, native: native, latin: asked.latin,
+                        others: others, pool: pool, count: room.tiles, longest: room.longest)
+                }
+                return tiles != nil
+            case .snake:
+                // A window made lower since has no room for the field. The card keeps its way still,
+                // and takes no other turn.
+                if snake == nil, let room = letterRoom,
+                   let made = field(room.rows, room.longestInCell) ?? (was == .snake ? field(LetterRoom.mostRows, room.longestInCell) : nil) {
+                    snake = SnakeBoard(made, lang: lang) { [weak self] _ in self?.settle(id) }
+                }
+                return snake != nil
+            }
+        }
+        let (after, way) = AnswerWays.turn(turns, id, asked.ways) { suits($0) }
+        if after != turns {
+            answerTurns = after
+            s.turnsBefore = turns
+        }
+        s.way = way
+        s.asked = asked
+        s.tiles = way == .tiles ? tiles : nil
+        s.snake = way == .snake ? snake : nil
         showing = s
     }
 

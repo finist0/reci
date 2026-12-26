@@ -8,7 +8,10 @@ struct SnakeOnScreen {
         let frame: CGRect
         let on: Bool
         var tried: Bool { name.contains(": ") }
-        var text: String { String(name.prefix { $0 != "," && $0 != ":" }) }
+        var text: String {
+            let said = String(name.prefix { $0 != "," && $0 != ":" })
+            return said == "Пробел" ? " " : said
+        }
     }
 
     let app: XCUIApplication
@@ -61,10 +64,10 @@ final class LetterSnakeUITests: XCTestCase {
         app = XCUIApplication()
     }
 
-    private func open(_ more: [String] = [], reset: Bool = true) {
-        app.launchArguments = (reset ? fresh : ["-uitest", "-AppleLanguages", "(ru)"]) + ["-uitest-snake", "-uitest-current", word] + more
+    private func open(_ shown: String = "пробудити", _ more: [String] = [], reset: Bool = true) {
+        app.launchArguments = (reset ? fresh : ["-uitest", "-AppleLanguages", "(ru)"]) + ["-uitest-snake", "-uitest-current", shown] + more
         app.launch()
-        XCTAssertTrue(eventually { !field.cells().isEmpty }, "no field for \(word)")
+        XCTAssertTrue(eventually { !field.cells().isEmpty }, "no field for \(shown)")
     }
 
     private var field: SnakeOnScreen { SnakeOnScreen(app) }
@@ -126,7 +129,7 @@ final class LetterSnakeUITests: XCTestCase {
 
     // Draws the word with this many mistakes; it stays green until a button is pressed.
     private func drawHeld(mistakes: Int = 0) throws {
-        open(["-uitest-held"])
+        open(word, ["-uitest-held"])
         let way = try Way(field.cells(), word)
         var at = 0
         for k in way.forks.prefix(mistakes) {
@@ -237,26 +240,22 @@ final class LetterSnakeUITests: XCTestCase {
         XCTAssertEqual(field.cells().map(\.name), first)
     }
 
-    func testTheSettingIsOneOfFour() {
-        app.launchArguments = fresh + ["-uitest-tiles", "-uitest-current", word]
-        app.launch()
-        XCTAssertTrue(app.descendants(matching: .any)["letterTiles"].appears(within: uiWait))
-        app.openSettingsRoot()
-        app.enterSettings("learning")
-        let value = app.buttons["Змейкой из букв"].firstMatch
-        app.shown(value).tap(.selected(value))
-        XCTAssertFalse(app.buttons["Буквами на экране"].firstMatch.isSelected)
-        app.backToSettings()
-        app.buttons["back"].firstMatch.tap(.shows(app.buttons["next"].firstMatch))
-        XCTAssertTrue(eventually { !field.cells().isEmpty })
-        XCTAssertFalse(app.descendants(matching: .any)["letterTiles"].exists)
+    // The space has a cell of its own, which VoiceOver names.
+    func testAPhraseIsDrawnWithItsSpace() throws {
+        let phrase = "код куће"
+        open(phrase)
+        let cells = field.cells()
+        XCTAssertEqual(cells.filter { $0.text == " " }.count, 1, "no wrong cell is a space")
+        field.draw(try Way(cells, phrase).trail)
+        XCTAssertTrue(verdict.appears(within: uiWait))
+        XCTAssertEqual(verdict.label, "Верно")
     }
 
     // The word so far, the translation and the whole field are seen without scrolling, on the
     // device of the run, with the letters of the card at their usual and largest size.
     func testTheFieldIsLargeAndInSight() {
-        for size in [42, 72] {
-            open(["-uitest-wordsize", "\(size)"])
+        for (shown, means, size) in [(word, "разбудить", 42), (word, "разбудить", 72), ("ванредно стање", "чрезвычайное", 42), ("ванредно стање", "чрезвычайное", 72)] {
+            open(shown, ["-uitest-wordsize", "\(size)"])
             let cells = field.cells(), window = app.windows.firstMatch.frame
             for x in cells {
                 XCTAssertTrue(x.frame.width >= 33.5 && abs(x.frame.width - x.frame.height) < 1, "\(size): \(x)")
@@ -264,7 +263,7 @@ final class LetterSnakeUITests: XCTestCase {
                 XCTAssertTrue(x.frame.minX >= 24 && x.frame.maxX <= window.maxX - 14 && x.frame.maxY <= window.maxY, "\(size): \(x)")
             }
             let top = cells.map(\.frame.minY).min()!
-            let meaning = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'разбудить'")).firstMatch
+            let meaning = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", means)).firstMatch
             for el in [app.buttons["giveUp"], meaning] {
                 XCTAssertTrue(el.exists, "\(size): \(el)")
                 XCTAssertLessThanOrEqual(el.frame.maxY, top, "\(size): \(el)")

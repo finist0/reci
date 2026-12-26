@@ -23,12 +23,14 @@ struct LetterRoom: Equatable {
     let rows: Int
     let longestInCell: Int
 
+    static let mostRows = 5
+
     init(_ screen: GeometryProxy, wordSize: Int) {
         let scale = FontSize.scale(wordSize)
         let small = scale > 1.25 || screen.size.height + screen.safeAreaInsets.top + screen.safeAreaInsets.bottom < 700
         tiles = small ? 6 : screen.size.width < 480 ? 9 : 8
         longest = scale > 1.25 ? 2 : scale > 1.1 ? 3 : 4
-        rows = small ? 4 : 5
+        rows = small ? 4 : Self.mostRows
         longestInCell = scale > 1.1 ? 2 : 3
     }
 }
@@ -220,8 +222,8 @@ private struct TileFace: View {
     }
 }
 
-// Not dimmed while it lets no tap through.
-private struct TileStyle: ButtonStyle {
+// Not dimmed while it lets no tap through: a tile that has just come, the one way of answering on.
+struct TileStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.scaleEffect(configuration.isPressed ? 0.96 : 1)
     }
