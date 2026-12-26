@@ -15,7 +15,8 @@ final class AnswerWaysUITests: XCTestCase {
     private func open(_ word: String, _ ways: String, reset: Bool = true) {
         app.launchArguments = (reset ? fresh : ["-uitest", "-AppleLanguages", "(ru)"]) + ["-uitest-ways", ways, "-uitest-current", word]
         app.launch()
-        XCTAssertTrue(app.firstScreen())
+        // Not firstScreen(): these cards hide their word.
+        XCTAssertTrue(app.buttons["next"].firstMatch.appears(within: uiLoad), "no card for \(word)")
     }
 
     private func restart(_ word: String, _ ways: String) {

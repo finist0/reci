@@ -1529,8 +1529,8 @@ final class ReciUITests: XCTestCase {
         XCTAssertFalse(choose.exists)
         app.backToSettings()
         app.enterSettings("themes")
-        let page = app.scrollViews["winterRow"].frame
-        XCTAssertTrue(eventually { page.insetBy(dx: -1, dy: -1).contains(self.app.buttons["theme-\(last)"].frame) }, "the chosen one is out of sight")
+        let page = app.scrollViews["winterRow"].frame, opened = app.buttons["theme-\(last)"]
+        XCTAssertTrue(eventually { page.insetBy(dx: -1, dy: -1).contains(opened.frame) }, "the chosen one is out of sight: \(opened.frame) in \(page)")
     }
 
     // An option of the open menu, not a menu row whose value reads the same.
