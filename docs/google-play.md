@@ -86,7 +86,7 @@ Manage translations → Add your own translations.
 • Свои списки слов: недостающий перевод на русский или английский приложение ищет в Викисловаре.
 • Слова своих колод и списков можно исправлять, убирать и добавлять.
 • Упражнения к уроку: столбик, выбор перевода и написания, змейка из букв, пропуск в примере.
-• Четыре способа ответить: кнопками, буквами на экране, змейкой из букв или с клавиатуры.
+• Четыре способа ответить: кнопками, буквами на экране, змейкой из букв или с клавиатуры. Можно несколько по очереди.
 • Поиск как в словаре: по слову и по переводу, во встроенных и в своих колодах.
 • Большой словарь: больше 12 000 сербских и около 9 000 русских слов, выражения, идиомы и примеры с переводом.
 • Грамматика: склонение, спряжение и справочник с таблицами.
@@ -161,7 +161,7 @@ Manage translations → Add your own translations.
 • Ваши спискови речи: превод на руски или енглески који недостаје апликација тражи у Викиречнику.
 • Речи својих шпилова и спискова можете да исправљате, уклањате и додајете.
 • Вежбе за час: колона, избор превода и писања, змијица од слова, празно место у примеру.
-• Четири начина да одговорите: дугмадима, словима на екрану, змијицом од слова или с тастатуре.
+• Четири начина да одговорите: дугмадима, словима на екрану, змијицом од слова или с тастатуре. Може и више њих редом.
 • Претрага као у речнику: по речи и по преводу, у уграђеним и у вашим шпиловима.
 • Велики речник: око 9.000 руских и више од 12.000 српских речи, изрази, идиоми и примери са преводом.
 • Граматика: деклинација, конјугација и приручник са табелама.
@@ -238,7 +238,7 @@ MAIN FEATURES
 • Your own word lists: the app looks up a missing English or Russian translation in Wiktionary.
 • Correct, remove and add the words of your decks and lists.
 • Exercises for a lesson: a column, choosing the translation and the spelling, a letter snake, a gap in an example.
-• Four ways to answer: buttons, letters on the screen, a letter snake or the keyboard.
+• Four ways to answer: buttons, letters on the screen, a letter snake or the keyboard. Several can take turns.
 • Search as in a dictionary: by word and by translation, in the built-in decks and in your own.
 • A large dictionary: over 12,000 Serbian and about 9,000 Russian words, phrases, idioms and examples with translations.
 • Grammar: declension and conjugation tables, and a reference with tables.
@@ -307,7 +307,7 @@ GLAVNE MOGUĆNOSTI
 • Vaši spiskovi reči: prevod na ruski ili engleski koji nedostaje aplikacija traži u Vikirečniku.
 • Reči svojih špilova i spiskova možete da ispravljate, uklanjate i dodajete.
 • Vežbe za čas: kolona, izbor prevoda i pisanja, zmijica od slova, prazno mesto u primeru.
-• Četiri načina da odgovorite: dugmadima, slovima na ekranu, zmijicom od slova ili s tastature.
+• Četiri načina da odgovorite: dugmadima, slovima na ekranu, zmijicom od slova ili s tastature. Može i više njih redom.
 • Pretraga kao u rečniku: po reči i po prevodu, u ugrađenim i u vašim špilovima.
 • Veliki rečnik: oko 9.000 ruskih i više od 12.000 srpskih reči, izrazi, idiomi i primeri sa prevodom.
 • Gramatika: deklinacija, konjugacija i priručnik sa tabelama.
@@ -356,7 +356,7 @@ POŠTENO
 |---|---|---|---|---|---|
 | Название | 30 | 30 | 25 | 25 | 26 |
 | Краткое описание | 80 | 76 | 71 | 78 | 72 |
-| Полное описание | 4000 | 3197 | 3389 | 3029 | 3343 |
+| Полное описание | 4000 | 3225 | 3412 | 3053 | 3367 |
 
 ## Что ещё понадобится в Play Console
 

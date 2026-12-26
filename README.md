@@ -69,6 +69,7 @@ word stays with you.
 - **Exercises for a lesson.** Study a list as a column and with tasks: choose the translation,
   the word or the right spelling, draw the word as a snake, put it into an example.
 - **Four ways to answer.** Buttons, letters on the screen, a letter snake or the keyboard.
+  Turn on several, and the cards take them in turn.
 - **Search as in a dictionary.** By word and by translation, in any built-in pair of languages
   and in your own decks.
 - **A large dictionary of Serbian and Russian.** Over 12,000 Serbian and about 9,000 Russian
