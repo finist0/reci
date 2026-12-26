@@ -105,9 +105,9 @@ export function validateScope(file, clockMax = fullClockMax) {
         if (key === "uiLang") check(value == null || ["","en","sr","ru"].includes(value));
         else if (key === "categories") check(array(value) && value.every(s => typeof s === "string" && !s.startsWith("S:")));
         else if (["cardMode","activeSize","cardCount","accentMode","theme","wordSize","order","shuffleSeed"].includes(key)) check(Number.isSafeInteger(value));
-        else if (["uiLang","themeMode","searchDir","searchOff","searchPair"].includes(key)) check(value === null || typeof value === "string");
+        else if (["uiLang","themeMode","searchDir","searchOff","searchPair","answerWays"].includes(key)) check(value === null || typeof value === "string");
         else if (["glassDim","glassBlur"].includes(key)) check(Number.isFinite(value));
-        else if (["latinFirst","showBothScripts","autoSpeak","useMarks","typeAnswer","letterTiles","letterSnake","reviewKnown","accentKey","searchKeys","searchInText","searchByMeaning","searchIme"].includes(key)) check(typeof value === "boolean");
+        else if (["latinFirst","showBothScripts","autoSpeak","useMarks","reviewKnown","accentKey","searchKeys","searchInText","searchByMeaning","searchIme"].includes(key)) check(typeof value === "boolean");
     }
 }
 

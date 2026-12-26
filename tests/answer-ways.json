@@ -1,0 +1,108 @@
+{
+ "about": "The ways of answering, answer-ways.js, AnswerWays.kt and AnswerWays.swift. ways: their names in the order of the plates, default: the setting of a new user. chosen: a stored setting and the ways it turns on. tapped: the setting, the plate tapped, the setting after it. upgraded: the three settings of 2.25 and the one that takes their place. turns: from the empty state, for each showing of a card its id, the setting, the ways its word suits (the buttons suit any and are not named), the way it is answered, and the ways that had their turn in this round after it.",
+ "ways": ["buttons","tiles","snake","typing"],
+ "default": "buttons",
+ "chosen": [
+  ["buttons",["buttons"]],
+  ["snake",["snake"]],
+  ["typing,tiles",["tiles","typing"]],
+  ["tiles,tiles",["tiles"]],
+  ["",["buttons"]],
+  ["voice",["buttons"]],
+  ["voice,snake",["snake"]],
+  [null,["buttons"]]
+ ],
+ "tapped": [
+  ["buttons","buttons","buttons"],
+  ["buttons","snake","buttons,snake"],
+  ["buttons,snake","buttons","snake"],
+  ["typing","buttons","buttons,typing"],
+  ["","buttons","buttons"],
+  ["buttons,tiles,snake,typing","snake","buttons,tiles,typing"]
+ ],
+ "upgraded": [
+  [{"typeAnswer":false,"letterSnake":false,"letterTiles":false},"buttons"],
+  [{"typeAnswer":false,"letterSnake":false,"letterTiles":true},"tiles"],
+  [{"typeAnswer":false,"letterSnake":true,"letterTiles":false},"snake"],
+  [{"typeAnswer":false,"letterSnake":true,"letterTiles":true},"snake"],
+  [{"typeAnswer":true,"letterSnake":false,"letterTiles":false},"typing"],
+  [{"typeAnswer":true,"letterSnake":false,"letterTiles":true},"typing"],
+  [{"typeAnswer":true,"letterSnake":true,"letterTiles":false},"typing"],
+  [{"typeAnswer":true,"letterSnake":true,"letterTiles":true},"typing"]
+ ],
+ "turns": [
+  {"name": "one way for every card", "steps": [
+   {"id":"a","ways":"typing","fits":["tiles","snake","typing"],"way":"typing","used":[]},
+   {"id":"b","ways":"typing","fits":["tiles","snake","typing"],"way":"typing","used":[]}
+  ]},
+  {"name": "four ways in the order of the plates, then again", "steps": [
+   {"id":"a","ways":"buttons,tiles,snake,typing","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]},
+   {"id":"b","ways":"buttons,tiles,snake,typing","fits":["tiles","snake","typing"],"way":"tiles","used":["buttons","tiles"]},
+   {"id":"c","ways":"buttons,tiles,snake,typing","fits":["tiles","snake","typing"],"way":"snake","used":["buttons","tiles","snake"]},
+   {"id":"d","ways":"buttons,tiles,snake,typing","fits":["tiles","snake","typing"],"way":"typing","used":[]},
+   {"id":"e","ways":"buttons,tiles,snake,typing","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]}
+  ]},
+  {"name": "a showing keeps its way", "steps": [
+   {"id":"a","ways":"tiles,snake","fits":["tiles","snake","typing"],"way":"tiles","used":["tiles"]},
+   {"id":"b","ways":"tiles,snake","fits":["tiles","snake","typing"],"way":"snake","used":[]},
+   {"id":"b","ways":"tiles,snake","fits":["tiles","snake","typing"],"way":"snake","used":[]},
+   {"id":"a","ways":"tiles,snake","fits":["tiles","snake","typing"],"way":"tiles","used":[]},
+   {"id":"c","ways":"tiles,snake","fits":["tiles","snake","typing"],"way":"tiles","used":["tiles"]}
+  ]},
+  {"name": "a phrase takes the next way that suits it, and the way passed over has the next turn", "steps": [
+   {"id":"a","ways":"buttons,tiles,snake","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]},
+   {"id":"phrase","ways":"buttons,tiles,snake","fits":["snake"],"way":"snake","used":["buttons","snake"]},
+   {"id":"b","ways":"buttons,tiles,snake","fits":["tiles","snake","typing"],"way":"tiles","used":[]},
+   {"id":"c","ways":"buttons,tiles,snake","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]}
+  ]},
+  {"name": "phrases alone go round the ways that suit them", "steps": [
+   {"id":"a","ways":"buttons,tiles,snake","fits":["snake"],"way":"buttons","used":["buttons"]},
+   {"id":"b","ways":"buttons,tiles,snake","fits":["snake"],"way":"snake","used":["buttons","snake"]},
+   {"id":"c","ways":"buttons,tiles,snake","fits":["snake"],"way":"buttons","used":["buttons"]},
+   {"id":"d","ways":"buttons,tiles,snake","fits":["snake"],"way":"snake","used":["buttons","snake"]},
+   {"id":"e","ways":"buttons,tiles,snake","fits":["tiles","snake","typing"],"way":"tiles","used":[]}
+  ]},
+  {"name": "a word too short for the snake is typed", "steps": [
+   {"id":"a","ways":"snake,typing","fits":["tiles","typing"],"way":"typing","used":["typing"]},
+   {"id":"b","ways":"snake,typing","fits":["tiles","snake","typing"],"way":"snake","used":[]},
+   {"id":"c","ways":"snake,typing","fits":["tiles","snake","typing"],"way":"typing","used":["typing"]}
+  ]},
+  {"name": "none that is on suits: the snake gives way to the tiles, then to the buttons", "steps": [
+   {"id":"a","ways":"snake","fits":["tiles","typing"],"way":"tiles","used":[]},
+   {"id":"b","ways":"snake","fits":[],"way":"buttons","used":[]},
+   {"id":"c","ways":"snake,typing","fits":[],"way":"buttons","used":[]},
+   {"id":"d","ways":"snake,typing","fits":["tiles","snake","typing"],"way":"snake","used":["snake"]}
+  ]},
+  {"name": "none that is on suits: no tiles without the snake", "steps": [
+   {"id":"a","ways":"typing","fits":["tiles"],"way":"buttons","used":[]},
+   {"id":"b","ways":"tiles,typing","fits":[],"way":"buttons","used":[]},
+   {"id":"c","ways":"tiles,typing","fits":["tiles","snake","typing"],"way":"tiles","used":["tiles"]}
+  ]},
+  {"name": "a way turned off while its card is shown gives the card the next turn, one turned on changes nothing", "steps": [
+   {"id":"a","ways":"tiles","fits":["tiles","snake","typing"],"way":"tiles","used":[]},
+   {"id":"a","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"tiles","used":[]},
+   {"id":"a","ways":"buttons,snake","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]},
+   {"id":"b","ways":"buttons,snake","fits":["tiles","snake","typing"],"way":"snake","used":[]}
+  ]},
+  {"name": "a turn of the phone that leaves no room for the field gives the card the next way", "steps": [
+   {"id":"a","ways":"snake,typing","fits":["tiles","snake","typing"],"way":"snake","used":["snake"]},
+   {"id":"a","ways":"snake,typing","fits":["tiles","typing"],"way":"typing","used":[]},
+   {"id":"b","ways":"snake,typing","fits":["tiles","snake","typing"],"way":"snake","used":["snake"]}
+  ]},
+  {"name": "only the last ten showings are kept", "steps": [
+   {"id":"c0","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]},
+   {"id":"c1","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"tiles","used":[]},
+   {"id":"c2","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]},
+   {"id":"c3","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"tiles","used":[]},
+   {"id":"c4","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]},
+   {"id":"c5","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"tiles","used":[]},
+   {"id":"c6","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]},
+   {"id":"c7","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"tiles","used":[]},
+   {"id":"c8","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]},
+   {"id":"c9","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"tiles","used":[]},
+   {"id":"c10","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"buttons","used":["buttons"]},
+   {"id":"c1","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"tiles","used":["buttons"]},
+   {"id":"c0","ways":"buttons,tiles","fits":["tiles","snake","typing"],"way":"tiles","used":[]}
+  ]}
+ ]
+}

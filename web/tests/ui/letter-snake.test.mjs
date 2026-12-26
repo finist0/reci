@@ -22,7 +22,7 @@ const cell = i => `.letter-snake .letter-tile[data-arg="${i}"]`;
 const tap = (page, c) => page.draw([cell(c)]);
 
 async function app(t, prefs = {}, size) {
-    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: WORD, cardMode: 1, categories: ["L3"], letterSnake: true, ...prefs }) } });
+    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: WORD, cardMode: 1, categories: ["L3"], answerWays: "snake", ...prefs }) } });
     t.after(() => page.close());
     if (size) await page.send("Emulation.setDeviceMetricsOverride", { width: size[0], height: size[1], deviceScaleFactor: 2, mobile: true });
     await page.open(server.url);
@@ -337,14 +337,49 @@ test("a phrase lies in the field with its spaces, drawn by the line and by the k
     assert.deepEqual(page.errors, []);
 });
 
+test("the ways that are on come in turn, and a card keeps its way", async t => {
+    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: WORD, cardMode: 1, categories: ["L3"] }) } });
+    t.after(() => page.close());
+    await page.open(server.url);
+    await openSettings(page, "learning");
+    const plates = () => page.eval("[...document.querySelectorAll('[data-act=answering]')].map(e => e.ariaPressed)");
+    assert.deepEqual(await plates(), ["true", "false", "false", "false"]);
+    assert.equal(await page.eval("document.querySelector('[data-act=answering]').ariaDisabled"), "true");
+    await page.eval("document.querySelector('[data-act=answering]').click()");
+    assert.deepEqual(await plates(), ["true", "false", "false", "false"], "the last one stays on");
+    await page.tap('[data-act="answering"]', "Буквами");
+    await page.tap('[data-act="answering"]', "Змейкой");
+    assert.deepEqual(await plates(), ["true", "true", "true", "false"]);
+    assert.match(await page.eval("document.body.innerText"), /по очереди/);
+    const how = () => page.eval("document.querySelector('.letter-snake') ? 'snake' : document.querySelector('.letter-tiles') ? 'tiles' : 'buttons'");
+    const show = async n => {
+        await page.eval(`import('./v226/store.js').then(S => S.setPrefs({ cardCount: ${n}, currentKey: ${JSON.stringify(WORD)} }))`);
+        await page.waitFor("document.querySelector('.reveal, .letter-tiles, .letter-snake')");
+    };
+    await settingsBack(page);
+    await page.tap('[data-act="back"]');
+    const seen = [];
+    for (const n of [21, 22, 23, 24, 25, 26]) {
+        await show(n);
+        seen.push(await how());
+    }
+    assert.equal(new Set(seen.slice(0, 3)).size, 3, String(seen));
+    assert.equal(new Set(seen.slice(3)).size, 3, String(seen));
+    await page.open(server.url);
+    await page.waitFor("document.querySelector('.reveal, .letter-tiles, .letter-snake')");
+    assert.equal(await how(), seen[5], "a reload keeps the way");
+    assert.deepEqual(page.errors, []);
+});
+
 test("the setting is one of four, and a word of three letters gets the tiles", async t => {
-    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: WORD, cardMode: 1, categories: ["L3"], letterTiles: true }) } });
+    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: WORD, cardMode: 1, categories: ["L3"], answerWays: "tiles" }) } });
     t.after(() => page.close());
     await page.open(server.url);
     await page.waitFor("document.querySelector('.letter-tiles')");
     await openSettings(page, "learning");
     assert.equal(await page.eval("document.querySelectorAll('[data-act=answering]').length"), 4);
     await page.tap('[data-act="answering"]', "Змейкой");
+    await page.tap('[data-act="answering"]', "Буквами");
     assert.equal(await page.eval("document.querySelector('[data-act=answering].on').textContent"), "Змейкой из букв");
     await settingsBack(page);
     await page.tap('[data-act="back"]');

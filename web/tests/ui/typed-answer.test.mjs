@@ -18,7 +18,7 @@ const KNOWN = 3, DONT_KNOW = 1;
 
 // A card that hides its word, asked by typing.
 async function app(t, prefs = {}) {
-    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: "пробудити", cardMode: 1, categories: ["L3"], typeAnswer: true, ...prefs }) } });
+    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: "пробудити", cardMode: 1, categories: ["L3"], answerWays: "typing", ...prefs }) } });
     t.after(() => page.close());
     await page.open(server.url);
     return page;
@@ -31,12 +31,13 @@ async function type(page, text) {
 }
 
 test("the setting is off, and turns the button into a field", async t => {
-    const page = await app(t, { typeAnswer: undefined });
+    const page = await app(t, { answerWays: undefined });
     assert.equal(await has(page, FIELD), false);
     await page.waitFor("document.querySelector('.reveal[data-act=reveal]') && document.querySelector('.marks')");
 
     await openSettings(page, "learning");
     await page.tap('[data-act="answering"]', "С клавиатуры");
+    await page.tap('[data-act="answering"]', "Кнопками");
     await settingsBack(page);
     await page.tap('[data-act="back"]');
     await page.waitFor(`document.querySelector('${FIELD}')`);

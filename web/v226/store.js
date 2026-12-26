@@ -1,6 +1,7 @@
 // Settings and progress kept in the browser, the counterpart of Prefs and ProgressDb.
 
 import { withDate } from "./schedule.js";
+import { BUTTONS, START, upgraded } from "./answer-ways.js";
 
 const PREFS = "reci.prefs";
 const PROGRESS = "reci.progress";
@@ -96,13 +97,8 @@ const defaults = {
     activeSize: 20,
     cardCount: 0,
     useMarks: true,
-    // Where a card hides the word, a field to type it instead of the button that shows it.
-    typeAnswer: false,
-    // There, tiles with letters to put the word together. A page of an older version still open
-    // knows only typeAnswer, so that one wins.
-    letterTiles: false,
-    // The same in a field of letters, with a line drawn through them; wins over the tiles.
-    letterSnake: false,
+    // The ways of answering that are on where a card hides the word (answer-ways.js).
+    answerWays: BUTTONS,
     reviewKnown: true,
     accentMode: 1,
     accentKey: true,
@@ -278,6 +274,30 @@ function writePrefs() {
 // progress file that has them loads, and they are left out.
 for (const k of ["hintDone", "newKnownCount", "favHints", "favHintAt", "seasonal",
     "customDark", "customBg", "customCard", "customAccent", "customWord"]) delete stored[k];
+
+// The way of answering chosen in 2.25 or before. Written at once: a backup reads what is stored.
+const OLD_WAYS = ["typeAnswer", "letterTiles", "letterSnake"];
+const hasOldWays = p => OLD_WAYS.some(k => k in p);
+// The settings of a progress file, which may be of such a version too.
+const withWays = p => (hasOldWays(p) ? { answerWays: upgraded(p), ...p } : p);
+if (hasOldWays(stored)) {
+    stored.answerWays ??= upgraded(stored);
+    for (const k of OLD_WAYS) delete stored[k];
+    write(PREFS, stored);
+    previousPrefs = { ...stored };
+}
+
+// The turn of the ways of answering (answer-ways.js turn). It is of this browser alone and in no
+// backup; where it cannot be stored, a reload begins the turns anew.
+const TURN = "reci.answerTurn";
+let answerTurn = { ...START, ...read(TURN) };
+export const answersTurn = () => answerTurn;
+export function keepAnswersTurn(state) {
+    answerTurn = state;
+    try {
+        localStorage.setItem(TURN, JSON.stringify(state));
+    } catch {}
+}
 
 // The deck in use; null until decks.js picks one on a first start.
 let catalogue = [];
@@ -626,7 +646,7 @@ export function importData(data) {
     saveProgress();
     if (data.prefs) {
         for (const key of favBeforeKeys(stored,scoped(""))) delete stored[key];
-        setPrefs({ ...defaults, ...data.prefs, currentKey: null, lastShown: "", pendingAnswer: null });
+        setPrefs({ ...defaults, ...withWays(data.prefs), currentKey: null, lastShown: "", pendingAnswer: null });
     } else changed();
     return progress.size;
 }
@@ -679,8 +699,9 @@ export function backupTranslations(languages,p = backupSettings()) {
 export function scopeWrites(scopes,route) {
     const latest = JSON.parse(localStorage.getItem(PREFS)) ?? {}, writes = [];
     for (const [scope,file] of scopes) {
+        const prefs = withWays(file.prefs ?? {});
         for (const k of portable) {
-            const value = file.prefs?.[k];
+            const value = prefs?.[k];
             if (file.prefs == null && !PER_LANGUAGE.has(k)) continue;
             const key = PER_LANGUAGE.has(k) ? slot(scope,k) : k;
             if (value == null) delete latest[key]; else latest[key] = value;

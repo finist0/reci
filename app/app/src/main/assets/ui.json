@@ -2864,10 +2864,6 @@
   "en": "Can I answer in other ways than the buttons?",
   "sr": "Може ли да се одговара и без дугмади?"
  },
- "Да: Настройки → Карточки и обучение → «Как отвечать».": {
-  "en": "Yes: Settings → Cards and learning → “How to answer”.",
-  "sr": "Да: Подешавања → Картице и учење → „Како одговарати”."
- },
  "«Буквами на экране»: нажимайте буквы и слоги по порядку. Лишняя кнопка вздрогнет и в слово не попадёт.": {
   "en": "“Letters on screen”: tap the letters and parts of the word in order. A wrong one shakes and stays out of the word.",
   "sr": "„Словима на екрану”: додирујте слова и слогове по реду. Погрешно дугме задрхти и не улази у реч."
@@ -2888,14 +2884,9 @@
   "en": "With letters and the snake no mistake is “Know”, after one you decide, two or more are “Don't know”.",
   "sr": "Код слова и змијице без грешке је „Знам”, после једне одлучујете ви, а две или више су „Не знам”."
  },
- "Выражения, длинные ответы и карточка на экране блокировки остаются с кнопками.": {
-  "en": "Phrases, long answers and the card on the lock screen keep the buttons.",
-  "sr": "Изрази, дуги одговори и картица на закључаном екрану остају са дугмадима."
- },
- "Выражения и длинные ответы остаются с кнопками.": {
-  "en": "Phrases and long answers keep the buttons.",
-  "sr": "Изрази и дуги одговори остају са дугмадима."
- },
+ "Выражения собирают только змейкой, если помещаются.": {"en": "Phrases are built only as a snake, if they fit.", "sr": "Изрази се састављају само змијицом, ако стану."},
+ "Выражения собирают только змейкой, если помещаются. Карточка на экране блокировки остаётся с кнопками.": {"en": "Phrases are built only as a snake, if they fit. The card on the lock screen keeps the buttons.", "sr": "Изрази се састављају само змијицом, ако стану. Картица на закључаном екрану остаје са дугмадима."},
+ "Да: Настройки → Карточки и обучение → «Как отвечать». Включите несколько способов, и карточки будут брать их по очереди.": {"en": "Yes: Settings → Cards and learning → “How to answer”. Turn on several ways, and the cards take them in turn.", "sr": "Да: Подешавања → Картице и учење → „Како одговарати”. Укључите више начина и картице ће их узимати редом."},
  "Когда выученное слово придёт снова?": {
   "en": "When does a learned word come again?",
   "sr": "Када научена реч поново долази?"
@@ -3971,6 +3962,7 @@
  "Вспомните слово и откройте его кнопкой.": {"en": "Recall the word and open it with the button.", "sr": "Сетите се речи и отворите је дугметом."},
  "Соберите слово из букв и слогов: среди них есть лишние.": {"en": "Build the word from letters and parts of it: some of them do not belong.", "sr": "Саставите реч од слова и слогова: међу њима има сувишних."},
  "Напишите слово в поле.": {"en": "Type the word in the field.", "sr": "Напишите реч у пољу."},
+ "Карточки берут эти способы по очереди. Если способ не подходит слову, оно берёт следующий.": {"en": "The cards take these ways in turn. A word that does not suit one takes the next.", "sr": "Картице узимају ове начине редом. Ако начин не одговара речи, она узима следећи."},
  "Соберите слово из букв": {"en": "Build the word from letters", "sr": "Саставите реч од слова"},
  "Почти: одна ошибка": {"en": "Almost: one mistake", "sr": "Скоро тачно: једна грешка"},
  "Ошибок: %d": {"en": "Mistakes: %d", "sr": "Грешака: %d"},

@@ -19,6 +19,7 @@ import { ijekavian as makeIjekavian } from "./ijekavian.js";
 import * as Typed from "./typed-answer.js";
 import * as Tiles from "./letter-tiles.js";
 import * as Snake from "./letter-snake.js";
+import * as Ways from "./answer-ways.js";
 import * as Tut from "./tutorial.js";
 import * as Lm from "./lemmas.js";
 import * as Tours from "./tours.js";
@@ -754,9 +755,6 @@ function stageLabel(w) {
 
 const learnedTag = w => w.learned ?? Decks.current().target;
 
-// Whether the card on screen waits for its word to be typed.
-const asksTyping = (w, s) => prefs.typeAnswer && s.recall && !s.revealed && typeable(w);
-
 const typeable = w => Typed.typeable(w.cyr, w.pos, learnedTag(w));
 
 const typingField = (w, s) => `
@@ -833,17 +831,26 @@ function startTiles(w, s) {
     }, Tiles.seedOf(s.id));
 }
 
-// Whether the card on screen waits for its word to be put together: "tiles", "snake" or "". The
-// letters stay with the showing of the card, so the way back from another screen finds them as they
-// were. A word the snake has no field for gets the tiles.
-function asksLetters(w, s) {
-    if (!(prefs.letterTiles || prefs.letterSnake) || prefs.typeAnswer || !s.recall || s.revealed) return "";
-    const how = `${prefs.letterSnake} ${prefs.latinFirst}`;
-    if (s.lettersHow !== how) {
-        const board = prefs.letterSnake ? startSnake(w, s) : null;
-        Object.assign(s, { lettersHow: how, board, tiles: board || !typeable(w) ? null : startTiles(w, s), held: "" });
+// How the card on screen waits for its word (answer-ways.js), "" when it does not. The way and its
+// letters stay with the showing of the card, so the way back from another screen finds them as
+// they were. The settings may turn that way off meanwhile, or change the letters to another script.
+function answerWay(w, s) {
+    if (!s.recall || s.revealed) return "";
+    const how = `${prefs.answerWays} ${prefs.latinFirst}`;
+    if (s.how !== how) {
+        const make = {
+            [Ways.SNAKE]: () => startSnake(w, s),
+            [Ways.TILES]: () => typeable(w) && startTiles(w, s),
+            [Ways.TYPING]: () => typeable(w),
+        };
+        // Each is made only when the turn comes to it, and once.
+        const made = s.script === prefs.latinFirst ? { [s.way]: s.board ?? s.tiles ?? true } : {};
+        const game = way => (way in made ? made[way] : (made[way] = make[way]()));
+        const [turn, way] = Ways.turn(Store.answersTurn(), s.id, prefs.answerWays, game);
+        Store.keepAnswersTurn(turn);
+        Object.assign(s, { how, way, script: prefs.latinFirst, held: "", board: way === Ways.SNAKE ? game(way) : null, tiles: way === Ways.TILES ? game(way) : null });
     }
-    return s.board ? "snake" : s.tiles ? "tiles" : "";
+    return s.way;
 }
 
 // The letters a voice may say alike are told apart.
@@ -1187,7 +1194,7 @@ function cardScreen() {
             </div></div>` + bottomNav();
     }
     const s = demo ? demoShow(w) : cardShow(w);
-    const letters = asksLetters(w, s), typing = letters || asksTyping(w, s);
+    const way = answerWay(w, s), letters = way === Ways.SNAKE || way === Ways.TILES, typing = letters || way === Ways.TYPING;
     // Once checked, the buttons are there whatever the setting: a near miss is graded by them.
     const verdict = s.revealed ? s.verdict : null;
     return head + `
@@ -1201,7 +1208,7 @@ function cardScreen() {
         </div>
         ${Store.libraryWriteFailed ? toast(t("Не удалось сохранить изменения в колоде")) : unsaved() ? unsavedNotice() : Tour.holds() ? "" : statsNotice()}
         <div class="controls">
-            ${letters === "snake" ? snakeField(s.board) : letters ? tileRows(w, s) : ""}
+            ${way === Ways.SNAKE ? snakeField(s.board) : letters ? tileRows(w, s) : ""}
             ${(prefs.useMarks || verdict) && !typing ? marksRow(s.answered, R.isArticle(w)) : ""}
             ${bottomNav()}
         </div>
@@ -2615,12 +2622,18 @@ function learningSettings() {
     t("Видно только перевод: вспомните слово и откройте его кнопкой или ответом."),
     t("Видно только слово: перевод открывается по нажатию.")][prefs.cardMode];
     const sizes = [10, 15, 20, 30];
-    const answering = prefs.typeAnswer ? 3 : prefs.letterSnake ? 2 : prefs.letterTiles ? 1 : 0;
+    const ways = Ways.chosen(prefs.answerWays);
     const answeringText = prefs.cardMode === 2 ? t("В режиме «Слово» вводить нечего")
+        : ways.length > 1 ? t("Карточки берут эти способы по очереди. Если способ не подходит слову, оно берёт следующий.")
         : [t("Вспомните слово и откройте его кнопкой."), t("Соберите слово из букв и слогов: среди них есть лишние."),
-            t("Проведите по буквам слова: следующая всегда рядом, сбоку, сверху или снизу."), t("Напишите слово в поле.")][answering];
+            t("Проведите по буквам слова: следующая всегда рядом, сбоку, сверху или снизу."), t("Напишите слово в поле.")][Ways.WAYS.indexOf(ways[0])];
+    const wayNames = [t("Кнопками"), t("Буквами на экране"), t("Змейкой из букв"), t("С клавиатуры")];
     return panel(choice(t("Карточки"), [t("Обучение"), t("Перевод"), t("Слово")], prefs.cardMode, "cardmode") + `<div class="note">${esc(modeText)}</div>` + line +
-        choice(t("Как отвечать"), [t("Кнопками"), t("Буквами на экране"), t("Змейкой из букв"), t("С клавиатуры")], answering, "answering", "data-wrap") +
+        `<div class="choice" data-row="${esc(t("Как отвечать"))}" data-wrap><div class="setting-title">${esc(t("Как отвечать"))}</div>
+            <div class="segments several" role="group" aria-label="${esc(t("Как отвечать"))}">${Ways.WAYS.map((way, i) => {
+                const on = ways.includes(way);
+                return `<button class="${on ? "on" : ""}" ${act("answering", way)} aria-pressed="${on}"${on && ways.length === 1 ? ' aria-disabled="true"' : ""}>${on ? icon("check") : ""}${esc(wayNames[i])}</button>`;
+            }).join("")}</div></div>` +
         `<div class="note">${esc(answeringText)}</div>` + line +
         choice(t("Слов в работе одновременно"), sizes.map(String), Math.max(0, sizes.indexOf(prefs.activeSize)), "activesize") + line +
         toggle(t("Кнопки «Не знаю / Знаю»"), null, prefs.useMarks, "usemarks") + line +
@@ -3611,7 +3624,7 @@ const actions = {
     },
     cardmode: arg => setPref("cardMode", Number(arg)),
     activesize: arg => setPref("activeSize", [10, 15, 20, 30][Number(arg)]),
-    answering: arg => setPrefs({ letterTiles: arg === "1", letterSnake: arg === "2", typeAnswer: arg === "3" }),
+    answering: way => setPref("answerWays", Ways.tapped(prefs.answerWays, way)),
     usemarks: () => setPref("useMarks", !prefs.useMarks),
     reviewknown: () => setPref("reviewKnown", !prefs.reviewKnown),
     theme: browseTheme,

@@ -17,7 +17,7 @@ const built = page => page.eval("document.querySelector('.built')?.textContent ?
 const tiles = page => page.eval("[...document.querySelectorAll('.letter-tiles .letter-tile')].map(e => ({ id: e.dataset.arg, text: e.textContent }))");
 
 async function app(t, prefs = {}, size) {
-    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: WORD, cardMode: 1, categories: ["L3"], letterTiles: true, ...prefs }) } });
+    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: WORD, cardMode: 1, categories: ["L3"], answerWays: "tiles", ...prefs }) } });
     t.after(() => page.close());
     if (size) await page.send("Emulation.setDeviceMetricsOverride", { width: size[0], height: size[1], deviceScaleFactor: 2, mobile: true });
     await page.open(server.url);
@@ -51,8 +51,8 @@ async function finish(page, word = WORD) {
     }
 }
 
-test("the setting has three values, and the old one is typing", async t => {
-    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: WORD, cardMode: 1, categories: ["L3"], typeAnswer: true }) } });
+test("the setting changes how the card on screen is answered", async t => {
+    const page = await launch({ storage: { "reci.prefs": JSON.stringify({ currentKey: WORD, cardMode: 1, categories: ["L3"], answerWays: "typing" }) } });
     t.after(() => page.close());
     await page.open(server.url);
     await page.waitFor(`document.querySelector('[data-input="typed"]')`);
@@ -60,6 +60,7 @@ test("the setting has three values, and the old one is typing", async t => {
     await openSettings(page, "learning");
     assert.equal(await chosen(), "С клавиатуры");
     await page.tap('[data-act="answering"]', "Буквами");
+    await page.tap('[data-act="answering"]', "С клавиатуры");
     assert.equal(await chosen(), "Буквами на экране");
     await settingsBack(page);
     await page.tap('[data-act="back"]');
@@ -68,6 +69,7 @@ test("the setting has three values, and the old one is typing", async t => {
     assert.equal(await has(page, ".marks"), false);
     await openSettings(page, "learning");
     await page.tap('[data-act="answering"]', "Кнопками");
+    await page.tap('[data-act="answering"]', "Буквами");
     await settingsBack(page);
     await page.tap('[data-act="back"]');
     await page.waitFor("document.querySelector('.reveal[data-act=reveal]')");

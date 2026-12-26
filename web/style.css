@@ -1139,6 +1139,11 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 
 .choice[data-wrap] .segments { display: grid; grid-template-columns: 1fr 1fr; }
 .choice[data-wrap] .segments button { white-space: normal; padding: 9px 4px; line-height: 1.2; }
+/* Plates that are on or off each by itself. */
+.choice[data-wrap] .segments.several { gap: 4px; }
+.segments.several button { display: flex; align-items: center; justify-content: center; gap: 5px; border: 1px solid var(--divider); }
+.segments.several button.on { border-color: var(--accent); }
+.segments.several .ic { width: 16px; height: 16px; }
 .segments button.on { background: var(--card); color: var(--accent); font-weight: 600; }
 
 /* The words learned by day, and the days with cards, in «Мой прогресс». */
