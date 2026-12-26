@@ -996,6 +996,8 @@ final class ReciUITests: XCTestCase {
         app.buttons["clearSearch"].tap(.shows(clear))
         XCTAssertFalse(row(word).exists)
         for other in words where other != word { XCTAssertTrue(try rowStar(other).isSelected, other) }
+        // The return key puts the keyboard away: on a small phone it leaves no room for the button.
+        field.typeText("\n")
         answer("Убрать из избранного 2 карточки?", "Очистить", .shows(app.staticTexts["Избранное · 0"]))
         XCTAssertEqual(app.buttons.matching(identifier: "rowStar").count, 0)
         XCTAssertFalse(clear.exists)
