@@ -61,9 +61,10 @@ struct CardScreen: View {
                 if model.showing != nil && model.telemetry.state.enabled && !model.telemetry.state.noticeClosed && !engine.holdsCard && engine.running == nil { StatsNotice() }
                 if building, let s = model.showing, let w = shown {
                     if let board = s.snake {
-                        // The card keeps room for the word so far and the translation, and the field
-                        // stays clear of the swipe back.
-                        SnakeField(board: board, room: CGSize(width: screen.size.width - 52, height: screen.size.height - 345))
+                        // The card keeps room for the word so far and the translation, more of it for
+                        // larger letters, and the field stays clear of the swipe back.
+                        let card = 235 + 110 * CGFloat(FontSize.scale(model.prefs.wordSize))
+                        SnakeField(board: board, room: CGSize(width: screen.size.width - 52, height: screen.size.height - card))
                             .padding(.vertical, 2).id(s.id)
                     } else if let tiles = s.tiles {
                         TileRows(state: tiles, lang: w.importedLearned ?? model.deck.target).id(s.id)

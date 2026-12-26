@@ -256,6 +256,9 @@ final class LetterSnakeUITests: XCTestCase {
     func testTheFieldIsLargeAndInSight() {
         for (shown, means, size) in [(word, "разбудить", 42), (word, "разбудить", 72), ("ванредно стање", "чрезвычайное", 42), ("ванредно стање", "чрезвычайное", 72)] {
             open(shown, ["-uitest-wordsize", "\(size)"])
+            // The notice of a fresh install stands between the card and the field.
+            let notice = app.buttons["closeNotice"]
+            notice.tap(.hides(notice))
             let cells = field.cells(), window = app.windows.firstMatch.frame
             for x in cells {
                 XCTAssertTrue(x.frame.width >= 33.5 && abs(x.frame.width - x.frame.height) < 1, "\(size): \(x)")
@@ -263,10 +266,13 @@ final class LetterSnakeUITests: XCTestCase {
                 XCTAssertTrue(x.frame.minX >= 24 && x.frame.maxX <= window.maxX - 14 && x.frame.maxY <= window.maxY, "\(size): \(x)")
             }
             let top = cells.map(\.frame.minY).min()!
+            // The card cuts its text off a little above the field.
+            let card = app.scrollViews.containing(.button, identifier: "giveUp").firstMatch.frame
             let meaning = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", means)).firstMatch
             for el in [app.buttons["giveUp"], meaning] {
                 XCTAssertTrue(el.exists, "\(size): \(el)")
                 XCTAssertLessThanOrEqual(el.frame.maxY, top, "\(size): \(el)")
+                XCTAssertLessThanOrEqual(el.frame.maxY, card.maxY, "\(size): \(el)")
             }
         }
     }
