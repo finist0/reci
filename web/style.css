@@ -1174,7 +1174,7 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .winter-caption { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 58px; padding-top: 8px; }
 .winter-name { display: flex; align-items: center; gap: 4px; font-size: 1rem; color: var(--text); }
 .winter-name .ic { color: var(--link); }
-.winter-button { flex: none; min-height: 44px; padding: 8px 18px; border-radius: 22px; background: var(--button); color: var(--button-label); font-size: 1rem; }
+.winter-button { flex: none; min-height: 44px; padding: 8px 18px; border-radius: 22px; background: var(--button); color: var(--button-label); font-size: 1rem; text-align: center; }
 .winter-step { display: none; }
 @media (hover: hover) and (pointer: fine) {
     .winter-step { display: grid; place-items: center; position: absolute; top: calc(var(--h) / 2 - 22px); left: 0; width: 44px; height: 44px; border-radius: 50%;
@@ -1200,6 +1200,13 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .winter-place .glass-row { display: flex; flex-direction: column; min-height: calc(var(--h) + 58px); }
 .winter-place .glass-preview { flex: 1; min-height: 150px; margin-top: 0; align-items: center; box-sizing: border-box; }
 .winter-place .glass-mock { height: 78px; }
+/* The narrowest phones: room for the whole word beside its button. */
+@media (max-width: 359px) {
+    .winter-place .glass-preview { padding: 36px 12px; }
+    .winter-place .glass-mock { padding: 0 12px; }
+    .winter-place .glass-line { gap: 8px; }
+    .winter-place .glass-word { font-size: 20px; }
+}
 .winter-place .glass-row .winter-button { margin-top: 14px; }
 
 .themes { display: flex; gap: 12px; overflow-x: auto; margin: 10px -18px 0; padding: 0 14px; }
