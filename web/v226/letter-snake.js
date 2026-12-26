@@ -6,29 +6,18 @@
 //
 // Everything follows from the seed: no Math.random and no clock here.
 
-import { trail as wayThrough, neighbours } from "./school-exercises.js";
-import { RUDE, below, elsewhere, filler, fits, flat, lookalike, oneOf, rude, same, split, starts, type as typeTile, typed as typedTile, verdict as tilesVerdict, wordOf } from "./letter-tiles.js";
+import { fieldFor, longestWord, neighbours, trail as wayThrough } from "./school-exercises.js";
+import { RUDE, below, elsewhere, filler, fits, flat, isGap, lookalike, oneOf, rude, same, split, starts, type as typeTile, typed as typedTile, verdict as tilesVerdict, wordOf } from "./letter-tiles.js";
 
-// The most letters or pieces of a word in a field: the others are there to be mistaken for them.
-const room = (cols, rows) => Math.floor(cols * rows * 0.6);
-
-// The field of a word of so many cells: the smallest one with room for them, never higher than rows.
-function fieldFor(n, rows) {
-    for (const cols of [3, 4, 5]) {
-        const high = Math.min(cols, rows);
-        if (n <= room(cols, high)) return { cols, rows: high };
-    }
-    return null;
-}
-
-// The letters of the word one by one, where they have room; a word longer than nine letters is laid
-// in pieces of one to three as often. Null for a word too long for the field.
-function pieces(s, rows, longest) {
-    const n = s.word.units.length, most = room(5, Math.min(5, rows));
-    s.single = n <= most && (n <= 9 || below(s, 2) === 0);
+// The letters of the word one by one, where they have room, else a word in pieces of two or three.
+// Null for a phrase without that room, and for a word too long in pieces too.
+function pieces(s, rows, longest, phrase) {
+    const most = longestWord(rows);
+    s.single = s.word.units.length <= most;
     if (s.single) return split(s, () => 1);
+    if (phrase) return null;
     for (let i = 0; i < 8; i++) {
-        const ends = split(s, () => Math.min(oneOf(s, [1, 2, 2, 2, 3]), longest));
+        const ends = split(s, () => Math.min(oneOf(s, [2, 2, 3]), longest));
         if (ends.length <= most) return ends;
     }
     const ends = split(s, () => longest);
@@ -39,16 +28,21 @@ const around = (cell, s) => [cell - s.cols, cell + 1, cell + s.cols, cell - 1].f
 
 // The letters of the other cells: mostly a slip for the letter that comes next beside them. None
 // goes on with the word where it stands, so they never lead a line of right letters away. The first
-// letter may be there again: the line starts at the marked cell only.
+// letter may be there again: the line starts at the marked cell only. None is a space or a hyphen,
+// and beside the letter before one none is the letter after it: a line that forgets the space
+// finds nothing to go on with.
 function fill(s) {
+    const { units } = s.word;
     for (let cell = 0; cell < s.cells.length; cell++) {
         if (s.cells[cell] !== null) continue;
         const beside = around(cell, s).map(c => s.laid.indexOf(c)).filter(i => i >= 0);
-        const places = beside.map(i => s.ends[i]);
+        const places = beside.map(i => s.ends[i]).flatMap(at => (isGap(units[at]) ? [at, at + 1] : [at]));
         const ok = text => !rude(text) && s.cells.filter(c => c !== null && same(c) === same(text)).length < 2 &&
-            places.every(at => at === s.word.units.length || !fits({ ...s, at }, text) && !elsewhere({ ...s, at }, text));
+            places.every(at => at === units.length || !fits({ ...s, at }, text) && !elsewhere({ ...s, at }, text));
         const next = beside.map(i => i + 1).filter(i => i < s.ends.length);
-        const i = next.length ? oneOf(s, next) : below(s, s.ends.length), piece = [i ? s.ends[i - 1] : 0, s.ends[i]];
+        let i = next.length ? oneOf(s, next) : below(s, s.ends.length);
+        if (isGap(units[s.ends[i] - 1])) i++;
+        const piece = [i ? s.ends[i - 1] : 0, s.ends[i]];
         const text = below(s, 4) !== 0 && lookalike(s, piece, ok) || filler(s, piece[1] - piece[0], ok);
         if (!text) return false;
         s.cells[cell] = text;
@@ -87,14 +81,20 @@ function spells(s, text) {
     return s.cells.some((_, cell) => from(cell, text, [cell]));
 }
 
+// A phrase with more signs than this is too long whatever stands in brackets, and its variants take
+// long to make.
+const TEXT = 100;
+
 // The word of a card laid in a field, or null where the tiles do better: fewer than four letters,
 // as the first is given, a word too long, or no letters to take the wrong ones from. The options are those of the tiles,
-// but for rows, the most rows there is place for, and longest, the most letters in a cell.
+// but for rows, the most rows there is place for, and longest, the most letters in a cell. A space
+// and a hyphen have cells of their own; a phrase is laid letter by letter or not at all.
 export function start({ rows = 5, longest = 3, ...card }, seed) {
-    const s = wordOf(card, 14);
-    if (!s || s.word.units.length < 4) return null;
+    if (card.phrase && card.answer.length > TEXT) return null;
+    const s = wordOf({ ...card, gaps: true }, 14);
+    if (!s || s.word.units.filter(u => !isGap(u)).length < 4) return null;
     s.seed = seed;
-    s.ends = pieces(s, rows, longest);
+    s.ends = pieces(s, rows, longest, card.phrase);
     if (!s.ends) return null;
     Object.assign(s, fieldFor(s.ends.length, rows), { trail: [] });
     for (let i = 0; i < 8; i++) {
@@ -109,9 +109,9 @@ export function start({ rows = 5, longest = 3, ...card }, seed) {
 }
 
 // The field of a question of the exercise «Змейка из букв»: made there, drawn as that of a card.
-export function fromField({ letters: units, cells, size, path, start }, lang) {
+export function fromField({ letters: units, cells, cols, rows, path, start }, lang) {
     const word = { units, shown: units, before: units.map(() => ""), after: "" };
-    return { lang: lang.split("-")[0], word, flat: flat(word), starts: starts(word), also: [], cols: size, rows: size, cells, laid: path, first: start,
+    return { lang: lang.split("-")[0], word, flat: flat(word), starts: starts(word), also: [], cols, rows, cells, laid: path, first: start,
         at: 0, trail: [], tried: [], slips: [] };
 }
 

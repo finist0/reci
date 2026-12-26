@@ -21,7 +21,7 @@ const tap = (s, cell) => S.lift(s, S.pressCell(s, cell));
 const beside = (s, a, b) => Math.abs(a % s.cols - b % s.cols) + Math.abs(Math.floor(a / s.cols) - Math.floor(b / s.cols)) === 1;
 
 // A field given by hand: the word is found by the letters from the marked cell on.
-const field = (word, cols, rows, cells, start = 0) => ({ ...S.fromField({ letters: [...word], cells: [...cells], size: cols, path: [], start }, "sr"), rows });
+const field = (word, cols, rows, cells, start = 0) => S.fromField({ letters: [...word], cells: [...cells], cols, rows, path: [], start }, "sr");
 
 test("a seed and the strokes give the same field and the same line", () => {
     for (const c of fx.cases) {
@@ -44,14 +44,19 @@ test("a seed and the strokes give the same field and the same line", () => {
 
 for (const d of decks) {
     test(`the words of the deck ${d.id} lie in their fields`, () => {
-        const words = read(ASSETS + d.words).filter(w => A.typeable(w.cyr, w.pos, d.target));
+        const all = read(ASSETS + d.words), words = all.filter(w => A.typeable(w.cyr, w.pos, d.target));
         const pool = words.filter((_, i) => i % 40 === 0).map(w => w.cyr);
-        // Every seventh, or the test would take minutes.
-        words.filter((_, i) => i % 7 === 0).forEach((w, i) => {
-            const rows = [5, 4, 3][i % 3], o = { answer: w.cyr, lang: d.target, native: d.native, meanings: w.meanings, latin: d.target === "sr" && i % 2 === 1, pool, rows };
+        // Every seventh of the words and phrases, or the test would take minutes.
+        [...words, ...all.filter(w => w.pos === "phrase")].filter((_, i) => i % 7 === 0).forEach((w, i) => {
+            const phrase = w.pos === "phrase", rows = [5, 4, 3][i % 3], o = { phrase, answer: w.cyr, lang: d.target, native: d.native, meanings: w.meanings, latin: d.target === "sr" && i % 2 === 1, pool, rows };
             let s = S.start(o, L.seedOf(w.key));
-            if (!s) return void assert.ok(w.cyr.replace(/[^\p{L}]/gu, "").length < 4 || rows === 3, w.cyr);
-            assert.ok(s.cols <= 5 && s.rows <= rows && s.cells.length === s.cols * s.rows && s.cells.every(Boolean), w.cyr);
+            const n = w.cyr.replace(/[^\p{L}]/gu, "").length, longest = { 5: 18, 4: 14, 3: 9 }[rows];
+            if (!s) return void assert.ok(n < 4 || (phrase ? w.cyr.replace(/[^\p{L} -]/gu, "").length > longest : rows === 3), w.cyr);
+            const cells = s.word.units.length, lying = rows < 5;
+            assert.equal(cells <= longest, s.single, w.cyr);
+            assert.deepEqual([s.cols, s.rows], s.laid.length <= 5 ? [3, 3] : s.laid.length <= 9 ? (lying ? [5, 3] : [3, 5]) : lying ? [5, 4] : s.laid.length <= 14 ? [4, 5] : [5, 5], w.cyr);
+            assert.ok(s.cells.length === s.cols * s.rows && s.cells.every(Boolean), w.cyr);
+            assert.ok(s.cells.every((text, c) => s.laid.includes(c) || !L.isGap(text)), `${w.cyr}: a space among the wrong cells`);
             assert.ok(s.cells.length - s.laid.length >= 4, `${w.cyr}: wrong letters`);
             for (const [k, c] of s.laid.entries()) if (k) assert.ok(beside(s, c, s.laid[k - 1]), w.cyr);
             assert.equal(s.first, s.laid[0], w.cyr);
@@ -75,6 +80,32 @@ test("words with nothing to lay out get no field", () => {
     assert.equal(S.start({ answer: "сат", lang: "sr" }, 1), null);
     assert.equal(S.start({ answer: "ねこ", lang: "ja", pool: ["ねこ", "みず"] }, 1), null);
     assert.equal(S.start({ answer: "достопримечательность", lang: "ru", rows: 3, longest: 1 }, 1), null);
+});
+
+test("a phrase lies letter by letter, its spaces and hyphens in cells of their own", () => {
+    const start = (answer, o) => S.start({ answer, lang: "sr", phrase: true, ...o }, 5);
+    const s = start("бог те видео");
+    assert.deepEqual([s.cols, s.rows, s.laid.map(c => s.cells[c])], [4, 5, [..."бог те видео"]]);
+    const lying = start("бог те видео", { rows: 4 });
+    assert.deepEqual([lying.cols, lying.rows, lying.laid.length], [5, 4, 12]);
+    assert.equal(start("бог те видео", { rows: 3 }), null);
+    // Eighteen cells and nineteen.
+    assert.deepEqual([start("хвала на поклонима").cols, start("хвала на поклонима ј")], [5, null]);
+    assert.deepEqual(start("из-за тебе").laid.length, 10);
+    // The dash and the comma are written, the space after the comma is drawn.
+    for (const text of ["да, хвала", "не — хвала", "Како си?"]) {
+        let x = start(text);
+        [x] = S.lift(x, drag(x, x.laid.map(c => middle(x, c))));
+        assert.equal(S.built(x), text);
+        assert.equal(S.verdict(x).kind, A.RIGHT, text);
+    }
+});
+
+test("a line that forgets the space finds nothing to go on with", () => {
+    for (let seed = 1; seed <= 300; seed++) {
+        const s = S.start({ answer: "бог те видео", lang: "sr", phrase: true }, seed);
+        for (const k of [2, 5]) s.cells.forEach((text, c) => beside(s, s.laid[k], c) && assert.notEqual(text, s.cells[s.laid[k + 2]], `${seed}: ${s.cells}`));
+    }
 });
 
 test("lj, nj and dž take one cell", () => {
@@ -159,6 +190,19 @@ test("a marked start is the only one", () => {
 test("the word of another card with this translation is no mistake", () => {
     const s = { ...field("кућа", 3, 3, "кућосаеха"), also: [{ flat: "кос", starts: [0, 1, 2, 3] }] };
     assert.deepEqual(S.lift(s, drag(s, [0, 3, 4].map(c => middle(s, c)))), [s, "again"]);
+});
+
+test("the space and the hyphen are typed as they are", () => {
+    let s = S.fromField({ letters: [..."но-с е"], cells: [..."но-ш схеа"], cols: 3, rows: 3, path: [0, 1, 2, 5, 4, 7], start: 0 }, "sr");
+    assert.equal(S.type(s, "", " ").take, null);
+    [s] = S.lift(s, S.type(s, "", "n").take);
+    assert.equal(S.type(s, "", " ").take, null);
+    [s] = S.lift(s, S.type(s, "", "o").take);
+    [s] = S.lift(s, S.type(s, "", "-").take);
+    assert.equal(S.built(s), "но-");
+    [s] = S.lift(s, S.type(s, "", "s").take);
+    [s] = S.lift(s, S.type(s, "", " ").take);
+    assert.equal(S.built(s), "но-с ");
 });
 
 test("letters of a keyboard draw the line", () => {

@@ -1,5 +1,5 @@
 {
- "_comment": "The exercises over a word list, made by web school-exercises.js and checked by web school-exercises.test.mjs, Android SchoolExercisesTest and iOS SchoolExercisesTests: every port must make exactly these. random: xorshift32 (x ^= x << 13; x ^= x >>> 17; x ^= x << 5 on 32 bits, a zero seed taken as 1), each value the state modulo n. letters: [word, language, the cells it takes or null]. misspellings: [word, language, the misspellings in order]. parts: [a sense, its language, what it is compared by]. sets: rows of a list (key, word, senses, example with its word in [ ], its translation), the language learned, that of the translation, the dictionary as [headword, its senses], and for each seed the questions of every exercise in order, with the number of rows skipped. The set of one topic has words that share a sense, a sense that differs by a remark in brackets, and one headword on two cards: none of them may be a wrong option. A question of a choice is {type, key, prompt, options, answer: the index of the right option}; blank adds the sentence and its translation, the senses of the word when the example has none; snake is {type, key, prompt, size, cells, start, path, letters}.",
+ "_comment": "The exercises over a word list, made by web school-exercises.js and checked by web school-exercises.test.mjs, Android SchoolExercisesTest and iOS SchoolExercisesTests: every port must make exactly these. random: xorshift32 (x ^= x << 13; x ^= x >>> 17; x ^= x << 5 on 32 bits, a zero seed taken as 1), each value the state modulo n. letters: [word or phrase, language, the cells it takes or null]. fields: for so many rows as the screen has room for, the longest word, and [cells of a word, columns, rows] of its field, no columns where it is too long. snakes: one word or phrase with its language, the rows there is room for and the seed, and the question; one too long for the rows takes the field of five. misspellings: [word, language, the misspellings in order]. parts: [a sense, its language, what it is compared by]. sets: rows of a list (key, word, senses, example with its word in [ ], its translation), the language learned, that of the translation, the dictionary as [headword, its senses], and for each seed the questions of every exercise in order, with the number of rows skipped. The set of one topic has words that share a sense, a sense that differs by a remark in brackets, and one headword on two cards: none of them may be a wrong option. A question of a choice is {type, key, prompt, options, answer: the index of the right option}; blank adds the sentence and its translation, the senses of the word when the example has none; snake is {type, key, prompt, cols, rows, cells, start, path, letters}.",
  "random": {
   "n": 1000,
   "seed0": [
@@ -64,7 +64,17 @@
   [
    "dobar dan",
    "sr",
-   null
+   [
+    "d",
+    "o",
+    "b",
+    "a",
+    "r",
+    " ",
+    "d",
+    "a",
+    "n"
+   ]
   ],
   [
    "ёж",
@@ -88,7 +98,492 @@
    "ку́ћа",
    "sr",
    null
+  ],
+  [
+   "Бог те видео!",
+   "sr",
+   [
+    "б",
+    "о",
+    "г",
+    " ",
+    "т",
+    "е",
+    " ",
+    "в",
+    "и",
+    "д",
+    "е",
+    "о"
+   ]
+  ],
+  [
+   "из-за",
+   "ru",
+   [
+    "и",
+    "з",
+    "-",
+    "з",
+    "а"
+   ]
+  ],
+  [
+   "bog  te",
+   "sr",
+   [
+    "b",
+    "o",
+    "g",
+    " ",
+    "t",
+    "e"
+   ]
+  ],
+  [
+   "да, хвала",
+   "sr",
+   null
+  ],
+  [
+   "кто - то",
+   "ru",
+   null
   ]
+ ],
+ "fields": [
+  {
+   "high": 5,
+   "longest": 18,
+   "fields": [
+    [
+     1,
+     3,
+     3
+    ],
+    [
+     5,
+     3,
+     3
+    ],
+    [
+     6,
+     3,
+     5
+    ],
+    [
+     9,
+     3,
+     5
+    ],
+    [
+     10,
+     4,
+     5
+    ],
+    [
+     13,
+     4,
+     5
+    ],
+    [
+     14,
+     4,
+     5
+    ],
+    [
+     15,
+     5,
+     5
+    ],
+    [
+     18,
+     5,
+     5
+    ],
+    [
+     19
+    ]
+   ]
+  },
+  {
+   "high": 4,
+   "longest": 14,
+   "fields": [
+    [
+     1,
+     3,
+     3
+    ],
+    [
+     5,
+     3,
+     3
+    ],
+    [
+     6,
+     5,
+     3
+    ],
+    [
+     9,
+     5,
+     3
+    ],
+    [
+     10,
+     5,
+     4
+    ],
+    [
+     13,
+     5,
+     4
+    ],
+    [
+     14,
+     5,
+     4
+    ],
+    [
+     15
+    ],
+    [
+     18
+    ],
+    [
+     19
+    ]
+   ]
+  },
+  {
+   "high": 3,
+   "longest": 9,
+   "fields": [
+    [
+     1,
+     3,
+     3
+    ],
+    [
+     5,
+     3,
+     3
+    ],
+    [
+     6,
+     5,
+     3
+    ],
+    [
+     9,
+     5,
+     3
+    ],
+    [
+     10
+    ],
+    [
+     13
+    ],
+    [
+     14
+    ],
+    [
+     15
+    ],
+    [
+     18
+    ],
+    [
+     19
+    ]
+   ]
+  }
+ ],
+ "snakes": [
+  {
+   "word": "бог те видео",
+   "lang": "sr",
+   "high": 5,
+   "seed": 3,
+   "question": {
+    "type": "snake",
+    "key": "k",
+    "prompt": "x",
+    "cols": 4,
+    "rows": 5,
+    "cells": [
+     "з",
+     "г",
+     "г",
+     "о",
+     "о",
+     "х",
+     " ",
+     "б",
+     "у",
+     "ђ",
+     "т",
+     "е",
+     "о",
+     "е",
+     "в",
+     " ",
+     "р",
+     "д",
+     "и",
+     "б"
+    ],
+    "start": 7,
+    "path": [
+     7,
+     3,
+     2,
+     6,
+     10,
+     11,
+     15,
+     14,
+     18,
+     17,
+     13,
+     12
+    ],
+    "letters": [
+     "б",
+     "о",
+     "г",
+     " ",
+     "т",
+     "е",
+     " ",
+     "в",
+     "и",
+     "д",
+     "е",
+     "о"
+    ]
+   }
+  },
+  {
+   "word": "бог те видео",
+   "lang": "sr",
+   "high": 4,
+   "seed": 3,
+   "question": {
+    "type": "snake",
+    "key": "k",
+    "prompt": "x",
+    "cols": 5,
+    "rows": 4,
+    "cells": [
+     "о",
+     "е",
+     "д",
+     "и",
+     "в",
+     "з",
+     "г",
+     "б",
+     "о",
+     " ",
+     "х",
+     "у",
+     "о",
+     "г",
+     "е",
+     "ђ",
+     "р",
+     "б",
+     " ",
+     "т"
+    ],
+    "start": 7,
+    "path": [
+     7,
+     12,
+     13,
+     18,
+     19,
+     14,
+     9,
+     4,
+     3,
+     2,
+     1,
+     0
+    ],
+    "letters": [
+     "б",
+     "о",
+     "г",
+     " ",
+     "т",
+     "е",
+     " ",
+     "в",
+     "и",
+     "д",
+     "е",
+     "о"
+    ]
+   }
+  },
+  {
+   "word": "бог те видео",
+   "lang": "sr",
+   "high": 3,
+   "seed": 3,
+   "question": {
+    "type": "snake",
+    "key": "k",
+    "prompt": "x",
+    "cols": 4,
+    "rows": 5,
+    "cells": [
+     "з",
+     "г",
+     "г",
+     "о",
+     "о",
+     "х",
+     " ",
+     "б",
+     "у",
+     "ђ",
+     "т",
+     "е",
+     "о",
+     "е",
+     "в",
+     " ",
+     "р",
+     "д",
+     "и",
+     "б"
+    ],
+    "start": 7,
+    "path": [
+     7,
+     3,
+     2,
+     6,
+     10,
+     11,
+     15,
+     14,
+     18,
+     17,
+     13,
+     12
+    ],
+    "letters": [
+     "б",
+     "о",
+     "г",
+     " ",
+     "т",
+     "е",
+     " ",
+     "в",
+     "и",
+     "д",
+     "е",
+     "о"
+    ]
+   }
+  },
+  {
+   "word": "из-за",
+   "lang": "ru",
+   "high": 5,
+   "seed": 4,
+   "question": {
+    "type": "snake",
+    "key": "k",
+    "prompt": "x",
+    "cols": 3,
+    "rows": 3,
+    "cells": [
+     "и",
+     "с",
+     "у",
+     "з",
+     "с",
+     "с",
+     "-",
+     "з",
+     "а"
+    ],
+    "start": 0,
+    "path": [
+     0,
+     3,
+     6,
+     7,
+     8
+    ],
+    "letters": [
+     "и",
+     "з",
+     "-",
+     "з",
+     "а"
+    ]
+   }
+  },
+  {
+   "word": "пријатељ",
+   "lang": "sr",
+   "high": 4,
+   "seed": 5,
+   "question": {
+    "type": "snake",
+    "key": "k",
+    "prompt": "x",
+    "cols": 5,
+    "rows": 3,
+    "cells": [
+     "п",
+     "р",
+     "и",
+     "ј",
+     "а",
+     "ш",
+     "о",
+     "н",
+     "п",
+     "т",
+     "к",
+     "и",
+     "с",
+     "љ",
+     "е"
+    ],
+    "start": 0,
+    "path": [
+     0,
+     1,
+     2,
+     3,
+     4,
+     9,
+     14,
+     13
+    ],
+    "letters": [
+     "п",
+     "р",
+     "и",
+     "ј",
+     "а",
+     "т",
+     "е",
+     "љ"
+    ]
+   }
+  }
  ],
  "misspellings": [
   [
@@ -871,7 +1366,8 @@
          "type": "snake",
          "key": "куца",
          "prompt": "собачка (ласк.)",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "н",
           "ј",
@@ -901,7 +1397,8 @@
          "type": "snake",
          "key": "џеп",
          "prompt": "карман",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "ж",
           "п",
@@ -929,7 +1426,8 @@
          "type": "snake",
          "key": "ђак",
          "prompt": "школьник; ученик",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "о",
           "а",
@@ -957,7 +1455,8 @@
          "type": "snake",
          "key": "око",
          "prompt": "глаз",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "к",
           "ч",
@@ -985,32 +1484,26 @@
          "type": "snake",
          "key": "молим",
          "prompt": "пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)",
-         "size": 4,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "л",
-          "и",
-          "м",
           "џ",
+          "л",
           "о",
           "д",
-          "ж",
-          "ј",
+          "и",
           "м",
-          "в",
-          "б",
           "ж",
-          "љ",
-          "п",
-          "п",
-          "е"
+          "м",
+          "ј"
          ],
-         "start": 8,
+         "start": 5,
          "path": [
-          8,
-          4,
-          0,
+          5,
+          2,
           1,
-          2
+          4,
+          7
          ],
          "letters": [
           "м",
@@ -1024,24 +1517,25 @@
          "type": "snake",
          "key": "I:h",
          "prompt": "хлеб",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "h",
-          "c",
-          "a",
-          "l",
+          "dž",
           "e",
-          "a",
-          "r",
           "b",
-          "k"
+          "h",
+          "l",
+          "nj",
+          "u",
+          "dž",
+          "u"
          ],
-         "start": 0,
+         "start": 3,
          "path": [
-          0,
           3,
           4,
-          7
+          1,
+          2
          ],
          "letters": [
           "h",
@@ -1054,32 +1548,26 @@
          "type": "snake",
          "key": "ћерка",
          "prompt": "дочь",
-         "size": 4,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "љ",
           "ћ",
+          "ч",
+          "а",
           "е",
-          "л",
-          "н",
-          "к",
+          "а",
+          "а",
           "р",
-          "џ",
-          "љ",
-          "а",
-          "њ",
-          "а",
-          "ф",
-          "з",
-          "и",
-          "а"
+          "к",
+          "ђ"
          ],
-         "start": 1,
+         "start": 0,
          "path": [
-          1,
-          2,
+          0,
+          3,
           6,
-          5,
-          9
+          7,
+          4
          ],
          "letters": [
           "ћ",
@@ -1093,35 +1581,35 @@
          "type": "snake",
          "key": "I:p",
          "prompt": "соня",
-         "size": 4,
+         "cols": 3,
+         "rows": 5,
          "cells": [
-          "nj",
-          "d",
-          "p",
-          "s",
-          "e",
-          "z",
-          "p",
-          "š",
-          "o",
-          "p",
-          "o",
           "k",
-          "s",
-          "p",
+          "o",
+          "j",
+          "n",
           "a",
-          "n"
+          "p",
+          "i",
+          "l",
+          "s",
+          "z",
+          "j",
+          "o",
+          "lj",
+          "b",
+          "p"
          ],
-         "start": 9,
+         "start": 14,
          "path": [
-          9,
-          8,
-          12,
-          13,
           14,
-          15,
           11,
-          10
+          8,
+          5,
+          4,
+          3,
+          0,
+          1
          ],
          "letters": [
           "p",
@@ -1138,23 +1626,24 @@
          "type": "snake",
          "key": "око#2",
          "prompt": "вокруг; около, примерно; насчёт",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "г",
-          "и",
           "о",
-          "п",
-          "п",
           "к",
+          "и",
           "к",
-          "ј",
-          "о"
+          "о",
+          "к",
+          "а",
+          "р",
+          "ђ"
          ],
-         "start": 8,
+         "start": 0,
          "path": [
-          8,
-          5,
-          2
+          0,
+          1,
+          4
          ],
          "letters": [
           "о",
@@ -1166,24 +1655,25 @@
          "type": "snake",
          "key": "бити",
          "prompt": "быть; являться",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "п",
           "б",
-          "у",
-          "л",
+          "и",
+          "п",
           "и",
           "т",
-          "с",
+          "џ",
           "т",
-          "и"
+          "ф",
+          "н"
          ],
-         "start": 1,
+         "start": 0,
          "path": [
-          1,
+          0,
+          3,
           4,
-          7,
-          8
+          1
          ],
          "letters": [
           "б",
@@ -1196,24 +1686,25 @@
          "type": "snake",
          "key": "кућа",
          "prompt": "дом; здание",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "ћ",
-          "а",
-          "љ",
-          "у",
-          "к",
-          "н",
+          "и",
           "п",
-          "е",
-          "н"
+          "а",
+          "п",
+          "к",
+          "ћ",
+          "ј",
+          "к",
+          "у"
          ],
-         "start": 4,
+         "start": 7,
          "path": [
-          4,
-          3,
-          0,
-          1
+          7,
+          8,
+          5,
+          2
          ],
          "letters": [
           "к",
@@ -1792,7 +2283,8 @@
          "type": "snake",
          "key": "куца",
          "prompt": "собачка (ласк.)",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "а",
           "ц",
@@ -1822,7 +2314,8 @@
          "type": "snake",
          "key": "I:h",
          "prompt": "хлеб",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "h",
           "l",
@@ -1852,7 +2345,8 @@
          "type": "snake",
          "key": "око#2",
          "prompt": "вокруг; около, примерно; насчёт",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "о",
           "к",
@@ -1880,7 +2374,8 @@
          "type": "snake",
          "key": "кућа",
          "prompt": "дом; здание",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "а",
           "ћ",
@@ -1910,7 +2405,8 @@
          "type": "snake",
          "key": "ђак",
          "prompt": "школьник; ученик",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "д",
           "ђ",
@@ -1938,32 +2434,26 @@
          "type": "snake",
          "key": "молим",
          "prompt": "пожалуйста (в ответ на «хвала»); прошу; что? (переспрос)",
-         "size": 4,
+         "cols": 3,
+         "rows": 3,
          "cells": [
+          "л",
+          "и",
+          "х",
           "о",
           "м",
-          "и",
-          "д",
-          "л",
-          "ђ",
           "г",
-          "ћ",
-          "и",
           "м",
-          "е",
-          "п",
-          "џ",
-          "у",
-          "љ",
-          "љ"
+          "ђ",
+          "г"
          ],
-         "start": 1,
+         "start": 6,
          "path": [
-          1,
+          6,
+          3,
           0,
-          4,
-          8,
-          9
+          1,
+          4
          ],
          "letters": [
           "м",
@@ -1977,32 +2467,26 @@
          "type": "snake",
          "key": "ћерка",
          "prompt": "дочь",
-         "size": 4,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "к",
-          "р",
-          "е",
+          "т",
+          "а",
+          "а",
           "ћ",
-          "а",
-          "џ",
-          "љ",
-          "а",
-          "з",
+          "р",
           "к",
+          "с",
           "е",
-          "з",
-          "д",
-          "п",
-          "м",
-          "ш"
+          "ћ"
          ],
-         "start": 3,
+         "start": 8,
          "path": [
-          3,
-          2,
-          1,
-          0,
-          4
+          8,
+          7,
+          4,
+          5,
+          2
          ],
          "letters": [
           "ћ",
@@ -2016,23 +2500,24 @@
          "type": "snake",
          "key": "око",
          "prompt": "глаз",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "м",
+          "џ",
           "љ",
-          "м",
-          "с",
-          "о",
-          "и",
+          "х",
+          "к",
           "о",
           "к",
-          "њ"
+          "х",
+          "л",
+          "о"
          ],
-         "start": 6,
+         "start": 4,
          "path": [
-          6,
-          7,
-          4
+          4,
+          5,
+          8
          ],
          "letters": [
           "о",
@@ -2044,23 +2529,24 @@
          "type": "snake",
          "key": "џеп",
          "prompt": "карман",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
+          "ш",
           "џ",
-          "е",
+          "м",
           "п",
-          "у",
-          "њ",
-          "а",
-          "в",
-          "н",
-          "а"
+          "е",
+          "л",
+          "м",
+          "љ",
+          "м"
          ],
-         "start": 0,
+         "start": 1,
          "path": [
-          0,
           1,
-          2
+          4,
+          3
          ],
          "letters": [
           "џ",
@@ -2072,24 +2558,25 @@
          "type": "snake",
          "key": "бити",
          "prompt": "быть; являться",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "ч",
-          "ч",
+          "и",
           "б",
-          "м",
           "и",
-          "и",
-          "р",
-          "и",
-          "т"
+          "т",
+          "ћ",
+          "ј",
+          "њ",
+          "ђ"
          ],
          "start": 2,
          "path": [
           2,
-          5,
-          8,
-          7
+          1,
+          4,
+          3
          ],
          "letters": [
           "б",
@@ -2102,35 +2589,35 @@
          "type": "snake",
          "key": "I:p",
          "prompt": "соня",
-         "size": 4,
+         "cols": 3,
+         "rows": 5,
          "cells": [
-          "o",
-          "p",
-          "a",
-          "n",
-          "o",
-          "s",
-          "c",
           "k",
-          "p",
-          "u",
-          "lj",
           "o",
+          "p",
+          "n",
+          "v",
+          "o",
+          "a",
+          "p",
+          "s",
+          "š",
+          "dž",
+          "k",
+          "f",
           "nj",
-          "h",
-          "ž",
-          "ć"
+          "m"
          ],
-         "start": 8,
+         "start": 2,
          "path": [
-          8,
-          4,
-          5,
-          1,
           2,
-          3,
+          5,
+          8,
           7,
-          11
+          6,
+          3,
+          0,
+          1
          ],
          "letters": [
           "p",
@@ -2855,7 +3342,8 @@
          "type": "snake",
          "key": "t2",
          "prompt": "папа; отец (разг.)",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "н",
           "ј",
@@ -2885,7 +3373,8 @@
          "type": "snake",
          "key": "t8",
          "prompt": "город",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "б",
           "о",
@@ -2915,7 +3404,8 @@
          "type": "snake",
          "key": "t9",
          "prompt": "град (осадки)",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "е",
           "р",
@@ -2945,7 +3435,8 @@
          "type": "snake",
          "key": "t4",
          "prompt": "друг, приятель",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "ч",
           "ђ",
@@ -2975,7 +3466,8 @@
          "type": "snake",
          "key": "t3",
          "prompt": "брат",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "е",
           "а",
@@ -3005,7 +3497,8 @@
          "type": "snake",
          "key": "t11",
          "prompt": "еще; опять",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "е",
           "т",
@@ -3035,7 +3528,8 @@
          "type": "snake",
          "key": "t7",
          "prompt": "что (союз); почему",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "ш",
           "в",
@@ -3063,7 +3557,8 @@
          "type": "snake",
          "key": "t10",
          "prompt": "ещё",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "р",
           "с",
@@ -3091,34 +3586,34 @@
          "type": "snake",
          "key": "t5",
          "prompt": "приятель",
-         "size": 4,
+         "cols": 3,
+         "rows": 5,
          "cells": [
-          "д",
-          "а",
-          "т",
-          "к",
-          "и",
           "ј",
+          "и",
           "е",
-          "к",
+          "а",
           "р",
           "п",
+          "т",
+          "е",
+          "д",
+          "к",
           "љ",
+          "к",
           "а",
           "р",
-          "ђ",
-          "а",
-          "ж"
+          "ђ"
          ],
-         "start": 9,
+         "start": 5,
          "path": [
-          9,
-          8,
-          4,
           5,
+          4,
           1,
-          2,
+          0,
+          3,
           6,
+          7,
           10
          ],
          "letters": [
@@ -3136,23 +3631,24 @@
          "type": "snake",
          "key": "t6",
          "prompt": "что",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "с",
-          "з",
-          "с",
-          "а",
-          "т",
           "ш",
-          "н",
+          "у",
           "е",
-          "с"
+          "т",
+          "а",
+          "џ",
+          "т",
+          "с",
+          "е"
          ],
-         "start": 5,
+         "start": 0,
          "path": [
-          5,
-          4,
-          3
+          0,
+          3,
+          4
          ],
          "letters": [
           "ш",
@@ -3164,24 +3660,25 @@
          "type": "snake",
          "key": "t1",
          "prompt": "отец",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "т",
+          "џ",
+          "с",
+          "п",
           "о",
           "п",
-          "а",
-          "п",
           "к",
-          "ц",
-          "ј",
-          "а"
+          "т",
+          "а",
+          "ц"
          ],
-         "start": 1,
+         "start": 3,
          "path": [
-          1,
-          0,
           3,
-          6
+          6,
+          7,
+          8
          ],
          "letters": [
           "о",
@@ -3746,7 +4243,8 @@
          "type": "snake",
          "key": "t2",
          "prompt": "папа; отец (разг.)",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "а",
           "т",
@@ -3776,7 +4274,8 @@
          "type": "snake",
          "key": "t11",
          "prompt": "еще; опять",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "н",
           "т",
@@ -3806,35 +4305,35 @@
          "type": "snake",
          "key": "t5",
          "prompt": "приятель",
-         "size": 4,
+         "cols": 3,
+         "rows": 5,
          "cells": [
           "ћ",
           "л",
-          "и",
-          "ј",
           "о",
-          "п",
-          "р",
-          "а",
           "у",
           "ф",
           "у",
-          "т",
-          "а",
-          "а",
           "љ",
-          "е"
+          "п",
+          "р",
+          "е",
+          "т",
+          "и",
+          "а",
+          "а",
+          "ј"
          ],
-         "start": 5,
+         "start": 7,
          "path": [
-          5,
-          6,
-          2,
-          3,
           7,
+          8,
           11,
-          15,
-          14
+          14,
+          13,
+          10,
+          9,
+          6
          ],
          "letters": [
           "п",
@@ -3851,11 +4350,12 @@
          "type": "snake",
          "key": "t1",
          "prompt": "отец",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "ц",
-          "ч",
-          "џ",
+          "ђ",
+          "р",
           "а",
           "р",
           "х",
@@ -3881,7 +4381,8 @@
          "type": "snake",
          "key": "t9",
          "prompt": "град (осадки)",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "р",
           "а",
@@ -3911,7 +4412,8 @@
          "type": "snake",
          "key": "t3",
          "prompt": "брат",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "ш",
           "б",
@@ -3941,7 +4443,8 @@
          "type": "snake",
          "key": "t7",
          "prompt": "что (союз); почему",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "с",
           "т",
@@ -3969,7 +4472,8 @@
          "type": "snake",
          "key": "t4",
          "prompt": "друг, приятель",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "п",
           "м",
@@ -3999,7 +4503,8 @@
          "type": "snake",
          "key": "t8",
          "prompt": "город",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "д",
           "а",
@@ -4029,7 +4534,8 @@
          "type": "snake",
          "key": "t6",
          "prompt": "что",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "џ",
           "а",
@@ -4057,7 +4563,8 @@
          "type": "snake",
          "key": "t10",
          "prompt": "ещё",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "е",
           "м",
@@ -4514,35 +5021,35 @@
          "type": "snake",
          "key": "r1",
          "prompt": "говорити; причати",
-         "size": 4,
+         "cols": 3,
+         "rows": 5,
          "cells": [
-          "х",
-          "ъ",
-          "а",
+          "е",
+          "р",
+          "и",
+          "в",
+          "о",
+          "т",
+          "о",
+          "г",
+          "ь",
+          "н",
+          "л",
           "у",
           "е",
           "ъ",
-          "и",
-          "т",
-          "а",
-          "о",
-          "р",
-          "ь",
-          "ч",
-          "в",
-          "о",
-          "г"
+          "а"
          ],
-         "start": 15,
+         "start": 7,
          "path": [
-          15,
-          14,
-          13,
-          9,
-          10,
-          6,
           7,
-          11
+          6,
+          3,
+          4,
+          1,
+          2,
+          5,
+          8
          ],
          "letters": [
           "г",
@@ -4559,33 +5066,33 @@
          "type": "snake",
          "key": "r3",
          "prompt": "трг",
-         "size": 4,
+         "cols": 3,
+         "rows": 5,
          "cells": [
+          "з",
           "а",
-          "д",
-          "м",
+          "ш",
           "н",
-          "щ",
-          "ь",
           "ц",
+          "ь",
           "ъ",
-          "о",
-          "л",
           "п",
+          "д",
           "я",
+          "л",
+          "а",
           "о",
-          "ш",
-          "ш",
-          "ю"
+          "о",
+          "щ"
          ],
-         "start": 10,
+         "start": 7,
          "path": [
+          7,
           10,
-          9,
+          13,
+          14,
+          11,
           8,
-          4,
-          0,
-          1,
           5
          ],
          "letters": [
@@ -4602,23 +5109,24 @@
          "type": "snake",
          "key": "r2",
          "prompt": "кућа; дом",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "е",
-          "м",
-          "о",
-          "р",
-          "а",
+          "я",
+          "ы",
+          "н",
+          "ы",
+          "ч",
           "д",
           "к",
           "м",
-          "я"
+          "о"
          ],
          "start": 5,
          "path": [
           5,
-          2,
-          1
+          8,
+          7
          ],
          "letters": [
           "д",
@@ -4630,32 +5138,26 @@
          "type": "snake",
          "key": "r5",
          "prompt": "kuća",
-         "size": 4,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "ч",
+          "з",
           "к",
-          "т",
-          "е",
-          "у",
-          "к",
-          "и",
           "д",
-          "с",
-          "ж",
+          "е",
+          "и",
           "м",
           "о",
-          "ц",
           "д",
-          "и",
-          "м"
+          "о"
          ],
          "start": 7,
          "path": [
           7,
-          11,
-          10,
-          6,
-          5
+          8,
+          5,
+          4,
+          1
          ],
          "letters": [
           "д",
@@ -4669,23 +5171,24 @@
          "type": "snake",
          "key": "r4",
          "prompt": "још",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "и",
-          "а",
-          "х",
           "е",
           "щ",
-          "т",
-          "х",
           "ё",
-          "и"
+          "и",
+          "и",
+          "е",
+          "у",
+          "с",
+          "ж"
          ],
-         "start": 3,
+         "start": 0,
          "path": [
-          3,
-          4,
-          7
+          0,
+          1,
+          2
          ],
          "letters": [
           "е",
@@ -4963,35 +5466,35 @@
          "type": "snake",
          "key": "r1",
          "prompt": "говорити; причати",
-         "size": 4,
+         "cols": 3,
+         "rows": 5,
          "cells": [
-          "р",
-          "и",
           "т",
           "ь",
-          "о",
-          "в",
           "а",
+          "и",
+          "р",
           "ъ",
+          "в",
+          "о",
           "й",
           "о",
+          "г",
           "э",
           "а",
           "а",
-          "г",
-          "й",
-          "ъ"
+          "й"
          ],
-         "start": 13,
+         "start": 10,
          "path": [
-          13,
+          10,
           9,
-          5,
+          6,
+          7,
           4,
+          3,
           0,
-          1,
-          2,
-          3
+          1
          ],
          "letters": [
           "г",
@@ -5008,32 +5511,26 @@
          "type": "snake",
          "key": "r5",
          "prompt": "kuća",
-         "size": 4,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "а",
-          "э",
-          "к",
+          "о",
           "д",
-          "г",
-          "к",
-          "и",
-          "е",
-          "с",
           "е",
           "м",
-          "о",
-          "н",
-          "ч",
-          "в",
-          "д"
+          "и",
+          "а",
+          "а",
+          "к",
+          "э"
          ],
-         "start": 15,
+         "start": 1,
          "path": [
-          15,
-          11,
-          10,
-          6,
-          2
+          1,
+          0,
+          3,
+          4,
+          7
          ],
          "letters": [
           "д",
@@ -5047,17 +5544,18 @@
          "type": "snake",
          "key": "r2",
          "prompt": "кућа; дом",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "ъ",
-          "и",
-          "и",
-          "д",
+          "с",
+          "а",
           "е",
+          "д",
+          "с",
           "а",
           "о",
           "м",
-          "г"
+          "н"
          ],
          "start": 3,
          "path": [
@@ -5075,23 +5573,24 @@
          "type": "snake",
          "key": "r4",
          "prompt": "још",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
-          "ц",
-          "е",
-          "щ",
-          "ш",
+          "и",
           "ш",
           "ё",
+          "ъ",
           "и",
-          "а",
-          "х"
+          "щ",
+          "и",
+          "е",
+          "е"
          ],
-         "start": 1,
+         "start": 8,
          "path": [
-          1,
-          2,
-          5
+          8,
+          5,
+          2
          ],
          "letters": [
           "е",
@@ -5103,34 +5602,34 @@
          "type": "snake",
          "key": "r3",
          "prompt": "трг",
-         "size": 4,
+         "cols": 3,
+         "rows": 5,
          "cells": [
-          "л",
-          "п",
-          "и",
-          "у",
+          "ц",
           "о",
-          "д",
-          "ь",
-          "з",
+          "л",
+          "ъ",
           "щ",
+          "п",
+          "ъ",
           "а",
-          "а",
-          "ж",
-          "ж",
-          "а",
-          "й",
-          "ш"
+          "д",
+          "я",
+          "х",
+          "ь",
+          "б",
+          "м",
+          "э"
          ],
-         "start": 1,
+         "start": 5,
          "path": [
-          1,
-          0,
-          4,
-          8,
-          9,
           5,
-          6
+          2,
+          1,
+          4,
+          7,
+          8,
+          11
          ],
          "letters": [
           "п",
@@ -5421,7 +5920,8 @@
          "type": "snake",
          "key": "d1",
          "prompt": "дом",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "s",
           "a",
@@ -5451,7 +5951,8 @@
          "type": "snake",
          "key": "d3",
          "prompt": "собака",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "d",
           "h",
@@ -5481,7 +5982,8 @@
          "type": "snake",
          "key": "d2",
          "prompt": "дерево",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "m",
           "u",
@@ -5511,7 +6013,8 @@
          "type": "snake",
          "key": "d4",
          "prompt": "путь",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "e",
           "w",
@@ -5741,7 +6244,8 @@
          "type": "snake",
          "key": "d2",
          "prompt": "дерево",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "b",
           "b",
@@ -5771,7 +6275,8 @@
          "type": "snake",
          "key": "d3",
          "prompt": "собака",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "h",
           "u",
@@ -5801,7 +6306,8 @@
          "type": "snake",
          "key": "d4",
          "prompt": "путь",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "g",
           "g",
@@ -5829,7 +6335,8 @@
          "type": "snake",
          "key": "d1",
          "prompt": "дом",
-         "size": 3,
+         "cols": 3,
+         "rows": 3,
          "cells": [
           "u",
           "a",

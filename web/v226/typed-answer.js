@@ -139,10 +139,11 @@ export function typeable(answer, pos, lang) {
 }
 
 // The one way to write the answer that letter tiles build (letter-tiles.js), with what stands before
-// the word itself and is given: an article, the "to" of an English verb.
-export function whole(answer, lang) {
+// the word itself and is given: an article, the "to" of an English verb. A phrase is whole with
+// its commas.
+export function whole(answer, lang, phrase = false) {
     const p = primary(lang), part = withoutSquare(answer).split(BREAK)[0], head = part.split(COMMA)[0];
-    const some = [head, part].find(s => key(withoutBrackets(s), p) && !minor(withoutBrackets(s), p));
+    const some = (phrase ? [part] : [head, part]).find(s => key(withoutBrackets(s), p) && !minor(withoutBrackets(s), p));
     const all = (some ? withoutBrackets(some) : withoutSquare(answer).replace(/[()]/g, " ")).replace(JOINTS, "$1");
     // The first side of a slash: "le" of le/la, but all of "der Hund" of der Hund/die Hunde.
     const words = [];

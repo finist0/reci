@@ -83,10 +83,15 @@ function lower(text, p) {
     return p === "tr" || p === "az" ? text.toLocaleLowerCase(p) : text.toLowerCase();
 }
 
+// What parts the words of a phrase, where it has a cell of its own in the field of a snake.
+export const isGap = unit => unit === " " || unit === "-";
+const gapOf = sign => (/\s/.test(sign) ? " " : /\p{Pd}/u.test(sign) ? "-" : null);
+
 // The letters of a text, a letter with its marks as one, and what stands before each of them: a
-// space, a hyphen. Serbian in Cyrillic is cut before it goes over to Latin letters: only there
-// "нј" of конјугација differs from "њ".
-function letters(text, p, latin) {
+// space, a hyphen. With gaps, the first space or hyphen between two letters is a unit too.
+// Serbian in Cyrillic is cut before it goes over to Latin letters: only there "нј" of
+// конјугација differs from "њ".
+function letters(text, p, latin, gaps = false) {
     const clean = (p === "sr" || p === "ru" ? copied(text) : text).normalize("NFC");
     const signs = clean.match(DIGRAPHS.includes(p) ? /(?:lj|nj|dž|.)\p{M}*/giu : /.\p{M}*/gsu) ?? [];
     const units = [], shown = [], before = [];
@@ -95,6 +100,14 @@ function letters(text, p, latin) {
         if (!LETTER.test(sign)) {
             gap += sign;
             continue;
+        }
+        const at = gaps && units.length ? [...gap].findIndex(gapOf) : -1;
+        if (at >= 0) {
+            const signs = [...gap], unit = gapOf(signs[at]);
+            units.push(unit);
+            shown.push(unit === " " ? unit : signs[at]);
+            before.push(signs.slice(0, at).join(""));
+            gap = signs.slice(at + 1).join("");
         }
         shown.push(latin ? toLatin(sign) : sign);
         units.push(lower(shown.at(-1), p));
@@ -180,7 +193,7 @@ export function split(s, next) {
         let size = next();
         while (size > 1) {
             const text = units.slice(at, at + size).join("");
-            const joined = at + size <= units.length && before.slice(at + 1, at + size).every(g => !g);
+            const joined = at + size <= units.length && before.slice(at + 1, at + size).every(g => !g) && !units.slice(at, at + size).some(isGap);
             if (joined && text.length <= LONGEST && !rude(text)) break;
             size--;
         }
@@ -306,20 +319,22 @@ function markings(alphabet) {
 //   latin: Serbian in Cyrillic is to be shown in Latin letters
 //   others: the words of other cards that the translation asks for as well
 //   pool: words of the deck, for the letters of a language without a table here
-export function wordOf({ answer, lang, meanings = [], native = "", latin = false, others = [], pool = [] }, least) {
-    const p = primary(lang), { given, text } = whole(answer, lang);
-    const word = letters(text, p, latin);
+//   phrase: the answer is a phrase, and its commas part no variants
+//   gaps: the spaces and hyphens of the answers are units, as in letters
+export function wordOf({ answer, lang, meanings = [], native = "", latin = false, others = [], pool = [], phrase = false, gaps = false }, least) {
+    const p = primary(lang), { given, text } = whole(answer, lang, phrase);
+    const word = letters(text, p, latin, gaps);
     if (!word.units.length) return null;
     word.before[0] = given + word.before[0];
     const latinWord = /^[a-zà-ɏ]/.test(word.units[0]);
     const fixed = p === "sr" && latinWord ? ALPHABET.sr.map(toLatin) : p === "ru" && latinWord ? null : ALPHABET[p];
-    const alphabet = fixed ?? [...new Set([word, ...pool.map(w => letters(w, p, latin))].flatMap(l => l.units))].sort((a, b) => (a < b ? -1 : 1));
+    const alphabet = fixed ?? [...new Set([word, ...pool.map(w => letters(w, p, latin))].flatMap(l => l.units).filter(u => !isGap(u)))].sort((a, b) => (a < b ? -1 : 1));
     if (alphabet.length < least) return null;
     return {
         lang: p, latin, word, alphabet, pool, at: 0, tried: [], slips: [],
         flat: flat(word), starts: starts(word),
         rules: fixed ? (latinWord ? LATIN_RULES : RULES[p]) : RULES[""], marks: fixed ? {} : markings(alphabet),
-        also: [...accepted(answer, lang), ...others].map(a => letters(a, p, latin)).map(l => ({ flat: flat(l), starts: starts(l) })),
+        also: [...accepted(answer, lang), ...others].map(a => letters(a, p, latin, gaps)).map(l => ({ flat: flat(l), starts: starts(l) })),
         sisters: sisters(meanings, p, primary(native), latin).map(units => ({ units, ends: aligned(word.units, units) })).filter(x => x.ends),
     };
 }
@@ -429,7 +444,7 @@ export function verdict(s) {
 
 // --- The keyboard of a computer ---
 
-const keyOf = (s, text) => (s.lang === "sr" || s.lang === "ru" ? fold(text, s.lang) : literalKey(text));
+const keyOf = (s, text) => (isGap(text) ? text : s.lang === "sr" || s.lang === "ru" ? fold(text, s.lang) : literalKey(text));
 
 // A letter typed for the tiles; held is what was typed since the last tile. The answer: the tile
 // to take or null, what is held on, and whether the letter is to be typed anew after that tile.

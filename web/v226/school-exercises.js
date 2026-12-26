@@ -7,6 +7,7 @@
 import { fold } from "./search.js";
 import { copied } from "./data.js";
 import { markedParts, plainExample } from "./anki/anki-text.js";
+import { isGap } from "./letter-tiles.js";
 
 export const TYPES = ["meaning", "word", "spelling", "snake", "blank"];
 
@@ -227,11 +228,12 @@ const LOOKALIKES = {
     ru:{"е":"и", "и":"е", "о":"а", "а":"о", "ш":"щ", "щ":"ш", "ь":"ъ", "ъ":"ь", "з":"с", "с":"з"},
 };
 
-// The letters of a word as the cells of a grid hold them, or null for a word with other signs:
-// Serbian dž, lj and nj in Latin letters take one cell, as џ, љ and њ do.
+// The letters of a word or a phrase as the cells of a grid hold them, or null for one with other
+// signs: Serbian dž, lj and nj in Latin letters take one cell, as џ, љ and њ do, and so do a space
+// and a hyphen. The sign at the end of a phrase is left out.
 export function letters(text, lang) {
-    const s = lower(text.normalize("NFC")), out = [];
-    if (!/^\p{L}+$/u.test(s)) return null;
+    const s = lower(text.normalize("NFC")).trim().replace(/[.!?…]+$/, "").replace(/\s+/g, " "), out = [];
+    if (!/^\p{L}+(?:[ -]\p{L}+)*$/u.test(s)) return null;
     for (let i = 0; i < s.length; i++) {
         const two = s.slice(i, i + 2);
         if (lang.startsWith("sr") && ["dž", "lj", "nj"].includes(two)) { out.push(two); i++; }
@@ -240,7 +242,22 @@ export function letters(text, lang) {
     return out;
 }
 
-const walkable = units => !!units && units.length >= 3 && units.length <= 18;
+// The fields a word is drawn in, [columns, rows, the most cells of a word]: the others are there to
+// be mistaken for them, fewer in a large field. Without height for five rows the fields lie.
+const STANDING = [[3, 3, 5], [3, 5, 9], [4, 5, 14], [5, 5, 18]];
+const LYING = [[3, 3, 5], [5, 3, 9], [5, 4, 14]];
+const fieldsOf = rows => (rows < 5 ? LYING : STANDING).filter(([, high]) => high <= rows);
+
+// The longest word a screen with room for so many rows takes letter by letter.
+export const longestWord = rows => fieldsOf(rows).at(-1)[2];
+
+// The smallest field for a word of n cells, null for one too long.
+export function fieldFor(n, rows) {
+    const field = fieldsOf(rows).find(([, , most]) => n <= most);
+    return field ? {cols:field[0], rows:field[1]} : null;
+}
+
+const walkable = units => !!units && units.filter(u => !isGap(u)).length >= 3 && units.length <= longestWord(5);
 
 // A way of n cells through a grid, across or down, each cell once.
 export function trail(n, cols, rows, next) {
@@ -267,23 +284,24 @@ export function trail(n, cols, rows, next) {
 
 export const neighbours = (a, b, cols) => Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) + Math.abs(a % cols - b % cols) === 1;
 
-// 4. The translation and a square of letters: the word runs from the marked cell through
+// 4. The translation and a field of letters: the word runs from the marked cell through
 // neighbouring cells across or down, each cell once. The other cells take letters easy to mistake
-// for the word's own.
-function snake({lang}, row, next) {
+// for the word's own, never a space. A word too long for the height of the screen takes the field
+// of a higher one, which scrolls.
+function snake({lang}, row, next, high) {
     const units = letters(row.word, lang);
-    const n = units.length, size = Math.min(6, Math.max(3, Math.ceil(Math.sqrt(2 * n))));
-    const path = trail(n, size, size, next);
+    const n = units.length, {cols, rows} = fieldFor(n, high) ?? fieldFor(n, 5);
+    const path = trail(n, cols, rows, next);
     const base = lang.split("-")[0];
-    const alphabet = base === "sr" ? (/[\u0400-\u04ff]/.test(row.word) ? ALPHABETS.srCyrl : ALPHABETS.srLatn) : ALPHABETS[base] ?? [...new Set(units)];
-    const cells = Array(size * size).fill(null);
+    const alphabet = base === "sr" ? (/[\u0400-\u04ff]/.test(row.word) ? ALPHABETS.srCyrl : ALPHABETS.srLatn) : ALPHABETS[base] ?? [...new Set(units)].filter(u => !isGap(u));
+    const cells = Array(cols * rows).fill(null);
     path.forEach((cell, i) => { cells[cell] = units[i]; });
     for (let i = 0; i < cells.length; i++) {
         if (cells[i] !== null) continue;
         const twin = next(2) === 0 ? LOOKALIKES[base]?.[units[next(n)]] : undefined;
         cells[i] = twin ?? alphabet[next(alphabet.length)];
     }
-    return {type:"snake", key:row.key, prompt:row.meanings.join("; "), size, cells, start:path[0], path, letters:units};
+    return {type:"snake", key:row.key, prompt:row.meanings.join("; "), cols, rows, cells, start:path[0], path, letters:units};
 }
 
 // The marked word of an example that has exactly one, else null.
@@ -338,10 +356,11 @@ const FIT = {
 export const asked = (deck, type) => deck.asked[type] ??= deck.rows.filter(row => FIT[type](deck, row));
 
 // One pass over an exercise in an order of the seed: total questions, each made by a call of next.
-// only, if given, holds the keys of the rows to ask.
-export function pass(deck, type, seed, only) {
+// only, if given, holds the keys of the rows to ask; high is how many rows of a snake there is
+// room for.
+export function pass(deck, type, seed, only, high = 5) {
     const numbers = random(seed);
     const rows = shuffle(asked(deck, type).filter(row => !only || only.has(row.key)), numbers);
     let i = 0;
-    return {total:rows.length, next:() => MAKERS[type](deck, rows[i++], numbers)};
+    return {total:rows.length, next:() => MAKERS[type](deck, rows[i++], numbers, high)};
 }

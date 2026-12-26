@@ -19,8 +19,23 @@ test("the numbers of a seed are the same on every platform", () => {
     }
 });
 
-test("a word parts into the cells of a grid, Serbian digraphs in one cell", () => {
+test("a word or a phrase parts into the cells of a grid, Serbian digraphs in one cell", () => {
     for (const [word, lang, cells] of fx.letters) assert.deepEqual(E.letters(word, lang), cells, word);
+});
+
+test("the field grows with the word and lies where the screen is low", () => {
+    for (const {high, longest, fields} of fx.fields) {
+        assert.equal(E.longestWord(high), longest);
+        for (const [n, cols, rows] of fields) assert.deepEqual(E.fieldFor(n, high), cols ? {cols, rows} : null, `${n} cells, ${high} rows`);
+    }
+});
+
+test("a phrase is drawn with its spaces, in the field the screen has room for", () => {
+    for (const {word, lang, high, seed, question} of fx.snakes) {
+        const deck = E.deckOf([{key:"k", word, meanings:["x"], example:"", exampleTr:""}], lang, E.poolOf([], lang, "ru"));
+        assert.deepEqual(E.pass(deck, "snake", seed, undefined, high).next(), question, word);
+        assert.equal(question.cells.filter(c => c === " " || c === "-").length, question.letters.filter(c => c === " " || c === "-").length, `${word}: no wrong space`);
+    }
 });
 
 test("misspellings follow the slips of the language, then swaps, drops and doubles", () => {
@@ -78,7 +93,7 @@ test("every question has one right option, all options told apart, and a walkabl
             for (const q of items) {
                 const row = rows.get(q.key);
                 if (type === "snake") {
-                    assert.equal(q.cells.length, q.size * q.size);
+                    assert.equal(q.cells.length, q.cols * q.rows);
                     assert.equal(q.path[0], q.start);
                     assert.equal(new Set(q.path).size, q.path.length);
                     assert.deepEqual(q.path.map(c => q.cells[c]), q.letters);
