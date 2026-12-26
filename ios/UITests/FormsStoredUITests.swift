@@ -88,7 +88,8 @@ final class FormsStoredUITests: XCTestCase {
         russianForms("дом", first: "forms-wait", args: ["-uitest-tables-broken"])
         let failed = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Табела није учитана'")).firstMatch
         XCTAssertTrue(failed.appears(within: uiWait))
-        app.buttons["back"].firstMatch.tap(.shows(app.buttons["forms-link"]))
+        // Not the link: the card is still there while the table slides in over it.
+        app.buttons["back"].firstMatch.tap(.hides(failed))
         app.shown(app.buttons["forms-link"]).tap(.shows(el("forms-stored-cases-nom")))
         XCTAssertFalse(el("forms-wait").exists)
     }
