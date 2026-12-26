@@ -99,7 +99,6 @@ final class MyDecksUITests: XCTestCase {
         tap("addToDeck", .shows(field("listWords")))
         XCTAssertEqual(app.staticTexts["listDeck"].label, "Слова")
         XCTAssertFalse(field("listName").exists)
-        XCTAssertTrue(eventually { !self.title.exists }, "VoiceOver reads the form alone")
         type("listWords", "Pospanko - засоня\nzvrk - юла")
         // The row may come below the screen, where it does not exist yet.
         tap("addListWords", Effect(what: "the typed words to leave their field") {

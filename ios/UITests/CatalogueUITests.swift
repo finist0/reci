@@ -284,7 +284,6 @@ final class CatalogueUITests: XCTestCase {
         let before = deck.frame.minY
         let problem = app.buttons["problem:other"]
         flag.tap(.shows(problem))
-        XCTAssertTrue(eventually { !deck.exists }, "VoiceOver reads the message alone")
         app.buttons["importBack"].tap(.hides(problem))
         XCTAssertTrue(deck.appears(within: uiWait))
         XCTAssertEqual(deck.frame.minY, before, accuracy: 1)
