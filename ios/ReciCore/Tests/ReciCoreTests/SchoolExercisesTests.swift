@@ -44,7 +44,7 @@ final class SchoolExercisesTests: XCTestCase {
     private func flat(_ q: E.Question) -> NSDictionary {
         var out: [String: Any] = ["type": q.kind.rawValue, "key": q.key, "prompt": q.prompt]
         if let s = q.snake {
-            out.merge(["size": s.size, "cells": s.cells, "start": s.start, "path": s.path, "letters": s.letters]) { $1 }
+            out.merge(["cols": s.columns, "rows": s.rows, "cells": s.cells, "start": s.start, "path": s.path, "letters": s.letters]) { $1 }
         } else {
             out.merge(["options": q.options, "answer": q.answer]) { $1 }
         }
@@ -64,6 +64,28 @@ final class SchoolExercisesTests: XCTestCase {
     func testAWordPartsIntoTheCellsOfAGrid() {
         for c in fx["letters"] as! [[Any]] {
             XCTAssertEqual(E.letters(c[0] as! String, c[1] as! String), c[2] as? [String], c[0] as! String)
+        }
+    }
+
+    func testTheFieldGrowsWithTheWordAndLiesWhereTheScreenIsLow() {
+        for c in fx["fields"] as! [[String: Any]] {
+            let high = c["high"] as! Int
+            XCTAssertEqual(E.longestWord(high), c["longest"] as! Int)
+            for f in c["fields"] as! [[Int]] {
+                XCTAssertEqual(E.fieldFor(f[0], high).map { [$0.columns, $0.rows] } ?? [], Array(f.dropFirst()), "\(f[0]) cells, \(high) rows")
+            }
+        }
+    }
+
+    func testAPhraseIsDrawnWithItsSpacesInTheFieldTheScreenHasRoomFor() throws {
+        for c in fx["snakes"] as! [[String: Any]] {
+            let word = c["word"] as! String, lang = c["lang"] as! String
+            let row = SchoolList.ColumnRow(key: "k", word: word, meanings: ["x"], example: "", exampleTr: "")
+            let deck = E.Deck([row], lang: lang, pool: E.Pool([], lang: lang, translation: "ru"))
+            let q = try XCTUnwrap(E.Run(deck, .snake, seed: UInt32(c["seed"] as! Int), high: c["high"] as! Int).question, word)
+            XCTAssertEqual(flat(q), c["question"] as! NSDictionary, word)
+            let snake = try XCTUnwrap(q.snake)
+            XCTAssertEqual(snake.cells.filter(LetterTiles.isGap).count, snake.letters.filter(LetterTiles.isGap).count, "\(word): no wrong space")
         }
     }
 
@@ -106,9 +128,9 @@ final class SchoolExercisesTests: XCTestCase {
                         if let s = q.snake {
                             XCTAssertEqual(s.path.map { s.cells[$0] }, s.letters, name)
                             XCTAssertEqual(s.path.first, s.start, name)
-                            XCTAssertTrue(zip(s.path, s.path.dropFirst()).allSatisfy { E.neighbours($0, $1, s.size) }, name)
+                            XCTAssertTrue(zip(s.path, s.path.dropFirst()).allSatisfy { E.neighbours($0, $1, s.columns) }, name)
                             XCTAssertEqual(Set(s.path).count, s.path.count, "a cell is taken once: \(name)")
-                            XCTAssertEqual(s.cells.count, s.size * s.size, name)
+                            XCTAssertEqual(s.cells.count, s.columns * s.rows, name)
                             continue
                         }
                         XCTAssertTrue((2...4).contains(q.options.count), name)

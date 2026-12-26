@@ -106,11 +106,17 @@ public enum SchoolExercises {
             "е": "и", "и": "е", "о": "а", "а": "о", "ш": "щ", "щ": "ш", "ь": "ъ", "ъ": "ь", "з": "с", "с": "з"],
     ]
 
-    // The letters of a word as the cells of a grid hold them, or nil for a word with other signs:
-    // Serbian dž, lj and nj in Latin letters take one cell, as џ, љ and њ do.
+    // The letters of a word or a phrase as the cells of a grid hold them, or nil for one with other
+    // signs: Serbian dž, lj and nj in Latin letters take one cell, as џ, љ and њ do, and so do a
+    // space and a hyphen. The sign at the end of a phrase is left out.
     static func letters(_ text: String, _ lang: String) -> [String]? {
-        let s = Array(text.precomposedStringWithCanonicalMapping.lowercased().unicodeScalars)
-        guard !s.isEmpty, s.allSatisfy(isLetter) else { return nil }
+        let trimmed = text.precomposedStringWithCanonicalMapping.lowercased().trimmingCharacters(in: .whitespacesAndNewlines)
+        let gaps: Set<Unicode.Scalar> = [" ", "-"], space: Unicode.Scalar = " "
+        var s = [Unicode.Scalar]()
+        for u in trimmed.unicodeScalars.map({ $0.properties.isWhitespace ? space : $0 }) where u != space || s.last != space { s.append(u) }
+        while let last = s.last, ".!?…".unicodeScalars.contains(last) { s.removeLast() }
+        guard let first = s.first, isLetter(first), isLetter(s[s.count - 1]),
+              s.indices.allSatisfy({ isLetter(s[$0]) || gaps.contains(s[$0]) && isLetter(s[$0 - 1]) }) else { return nil }
         var out = [String](), i = 0
         while i < s.count {
             let two = string(Array(s[i..<min(i + 2, s.count)]))
@@ -330,7 +336,9 @@ public enum SchoolExercises {
             switch kind {
             case .meaning, .word: return senses && !words[item.of].parts.isEmpty && unrelated(item.of, 1, &strangers)
             case .spelling: return senses && mistakes(item.row.word).count >= 3
-            case .snake: return senses && (3...18).contains(letters(item.row.word, lang)?.count ?? 0)
+            case .snake:
+                guard senses, let units = letters(item.row.word, lang) else { return false }
+                return units.filter { !LetterTiles.isGap($0) }.count >= 3 && units.count <= longestWord(5)
             case .blank:
                 guard item.form != nil, senses || !item.row.exampleTr.isEmpty else { return false }
                 // Of four other words one may be spelt as the answer.
@@ -380,7 +388,7 @@ public enum SchoolExercises {
         // How many words near in length are compared by sound.
         private static let compared = 200
 
-        func question(_ kind: Kind, _ item: Item, _ numbers: inout Numbers) -> Question {
+        func question(_ kind: Kind, _ item: Item, _ numbers: inout Numbers, high: Int) -> Question {
             let row = item.row, of = words[item.of], translation = row.meanings.joined(separator: "; ")
             var q = Question(kind: kind, key: row.key, prompt: translation)
             switch kind {
@@ -401,9 +409,9 @@ public enum SchoolExercises {
             // The translation and four spellings of the word.
             case .spelling:
                 q.choose(row.word, mistakes(row.word), &numbers)
-            // The translation and a square of letters.
+            // The translation and a field of letters.
             case .snake:
-                q.snake = Snake(letters(row.word, lang) ?? [], word: row.word, lang: lang, &numbers)
+                q.snake = Snake(letters(row.word, lang) ?? [], word: row.word, lang: lang, high: high, &numbers)
             // An example with its marked word left out, its translation, and four words to put in.
             // Without the translation several words of one topic would fit; an example that has none
             // shows the senses.
@@ -473,33 +481,51 @@ public enum SchoolExercises {
         abs(a / columns - b / columns) + abs(a % columns - b % columns) == 1
     }
 
-    // A square of letters: the word runs from the marked cell through neighbouring cells across or
-    // down, each cell once. The other cells take letters easy to mistake for the word's own.
+    // The fields a word is drawn in, with the most cells of a word: the others are there to be
+    // mistaken for them, fewer in a large field. Without height for five rows the fields lie.
+    private static let standing: [(columns: Int, rows: Int, most: Int)] = [(3, 3, 5), (3, 5, 9), (4, 5, 14), (5, 5, 18)]
+    private static let lying: [(columns: Int, rows: Int, most: Int)] = [(3, 3, 5), (5, 3, 9), (5, 4, 14)]
+    private static func fields(_ high: Int) -> [(columns: Int, rows: Int, most: Int)] { (high < 5 ? lying : standing).filter { $0.rows <= high } }
+
+    // The longest word a screen with room for so many rows takes letter by letter.
+    static func longestWord(_ high: Int) -> Int { fields(high).last!.most }
+
+    // The smallest field for a word of n cells, nil for one too long.
+    static func fieldFor(_ n: Int, _ high: Int) -> (columns: Int, rows: Int)? {
+        fields(high).first { n <= $0.most }.map { ($0.columns, $0.rows) }
+    }
+
+    // A field of letters: the word runs from the marked cell through neighbouring cells across or
+    // down, each cell once. The other cells take letters easy to mistake for the word's own, never a
+    // space.
     public struct Snake: Equatable, Sendable {
-        public let size: Int
+        public let columns, rows: Int
         public let cells: [String]
         public let start: Int
         public let letters: [String]
         let path: [Int]
 
-        init(size: Int, cells: [String], start: Int, path: [Int], letters: [String]) {
-            self.size = size
+        init(columns: Int, rows: Int, cells: [String], start: Int, path: [Int], letters: [String]) {
+            self.columns = columns
+            self.rows = rows
             self.cells = cells
             self.start = start
             self.path = path
             self.letters = letters
         }
 
-        fileprivate init(_ units: [String], word: String, lang: String, _ numbers: inout Numbers) {
-            let n = units.count, size = min(6, max(3, Int(Double(2 * n).squareRoot().rounded(.up))))
-            let path = trail(n, size, size) { numbers.next($0) }
+        // A word too long for the height of the screen takes the field of a higher one, which
+        // scrolls.
+        fileprivate init(_ units: [String], word: String, lang: String, high: Int, _ numbers: inout Numbers) {
+            let n = units.count, (columns, rows) = (fieldFor(n, high) ?? fieldFor(n, 5))!
+            let path = trail(n, columns, rows) { numbers.next($0) }
             let base = primary(lang), alphabet: [String]
             switch base {
             case "sr": alphabet = word.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) } ? serbian : latin
             case "ru": alphabet = russian
-            default: alphabet = units.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+            default: alphabet = units.reduce(into: []) { if !LetterTiles.isGap($1) && !$0.contains($1) { $0.append($1) } }
             }
-            var cells = [String?](repeating: nil, count: size * size)
+            var cells = [String?](repeating: nil, count: columns * rows)
             for (cell, unit) in zip(path, units) { cells[cell] = unit }
             // A number is drawn for the letter only where the language has such pairs, as in the
             // JavaScript code: the order of the numbers is what keeps the ports alike.
@@ -508,7 +534,7 @@ public enum SchoolExercises {
                 if numbers.next(2) == 0, let pairs = lookalikes[base] { twin = pairs[units[numbers.next(n)]] }
                 cells[i] = twin ?? alphabet[numbers.next(alphabet.count)]
             }
-            self.init(size: size, cells: cells.compactMap { $0 }, start: path[0], path: path, letters: units)
+            self.init(columns: columns, rows: rows, cells: cells.compactMap { $0 }, start: path[0], path: path, letters: units)
         }
     }
 
@@ -528,12 +554,15 @@ public enum SchoolExercises {
         private let deck: Deck
         private let kind: Kind
         private let rows: [Int]
+        private let high: Int
         private var numbers: Numbers
 
-        // only, if given, holds the keys of the rows to ask.
-        public init(_ deck: Deck, _ kind: Kind, seed: UInt32, only: Set<String>? = nil) {
+        // only, if given, holds the keys of the rows to ask; high is how many rows of a snake there
+        // is room for.
+        public init(_ deck: Deck, _ kind: Kind, seed: UInt32, only: Set<String>? = nil, high: Int = 5) {
             self.deck = deck
             self.kind = kind
+            self.high = high
             numbers = Numbers(seed: seed)
             var rows = (deck.asked[kind] ?? []).filter { only?.contains(deck.items[$0].row.key) ?? true }
             numbers.shuffle(&rows)
@@ -544,7 +573,7 @@ public enum SchoolExercises {
 
         public mutating func next() {
             number += 1
-            question = number < total ? deck.question(kind, deck.items[rows[number]], &numbers) : nil
+            question = number < total ? deck.question(kind, deck.items[rows[number]], &numbers, high: high) : nil
             (verdict, picked) = (nil, nil)
         }
 

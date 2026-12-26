@@ -16,7 +16,7 @@ final class LetterSnakeTests: XCTestCase {
             o["answer"] as! String, lang: o["lang"] as! String, seed: Int32(o["seed"] as! Int), meanings: o["meanings"] as? [String] ?? [],
             native: o["native"] as? String ?? "", latin: o["latin"] as? Bool ?? false, others: o["others"] as? [String] ?? [],
             pool: (o["deck"] as? String).map { pools[$0]!.map { $0[0] } } ?? o["pool"] as? [String] ?? [],
-            rows: o["rows"] as? Int ?? 5, longest: o["longest"] as? Int ?? 3
+            rows: o["rows"] as? Int ?? 5, longest: o["longest"] as? Int ?? 3, phrase: o["phrase"] as? Bool ?? false
         )
     }
 
@@ -34,7 +34,7 @@ final class LetterSnakeTests: XCTestCase {
 
     // A field given by hand.
     private func field(_ word: String, _ cells: String, start: Int = 0) -> S.State {
-        S.fromField(SchoolExercises.Snake(size: 3, cells: cells.map { String($0) }, start: start, path: [], letters: word.map { String($0) }), lang: "sr")
+        S.fromField(SchoolExercises.Snake(columns: 3, rows: 3, cells: cells.map { String($0) }, start: start, path: [], letters: word.map { String($0) }), lang: "sr")
     }
 
     func testASeedAndTheStrokesGiveTheFieldAndTheLineOfTheOtherPorts() throws {
@@ -68,19 +68,26 @@ final class LetterSnakeTests: XCTestCase {
     func testTheWordsOfTheDecksLieInTheirFields() throws {
         for d in objects(Fixtures.json("app/app/src/main/assets/decks.json")) {
             let lang = d["target"] as! String
-            let words = objects(Fixtures.json("app/app/src/main/assets/\(d["words"]!)"))
-                .filter { TypedAnswer.typeable($0["cyr"] as! String, pos: $0["pos"] as! String, lang: lang) }
+            let all = objects(Fixtures.json("app/app/src/main/assets/\(d["words"]!)"))
+            let typed = all.filter { TypedAnswer.typeable($0["cyr"] as! String, pos: $0["pos"] as! String, lang: lang) }
+            let words = typed + all.filter { $0["pos"] as! String == "phrase" }
             // A debug build is slow, so fewer words than the other ports take.
             for i in stride(from: 0, to: words.count, by: 31) {
-                let answer = words[i]["cyr"] as! String, rows = [5, 4, 3][i % 3]
+                let answer = words[i]["cyr"] as! String, rows = [5, 4, 3][i % 3], phrase = words[i]["pos"] as! String == "phrase"
                 guard let s = S.start(
                     answer, lang: lang, seed: LetterTiles.seedOf(words[i]["key"] as! String), meanings: words[i]["meanings"] as! [String],
-                    native: d["native"] as! String, latin: lang == "sr" && i % 2 == 1, rows: rows
+                    native: d["native"] as! String, latin: lang == "sr" && i % 2 == 1, rows: rows, phrase: phrase
                 ) else {
-                    XCTAssertTrue(answer.filter(\.isLetter).count < 4 || rows == 3, answer)
+                    let cells = answer.filter { $0.isLetter || $0 == " " || $0 == "-" }.count
+                    let long = phrase ? cells > [18, 14, 9][i % 3] : rows == 3
+                    XCTAssertTrue(answer.filter(\.isLetter).count < 4 || long, answer)
                     continue
                 }
-                XCTAssertTrue(s.columns <= 5 && s.rows <= rows && s.cells.count == s.columns * s.rows, answer)
+                let n = s.laid.count, lying = rows < 5
+                let field = n <= 5 ? [3, 3] : n <= 9 ? (lying ? [5, 3] : [3, 5]) : lying ? [5, 4] : n <= 14 ? [4, 5] : [5, 5]
+                XCTAssertEqual([s.columns, s.rows], field, answer)
+                XCTAssertEqual(s.cells.count, s.columns * s.rows, answer)
+                XCTAssertTrue(s.cells.indices.allSatisfy { s.laid.contains($0) || !LetterTiles.isGap(s.cells[$0]) }, "\(answer): a space among the wrong cells")
                 XCTAssertGreaterThanOrEqual(s.cells.count - s.laid.count, 4, answer)
                 XCTAssertTrue(zip(s.laid, s.laid.dropFirst()).allSatisfy { SchoolExercises.neighbours($0, $1, s.columns) }, answer)
                 XCTAssertEqual(s.first, s.laid[0], answer)
@@ -98,6 +105,40 @@ final class LetterSnakeTests: XCTestCase {
         XCTAssertNil(S.start("сат", lang: "sr", seed: 1))
         XCTAssertNil(S.start("ねこ", lang: "ja", seed: 1, pool: ["ねこ", "みず"]))
         XCTAssertNil(S.start("достопримечательность", lang: "ru", seed: 1, rows: 3, longest: 1))
+    }
+
+    private func phrase(_ text: String, rows: Int = 5, seed: Int32 = 5) -> S.State? { S.start(text, lang: "sr", seed: seed, rows: rows, phrase: true) }
+
+    func testAPhraseLiesLetterByLetterWithItsSpacesInCellsOfTheirOwn() throws {
+        let s = try XCTUnwrap(phrase("бог те видео"))
+        XCTAssertEqual([s.columns, s.rows], [4, 5])
+        XCTAssertEqual(s.laid.map { s.cells[$0] }, "бог те видео".map { String($0) })
+        let lying = try XCTUnwrap(phrase("бог те видео", rows: 4))
+        XCTAssertEqual([lying.columns, lying.rows, lying.laid.count], [5, 4, 12])
+        XCTAssertNil(phrase("бог те видео", rows: 3))
+        // Eighteen cells and nineteen.
+        XCTAssertEqual(phrase("хвала на поклонима")?.columns, 5)
+        XCTAssertNil(phrase("хвала на поклонима ј"))
+        XCTAssertNil(phrase("бог (" + String(repeating: "а", count: 100) + ")"))
+        XCTAssertEqual(phrase("из-за тебе")?.laid.count, 10)
+        // The dash and the comma are written, the space after the comma is drawn.
+        for text in ["да, хвала", "не — хвала", "Како си?"] {
+            let x = try XCTUnwrap(phrase(text), text)
+            let (done, _) = lift(x, try through(x, x.laid))
+            XCTAssertEqual(S.built(done), text)
+            XCTAssertEqual(S.verdict(done).kind, .right, text)
+        }
+    }
+
+    func testALineThatForgetsTheSpaceFindsNothingToGoOnWith() throws {
+        for seed in Int32(1)...300 {
+            let s = try XCTUnwrap(phrase("бог те видео", seed: seed))
+            for k in [2, 5] {
+                for c in s.cells.indices where SchoolExercises.neighbours(c, s.laid[k], s.columns) {
+                    XCTAssertNotEqual(s.cells[c], s.cells[s.laid[k + 2]], "\(seed): \(s.cells)")
+                }
+            }
+        }
     }
 
     func testAPairOfLatinLettersTakesOneCell() throws {

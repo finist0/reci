@@ -177,11 +177,12 @@ public enum TypedAnswer {
     }
 
     // The one way to write the answer that letter tiles build (LetterTiles), with what stands before
-    // the word itself and is given: an article, the "to" of an English verb.
-    static func whole(_ answer: String, lang: String) -> (given: String, text: String) {
+    // the word itself and is given: an article, the "to" of an English verb. A phrase is whole with
+    // its commas.
+    static func whole(_ answer: String, lang: String, phrase: Bool = false) -> (given: String, text: String) {
         let p = primary(lang), plain = withoutSquare(answer)
         let part = split(plain, by: breaks)[0]
-        let some = [split(part, by: commas)[0], part].map(withoutBrackets).first { !key($0, p).isEmpty && !minor($0, p) }
+        let some = (phrase ? [part] : [split(part, by: commas)[0], part]).map(withoutBrackets).first { !key($0, p).isEmpty && !minor($0, p) }
         let all = replace(joints, in: some ?? replace("[()]", in: plain, with: " "), with: "$1").trimmingCharacters(in: .whitespacesAndNewlines)
         // The first side of a slash: "le" of le/la, but all of "der Hund" of der Hund/die Hunde.
         var words = [String]()

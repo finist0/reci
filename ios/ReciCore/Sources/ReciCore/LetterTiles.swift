@@ -177,9 +177,17 @@ public enum LetterTiles {
         return String(out)
     }
 
-    // A letter with its marks is one. Serbian in Cyrillic is cut before it goes over to Latin
-    // letters: only there "нј" of конјугација differs from "њ".
-    private static func letters(_ text: String, _ p: String, _ latin: Bool) -> Letters {
+    // What parts the words of a phrase, where it has a cell of its own in the field of a snake.
+    static func isGap(_ unit: String) -> Bool { unit == " " || unit == "-" }
+
+    private static func gapOf(_ sign: Unicode.Scalar) -> String? {
+        sign.properties.isWhitespace ? " " : sign.properties.generalCategory == .dashPunctuation ? "-" : nil
+    }
+
+    // A letter with its marks is one. With gaps, the first space or hyphen between two letters is a
+    // unit too. Serbian in Cyrillic is cut before it goes over to Latin letters: only there "нј" of
+    // конјугација differs from "њ".
+    private static func letters(_ text: String, _ p: String, _ latin: Bool, gaps: Bool = false) -> Letters {
         let clean = Array((p == "sr" || p == "ru" ? Translit.copied(text) : text).precomposedStringWithCanonicalMapping.unicodeScalars)
         let paired = digraphs.contains(p)
         var out = Letters()
@@ -192,6 +200,13 @@ public enum LetterTiles {
             guard letter(clean[from]) else {
                 out.after += sign
                 continue
+            }
+            let signs = gaps && !out.units.isEmpty ? Array(out.after.unicodeScalars) : []
+            if let at = signs.firstIndex(where: { gapOf($0) != nil }), let unit = gapOf(signs[at]) {
+                out.units.append(unit)
+                out.shown.append(unit == " " ? unit : String(signs[at]))
+                out.before.append(string(signs[..<at]))
+                out.after = string(signs[(at + 1)...])
             }
             let shown = latin ? Translit.toLatin(sign) : sign
             out.shown.append(shown)
@@ -281,7 +296,7 @@ public enum LetterTiles {
         while at < units.count {
             var size = next()
             while size > 1 {
-                if at + size <= units.count && before[(at + 1)..<(at + size)].allSatisfy({ $0.isEmpty }) {
+                if at + size <= units.count && before[(at + 1)..<(at + size)].allSatisfy({ $0.isEmpty }) && !units[at..<(at + size)].contains(where: isGap) {
                     let text = units[at..<(at + size)].joined()
                     if text.utf16.count <= longestPiece && !rude(text) { break }
                 }
@@ -458,23 +473,26 @@ public enum LetterTiles {
     //   latin: Serbian in Cyrillic is to be shown in Latin letters
     //   others: the words of other cards that the translation asks for as well
     //   pool: words of the deck, for the letters of a language without a table here
+    //   phrase: the answer is a phrase, and its commas part no variants
+    //   gaps: the spaces and hyphens of the answers are units, as in letters
     static func cardOf(
-        _ answer: String, lang: String, meanings: [String], native: String, latin: Bool, others: [String], pool: [String], least: Int
+        _ answer: String, lang: String, meanings: [String], native: String, latin: Bool, others: [String], pool: [String], least: Int,
+        phrase: Bool = false, gaps: Bool = false
     ) -> Card? {
         let p = TypedAnswer.primary(lang)
-        let whole = TypedAnswer.whole(answer, lang: lang)
-        var word = letters(whole.text, p, latin)
+        let whole = TypedAnswer.whole(answer, lang: lang, phrase: phrase)
+        var word = letters(whole.text, p, latin, gaps: gaps)
         guard let first = word.units.first?.unicodeScalars.first else { return nil }
         word.before[0] = whole.given + word.before[0]
         let latinWord = ("a"..."z").contains(first) || ("à"..."ɏ").contains(first)
         let fixed: [String]? = p == "sr" ? (latinWord ? latinLetters : serbianLetters) : p == "ru" && !latinWord ? russianLetters : nil
-        let alphabet = fixed ?? Set(word.units + pool.flatMap { letters($0, p, latin).units }).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
+        let alphabet = fixed ?? Set(word.units.filter { !isGap($0) } + pool.flatMap { letters($0, p, latin).units }).sorted { $0.utf16.lexicographicallyPrecedes($1.utf16) }
         if alphabet.count < least { return nil }
         return Card(
             lang: p, latin: latin, word: word, alphabet: alphabet, known: Set(alphabet), pool: pool,
             rules: fixed == nil ? other : p == "ru" ? russian : latinWord ? Self.latin : serbian,
             marks: fixed == nil ? markings(alphabet) : [:],
-            also: (TypedAnswer.accepted(answer, lang: lang) + others).map { Line(letters($0, p, latin)) },
+            also: (TypedAnswer.accepted(answer, lang: lang) + others).map { Line(letters($0, p, latin, gaps: gaps)) },
             sisters: sisters(meanings, p, TypedAnswer.primary(native), latin).compactMap { aligned(word.units, $0) },
             line: Line(word)
         )

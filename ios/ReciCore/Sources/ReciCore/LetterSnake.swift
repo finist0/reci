@@ -42,17 +42,15 @@ public enum LetterSnake {
 
     // --- The field ---
 
-    // The most letters or pieces of a word in a field: the others are there to be mistaken for them.
-    private static func room(_ columns: Int, _ rows: Int) -> Int { columns * rows * 6 / 10 }
-
-    // The letters of the word one by one, where they have room; a word longer than nine letters is
-    // laid in pieces of one to three as often. Nil for a word too long for the field.
-    private static func pieces(_ s: inout LetterTiles.State, _ rows: Int, _ longest: Int) -> [Int]? {
-        let word = s.card.word, n = word.units.count, most = room(5, min(5, rows))
-        s.card.single = n <= most && (n <= 9 || LetterTiles.below(&s, 2) == 0)
+    // The letters of the word one by one, where they have room, else a word in pieces of two or
+    // three. Nil for a phrase without that room, and for a word too long in pieces too.
+    private static func pieces(_ s: inout LetterTiles.State, _ rows: Int, _ longest: Int, _ phrase: Bool) -> [Int]? {
+        let word = s.card.word, most = SchoolExercises.longestWord(rows)
+        s.card.single = word.units.count <= most
         if s.card.single { return LetterTiles.split(word) { 1 } }
+        if phrase { return nil }
         for _ in 0..<8 {
-            let ends = LetterTiles.split(word) { min(LetterTiles.oneOf(&s, [1, 2, 2, 2, 3]), longest) }
+            let ends = LetterTiles.split(word) { min(LetterTiles.oneOf(&s, [2, 2, 3]), longest) }
             if ends.count <= most { return ends }
         }
         let ends = LetterTiles.split(word) { longest }
@@ -65,21 +63,24 @@ public enum LetterSnake {
 
     // The letters of the other cells: mostly a slip for the letter that comes next beside them. None
     // goes on with the word where it stands, so they never lead a line of right letters away. The
-    // first letter may be there again: the line starts at the marked cell only.
+    // first letter may be there again: the line starts at the marked cell only. None is a space or a
+    // hyphen, and beside the letter before one none is the letter after it: a line that forgets the
+    // space finds nothing to go on with.
     private static func fill(_ s: inout LetterTiles.State, _ columns: Int, _ given: [String?], _ laid: [Int]) -> [String]? {
-        let card = s.card, ends = card.ends
+        let card = s.card, ends = card.ends, units = card.word.units
         var cells = given
         for cell in cells.indices where cells[cell] == nil {
             let beside = around(cell, columns, cells.count).compactMap { laid.firstIndex(of: $0) }
-            let places = beside.map { ends[$0] }
+            let places = beside.map { ends[$0] }.flatMap { at -> [Int] in at < units.count && LetterTiles.isGap(units[at]) ? [at, at + 1] : [at] }
             let now = cells
             func ok(_ text: String) -> Bool {
                 let same = LetterTiles.same(text)
                 if LetterTiles.rude(text) || now.filter({ $0.map(LetterTiles.same) == same }).count >= 2 { return false }
-                return places.allSatisfy { $0 == card.word.units.count || !LetterTiles.fits(card, $0, text) && !LetterTiles.elsewhere(card, $0, text) }
+                return places.allSatisfy { $0 == units.count || !LetterTiles.fits(card, $0, text) && !LetterTiles.elsewhere(card, $0, text) }
             }
             let next = beside.map { $0 + 1 }.filter { $0 < ends.count }
-            let i = next.isEmpty ? LetterTiles.below(&s, ends.count) : LetterTiles.oneOf(&s, next)
+            var i = next.isEmpty ? LetterTiles.below(&s, ends.count) : LetterTiles.oneOf(&s, next)
+            if LetterTiles.isGap(units[ends[i] - 1]) { i += 1 }
             let piece = (i > 0 ? ends[i - 1] : 0)..<ends[i]
             let slip = LetterTiles.below(&s, 4) != 0 ? LetterTiles.lookalike(&s, piece, ok) : nil
             guard let text = slip ?? LetterTiles.filler(&s, piece.count, ok) else { return nil }
@@ -125,22 +126,27 @@ public enum LetterSnake {
         return cells.indices.contains { from($0, Array(text.utf16)[...], [$0]) }
     }
 
+    // A phrase with more signs than this is too long whatever stands in brackets, and its variants
+    // take long to make.
+    private static let longestText = 100
+
     // The word of a card laid in a field, or nil where the tiles do better: fewer than four
     // letters, as the first is given, a word too long, or no letters to take the wrong ones from.
     // The arguments are those of LetterTiles.start, but for rows, the most rows there is place for,
-    // and longest, the most letters in a cell.
+    // longest, the most letters in a cell, and phrase. A space and a hyphen have cells of their own;
+    // a phrase is laid letter by letter or not at all.
     public static func start(
         _ answer: String, lang: String, seed: Int32, meanings: [String] = [], native: String = "", latin: Bool = false,
-        others: [String] = [], pool: [String] = [], rows: Int = 5, longest: Int = 3
+        others: [String] = [], pool: [String] = [], rows: Int = 5, longest: Int = 3,
+        phrase: Bool = false
     ) -> State? {
-        guard let card = LetterTiles.cardOf(answer, lang: lang, meanings: meanings, native: native, latin: latin, others: others, pool: pool, least: 14),
-              card.word.units.count >= 4 else { return nil }
+        if phrase && answer.utf16.count > longestText { return nil }
+        guard let card = LetterTiles.cardOf(
+            answer, lang: lang, meanings: meanings, native: native, latin: latin, others: others, pool: pool, least: 14, phrase: phrase, gaps: true),
+              card.word.units.filter({ !LetterTiles.isGap($0) }).count >= 4 else { return nil }
         var word = LetterTiles.State(card: card, seed: seed, tiles: [])
-        guard let ends = pieces(&word, rows, longest),
-              // The smallest field with room for them.
-              let columns = (3...5).first(where: { ends.count <= room($0, min($0, rows)) }) else { return nil }
+        guard let ends = pieces(&word, rows, longest, phrase), let (columns, high) = SchoolExercises.fieldFor(ends.count, rows) else { return nil }
         word.card.ends = ends
-        let high = min(columns, rows)
         var s: State?
         for _ in 0..<8 {
             let laid = SchoolExercises.trail(ends.count, columns, high) { LetterTiles.below(&word, $0) }
@@ -160,7 +166,7 @@ public enum LetterSnake {
         let card = LetterTiles.Card(
             lang: TypedAnswer.primary(lang), latin: false, word: word, alphabet: q.letters, known: Set(q.letters), pool: [], rules: [], marks: [:],
             also: [], sisters: [], line: LetterTiles.Line(word))
-        return State(word: LetterTiles.State(card: card, seed: 0, tiles: []), columns: q.size, rows: q.size, cells: q.cells, laid: q.path, first: q.start)
+        return State(word: LetterTiles.State(card: card, seed: 0, tiles: []), columns: q.columns, rows: q.rows, cells: q.cells, laid: q.path, first: q.start)
     }
 
     // --- The line ---
