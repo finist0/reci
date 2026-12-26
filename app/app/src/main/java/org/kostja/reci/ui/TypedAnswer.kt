@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import org.kostja.reci.data.Decks
-import org.kostja.reci.data.Prefs
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.TypedAnswer
 import org.kostja.reci.data.Word
@@ -127,8 +126,6 @@ fun DontRemember(onClick: () -> Unit, modifier: Modifier = Modifier) = Text(
     modifier = modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
 )
 
-private const val SPACE = "space"
-
 // Above the word once it is checked: the verdict, and what was typed against the word.
 @Composable
 fun VerdictBox(v: TypedAnswer.Verdict, slips: Int = 0) {
@@ -162,19 +159,23 @@ fun VerdictBox(v: TypedAnswer.Verdict, slips: Int = 0) {
             )
             if (v.kind != TypedAnswer.Kind.RIGHT && v.diff.isNotEmpty()) {
                 val letters = buildAnnotatedString {
-                    for ((type, text) in v.diff) when (type) {
+                    for ((type, text) in v.diff) if (text == " " && type != TypedAnswer.Type.EQUAL) {
+                        // A space alone would not be seen.
+                        appendInlineContent(type.name, text)
+                    } else when (type) {
                         TypedAnswer.Type.EQUAL -> append(text)
                         TypedAnswer.Type.MARKED -> withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(text) }
-                        // A space alone would not be seen.
-                        TypedAnswer.Type.EXTRA -> if (text == " ") appendInlineContent(SPACE, text) else withStyle(SpanStyle(color = MarkDontKnow, textDecoration = TextDecoration.LineThrough)) { append(text) }
+                        TypedAnswer.Type.EXTRA -> withStyle(SpanStyle(color = MarkDontKnow, textDecoration = TextDecoration.LineThrough)) { append(text) }
                         TypedAnswer.Type.MISSING -> withStyle(SpanStyle(color = p.secondary, textDecoration = TextDecoration.Underline)) { append(text) }
                     }
                 }
                 Text(
                     letters, fontFamily = Serif, fontSize = 22.sp.card(), lineHeight = 30.sp.card(), fontWeight = FontWeight.SemiBold, color = p.text,
-                    inlineContent = mapOf(SPACE to InlineTextContent(Placeholder(0.9.em, 0.4.em, PlaceholderVerticalAlign.AboveBaseline)) {
-                        OpenBox(MarkDontKnow, Modifier.fillMaxSize())
-                    }),
+                    inlineContent = TypedAnswer.Type.entries.associate { type ->
+                        type.name to InlineTextContent(Placeholder(0.9.em, 0.4.em, PlaceholderVerticalAlign.AboveBaseline)) {
+                            OpenBox(if (type == TypedAnswer.Type.EXTRA) MarkDontKnow else p.secondary, Modifier.fillMaxSize())
+                        }
+                    },
                     modifier = Modifier.testTag("compared"),
                 )
             }

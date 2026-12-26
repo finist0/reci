@@ -22,12 +22,12 @@ object AnswerWays {
         return Way.entries.filter { it.id in names }.ifEmpty { listOf(Way.BUTTONS) }
     }
 
-    private fun setting(ways: List<Way>) = ways.joinToString(",") { it.id }
+    private fun stored(ways: List<Way>) = ways.joinToString(",") { it.id }
 
     // The setting after a tap on a plate; the last one stays on.
     fun tapped(setting: String?, way: Way): String {
         val was = chosen(setting)
-        return setting(Way.entries.filter { (it in was) != (it == way) }.ifEmpty { was })
+        return stored(Way.entries.filter { (it in was) != (it == way) }.ifEmpty { was })
     }
 
     // The setting for one who chose a way in 2.25 or before. The keyboard won over the snake there,
