@@ -129,6 +129,15 @@ test("every text of the tours of the web is translated", () => {
     for (const x of texts) for (const l of ["en", "sr"]) assert.ok(ui[x]?.[l], `${x} (${l})`);
 });
 
+// The ways of answering are named as their plates in the settings are.
+test("the step that answers a card tells of the four ways of answering", () => {
+    const tip = Tours.steps(tour(Tours.CARD), all).find(s => s.id === "know").tips.find(p => p.anchor === "card.settings");
+    const named = ["Как отвечать", "Кнопками", "Буквами на экране", "Змейкой из букв", "С клавиатуры"];
+    for (const x of named) assert.ok(tip.text.includes(`«${x}»`), x);
+    for (const [l, open, close] of [["en", "“", "”"], ["sr", "„", "”"]])
+        for (const x of named) assert.ok(ui[tip.text][l].includes(open + ui[x][l] + close), `${x} (${l})`);
+});
+
 test("the card tour and the screen tours have the steps of Android", () => {
     const ids = (id, h) => Tours.steps(tour(id), h).map(s => s.id);
     assert.equal(Tours.steps(tour(Tours.CARD), has())[0].tips.length, 4);
