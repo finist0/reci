@@ -358,7 +358,7 @@ class CardLayoutTest {
     @Test
     fun thePhraseInTheSnakeIsLargeAndInSight() = snakeInSight(
         Repo.word("phr:бог те видео")!!,
-        listOf(Triple(390, 844, 1f), Triple(320, 700, 1f), Triple(1024, 768, 1f), Triple(740, 360, 1f)),
+        listOf(Triple(390, 844, 1f), Triple(320, 640, 1f), Triple(1024, 768, 1f), Triple(740, 360, 1f)),
     )
 
     private fun snakeInSight(w: Word, cases: List<Triple<Int, Int, Float>>) {

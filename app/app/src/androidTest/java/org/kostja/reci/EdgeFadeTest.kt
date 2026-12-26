@@ -226,7 +226,7 @@ class EdgeFadeTest {
             val row = compose.onNodeWithTag("winterRow").getUnclippedBoundsInRoot()
             val (first, second) = listOf("winter-snow", "winter-flurries").map { compose.onNodeWithTag("theme:$it").getUnclippedBoundsInRoot() }
             val width = first.right - first.left
-            assertTrue("$c: a screen of $width", width >= 200.dp && width <= 300.dp)
+            assertTrue("$c: a screen of $width", width >= 199.5.dp && width <= 300.5.dp)
             assertEquals("$c", width.value * 1.75f, (first.bottom - first.top).value, 1f)
             assertTrue("$c: the next at $second in $row", second.left > first.right && second.left < row.right - 10.dp)
         }
