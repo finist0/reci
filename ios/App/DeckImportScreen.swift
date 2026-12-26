@@ -62,8 +62,8 @@ extension View {
     }
 }
 
-// A form that stays in its place under another view. SwiftUI hides neither the form nor its rows from
-// VoiceOver there, so the list of UIKit that draws them is hidden itself.
+// A form that stays in its place under another view: the list of UIKit that draws it is hidden from
+// VoiceOver. XCTest still lists its rows, so DeckHostTests checks it.
 @MainActor final class KeptForm {
     weak var list: UIView? { didSet { list?.accessibilityElementsHidden = covered } }
     var covered = false { didSet { list?.accessibilityElementsHidden = covered } }
@@ -100,7 +100,7 @@ private extension View {
 }
 
 struct DeckImportScreen: View {
-    @StateObject private var session = DeckImportSession()
+    @StateObject private var session: DeckImportSession
     @State private var studying = false
     @State private var savedStudy: DeckPublication?
     @State private var picker = false
@@ -121,6 +121,14 @@ struct DeckImportScreen: View {
     let columns: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
+
+    init(session: DeckImportSession? = nil, pending: DeckJob?, model: AppModel, router: Router, columns: @escaping (String) -> Void) {
+        _session = StateObject(wrappedValue:session ?? DeckImportSession())
+        self.pending = pending
+        self.model = model
+        self.router = router
+        self.columns = columns
+    }
 
     var body: some View {
         page

@@ -305,6 +305,91 @@ final class DeckHostTests: XCTestCase {
         XCTAssertFalse(next.draft.unsaved,"the draft went with the words")
     }
 
+    // SwiftUI makes its accessibility elements only for a reader. XCTest is one in a UI test; here the
+    // same switch is turned.
+    private func turnReaderOn() throws {
+        let library = try XCTUnwrap(dlopen("/usr/lib/libAccessibility.dylib",RTLD_NOW))
+        let get = unsafeBitCast(try XCTUnwrap(dlsym(library,"_AXSAutomationEnabled")),to:(@convention(c) () -> Int32).self)
+        let set = unsafeBitCast(try XCTUnwrap(dlsym(library,"_AXSSetAutomationEnabled")),to:(@convention(c) (Int32) -> Void).self)
+        let before = get()
+        set(1)
+        addTeardownBlock { set(before) }
+        XCTAssertNotEqual(get(),0)
+    }
+
+    // The identifiers a reader comes to: nothing in a hidden view, and the elements a view names
+    // instead of its subviews. A list may name elements that stand for its cells: both count.
+    private func read(_ window: UIWindow) -> Set<String> {
+        let name = NSSelectorFromString("accessibilityIdentifier")
+        var ids = Set<String>(), seen = [ObjectIdentifier:NSObject]()
+        func walk(_ object: NSObject) {
+            guard !object.accessibilityElementsHidden, seen.updateValue(object,forKey:ObjectIdentifier(object)) == nil else { return }
+            let view = object as? UIView
+            if view?.isHidden == true { return }
+            if object.responds(to:name), let id = object.perform(name)?.takeUnretainedValue() as? String { ids.insert(id) }
+            let count = object.accessibilityElementCount()
+            var named = (object.accessibilityElements ?? []).compactMap { $0 as? NSObject }
+            if named.isEmpty && count > 0 && count != NSNotFound {
+                named = (0..<count).compactMap { object.accessibilityElement(at:$0) as? NSObject }
+            }
+            named.forEach(walk)
+            if named.isEmpty || view is UICollectionView { view?.subviews.forEach(walk) }
+        }
+        walk(window)
+        return ids
+    }
+    private func lists(_ view: UIView) -> [UICollectionView] {
+        ((view as? UICollectionView).map { [$0] } ?? []) + view.subviews.flatMap(lists)
+    }
+
+    // A UI test cannot tell: XCTest lists elements VoiceOver does not come to.
+    func testAFormUnderAnotherViewIsHiddenFromVoiceOverAndComesBack() async throws {
+        try turnReaderOn()
+        let model = try serbian(), session = DeckImportSession(dir:try directory())
+        _ = try await opened(session)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene:scene)
+        window.rootViewController = UIHostingController(rootView:DeckImportScreen(session:session,pending:nil,model:model,router:Router(),columns:{ _ in }))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        func comesTo(_ id: String) async {
+            do { try await waitUntil { read(window).contains(id) } }
+            catch { XCTFail("no \(id) among \(read(window).sorted())") }
+        }
+        func check(_ kept: String, _ over: String, cover: () throws -> Void) async throws {
+            await comesTo(kept)
+            XCTAssertEqual(lists(window).count,1)
+            let list = try XCTUnwrap(lists(window).first)
+            XCTAssertFalse(list.accessibilityElementsHidden)
+            try cover()
+            await comesTo(over)
+            XCTAssertNotNil(list.window,"\(kept): the form stays in place")
+            XCTAssertTrue(list.accessibilityElementsHidden,"\(kept): the list was not told that it is covered")
+            XCTAssertFalse(read(window).contains(kept),"\(kept) is read under \(over)")
+            XCTAssertTrue(session.back())
+            await comesTo(kept)
+            XCTAssertFalse(list.accessibilityElementsHidden,"\(kept): the list stays hidden")
+            XCTAssertFalse(read(window).contains(over))
+        }
+        try await check("deckTitle","listDeck") { session.openList(LanguagePair(learned:"sr",translation:"ru")) }
+
+        XCTAssertTrue(session.back())
+        // The screen gives the session the site of the model as it opens, before this.
+        try await waitUntil { session.telemetry != nil }
+        let deck: [String:Any] = ["id":"d","learn":"sr","from":"ru","title":"Deck","author":"Ana","licence":NSNull(),"kind":"vocabulary",
+                                  "about":["ru":"Слова","sr":"Речи","en":"Words"],"page":"https://ankiweb.net/shared/info/1"]
+        let answer = try JSONSerialization.data(withJSONObject:["format":1,"decks":[deck]])
+        let copy = Dict.dir.appendingPathComponent("catalogue.json")
+        addTeardownBlock { try? FileManager.default.removeItem(at:copy) }
+        session.site = { _ in answer }
+        try await edited(session) { session.openCatalogue() }
+        XCTAssertEqual(session.view,.catalogue)
+        try await check("ankiWebFile","problem:other") {
+            let first = try XCTUnwrap(session.browsing?.decks.first)
+            session.openForm(.flag(first,problem:nil))
+        }
+    }
+
     func testADeckDeletedTakesItsDraftAlong() async throws {
         let dir = try directory(), session = DeckImportSession(dir:dir)
         let deck = try await opened(session)
