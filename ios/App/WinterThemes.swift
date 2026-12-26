@@ -40,7 +40,10 @@ struct WinterThemesRow<Change: View>: View {
             .accessibilityIdentifier("winterRow")
             // Not scrollPosition(id:): a row just made stays at its start whatever the first value.
             .onAppear {
-                if let chosen { row.scrollTo(chosen, anchor: .leading) }
+                guard let chosen else { return }
+                row.scrollTo(chosen, anchor: .leading)
+                // On iOS 26 a row that comes with its page is not laid out yet and drops the first one.
+                DispatchQueue.main.async { row.scrollTo(chosen, anchor: .leading) }
             }
             .onChange(of: chosen) { _, now in
                 if let now { withAnimation(still ? nil : .default) { row.scrollTo(now, anchor: .leading) } }
