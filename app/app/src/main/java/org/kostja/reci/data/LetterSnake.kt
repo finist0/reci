@@ -38,18 +38,15 @@ object LetterSnake {
 
     // --- The field ---
 
-    // The most letters or pieces of a word in a field: the others are there to be mistaken for them.
-    private fun room(cols: Int, rows: Int) = cols * rows * 6 / 10
-
-    // The letters of the word one by one, where they have room; a word longer than nine letters is
-    // laid in pieces of one to three as often. Null for a word too long for the field.
-    private fun pieces(s: LetterTiles.State, rows: Int, longest: Int): List<Int>? {
-        val n = s.card.word.units.size
-        val most = room(5, minOf(5, rows))
-        s.card.single = n <= most && (n <= 9 || LetterTiles.below(s, 2) == 0)
+    // The letters of the word one by one, where they have room, else a word in pieces of two or
+    // three. Null for a phrase without that room, and for a word too long in pieces too.
+    private fun pieces(s: LetterTiles.State, rows: Int, longest: Int, phrase: Boolean): List<Int>? {
+        val most = SchoolExercises.longestWord(rows)
+        s.card.single = s.card.word.units.size <= most
         if (s.card.single) return LetterTiles.split(s.card.word) { 1 }
+        if (phrase) return null
         repeat(8) {
-            val ends = LetterTiles.split(s.card.word) { minOf(LetterTiles.oneOf(s, listOf(1, 2, 2, 2, 3)), longest) }
+            val ends = LetterTiles.split(s.card.word) { minOf(LetterTiles.oneOf(s, listOf(2, 2, 3)), longest) }
             if (ends.size <= most) return ends
         }
         return LetterTiles.split(s.card.word) { longest }.takeIf { it.size <= most }
@@ -60,20 +57,24 @@ object LetterSnake {
 
     // The letters of the other cells: mostly a slip for the letter that comes next beside them. None
     // goes on with the word where it stands, so they never lead a line of right letters away. The
-    // first letter may be there again: the line starts at the marked cell only.
+    // first letter may be there again: the line starts at the marked cell only. None is a space or a
+    // hyphen, and beside the letter before one none is the letter after it: a line that forgets the
+    // space finds nothing to go on with.
     private fun fill(s: LetterTiles.State, cols: Int, cells: MutableList<String?>, laid: List<Int>): Boolean {
         val card = s.card
         val ends = card.ends
+        val units = card.word.units
         for (cell in cells.indices) {
             if (cells[cell] != null) continue
             val beside = around(cell, cols, cells.size).map(laid::indexOf).filter { it >= 0 }
-            val places = beside.map { ends[it] }
+            val places = beside.map { ends[it] }.flatMap { if (it < units.size && LetterTiles.isGap(units[it])) listOf(it, it + 1) else listOf(it) }
             val ok = { text: String ->
                 !LetterTiles.rude(text) && cells.count { it != null && LetterTiles.same(it) == LetterTiles.same(text) } < 2 &&
-                    places.all { it == card.word.units.size || !LetterTiles.fits(card, it, text) && !LetterTiles.elsewhere(card, it, text) }
+                    places.all { it == units.size || !LetterTiles.fits(card, it, text) && !LetterTiles.elsewhere(card, it, text) }
             }
             val next = beside.map { it + 1 }.filter { it < ends.size }
-            val i = if (next.isNotEmpty()) LetterTiles.oneOf(s, next) else LetterTiles.below(s, ends.size)
+            var i = if (next.isNotEmpty()) LetterTiles.oneOf(s, next) else LetterTiles.below(s, ends.size)
+            if (LetterTiles.isGap(units[ends[i] - 1])) i++
             val piece = LetterTiles.Piece(if (i > 0) ends[i - 1] else 0, ends[i])
             val slip = if (LetterTiles.below(s, 4) != 0) LetterTiles.lookalike(s, piece, ok) else null
             cells[cell] = slip ?: LetterTiles.filler(s, piece.to - piece.from, ok) ?: return false
@@ -112,22 +113,27 @@ object LetterSnake {
         return s.cells.indices.any { from(it, text, listOf(it)) }
     }
 
+    // A phrase with more signs than this is too long whatever stands in brackets, and its variants
+    // take long to make.
+    private const val TEXT = 100
+
     // The word of a card laid in a field, or null where the tiles do better: fewer than four
     // letters, as the first is given, a word too long, or no letters to take the wrong ones from.
     // The arguments are those of LetterTiles.start, but for rows, the most rows there is place for,
-    // and longest, the most letters in a cell.
+    // longest, the most letters in a cell, and phrase. A space and a hyphen have cells of their own;
+    // a phrase is laid letter by letter or not at all.
     fun start(
         answer: String, lang: String, seed: Int, meanings: List<String> = emptyList(), native: String = "", latin: Boolean = false,
         others: List<String> = emptyList(), pool: List<String> = emptyList(), rows: Int = 5, longest: Int = 3,
+        phrase: Boolean = false,
     ): State? {
-        val card = LetterTiles.cardOf(answer, lang, meanings, native, latin, others, pool, 14) ?: return null
-        if (card.word.units.size < 4) return null
+        if (phrase && answer.length > TEXT) return null
+        val card = LetterTiles.cardOf(answer, lang, meanings, native, latin, others, pool, 14, phrase, gaps = true) ?: return null
+        if (card.word.units.count { !LetterTiles.isGap(it) } < 4) return null
         val word = LetterTiles.State(card, seed, 0)
-        val ends = pieces(word, rows, longest) ?: return null
+        val ends = pieces(word, rows, longest, phrase) ?: return null
         card.ends = ends
-        // The smallest field with room for them.
-        val cols = (3..5).first { ends.size <= room(it, minOf(it, rows)) }
-        val high = minOf(cols, rows)
+        val (cols, high) = checkNotNull(SchoolExercises.fieldFor(ends.size, rows))
         var s: State? = null
         repeat(8) {
             val laid = SchoolExercises.trail(ends.size, cols, high) { LetterTiles.below(word, it) }
@@ -145,7 +151,7 @@ object LetterSnake {
     internal fun fromField(q: SchoolExercises.Snake, lang: String): State {
         val word = LetterTiles.Letters(q.letters, q.letters, q.letters.map { "" }, "")
         val card = LetterTiles.Card(TypedAnswer.primary(lang), false, word, q.letters, emptyList(), emptyList(), emptyMap(), emptyList(), emptyList())
-        return State(LetterTiles.State(card, 0, 0), q.size, q.size, q.cells, q.path, q.start)
+        return State(LetterTiles.State(card, 0, 0), q.cols, q.rows, q.cells, q.path, q.start)
     }
 
     // --- The line ---

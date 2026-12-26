@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -39,7 +40,7 @@ class LetterSnakeTest {
         o.getString("answer"), o.getString("lang"), o.getInt("seed"), strings(o.optJSONArray("meanings")), o.optString("native"),
         o.optBoolean("latin"), strings(o.optJSONArray("others")),
         if (o.has("deck")) arrays(pools.getJSONArray(o.getString("deck"))).map { it.getString(0) } else strings(o.optJSONArray("pool")),
-        o.optInt("rows", 5), o.optInt("longest", 3),
+        o.optInt("rows", 5), o.optInt("longest", 3), o.optBoolean("phrase"),
     )
 
     private fun middle(s: LetterSnake.State, c: Int) = c % s.cols + 0.5 to c / s.cols + 0.5
@@ -53,7 +54,7 @@ class LetterSnakeTest {
 
     // A field given by hand.
     private fun field(word: String, cells: String, start: Int = 0) =
-        LetterSnake.fromField(SchoolExercises.Snake("", "", 3, cells.map { it.toString() }, start, emptyList(), word.map { it.toString() }), "sr")
+        LetterSnake.fromField(SchoolExercises.Snake("", "", 3, 3, cells.map { it.toString() }, start, emptyList(), word.map { it.toString() }), "sr")
 
     @Test
     fun aSeedAndTheStrokesGiveTheFieldAndTheLineOfTheOtherPorts() {
@@ -88,20 +89,32 @@ class LetterSnakeTest {
         val assets = File("src/main/assets")
         for (d in objects(JSONArray(File(assets, "decks.json").readText()))) {
             val lang = d.getString("target")
-            val words = objects(JSONArray(File(assets, d.getString("words")).readText()))
-                .filter { TypedAnswer.typeable(it.getString("cyr"), it.getString("pos"), lang) }
+            val all = objects(JSONArray(File(assets, d.getString("words")).readText()))
+            val words = all.filter { TypedAnswer.typeable(it.getString("cyr"), it.getString("pos"), lang) } + all.filter { it.getString("pos") == "phrase" }
             for ((i, w) in words.filterIndexed { i, _ -> i % 7 == 0 }.withIndex()) {
                 val answer = w.getString("cyr")
+                val phrase = w.getString("pos") == "phrase"
                 val rows = listOf(5, 4, 3)[i % 3]
+                val longest = listOf(18, 14, 9)[i % 3]
                 val s = LetterSnake.start(
                     answer, lang, LetterTiles.seedOf(w.getString("key")), strings(w.getJSONArray("meanings")), d.getString("native"),
-                    latin = lang == "sr" && i % 2 == 1, rows = rows,
+                    latin = lang == "sr" && i % 2 == 1, rows = rows, phrase = phrase,
                 )
                 if (s == null) {
-                    assertTrue(answer, answer.count(Char::isLetter) < 4 || rows == 3)
+                    val long = if (phrase) answer.count { it.isLetter() || it == ' ' || it == '-' } > longest else rows == 3
+                    assertTrue(answer, answer.count(Char::isLetter) < 4 || long)
                     continue
                 }
-                assertTrue(answer, s.cols <= 5 && s.rows <= rows && s.cells.size == s.cols * s.rows)
+                val lying = rows < 5
+                val field = when {
+                    s.laid.size <= 5 -> 3 to 3
+                    s.laid.size <= 9 -> if (lying) 5 to 3 else 3 to 5
+                    lying -> 5 to 4
+                    else -> (if (s.laid.size <= 14) 4 else 5) to 5
+                }
+                assertEquals(answer, field, s.cols to s.rows)
+                assertEquals(answer, s.cols * s.rows, s.cells.size)
+                assertTrue("$answer: a space among the wrong cells", s.cells.indices.all { it in s.laid || !LetterTiles.isGap(s.cells[it]) })
                 assertTrue("$answer: wrong letters", s.cells.size - s.laid.size >= 4)
                 assertTrue(answer, s.laid.zipWithNext().all { (a, b) -> SchoolExercises.neighbours(a, b, s.cols) })
                 assertEquals(answer, s.laid[0], s.first)
@@ -120,6 +133,38 @@ class LetterSnakeTest {
         assertNull(LetterSnake.start("сат", "sr", 1))
         assertNull(LetterSnake.start("ねこ", "ja", 1, pool = listOf("ねこ", "みず")))
         assertNull(LetterSnake.start("достопримечательность", "ru", 1, rows = 3, longest = 1))
+    }
+
+    private fun phrase(text: String, rows: Int = 5, seed: Int = 5) = LetterSnake.start(text, "sr", seed, rows = rows, phrase = true)
+
+    @Test
+    fun aPhraseLiesLetterByLetterWithItsSpacesInCellsOfTheirOwn() {
+        val s = phrase("бог те видео")!!
+        assertEquals(Triple(4, 5, "бог те видео".map { it.toString() }), Triple(s.cols, s.rows, s.laid.map { s.cells[it] }))
+        val lying = phrase("бог те видео", 4)!!
+        assertEquals(Triple(5, 4, 12), Triple(lying.cols, lying.rows, lying.laid.size))
+        assertNull(phrase("бог те видео", 3))
+        // Eighteen cells and nineteen.
+        assertEquals(5, phrase("хвала на поклонима")!!.cols)
+        assertNull(phrase("хвала на поклонима ј"))
+        assertNull(phrase("бог (" + "а".repeat(100) + ")"))
+        assertEquals(10, phrase("из-за тебе")!!.laid.size)
+        // The dash and the comma are written, the space after the comma is drawn.
+        for (text in listOf("да, хвала", "не — хвала", "Како си?")) {
+            val x = phrase(text)!!
+            val (done, _) = LetterSnake.lift(x, through(x, *x.laid.toIntArray()))
+            assertEquals(text, LetterSnake.built(done))
+            assertEquals(text, TypedAnswer.Kind.RIGHT, LetterSnake.verdict(done).kind)
+        }
+    }
+
+    @Test
+    fun aLineThatForgetsTheSpaceFindsNothingToGoOnWith() {
+        for (seed in 1..300) {
+            val s = phrase("бог те видео", seed = seed)!!
+            for (k in listOf(2, 5)) for (c in s.cells.indices) if (SchoolExercises.neighbours(c, s.laid[k], s.cols))
+                assertNotEquals("$seed: ${s.cells}", s.cells[s.laid[k + 2]], s.cells[c])
+        }
     }
 
     @Test

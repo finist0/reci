@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.kostja.reci.data.LetterTiles
 import org.kostja.reci.data.SchoolExercises
 import org.kostja.reci.data.SchoolList
 import org.kostja.reci.data.SearchCore
@@ -63,6 +64,30 @@ class SchoolExercisesTest {
     }
 
     @Test
+    fun theFieldGrowsWithTheWordAndLiesWhereTheScreenIsLow() {
+        for (c in objects(fx.getJSONArray("fields"))) {
+            val high = c.getInt("high")
+            assertEquals(c.getInt("longest"), SchoolExercises.longestWord(high))
+            for (f in arrays(c.getJSONArray("fields"))) {
+                val field = if (f.length() > 1) f.getInt(1) to f.getInt(2) else null
+                assertEquals("${f.getInt(0)} cells, $high rows", field, SchoolExercises.fieldFor(f.getInt(0), high))
+            }
+        }
+    }
+
+    @Test
+    fun aPhraseIsDrawnWithItsSpacesInTheFieldTheScreenHasRoomFor() {
+        for (c in objects(fx.getJSONArray("snakes"))) {
+            val word = c.getString("word")
+            val lang = c.getString("lang")
+            val deck = SchoolExercises.Deck(listOf(SchoolList.ColumnRow("k", word, listOf("x"), "", "")), lang, SchoolExercises.Pool(emptyList(), lang, "ru"))
+            val q = SchoolExercises.Pass(deck, "snake", c.getInt("seed"), high = c.getInt("high"))[0] as SchoolExercises.Snake
+            assertEquals(word, expected(c.getJSONObject("question")), q)
+            assertEquals("$word: no wrong space", q.letters.count(LetterTiles::isGap), q.cells.count(LetterTiles::isGap))
+        }
+    }
+
+    @Test
     fun misspellingsFollowTheSlipsOfTheLanguageThenSwapsDropsAndDoubles() {
         for (c in arrays(fx.getJSONArray("misspellings"))) {
             assertEquals(c.getString(0), strings(c.getJSONArray(2)), SchoolExercises.misspellings(c.getString(0), c.getString(1)).toList())
@@ -75,7 +100,7 @@ class SchoolExercisesTest {
     }
 
     private fun expected(q: JSONObject): SchoolExercises.Question = if (q.getString("type") == "snake") {
-        SchoolExercises.Snake(q.getString("key"), q.getString("prompt"), q.getInt("size"), strings(q.getJSONArray("cells")), q.getInt("start"),
+        SchoolExercises.Snake(q.getString("key"), q.getString("prompt"), q.getInt("cols"), q.getInt("rows"), strings(q.getJSONArray("cells")), q.getInt("start"),
             ints(q.getJSONArray("path")), strings(q.getJSONArray("letters")))
     } else {
         SchoolExercises.Choice(q.getString("key"), q.getString("prompt"), strings(q.getJSONArray("options")), q.getInt("answer"),
@@ -103,9 +128,10 @@ class SchoolExercisesTest {
                 val row = set.rows.first { it.key == q.key }
                 when (q) {
                     is SchoolExercises.Snake -> {
+                        assertEquals(at, q.cols * q.rows, q.cells.size)
                         assertEquals(at, q.letters, q.path.map { q.cells[it] })
                         assertEquals(at, q.start, q.path[0])
-                        assertTrue(at, q.path.zipWithNext().all { (a, b) -> SchoolExercises.neighbours(a, b, q.size) })
+                        assertTrue(at, q.path.zipWithNext().all { (a, b) -> SchoolExercises.neighbours(a, b, q.cols) })
                         assertEquals("a cell is taken once", q.path.size, q.path.distinct().size)
                     }
                     is SchoolExercises.Choice -> {

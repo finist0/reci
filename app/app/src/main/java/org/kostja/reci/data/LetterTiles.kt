@@ -150,9 +150,18 @@ object LetterTiles {
     private fun lower(text: String, p: String) =
         (if (p == "tr" || p == "az") text.replace('I', 'ı').replace('İ', 'i') else text).lowercase()
 
-    // A letter with its marks is one. Serbian in Cyrillic is cut before it goes over to Latin
-    // letters: only there "нј" of конјугација differs from "њ".
-    private fun letters(text: String, p: String, latin: Boolean): Letters {
+    // What parts the words of a phrase, where it has a cell of its own in the field of a snake.
+    internal fun isGap(unit: String) = unit == " " || unit == "-"
+
+    private fun gapOf(sign: String): String? {
+        val cp = sign.codePointAt(0)
+        return if (Character.isWhitespace(cp) || Character.isSpaceChar(cp)) " " else if (Character.getType(cp).toByte() == Character.DASH_PUNCTUATION) "-" else null
+    }
+
+    // A letter with its marks is one. With gaps, the first space or hyphen between two letters is a
+    // unit too. Serbian in Cyrillic is cut before it goes over to Latin letters: only there "нј" of
+    // конјугација differs from "њ".
+    private fun letters(text: String, p: String, latin: Boolean, gaps: Boolean = false): Letters {
         val clean = nfc(if (p == "sr" || p == "ru") Accents.copied(text) else text)
         val units = mutableListOf<String>()
         val shown = mutableListOf<String>()
@@ -168,6 +177,15 @@ object LetterTiles {
             if (!Character.isLetter(sign.codePointAt(0))) {
                 gap += sign
                 continue
+            }
+            val signs = if (gaps && units.isNotEmpty()) gap.codePoints().toArray().map { String(Character.toChars(it)) } else emptyList()
+            val at = signs.indexOfFirst { gapOf(it) != null }
+            if (at >= 0) {
+                val unit = checkNotNull(gapOf(signs[at]))
+                units += unit
+                shown += if (unit == " ") unit else signs[at]
+                before += signs.take(at).joinToString("")
+                gap = signs.drop(at + 1).joinToString("")
             }
             shown += if (latin) Translit.toLatin(sign) else sign
             units += lower(shown.last(), p)
@@ -249,7 +267,7 @@ object LetterTiles {
         while (at < units.size) {
             var size = next()
             while (size > 1) {
-                if (at + size <= units.size && before.subList(at + 1, at + size).all { it.isEmpty() }) {
+                if (at + size <= units.size && before.subList(at + 1, at + size).all { it.isEmpty() } && units.subList(at, at + size).none(::isGap)) {
                     val text = joined(units.subList(at, at + size))
                     if (text.length <= LONGEST && !rude(text)) break
                 }
@@ -391,23 +409,26 @@ object LetterTiles {
     //   latin: Serbian in Cyrillic is to be shown in Latin letters
     //   others: the words of other cards that the translation asks for as well
     //   pool: words of the deck, for the letters of a language without a table here
+    //   phrase: the answer is a phrase, and its commas part no variants
+    //   gaps: the spaces and hyphens of the answers are units, as in letters
     internal fun cardOf(
         answer: String, lang: String, meanings: List<String>, native: String, latin: Boolean, others: List<String>, pool: List<String>, least: Int,
+        phrase: Boolean = false, gaps: Boolean = false,
     ): Card? {
         val p = TypedAnswer.primary(lang)
-        val whole = TypedAnswer.whole(answer, lang)
-        val own = letters(whole.text, p, latin)
+        val whole = TypedAnswer.whole(answer, lang, phrase)
+        val own = letters(whole.text, p, latin, gaps)
         if (own.units.isEmpty()) return null
         val word = Letters(own.units, own.shown, listOf(whole.given + own.before[0]) + own.before.drop(1), own.after)
         val latinWord = word.units[0][0].let { it in 'a'..'z' || it in 'à'..'ɏ' }
         val fixed = if (p == "sr") (if (latinWord) LATIN_LETTERS else SERBIAN_LETTERS) else if (p == "ru" && !latinWord) RUSSIAN_LETTERS else null
-        val alphabet = fixed ?: (word.units + pool.flatMap { letters(it, p, latin).units }).distinct().sorted()
+        val alphabet = fixed ?: (word.units.filterNot(::isGap) + pool.flatMap { letters(it, p, latin).units }).distinct().sorted()
         if (alphabet.size < least) return null
         return Card(
             p, latin, word, alphabet, pool,
             rules = if (fixed == null) OTHER else if (p == "ru") RUSSIAN else if (latinWord) LATIN else SERBIAN,
             marks = if (fixed == null) markings(alphabet) else emptyMap(),
-            also = (TypedAnswer.accepted(answer, lang) + others).map { Line(letters(it, p, latin)) },
+            also = (TypedAnswer.accepted(answer, lang) + others).map { Line(letters(it, p, latin, gaps)) },
             sisters = sisters(meanings, p, TypedAnswer.primary(native), latin).mapNotNull { aligned(word.units, it) },
         )
     }

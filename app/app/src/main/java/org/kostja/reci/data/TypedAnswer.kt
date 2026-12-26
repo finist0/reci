@@ -169,7 +169,7 @@ object TypedAnswer {
     }
 
     // The word that letter tiles build (LetterTiles), and what stands before it and is given: an
-    // article, the "to" of an English verb.
+    // article, the "to" of an English verb. A phrase is whole with its commas.
     class Whole(val given: String, val text: String)
 
     private val SIDES = Regex("[/／]")
@@ -177,11 +177,11 @@ object TypedAnswer {
     private val LEAD = Regex("""^\p{L}+(?:['’]|\s+)(?=\S)""")
     private val TO = Regex("""^to\s""", RegexOption.IGNORE_CASE)
 
-    fun whole(answer: String, lang: String): Whole {
+    fun whole(answer: String, lang: String, phrase: Boolean = false): Whole {
         val p = primary(lang)
         val plain = answer.replace(SQUARE, "")
         val part = plain.split(BREAK)[0]
-        val some = listOf(part.split(COMMA)[0], part).map(::withoutBrackets).find { key(it, p).isNotEmpty() && !minor(it, p) }
+        val some = (if (phrase) listOf(part) else listOf(part.split(COMMA)[0], part)).map(::withoutBrackets).find { key(it, p).isNotEmpty() && !minor(it, p) }
         val all = (some ?: plain.replace(BRACKET, " ")).replace(JOINTS, "$1")
         // The first side of a slash: "le" of le/la, but all of "der Hund" of der Hund/die Hunde.
         val words = mutableListOf<String>()

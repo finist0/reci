@@ -2,8 +2,6 @@ package org.kostja.reci.data
 
 import java.text.Normalizer
 import kotlin.math.abs
-import kotlin.math.ceil
-import kotlin.math.sqrt
 
 // The five exercises over a word list, made from a seed so that the three ports give the same
 // questions: the same as web/v226/school-exercises.js and ReciCore/SchoolExercises.swift;
@@ -24,8 +22,8 @@ internal object SchoolExercises {
     data class Choice(override val key: String, override val prompt: String, val options: List<String>, val answer: Int,
                       val sentence: String = "", val translation: String = "") : Question
 
-    // A square of cells; path: the word as it was laid, from the marked cell start.
-    data class Snake(override val key: String, override val prompt: String, val size: Int, val cells: List<String>,
+    // A field of cells; path: the word as it was laid, from the marked cell start.
+    data class Snake(override val key: String, override val prompt: String, val cols: Int, val rows: Int, val cells: List<String>,
                      val start: Int, val path: List<Int>, val letters: List<String>) : Question
 
     // xorshift32: the same numbers on every platform. A zero seed would stay zero.
@@ -221,20 +219,20 @@ internal object SchoolExercises {
                 when (type) {
                     "meaning", "word" -> translated && a.of.parts.isNotEmpty() && unrelated(a.of, 1)
                     "spelling" -> translated && mistakes(a.row.word).size >= 3
-                    "snake" -> translated && letters(a.row.word, lang)?.size in 3..18
+                    "snake" -> translated && letters(a.row.word, lang)?.let(::walkable) == true
                     // Of four other words one may be spelt as the answer.
                     else -> a.form != null && (translated || a.row.exampleTr.isNotEmpty()) && (unrelated(a.of, 4) || fillers(a, a.form).size >= 3)
                 }
             }
         }
 
-        // The question of a row that asked gives.
-        fun question(type: String, a: Asked, random: Random): Question = when (type) {
+        // The question of a row that asked gives; high: how many rows of a snake there is room for.
+        fun question(type: String, a: Asked, random: Random, high: Int): Question = when (type) {
             "meaning" -> meaning(a, random)
             "word" -> word(a, random)
             // 3. The translation and four spellings of the word, one right.
             "spelling" -> choice(a.row, a.row.meanings.joinToString("; "), a.row.word, three(mistakes(a.row.word), random), random)
-            "snake" -> snake(a.row, lang, random)
+            "snake" -> snake(a.row, lang, random, high)
             else -> blank(a, checkNotNull(a.form), random)
         }
 
@@ -335,13 +333,16 @@ internal object SchoolExercises {
         "ru" to twins("е и", "о а", "ш щ", "ь ъ", "з с"),
     )
     private val LETTERS = Regex("\\p{L}+")
+    private val END = Regex("[.!?…]+\\z")
+    private val SPACES = Regex("[\\s\\p{Z}]+")
     private val CYRILLIC = Regex("[\\u0400-\\u04ff]")
 
-    // The letters of a word as the cells of a grid hold them, or null for a word with other signs:
-    // Serbian dž, lj and nj in Latin letters take one cell, as џ, љ and њ do.
+    // The letters of a word or a phrase as the cells of a grid hold them, or null for one with other
+    // signs: Serbian dž, lj and nj in Latin letters take one cell, as џ, љ and њ do, and so do a
+    // space and a hyphen. The sign at the end of a phrase is left out.
     fun letters(text: String, lang: String): List<String>? {
-        val s = nfc(text).lowercase()
-        if (!LETTERS.matches(s)) return null
+        val s = nfc(text).lowercase().trim().replace(END, "").replace(SPACES, " ")
+        if (!s.split(' ', '-').all { LETTERS.matches(it) }) return null
         val out = ArrayList<String>()
         var i = 0
         while (i < s.length) {
@@ -351,6 +352,21 @@ internal object SchoolExercises {
         }
         return out
     }
+
+    // The fields a word is drawn in: columns, rows and the most cells of a word. The others are there
+    // to be mistaken for them, fewer in a large field. Without height for five rows the fields lie.
+    private val STANDING = listOf(Triple(3, 3, 5), Triple(3, 5, 9), Triple(4, 5, 14), Triple(5, 5, 18))
+    private val LYING = listOf(Triple(3, 3, 5), Triple(5, 3, 9), Triple(5, 4, 14))
+    private const val HIGH = 5
+    private fun fieldsOf(rows: Int) = (if (rows < HIGH) LYING else STANDING).filter { it.second <= rows }
+
+    // The longest word a screen with room for so many rows takes letter by letter.
+    fun longestWord(rows: Int) = fieldsOf(rows).last().third
+
+    // The columns and rows of the smallest field for a word of n cells, null for one too long.
+    fun fieldFor(n: Int, rows: Int): Pair<Int, Int>? = fieldsOf(rows).find { n <= it.third }?.let { it.first to it.second }
+
+    private fun walkable(units: List<String>) = units.count { !LetterTiles.isGap(it) } >= 3 && units.size <= longestWord(HIGH)
 
     private val STEPS = listOf(-1 to 0, 0 to 1, 1 to 0, 0 to -1)
 
@@ -376,24 +392,25 @@ internal object SchoolExercises {
 
     internal fun neighbours(a: Int, b: Int, cols: Int) = abs(a / cols - b / cols) + abs(a % cols - b % cols) == 1
 
-    // 4. The translation and a square of letters: the word runs from the marked cell through
+    // 4. The translation and a field of letters: the word runs from the marked cell through
     // neighbouring cells across or down, each cell once. The other cells take letters easy to
-    // mistake for the word's own.
-    private fun snake(row: SchoolList.ColumnRow, lang: String, random: Random): Snake {
+    // mistake for the word's own, never a space. A word too long for the height of the screen takes
+    // the field of a higher one, which scrolls.
+    private fun snake(row: SchoolList.ColumnRow, lang: String, random: Random, high: Int): Snake {
         val units = checkNotNull(letters(row.word, lang))
-        val size = ceil(sqrt(2.0 * units.size)).toInt().coerceIn(3, 6)
-        val path = trail(units.size, size, size, random::next)
+        val (cols, rows) = fieldFor(units.size, high) ?: checkNotNull(fieldFor(units.size, HIGH))
+        val path = trail(units.size, cols, rows, random::next)
         val base = lang.substringBefore('-')
         val script = if (base != "sr") base else if (CYRILLIC.containsMatchIn(row.word)) "srCyrl" else "srLatn"
-        val alphabet = ALPHABETS[script] ?: units.distinct()
+        val alphabet = ALPHABETS[script] ?: units.distinct().filterNot(LetterTiles::isGap)
         val laid = path.withIndex().associate { (i, cell) -> cell to units[i] }
-        val cells = List(size * size) { cell ->
+        val cells = List(cols * rows) { cell ->
             laid[cell] ?: run {
                 val twin = if (random.next(2) == 0) LOOKALIKES[base]?.get(units[random.next(units.size)]) else null
                 twin ?: alphabet[random.next(alphabet.size)]
             }
         }
-        return Snake(row.key, row.meanings.joinToString("; "), size, cells, path[0], path, units)
+        return Snake(row.key, row.meanings.joinToString("; "), cols, rows, cells, path[0], path, units)
     }
 
     // The marked word of an example that has exactly one, else null.
@@ -405,15 +422,15 @@ internal object SchoolExercises {
 
     // One pass over an exercise in an order of the seed. only, if given, holds the keys of the rows
     // to ask. A question is made when it is first asked for, with those before it: the numbers of
-    // the seed go through them in turn.
-    class Pass(private val deck: Deck, private val type: String, seed: Int, only: Collection<String>? = null) {
+    // the seed go through them in turn. high: how many rows of a snake there is room for.
+    class Pass(private val deck: Deck, private val type: String, seed: Int, only: Collection<String>? = null, private val high: Int = HIGH) {
         private val random = Random(seed)
         private val rows = only?.toSet().let { keys -> shuffle(deck.asked(type).filter { keys == null || it.row.key in keys }, random) }
         private val made = ArrayList<Question>()
         val total = rows.size
 
         operator fun get(i: Int): Question {
-            while (made.size <= i) made += deck.question(type, rows[made.size], random)
+            while (made.size <= i) made += deck.question(type, rows[made.size], random, high)
             return made[i]
         }
     }
