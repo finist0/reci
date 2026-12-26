@@ -173,7 +173,7 @@ test("a tap on a picture chooses its theme, and the row slides to it", async t =
     const next = await page.eval(`(() => { const r = document.querySelector('${pageOf("winter-flurries")} .mini').getBoundingClientRect(); return { x: r.left + 15, y: r.top + 60 }; })()`);
     for (const type of ["touchStart", "touchEnd"]) await page.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchStart" ? [next] : [] });
     await page.waitFor(`document.querySelector('${CHOSEN}')?.dataset.mode === "winter-flurries"`);
-    assert.equal((await stored(page)).themeMode, "winter-flurries");
+    await page.waitFor("JSON.parse(localStorage.getItem('reci.prefs')).themeMode === 'winter-flurries'");
     await page.waitFor(`Math.abs(document.querySelector('${pageOf("winter-flurries")}').getBoundingClientRect().left - document.querySelector('.winter-row').getBoundingClientRect().left - 18) < 2`);
 });
 

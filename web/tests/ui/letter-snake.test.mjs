@@ -319,8 +319,10 @@ test("a letter typed before the word is finished by Enter takes nothing more", a
 
 test("a phrase lies in the field with its spaces, drawn by the line and by the keyboard", async t => {
     const page = await app(t);
-    const phrase = await page.eval("import('./v226/repo.js').then(R => R.words.find(w => w.pos === 'phrase' && /^[^ ]+ [^ ]+$/.test(w.cyr) && !/[,.!?…]/.test(w.cyr) && w.cyr.length < 12).cyr)");
-    for (const keyboard of [false, true]) {
+    const phrases = await page.eval("import('./v226/repo.js').then(R => R.words.filter(w => w.pos === 'phrase' && /^[^ ]+ [^ ]+$/.test(w.cyr) && !/[,.!?…]/.test(w.cyr) && w.cyr.length < 12).slice(0, 2).map(w => w.cyr))");
+    // A card answered once would come back answered.
+    for (const [i, phrase] of phrases.entries()) {
+        const keyboard = i === 1;
         await page.eval(`import('./v226/repo.js').then(async R => (await import('./v226/store.js')).setPrefs({ cardCount: ${keyboard ? 9 : 8}, currentKey: R.words.find(w => w.cyr === ${JSON.stringify(phrase)}).key }))`);
         await page.waitFor("[...document.querySelectorAll('.letter-snake .letter-tile')].some(e => e.textContent === ' ') && document.querySelector('.built > span').textContent === ''");
         const { trail, all } = await way(page, phrase.toLowerCase()), space = trail.find(c => all[c] === " ");
