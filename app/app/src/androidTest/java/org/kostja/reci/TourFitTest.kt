@@ -164,7 +164,7 @@ class TourFitTest {
     }
 
     // Runs the card tour on a phone of that size and checks every screen of every step; with
-    // `skip`, skips it at the last step and checks the tip on how to see it again.
+    // `skip`, skips it at the end of the last step and checks the tip on how to see it again.
     private fun check(width: Int, height: Int, scale: Float, name: String, steps: Int = 4, skip: Boolean = false) {
         host(width, height, scale, demo = true)
         compose.waitUntil(20_000) { Repo.isLoaded && Tours.demoWord() != null }
@@ -179,7 +179,8 @@ class TourFitTest {
             val frames = screen(width, height, "$name, step ${r.step + 1}, turn ${r.group + 1}, screen ${r.part + 1}", shot)
             if (seen.size <= r.step) seen += mutableSetOf<String>()
             seen[r.step] += frames
-            if (skip && r.step == expected.lastIndex) {
+            // On the smallest phone the last step takes two screens.
+            if (skip && r.step == expected.lastIndex && seen[r.step] == expected[r.step]) {
                 tap("tour.skip")
                 break
             }
