@@ -1187,9 +1187,11 @@ final class ReciUITests: XCTestCase {
                         if let condition = entry["when"] as? String, !state.contains(condition) { return nil }
                         return try XCTUnwrap(entry["title"] as? String)
                     }
-                    let query = NSPredicate(format: "identifier BEGINSWITH %@", "row:")
-                    let actual = app.scrollViews["settingsPage-" + (pages[screen] ?? "root")].descendants(matching: .any).matching(query)
-                        .allElementsBoundByIndex.map { String($0.identifier.dropFirst(4)) }
+                    // Not a query: it lists a row within another one after all the rows of the page.
+                    func named(_ s: XCUIElementSnapshot) -> [String] {
+                        (s.identifier.hasPrefix("row:") ? [String(s.identifier.dropFirst(4))] : []) + s.children.flatMap(named)
+                    }
+                    let actual = named(try app.scrollViews["settingsPage-" + (pages[screen] ?? "root")].snapshot())
                     XCTAssertEqual(actual, expected, screen)
                 }
                 try assertRows(context)
