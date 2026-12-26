@@ -96,7 +96,7 @@ class SearchPlaceTest {
         openSearch()
         field.performTextInput(query)
         // The hits of the text of the deck learned are in: more than its headwords give.
-        val ix = SearchCore.index(Decks.current, Repo.words, Grammar.topics)
+        val ix = SearchCache.of(Decks.current, Repo.words, Grammar.topics)
         val found = { text: Boolean ->
             SearchCore.run(listOf(ix), SearchCore.Settings(learn = "sr", inText = true, skipText = !text), query).first { it.type == "words" }
         }
@@ -160,18 +160,24 @@ class SearchPlaceTest {
         assertEquals(0f, scrolled(), 0f)
     }
 
-    // The first row in view is one of the second deck, which a turn of the phone reads again.
-    private fun staysAsATurnReadsTheOtherDeckAgain(query: String) {
-        openSearch()
-        field.performTextInput(query)
-        compose.awaitFound()
-        val indexes = listOf(SearchCore.index(Decks.current, Repo.words, Grammar.topics), OtherDecks.held("ru-sr")!!.index())
+    // A function of its own: the test must not keep the index of a deck the turn drops, there is no
+    // room for a third one.
+    private fun aRowOfTheSecondDeck(query: String): Int {
+        val indexes = listOf(SearchCache.of(Decks.current, Repo.words, Grammar.topics), OtherDecks.held("ru-sr")!!.index())
         val found = SearchCore.run(indexes, SearchCore.Settings(learn = "sr", inText = Prefs.searchInText), query)
         // The items of the list: the letters, then each section with its title, its rows and More.
         val items = listOf("") + found.flatMap { s ->
             listOf("") + s.hits.take(50).map { if (s.type == "words") it else "" } + if (s.total > 50) listOf("") else emptyList()
         }
-        list.performScrollToIndex(items.indices.first { it > 20 && items[it].startsWith("ru-sr:") })
+        return items.indices.first { it > 20 && items[it].startsWith("ru-sr:") }
+    }
+
+    // The first row in view is one of the second deck, which a turn of the phone reads again.
+    private fun staysAsATurnReadsTheOtherDeckAgain(query: String) {
+        openSearch()
+        field.performTextInput(query)
+        compose.awaitFound()
+        list.performScrollToIndex(aRowOfTheSecondDeck(query))
         compose.waitForIdle()
         val before = firstRow()
         val kept = SearchCache.hits!!.sections
