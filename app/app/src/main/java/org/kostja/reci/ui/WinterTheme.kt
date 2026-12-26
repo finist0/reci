@@ -382,7 +382,11 @@ fun WinterThemesRow(
                     // The screen above has told the name to a screen reader.
                     Text(name, Modifier.semantics { hideFromAccessibility() }, fontSize = 16.sp, color = p.text)
                 }
-                if (on) change() else ThemeButton(t("Выбрать"), Modifier.semantics { contentDescription = "${t("Выбрать")}, $name" }) { choose(theme) }
+                if (on) change() else {
+                    // Read here: in the block it would be read again after the button is gone, which crashes.
+                    val label = t("Выбрать")
+                    ThemeButton(label, Modifier.semantics { contentDescription = "$label, $name" }) { choose(theme) }
+                }
             }
         }
     }
@@ -499,7 +503,7 @@ fun GlassEditor(theme: WinterTheme, width: Dp, first: FocusRequester, apply: () 
         }
         GlassSlider(t("Матовость стекла"), Prefs.glassBlur, Glass.MIN, Glass.MAX, "glassBlur", Modifier.focusRequester(first)) { Prefs.glassBlur = it }
         GlassSlider(t("Затемнение карточки"), Prefs.glassDim, GlassDim.MIN, GlassDim.MAX, "glassDim") { Prefs.glassDim = it }
-        ThemeButton(t("Применить"), Modifier.testTag("applyTheme"), apply)
+        ThemeButton(t("Применить"), Modifier.fillMaxWidth().testTag("applyTheme"), apply)
     }
 }
 

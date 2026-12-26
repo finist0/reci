@@ -1065,9 +1065,11 @@ private fun ThemePicker(width: Dp) {
     Column(Modifier.padding(vertical = 12.dp).testTag("row:winterThemes"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(t("Зимняя ночь"), fontSize = 16.sp, color = LocalPalette.current.text, modifier = Modifier.padding(horizontal = 18.dp))
         if (editing && chosen != null) {
-            GlassEditor(chosen, width, focus) {
-                refocus = true
-                editing = false
+            Box(Modifier.testTag("row:glassEditor")) {
+                GlassEditor(chosen, width, focus) {
+                    refocus = true
+                    editing = false
+                }
             }
             TakeFocus()
         } else WinterThemesRow(chosen, pager, width, pictures, choose = {
