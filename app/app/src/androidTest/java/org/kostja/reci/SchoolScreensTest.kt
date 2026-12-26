@@ -2,7 +2,10 @@ package org.kostja.reci
 
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
@@ -207,7 +210,7 @@ class SchoolScreensTest {
         for (i in 0..2) {
             waitCount("${i + 1} / 3")
             val letters = words.getValue(text("drillPrompt")).map(Char::toString)
-            val size = if (letters.size == 5) 4 else 3
+            val size = 3
             val names = List(size * size) { compose.onNodeWithTag("cell:$it").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single() }
             val cells = names.map { it.substringBefore(",") }
             fun walk(trail: List<Int>): List<Int>? = if (trail.size == letters.size) trail else cells.indices.firstNotNullOfOrNull { cell ->
@@ -264,5 +267,35 @@ class SchoolScreensTest {
             pastADoubleTap()
         }
         waitText("Правильно: 2 из 3")
+    }
+
+    // The space has a cell of its own, seen and named, and the word stays in its field in an
+    // activity made again.
+    @Test
+    fun aPhraseIsWalkedThroughItsSpaces() {
+        columns("бог те видео – привет")
+        tap("Задания")
+        waitText("Вопросов: 1")
+        press("drill:snake")
+        waitCount("1 / 1")
+        val letters = "бог те видео".map { if (it == ' ') "Пробел" else it.toString() }
+        fun cells() = compose.onAllNodes(SemanticsMatcher("a cell") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("cell:") == true })
+            .fetchSemanticsNodes().map { it.config[SemanticsProperties.ContentDescription].single() }
+        val names = cells()
+        assertEquals("four by five or five by four", 20, names.size)
+        assertEquals(2, names.count { it == "Пробел" })
+        compose.onAllNodesWithTag("openBox", useUnmergedTree = true).assertCountEquals(2)
+        activity.recreate()
+        waitCount("1 / 1")
+        assertEquals(names, cells())
+        val cols = compose.onNodeWithTag("letterSnake").fetchSemanticsNode().boundsInRoot.let { if (it.width < it.height) 4 else 5 }
+        fun walk(trail: List<Int>): List<Int>? = if (trail.size == letters.size) trail else names.indices.firstNotNullOfOrNull {
+            val near = abs(trail.last() / cols - it / cols) + abs(trail.last() % cols - it % cols) == 1
+            if (near && it !in trail && names[it] == letters[trail.size]) walk(trail + it) else null
+        }
+        val start = names.indexOfFirst { "Начало слова" in it }
+        for (cell in checkNotNull(walk(listOf(start))) { "no phrase in $names" }) press("cell:$cell")
+        waitText("Дальше")
+        assertEquals("Верно: бог те видео", text("drillVerdict"))
     }
 }

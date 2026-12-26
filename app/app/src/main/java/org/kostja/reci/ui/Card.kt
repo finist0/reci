@@ -309,7 +309,9 @@ fun CardScreen(
                     if (snake != null && lying()) BoxWithConstraints(
                         Modifier.fillMaxHeight().padding(end = 14.dp, top = pad, bottom = pad), contentAlignment = Alignment.Center,
                     ) {
-                        SnakeField(snake, snakeSide(snake, maxWidth, maxHeight))
+                        // Half of the width is left to the card. A field of more rows than there is room for, made
+                        // before the phone was turned, keeps all its cells in sight.
+                        SnakeField(snake, snakeSide(snake, maxWidth / 2, maxHeight))
                     }
                 }
                 if (onDone == null && w != null && !quiet && Telemetry.enabled && !Telemetry.noticeClosed) StatsNotice()
@@ -317,7 +319,7 @@ fun CardScreen(
                 // The card keeps room for the word so far and the translation, and the field stays clear
                 // of the back gesture.
                 if (snake != null && !lying()) BoxWithConstraints(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 2.dp)) {
-                    SnakeField(snake, snakeSide(snake, maxWidth - 52.dp, maxHeight - 290.dp))
+                    SnakeField(snake, snakeSide(snake, maxWidth - 52.dp, maxHeight - 290.dp).coerceAtLeast(SMALLEST_CELL))
                 }
                 if (w != null && tiles != null && lying()) {
                     OneRow(onPrev = toPrevious, onNext = toNext) { TileRows(tiles, w, Modifier.weight(1f)) }

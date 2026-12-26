@@ -47,7 +47,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.LetterSnake
@@ -132,7 +131,7 @@ class SnakeBoard(
     }
 }
 
-// Fewer rows on a small screen, in large letters and lying down, not smaller cells.
+// Fewer rows on a small screen, in large letters and lying down.
 @Composable
 fun snakeRoom(): LetterRoom {
     val scale = letterScale()
@@ -143,18 +142,25 @@ fun snakeRoom(): LetterRoom {
     )
 }
 
-// The field of a card; null where the tiles do better.
+// The field of a card; null where the word gets none. What no other way takes is a phrase here too: a
+// card of an own deck does not say that it is one.
 fun snakeOf(w: Word, showing: String, room: LetterRoom, keep: (SnakeBoard) -> Unit): SnakeBoard? {
     val state = LetterSnake.start(
         w.cyr, w.learnedTag, LetterTiles.seedOf(showing), w.meanings, w.importedTranslation ?: Decks.current.native, asksLatin(w),
         TypedAnswer.synonyms(w, Repo.words), poolOfTiles(), room.count, room.longest,
+        phrase = !typeable(w),
     )
     return state?.let { SnakeBoard(it, w.learnedTag, keep = keep) }
 }
 
-// The side of a cell where the field has this much room.
-fun snakeSide(board: SnakeBoard, width: Dp, height: Dp) =
-    minOf(70.dp, width / board.state.cols, height / board.state.rows).coerceAtLeast(40.dp)
+// The side of a cell where the field has this much room. Five rows of four and more have smaller
+// cells, so that the card above keeps its lines.
+fun snakeSide(board: SnakeBoard, width: Dp, height: Dp): Dp {
+    val s = board.state
+    return minOf(if (s.cols > 3 && s.rows > 4) 62.dp else 70.dp, width / s.cols, height / s.rows)
+}
+
+val SMALLEST_CELL = 40.dp
 
 @Composable
 fun SnakeField(board: SnakeBoard, side: Dp, modifier: Modifier = Modifier) {
@@ -222,7 +228,12 @@ private suspend fun PointerInputScope.draws(board: SnakeBoard) = awaitEachGestur
 @Composable
 private fun cellName(board: SnakeBoard, cell: Int): String {
     val s = board.state
-    return tileName(board.letter(s.cells[cell]), board.tag) + (if (cell == s.first) ", " + t("Начало слова") else "") +
+    val name = when (val text = s.cells[cell]) {
+        " " -> t("Пробел")
+        "-" -> t("Дефис")
+        else -> tileName(board.letter(text), board.tag)
+    }
+    return name + (if (cell == s.first) ", " + t("Начало слова") else "") +
         if (cell in s.tried) ": " + t("не подходит") else ""
 }
 
@@ -261,9 +272,26 @@ private fun SnakeCell(board: SnakeBoard, cell: Int, side: Dp, color: Color, shak
     ) {
         // Never wider than the cell of the smallest screen.
         val size = if (text.length > 2) minOf(17f * k, side.value * 0.3f) else minOf(22f * k, side.value * 0.42f)
-        Text(
+        val ink = if (on) (if (s.done) p.markLabel else p.buttonLabel) else if (missed) Color.White else if (tried) MarkDontKnow else p.word
+        if (text == " ") OpenBox(ink, Modifier.size((size * 0.9f).dp, (size * 0.4f).dp).testTag("openBox"))
+        else Text(
             text, Modifier.clearAndSetSemantics {}, fontFamily = Serif, fontSize = fixed(size), fontWeight = FontWeight.SemiBold,
-            color = if (on) (if (s.done) p.markLabel else p.buttonLabel) else if (missed) Color.White else if (tried) MarkDontKnow else p.word, maxLines = 1, softWrap = false,
+            color = ink, maxLines = 1, softWrap = false,
         )
     }
 }
+
+// A space has to be seen as one: a box without its top. Drawn, as not every font has the sign.
+@Composable
+internal fun OpenBox(color: Color, modifier: Modifier) = Box(
+    modifier.drawBehind {
+        val line = 2.dp.toPx()
+        val way = Path().apply {
+            moveTo(line / 2, 0f)
+            lineTo(line / 2, size.height - line / 2)
+            lineTo(size.width - line / 2, size.height - line / 2)
+            lineTo(size.width - line / 2, 0f)
+        }
+        drawPath(way, color, style = Stroke(line))
+    }
+)

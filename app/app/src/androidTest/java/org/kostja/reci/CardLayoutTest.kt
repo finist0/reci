@@ -409,7 +409,7 @@ class CardLayoutTest {
                 compose.waitUntil(60_000) { compose.onAllNodesWithText("${i + 1} / 3").fetchSemanticsNodes().isNotEmpty() }
                 val prompt = compose.onNodeWithTag("drillPrompt").fetchSemanticsNode().config[SemanticsProperties.Text].single().text
                 val word = mapOf("дом; здание" to "кућа", "дочь" to "ћерка", "карман" to "џеп").getValue(prompt)
-                val size = if (word.length == 5) 4 else 3
+                val size = 3
                 val names = List(size * size) { compose.onNodeWithTag("cell:$it").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single() }
                 fun walk(trail: List<Int>): List<Int>? = if (trail.size == word.length) trail else names.indices.firstNotNullOfOrNull {
                     val near = abs(trail.last() / size - it / size) + abs(trail.last() % size - it % size) == 1

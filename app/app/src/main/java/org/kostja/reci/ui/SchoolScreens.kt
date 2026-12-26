@@ -236,6 +236,10 @@ fun DrillScreen(type: String, family: String, back: () -> Unit) {
     val rows = privateDeck(family)?.second
     val words = Repo.words
     var run by rememberSaveable(stateSaver = DrillRun.Saver) { mutableStateOf(DrillRun()) }
+    // The rows the field of a snake has: those of the start, or a turn of the phone would change the
+    // questions of the pass.
+    val room = snakeRoom().count
+    val high = rememberSaveable(run.seed, run.only) { room }
     // A new pass starts without the questions of the one before.
     val pass = key(run.seed, run.only) {
         val start = run
@@ -244,7 +248,7 @@ fun DrillScreen(type: String, family: String, back: () -> Unit) {
             value = withContext(Dispatchers.Default) {
                 // An activity made again asks for a later question at once: those before it are
                 // made here.
-                rows?.let { SchoolExercises.Pass(DrillDeck.of(it, words, lang), type, start.seed, start.only) }?.also { if (start.at < it.total) it[start.at] }
+                rows?.let { SchoolExercises.Pass(DrillDeck.of(it, words, lang), type, start.seed, start.only, high) }?.also { if (start.at < it.total) it[start.at] }
             }
         }.value
     }
@@ -319,7 +323,7 @@ private fun Question(type: String, q: SchoolExercises.Question, run: DrillRun, u
     }
 }
 
-// The square of letters, as that of a card. A wrong cell marks the answer wrong, but the walk goes on.
+// The field of letters, as that of a card. A wrong cell marks the answer wrong, but the walk goes on.
 @Composable
 private fun SnakeGrid(q: SchoolExercises.Snake, run: DrillRun, update: (DrillRun) -> Unit) {
     Text(
@@ -333,7 +337,7 @@ private fun SnakeGrid(q: SchoolExercises.Snake, run: DrillRun, update: (DrillRun
         keep.drill?.takeIf { it.first == id }?.second ?: SnakeBoard(LetterSnake.fromField(q, lang), lang, Prefs::primary) { keep.drill = id to it }
     }
     val screen = LocalConfiguration.current
-    SnakeField(board, snakeSide(board, screen.screenWidthDp.dp - 52.dp, screen.screenHeightDp.dp - 200.dp))
+    SnakeField(board, snakeSide(board, screen.screenWidthDp.dp - 52.dp, screen.screenHeightDp.dp - 200.dp).coerceAtLeast(SMALLEST_CELL))
     // The verdict and the button come under the field at once; the word stays green in it.
     if (board.done && run.ok == null) LaunchedEffect(board) { update(run.settled(q.key, board.slips == 0)) }
 }

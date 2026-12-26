@@ -7,11 +7,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Text
@@ -29,6 +32,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -40,6 +45,7 @@ import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.Prefs
@@ -52,7 +58,9 @@ import org.kostja.reci.data.t
 
 internal val Word.learnedTag get() = importedLearned ?: Decks.current.target
 
-fun asksTyping(w: Word) = Prefs.typeAnswer && TypedAnswer.typeable(w.cyr, w.pos, w.learnedTag)
+fun typeable(w: Word) = TypedAnswer.typeable(w.cyr, w.pos, w.learnedTag)
+
+fun asksTyping(w: Word) = Prefs.typeAnswer && typeable(w)
 
 fun checkTyped(typed: String, w: Word) = TypedAnswer.check(typed, w.cyr, w.learnedTag) { TypedAnswer.synonyms(w, Repo.words) }
 
@@ -121,6 +129,8 @@ fun DontRemember(onClick: () -> Unit, modifier: Modifier = Modifier) = Text(
     modifier = modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
 )
 
+private const val SPACE = "space"
+
 // Above the word once it is checked: the verdict, and what was typed against the word.
 @Composable
 fun VerdictBox(v: TypedAnswer.Verdict, slips: Int = 0) {
@@ -157,12 +167,16 @@ fun VerdictBox(v: TypedAnswer.Verdict, slips: Int = 0) {
                     for ((type, text) in v.diff) when (type) {
                         TypedAnswer.Type.EQUAL -> append(text)
                         TypedAnswer.Type.MARKED -> withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(text) }
-                        TypedAnswer.Type.EXTRA -> withStyle(SpanStyle(color = MarkDontKnow, textDecoration = TextDecoration.LineThrough)) { append(text) }
+                        // A space alone would not be seen.
+                        TypedAnswer.Type.EXTRA -> if (text == " ") appendInlineContent(SPACE, text) else withStyle(SpanStyle(color = MarkDontKnow, textDecoration = TextDecoration.LineThrough)) { append(text) }
                         TypedAnswer.Type.MISSING -> withStyle(SpanStyle(color = p.secondary, textDecoration = TextDecoration.Underline)) { append(text) }
                     }
                 }
                 Text(
                     letters, fontFamily = Serif, fontSize = 22.sp.card(), lineHeight = 30.sp.card(), fontWeight = FontWeight.SemiBold, color = p.text,
+                    inlineContent = mapOf(SPACE to InlineTextContent(Placeholder(0.9.em, 0.4.em, PlaceholderVerticalAlign.AboveBaseline)) {
+                        OpenBox(MarkDontKnow, Modifier.fillMaxSize())
+                    }),
                     modifier = Modifier.testTag("compared"),
                 )
             }

@@ -85,7 +85,7 @@ private var pool: Pair<List<Word>, List<String>> = emptyList<Word>() to emptyLis
 internal fun poolOfTiles(): List<String> {
     val all = Repo.words
     if (pool.first !== all) {
-        val words = all.filter { TypedAnswer.typeable(it.cyr, it.pos, it.learnedTag) }
+        val words = all.filter(::typeable)
         val step = maxOf(1, (words.size + 299) / 300)
         pool = all to words.filterIndexed { i, _ -> i % step == 0 }.map { it.cyr }
     }
