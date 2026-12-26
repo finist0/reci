@@ -35,7 +35,8 @@ object AnswerWays {
     fun upgraded(typeAnswer: Boolean, letterTiles: Boolean, letterSnake: Boolean): String =
         (if (typeAnswer) Way.TYPING else if (letterSnake) Way.SNAKE else if (letterTiles) Way.TILES else Way.BUTTONS).id
 
-    // How many showings keep their way: the one on the screen, and a few before it.
+    // How many showings keep their way: the one on the screen, and those of other languages,
+    // whose card is there again when one switches back.
     private const val KEPT = 10
 
     // The state of the turns, to be stored before the next one.

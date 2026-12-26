@@ -47,7 +47,8 @@ public enum AnswerWays {
         public func wayOf(_ id: String) -> Way? { cards.first { $0.id == id }?.way }
     }
 
-    // How many showings keep their way: the one on the screen, and a few before it.
+    // How many showings keep their way: the one on the screen, and those of other languages,
+    // whose card is there again when one switches back.
     private static let kept = 10
 
     // The way a showing of a card is answered, with the state after it. fits tells whether the word
