@@ -52,12 +52,10 @@
     "wordSize"
   ],
   "Тема": [
-    "themePager",
-    "chooseTheme",
+    "winterThemes",
     {"title": "Изменить", "when": "selectedWinterPage"},
     {"title": "glassEditor", "when": "editorOpen"},
-    "palettes",
-    "winterThemes"
+    "palettes"
   ],
   "Данные и прогресс": [
     "Сохранить всю библиотеку",

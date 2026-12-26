@@ -153,7 +153,7 @@ const top = () => stack[stack.length - 1];
 function saveScroll(entry) {
     entry.scroll = {};
     for (const el of document.querySelectorAll("[data-scroll]")) entry.scroll[el.dataset.scroll] = el.scrollTop;
-    entry.winterScroll = document.querySelector(".winter-themes")?.scrollLeft;
+    entry.winterScroll = document.querySelector(".winter-row")?.scrollLeft;
 }
 
 // The help is not counted in the statistics.
@@ -2678,20 +2678,51 @@ function aboutSettings() {
         <a data-row="Лицензии и источники" class="policy" href="licenses.html" target="_blank" rel="noopener">${t("Лицензии и источники")}</a></div>` + (serbian ? navRow(t("Куда пойти учиться?"), t("Школы сербского языка"), "schools") : ""));
 }
 
-function browseTheme(key) {
-    top().preview = key;
-    announce(root.querySelector(`.theme-page[data-mode="${CSS.escape(key)}"]`).getAttribute("aria-label"));
-    schedule();
-}
-
 function chooseTheme(mode, palette) {
-    top().preview = mode === "palette" ? String(palette) : mode;
-    top().editing = null;
     setPrefs({ themeMode: mode, theme: palette });
 }
 
+// The card screen of a winter theme in small, drawn as the screen itself is: its colours, its
+// picture and the glass as the sliders have it.
+const winterScreen = (key, colors) => `
+    <div class="mini" style="${colors}" ${act("wintertheme", key)} aria-hidden="true">
+        <img class="winter-artwork" src="${Th.winterArtwork(key)}" loading="lazy" alt="" draggable="false">
+        <div class="mini-bar"><span class="mini-pill mini-deck">A1${icon("expand_more")}</span><span class="mini-pill">${icon("search")}${icon("book")}${icon("settings")}</span></div>
+        <div class="mini-card">${icon("star_border", "mini-star")}<div class="mini-stage">${t("Новое слово")}</div>
+            <div class="mini-word" lang="sr">пријатељи</div><div class="mini-meaning">${t("друзья")}</div></div>
+        <div class="mini-pill mini-marks"><span>${t("Не знаю")}</span><span>${t("Знаю")}</span></div>
+        <div class="mini-bar"><span class="mini-pill">${icon("chevron_left")}</span><span class="mini-next">${t("Дальше")}${icon("arrow_forward")}</span></div>
+    </div>`;
+
+function winterRow(winter) {
+    const all = Object.entries(Th.winterThemes);
+    const colors = Object.entries(Th.colors(Th.currentPalette({ themeMode: all[0][0] }, false))).map(([k, v]) => `--${k}:${v}`).join(";");
+    const step = (by, name) => `<button class="winter-step" ${act("winterstep", by)} tabindex="-1" aria-hidden="true">${icon(name)}</button>`;
+    return `<div class="winter-row">${all.map(([key, name], i) => `
+        <div class="winter-page${key === winter ? " on" : ""}" role="group" aria-label="${esc(t(name))}, ${i + 1} / ${all.length}" data-mode="${key}">${winterScreen(key, colors)}
+            <div class="winter-caption"><span class="winter-name">${key === winter ? icon("check") : ""}${esc(t(name))}</span>
+                ${key === winter ? `<button class="winter-button" data-row="${esc(t("Изменить"))}" ${act("edittheme")}>${t("Изменить")}</button>`
+                    : `<button class="winter-button" ${act("wintertheme", key)}>${t("Выбрать")}</button>`}</div></div>`).join("")}</div>
+        ${step(-1, "chevron_left")}${step(1, "chevron_right")}`;
+}
+
+// The strength of the frosting and of the shading, with a preview: a card with a word and its button
+// over the picture of the theme, enlarged, its right side at the height where the theme draws its
+// subject (Th.winterGlassFocus), so the card lies over something to blur.
+const winterEditor = key => `<div data-row="glassEditor" class="glass-row">
+    <div class="glass-preview" data-glass-preview><img src="${Th.winterArtwork(key)}" style="object-position:50% ${Th.winterGlassFocus[key]}%" alt="" aria-hidden="true" draggable="false">
+        <div class="glass-mock"><div class="glass-line"><span class="glass-word">пријатељи</span><span class="glass-pill">${t("Не знаю")}</span></div></div></div>
+    <div class="size-row glass-dim-title"><span class="setting-title">${t("Матовость стекла")}</span>
+        <span class="setting-title" data-glass-value>${prefs.glassBlur}</span></div>
+    <input type="range" min="${GLASS.min}" max="${GLASS.max}" value="${prefs.glassBlur}" data-input="glassblur" aria-label="${esc(t("Матовость стекла"))}">
+    <div class="size-row glass-dim-title"><span class="setting-title">${t("Затемнение карточки")}</span>
+        <span class="setting-title" data-glass-dim-value>${prefs.glassDim}</span></div>
+    <input type="range" min="${GLASS_DIM.min}" max="${GLASS_DIM.max}" value="${prefs.glassDim}" data-input="glassdim" aria-label="${esc(t("Затемнение карточки"))}">
+    <button class="winter-button" ${act("applytheme")}>${t("Применить")}</button></div>`;
+
+// The winter themes, large and first; one place holds either the row of them or the editor of the
+// chosen one, at one height. Then Авто, showing its two palettes side by side, and the palettes.
 function themeSettings(e) {
-    // Авто first, showing its two palettes side by side, then the palettes.
     const mode = Th.themeMode(prefs), winter = Th.winterTheme(prefs);
     if (e.editing !== winter) e.editing = null;
     const themeButton = (name, on, bg, accent, a, arg = "") => `
@@ -2702,45 +2733,9 @@ function themeSettings(e) {
     const themes = themeButton(t("Авто"), mode === "auto", halves(1), halves(3), "autotheme") +
         Th.palettes.map(([name, bg, , accent], i) =>
             themeButton(name, !winter && mode !== "auto" && prefs.theme === i, bg, accent, "theme", i)).join("");
-    // The strength of the frosting with a preview: a card with a word and its button over the
-    // picture of the theme, enlarged, its right side at the height where the theme draws its
-    // subject (Th.winterGlassFocus), so the card lies over something to blur.
-    const mockCard = `<div class="glass-mock"><div class="glass-line"><span class="glass-word">пријатељи</span><span class="glass-pill">${t("Не знаю")}</span></div></div>`;
-    const glassRow = key => `<div data-row="glassEditor" class="choice glass-row"><div class="size-row"><span class="setting-title">${t("Матовость стекла")}</span>
-            <span class="setting-title" data-glass-value>${prefs.glassBlur}</span></div>
-            <div class="glass-preview" data-glass-preview><img src="${Th.winterArtwork(key)}" style="object-position:50% ${Th.winterGlassFocus[key]}%" alt="" aria-hidden="true" draggable="false">
-                ${mockCard}</div>
-            <input type="range" min="${GLASS.min}" max="${GLASS.max}" value="${prefs.glassBlur}" data-input="glassblur" aria-label="${esc(t("Матовость стекла"))}">
-            <div class="size-row glass-dim-title"><span class="setting-title">${t("Затемнение карточки")}</span>
-                <span class="setting-title" data-glass-dim-value>${prefs.glassDim}</span></div>
-            <input type="range" min="${GLASS_DIM.min}" max="${GLASS_DIM.max}" value="${prefs.glassDim}" data-input="glassdim" aria-label="${esc(t("Затемнение карточки"))}"></div>`;
-    // A tile shows a corner of the picture (Th.winterTile); a title of two words takes two lines,
-    // so the tiles stand close.
-    const winterOptions = Object.entries(Th.winterThemes).map(([key, name]) => `
-        <button class="theme ${winter === key ? "on" : ""}" ${act("wintertheme", key)} aria-pressed="${winter === key}" data-theme="${esc(t(name))}">
-            <span class="winter-swatch"><img class="${Th.winterTile.bottom.includes(key) ? "tile-bottom" : ""}" src="${Th.winterArtwork(key)}"
-                style="width:${100 / Th.winterTile.share}%" alt="" decoding="async"></span><span class="winter-title">${esc(t(name)).replace(" ", "<br>")}</span>
-        </button>`).join("");
-
-    function themePager() {
-        const modes = ["auto", ...Th.palettes.map((_, i) => String(i)), ...Object.keys(Th.winterThemes)];
-        const selected = winter ?? (mode === "auto" ? "auto" : String(Th.palettes.indexOf(Th.currentPalette(prefs, false))));
-        return `<div data-row="themePager" class="theme-pager" aria-label="${esc(t("Тема"))}">${modes.map((key, index) => {
-            const isWinter = Object.hasOwn(Th.winterThemes, key);
-            const theme = isWinter || key === "auto" ? { themeMode: key } : { themeMode: "palette", theme: Number(key) };
-            const [name, bg, card, accent, word] = Th.currentPalette(theme, systemDark.matches);
-            const title = isWinter ? t(Th.winterThemes[key]) : key === "auto" ? t("Авто") : name;
-            const on = key === selected;
-            const picture = isWinter ? `<img loading="lazy" style="object-position:50% ${Th.winterGlassFocus[key]}%" src="${Th.winterArtwork(key)}" alt="" draggable="false">` : "";
-            return `<div role="group" aria-label="${esc(title)}, ${index + 1} / ${modes.length}" class="theme-page" data-mode="${key}" style="--bg:${bg};--card:${card};--accent:${accent};--word:${word}">
-                <div class="theme-picture glass-preview ${isWinter ? "icy" : ""}">${picture}${mockCard}</div>
-                <button data-row="chooseTheme" class="setting" ${act("picktheme", key)} aria-pressed="${on}" ${on ? "disabled" : ""}><span>${esc(title)}</span><strong>${t(on ? "Выбрано" : "Выбрать")}</strong></button>
-                ${on && isWinter ? navRow(t("Изменить"), null, "edittheme") : ""}</div>`;
-        }).join("")}</div>`;
-    }
-    return panel(themePager() + (winter && e.editing === winter ? glassRow(winter) : "") +
-        `<div class="choice"><div data-row="palettes" class="themes">${themes}</div></div>
-        <div class="choice"><div class="setting-title">${t("Зимняя ночь")}</div><div class="themes winter-themes" data-row="winterThemes">${winterOptions}</div></div>`);
+    return panel(`<div class="choice" data-row="winterThemes"><div class="setting-title">${t("Зимняя ночь")}</div>
+            <div class="winter-place">${e.editing ? winterEditor(winter) : winterRow(winter)}</div></div>
+        <div class="choice"><div data-row="palettes" class="themes">${themes}</div></div>`);
 }
 
 function settingsScreen(e) {
@@ -3006,8 +3001,8 @@ function render() {
     // Re-rendering the same screen keeps its scroll; returning to a screen restores it.
     if (rendered === e) saveScroll(e);
     const focused = document.activeElement?.dataset?.input;
-    // Restore focus after a toggle or the theme editor redraws the settings.
-    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=edittheme], [data-act=examplenote], [data-act=menu], .letter-tile") ? document.activeElement.dataset : null;
+    // Restore focus after a toggle redraws the settings.
+    const toggle = document.activeElement?.matches?.("[aria-pressed][data-act], [aria-checked][data-act], [data-act=examplenote], [data-act=menu], .letter-tile") ? document.activeElement.dataset : null;
     // The button over the translation goes when it is pressed: the focus goes on to what it covered.
     const uncovering = document.activeElement?.matches?.(".cover, .meanings-box");
     drawnWithoutLinks = false;
@@ -3021,38 +3016,15 @@ function render() {
     letGoOfChoice();
     markFound(e);
     for (const el of root.querySelectorAll("[data-scroll]")) el.scrollTop = e.scroll?.[el.dataset.scroll] ?? 0;
-    const winterThemes = root.querySelector(".winter-themes");
-    if (winterThemes) winterThemes.scrollLeft = e.winterScroll ?? 0;
-    const pager = root.querySelector(".theme-pager");
-    if (pager) {
-        const chosen = pager.querySelector('[aria-pressed="true"]').parentElement;
-        if (e.chosen !== chosen.dataset.mode) {
-            e.chosen = chosen.dataset.mode;
-            e.preview = e.chosen;
-        }
-        const page = pager.querySelector(`[data-mode="${CSS.escape(e.preview)}"]`);
-        pager.scrollLeft = page.offsetLeft - pager.firstElementChild.offsetLeft;
-        const showPage = visible => {
-            for (const slide of pager.children) slide.inert = slide !== visible;
-            const editor = root.querySelector(".glass-row");
-            if (editor) editor.hidden = visible !== chosen;
-        };
-        showPage(page);
-        pager.onscroll = () => {
-            const index = Math.round(pager.scrollLeft / pager.clientWidth);
-            const visible = pager.children[index];
-            if (visible && visible.dataset.mode !== e.preview) {
-                e.preview = visible.dataset.mode;
-                showPage(visible);
-                announce(visible.getAttribute("aria-label"));
-            }
-        };
-    }
+    const row = root.querySelector(".winter-row");
+    if (row) showChosen(row, e);
     // The search does not take the focus from a tour; it takes it when the tour is gone.
     if (Tour.running()) {
         // Nothing: the main tip of the tour has the focus.
     } else if (rendered !== e) {
         root.querySelector("[autofocus]")?.focus();
+    } else if (e.refocus) {
+        root.querySelector(e.refocus)?.focus({ preventScroll: true });
     } else if (focused && (focused !== "search" || searchTakesFocus())) {
         const input = root.querySelector(`[data-input="${focused}"]`);
         input?.focus();
@@ -3064,6 +3036,7 @@ function render() {
         if (box) box.tabIndex = -1;
         (box?.querySelector(".cover") ?? box)?.focus({ preventScroll: true });
     }
+    e.refocus = null;
     if (turned && !Tour.running()) root.querySelector('[data-input="typed"]')?.focus();
     turned = false;
     rendered = e;
@@ -3072,6 +3045,15 @@ function render() {
     root.querySelector(".letter-snake")?.addEventListener("touchstart", ev => ev.preventDefault(), { passive: false });
     fit();
     Tour.afterRender();
+}
+
+// The row of the winter themes stays where the finger left it. It begins at the chosen theme, and a
+// new choice slides there.
+function showChosen(row, e) {
+    const chosen = row.querySelector(".winter-page.on"), to = chosen ? chosen.offsetLeft - row.firstElementChild.offsetLeft : 0;
+    row.scrollLeft = e.winterScroll ?? to;
+    if (chosen && e.winterShown && e.winterShown !== chosen.dataset.mode) row.scrollTo({ left: to, behavior: calm() ? "auto" : "smooth" });
+    e.winterShown = chosen?.dataset.mode ?? "none";
 }
 
 // What was searched, marked on the card or the topic the search opened, and what is typed, in
@@ -3380,13 +3362,16 @@ const actions = {
         schedule();
     },
     edittheme: () => {
-        top().editing = top().editing ? null : Th.winterTheme(prefs);
+        Object.assign(top(), { editing: Th.winterTheme(prefs), refocus: "[data-input=glassblur]" });
         schedule();
     },
-    picktheme: key => {
-        if (key === "auto") chooseTheme("auto", 2);
-        else if (Object.hasOwn(Th.winterThemes, key)) chooseTheme(key, 6);
-        else chooseTheme("palette", Number(key));
+    applytheme: () => {
+        Object.assign(top(), { editing: null, refocus: "[data-act=edittheme]" });
+        schedule();
+    },
+    winterstep: by => {
+        const row = root.querySelector(".winter-row"), [a, b] = row.children;
+        row.scrollBy({ left: by * (b.offsetLeft - a.offsetLeft), behavior: calm() ? "auto" : "smooth" });
     },
     schools: () => go("schools"),
     shareapp: () => go("shareapp"),
@@ -3627,9 +3612,13 @@ const actions = {
     answering: way => setPref("answerWays", Ways.tapped(prefs.answerWays, way)),
     usemarks: () => setPref("useMarks", !prefs.useMarks),
     reviewknown: () => setPref("reviewKnown", !prefs.reviewKnown),
-    theme: browseTheme,
-    wintertheme: browseTheme,
-    autotheme: () => browseTheme("auto"),
+    theme: i => chooseTheme("palette", Number(i)),
+    wintertheme: key => {
+        if (key === Th.winterTheme(prefs)) return;
+        top().refocus = "[data-act=edittheme]";
+        chooseTheme(key, 6);
+    },
+    autotheme: () => chooseTheme("auto", 2),
     alphabet: arg => setPref("latinFirst", arg === "1"),
     bothscripts: () => setPref("showBothScripts", !prefs.showBothScripts),
     accents: arg => setPref("accentMode", Number(arg)),
@@ -3981,6 +3970,14 @@ document.addEventListener("keydown", ev => {
     if (ev.key !== "Escape" || !top().caseOpen || Tour.running()) return;
     ev.preventDefault();
     caseOpen(null, true, top().caseOpen);
+});
+
+// The arrows go from one winter theme to the next, as a finger does.
+root.addEventListener("keydown", ev => {
+    const by = { ArrowLeft: "previousElementSibling", ArrowRight: "nextElementSibling" }[ev.key], page = ev.target.closest?.(".winter-page");
+    if (!by || !page) return;
+    ev.preventDefault();
+    page[by]?.querySelector("button")?.focus();
 });
 
 // Long press: a timer started on touch, cancelled when the finger moves or lifts.

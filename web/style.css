@@ -110,6 +110,7 @@ input { font: inherit; color: var(--text); }
 .winter .clock { border-radius: 18px; padding: 8px 14px; }
 
 .theme-picture.icy .glass-mock,
+.mini-card,
 .winter .card-wrap {
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
@@ -117,6 +118,7 @@ input { font: inherit; color: var(--text); }
     box-shadow: inset 0 0 0 1px rgb(150 207 246 / .24), 0 3px 12px rgb(0 10 24 / .32);
 }
 
+.mini-pill,
 .winter :is(.deck, .icons, .marks, .circle, .clock, .letter-tile) {
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
@@ -124,6 +126,7 @@ input { font: inherit; color: var(--text); }
     box-shadow: inset 0 0 0 1px rgb(141 204 244 / .23);
 }
 
+.mini-next,
 .winter .next {
     -webkit-backdrop-filter: var(--glass-blur);
     backdrop-filter: var(--glass-blur);
@@ -1161,6 +1164,43 @@ mark.found { background: var(--hl); color: inherit; border-radius: 3px; box-shad
 .day-cell.on { background: var(--known); color: var(--mark-label); font-weight: 600; }
 .day-cell.today { box-shadow: 0 0 0 2px var(--card), 0 0 0 3px var(--text); }
 .day-cell.ahead { opacity: .45; }
+
+/* The winter themes in the settings: --w, the width of a small screen, leaves the edge of the next
+   one in sight. The editor takes the same height, so nothing below moves. */
+.winter-place { --w: max(200px, min(74vw, 300px, (100dvh - 150px) / 1.75)); --h: calc(var(--w) * 1.75); position: relative; margin-top: 10px; }
+.winter-row { display: flex; gap: 14px; margin: 0 -18px; padding: 0 18px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 18px; scrollbar-width: none; }
+.winter-row::-webkit-scrollbar { display: none; }
+.winter-page { flex: none; width: var(--w); scroll-snap-align: start; display: flex; flex-direction: column; }
+.winter-caption { flex: 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; min-height: 58px; padding-top: 8px; }
+.winter-name { display: flex; align-items: center; gap: 4px; font-size: 1rem; color: var(--text); }
+.winter-name .ic { color: var(--link); }
+.winter-button { flex: none; min-height: 44px; padding: 8px 18px; border-radius: 22px; background: var(--button); color: var(--button-label); font-size: 1rem; }
+.winter-step { display: none; }
+@media (hover: hover) and (pointer: fine) {
+    .winter-step { display: grid; place-items: center; position: absolute; top: calc(var(--h) / 2 - 22px); left: 0; width: 44px; height: 44px; border-radius: 50%;
+        background: var(--card); color: var(--text); box-shadow: 0 2px 8px rgb(0 0 0 / .35); }
+    .winter-step:last-child { left: auto; right: 0; }
+}
+/* The sizes of a small screen are shares of its width: 1em is a line of its smallest text. */
+.mini { position: relative; isolation: isolate; overflow: hidden; box-sizing: border-box; width: var(--w); height: var(--h); padding: 1em; border-radius: 1.6em; cursor: pointer;
+    display: flex; flex-direction: column; gap: .8em; background: var(--bg); color: var(--text); font-size: calc(var(--w) / 24); line-height: 1.3; content-visibility: auto; }
+.winter-page.on .mini { outline: 3px solid var(--link); outline-offset: -3px; }
+.mini .ic { width: 1.6em; height: 1.6em; }
+.mini-bar { display: flex; justify-content: space-between; gap: .8em; }
+.mini-pill { display: flex; align-items: center; gap: .9em; min-height: 3em; padding: 0 .9em; border-radius: 1.5em; }
+.mini-deck { gap: .3em; color: var(--word); font-weight: 600; }
+.mini-card { flex: 1; min-height: 0; position: relative; padding: 1.4em; border-radius: 1.8em; }
+.mini-star { position: absolute; top: 1.1em; right: 1.1em; color: var(--secondary); }
+.mini-stage { color: var(--secondary); }
+.mini-word { margin-top: .3em; font: 2.9em/1.2 var(--serif); color: var(--word); }
+.mini-meaning { margin-top: .5em; font-size: 1.6em; }
+.mini-marks { padding: .35em; gap: .3em; }
+.mini-marks span { flex: 1; padding: .55em 0; border-radius: 1.2em; text-align: center; font-size: 1.1em; }
+.mini-next { flex: 1; display: flex; align-items: center; justify-content: center; gap: .5em; border-radius: 1.5em; font-size: 1.1em; color: var(--button-label); }
+.winter-place .glass-row { display: flex; flex-direction: column; min-height: calc(var(--h) + 58px); }
+.winter-place .glass-preview { flex: 1; min-height: 150px; margin-top: 0; align-items: center; box-sizing: border-box; }
+.winter-place .glass-mock { height: 78px; }
+.winter-place .glass-row .winter-button { margin-top: 14px; }
 
 .themes { display: flex; gap: 12px; overflow-x: auto; margin: 10px -18px 0; padding: 0 14px; }
 .theme { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px; font-size: 0.75rem; color: var(--secondary); flex: none; }

@@ -2,7 +2,7 @@
 // only under a winter theme, its preview follows it as it moves, and the card uses the setting.
 // Usage: node --test web/tests/ui/glass.test.mjs   (CHROME=/path/to/chrome if it is not google-chrome)
 
-import { confirmPreview, openSettings, settingsBack } from "./settings-navigation.mjs";
+import { openSettings, settingsBack } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -75,16 +75,15 @@ test("the slider is there under a winter theme only", async t => {
     }
     const page = await app(t, {});
     await openSettings(page, "themes");
-    await page.tap('[data-act="wintertheme"][data-arg="winter-aurora"]');
-    await confirmPreview(page);
+    await page.eval(`document.querySelector('.winter-caption [data-act="wintertheme"][data-arg="winter-aurora"]').click()`);
     await page.tap('[data-act="edittheme"]');
     await page.waitFor("document.querySelector('[data-input=glassblur]')");
     assert.equal(await page.eval("document.querySelector('[data-glass-preview] img').src.split('/').at(-1)"), "winter-aurora.webp");
 });
 
 // The preview shows the right side of the picture, enlarged 1.6 times, at the height where each
-// theme draws its subject (glassFocus of tests/winter-themes.json); the mock card lies 36px in
-// from every edge, with a word and the button of a card.
+// theme draws its subject (glassFocus of tests/winter-themes.json); the mock card lies in its middle
+// 36px in from the sides, with a word and the button of a card.
 test("the mock card lies over the busy part of the picture", async t => {
     const winter = JSON.parse(readFileSync(new URL("../../../tests/winter-themes.json", import.meta.url), "utf-8"));
     for (const [i, mode] of winter.modes.entries()) {
@@ -106,8 +105,9 @@ test("the mock card lies over the busy part of the picture", async t => {
         assert.ok(Math.abs(o.right) < 1 && Math.abs(o.height) < 1, mode);
         assert.equal(o.fit, "cover");
         assert.equal(o.y, `${winter.glassFocus[i]}%`, mode);
-        assert.equal(o.box, 150);
-        for (const v of o.inset) assert.ok(Math.abs(v - 36) < 1, `${mode}: ${o.inset}`);
+        assert.ok(o.box >= 150, `${mode}: ${o.box}`);
+        for (const v of [o.inset[0], o.inset[2]]) assert.ok(Math.abs(v - 36) < 1, `${mode}: ${o.inset}`);
+        assert.ok(Math.abs(o.inset[1] - o.inset[3]) < 1.5, `${mode}: in the middle, ${o.inset}`);
         assert.deepEqual([o.word, o.size, o.serif, o.pill], ["пријатељи", "24px", true, "Не знаю"]);
     }
 });

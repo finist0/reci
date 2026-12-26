@@ -143,7 +143,6 @@ test("the winter themes are the shared ones", () => {
     assert.deepEqual([v.bg, v.card, v.accent, v.word, v.hl, v.button], [p.bg, p.card, p.accent, p.word, p.highlight, p.button]);
     assert.equal(p.dark, true);
     for (const mode of winter.modes) assert.equal(Th.winterArtwork(mode).replace(/^.*assets\//, ""), winter.artwork.replace("<mode>", mode));
-    assert.deepEqual(Th.winterTile, winter.tile);
     assert.deepEqual(winter.modes.map(mode => Th.winterGlassFocus[mode]), winter.glassFocus);
 });
 

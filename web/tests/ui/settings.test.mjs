@@ -357,26 +357,16 @@ test("ordered settings rows: " + deck, async t => {
         async function assertRows(state) {
             const shown = await page.eval(`(() => {
                 const scroll = document.querySelector(".screen.settings .scroll");
-                const pager = scroll.querySelector(".theme-pager");
-                const visible = pager?.children[Math.round(pager.scrollLeft / pager.clientWidth)];
-                return [...scroll.querySelectorAll("[data-row]")].filter(row => {
-                    const slide = row.closest(".theme-page");
-                    return row.getClientRects().length && (!slide || slide === visible);
-                }).map(row => row.dataset.row);
+                return [...scroll.querySelectorAll("[data-row]")].filter(row => row.getClientRects().length).map(row => row.dataset.row);
             })()`);
             assert.deepEqual(shown, expected(state), screen);
         }
         await assertRows(context);
         if (screen === "Тема" && serbian) {
             await page.tap('[data-act="edittheme"]');
-            await assertRows(new Set([...context, "editorOpen"]));
-            const tile = '[data-act="theme"][data-arg="0"]';
-            await page.tap(tile);
-            await page.waitFor("((p) => Math.abs(p.scrollLeft - p.clientWidth) < 2)(document.querySelector('.theme-pager'))");
-            assert.equal(await page.eval("document.querySelector('[data-act=theme][data-arg=\"0\"]').getAttribute('aria-pressed')"), "false");
-            assert.equal(await page.eval("document.querySelector('[data-act=wintertheme][aria-pressed=true]').dataset.arg"), "winter-fir");
-            await page.waitFor("document.querySelector('[data-announcer]').textContent === 'Кајмак, 2 / 15'");
-            await assertRows(new Set([...context].filter(key => key !== "selectedWinterPage")));
+            await assertRows(new Set([...context, "editorOpen"].filter(key => key !== "selectedWinterPage")));
+            await page.tap('[data-act="applytheme"]');
+            await assertRows(context);
         }
         if (screen === "Обратная связь") {
             await page.tap('[data-act="help"]');

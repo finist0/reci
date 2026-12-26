@@ -43,12 +43,6 @@ export const winterGlassFocus = { "winter-snow": 0, "winter-flurries": 0, "winte
 
 export const winterArtwork = mode => `../app/app/src/main/assets/winter/${mode}.webp`;
 
-// The tile of a theme in the settings shows a corner of its picture, share of its width, in the
-// proportions of the tile: the right top one, where the themes draw their subject, or the right
-// bottom one for the themes of bottom, whose subject lies at the foot of the screen. The whole
-// screen shrunk to a tile shows nothing.
-export const winterTile = { share: 0.5, bottom: ["winter-drifts"] };
-
 const channels = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 
 // What a palette takes from its base alone.

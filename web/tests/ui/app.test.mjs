@@ -1,7 +1,7 @@
 // UI tests of the web app in a phone-sized headless Chrome.
 // Usage: node --test "web/tests/ui/*.test.mjs"   (CHROME=/path/to/chrome if it is not google-chrome)
 
-import { confirmPreview, openSettings } from "./settings-navigation.mjs";
+import { openSettings } from "./settings-navigation.mjs";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { serve, launch } from "./chrome.mjs";
@@ -107,7 +107,6 @@ test("a dark theme recolours the page", async t => {
     const page = await app(t);
     await openSettings(page, "themes");
     await page.tap('[data-act="theme"]', "Ноћ");
-    await confirmPreview(page);
     assert.equal(await page.eval("getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()"), "#14161B");
     assert.equal(await page.eval("document.querySelector('meta[name=theme-color]').content"), "#14161B");
 });
