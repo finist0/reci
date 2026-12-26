@@ -143,6 +143,31 @@ test("an old progress file brings its palette", async t => {
     assert.equal(await bg(page), NOC);
 });
 
+// In the season of snow a browser that never picked a theme opens on the fir branch, also with the
+// switch of the seasonal look of older versions off; with a theme picked it keeps what it had.
+test("a browser that never picked a theme gets the fir branch in winter", async t => {
+    const winterDay = async storage => {
+        const page = await launch({ today: "2026-12-20", storage });
+        t.after(() => page.close());
+        await page.open(server.url);
+        await page.waitFor("document.querySelector('.screen.card')");
+        return page;
+    };
+    const artwork = page => page.eval("document.querySelector('.winter-artwork')?.src.split('/').at(-1) ?? null");
+    const page = await winterDay();
+    assert.equal(await artwork(page), "winter-fir.webp");
+    assert.equal(await bg(page), "#061122");
+    await settings(page);
+    assert.equal(await page.eval(`document.querySelector("${CHOSEN}").dataset.mode`), "winter-fir");
+    assert.equal(await page.eval("document.body.innerText.includes('Сезонное оформление')"), false, "the switch of the seasonal look is still there");
+    assert.equal((await stored(page))?.themeMode ?? null, null, "nothing is stored until a pick");
+    const off = await winterDay({ "reci.prefs": JSON.stringify({ seasonal: false }) });
+    assert.equal(await artwork(off), "winter-fir.webp");
+    const picked = await winterDay({ "reci.prefs": JSON.stringify({ theme: 2, themeMode: "auto" }) });
+    assert.equal(await artwork(picked), null);
+    assert.equal(await bg(picked), LIPA);
+});
+
 test("the winter themes stand first as whole screens, the next one in sight", async t => {
     const page = await app(t, { "reci.prefs": JSON.stringify({ theme: 2, themeMode: "palette" }) });
     await settings(page);
