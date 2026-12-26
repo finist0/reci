@@ -1,15 +1,9 @@
 package org.kostja.reci.ui
 
-import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.selected
 import android.Manifest
 import android.app.Activity
@@ -23,10 +17,7 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -72,7 +63,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -190,7 +186,8 @@ fun SettingsScreen(
         Header(t(page.title), back, wrap = page != SettingsPage.Root)
         val scroll = rememberScrollState()
         BoxWithConstraints(Modifier.weight(1f).testTag("settingsViewport")) {
-            val previewHeight = maxHeight / 2
+            // A large part of the page for a winter theme, and all its height in sight.
+            val screenWidth = minOf(maxWidth * 0.74f, 300.dp, (maxHeight - 90.dp) / 1.75f).coerceAtLeast(200.dp)
             Column(Modifier.fillMaxSize().verticalScroll(scroll)) {
                 when (page) {
                     SettingsPage.Root -> SettingsRoot(openCategories, openHelp, showTours, openShare, openPage) { writing = true }
@@ -292,9 +289,7 @@ fun SettingsScreen(
                         }
                     }
                     SettingsPage.About -> SettingsAbout(openSchools)
-                    SettingsPage.Themes -> {
-                        Panel { ThemePicker(previewHeight) }
-                    }
+                    SettingsPage.Themes -> Panel { ThemePicker(screenWidth) }
                 }
                 Spacer(Modifier.height(28.dp))
             }
@@ -707,7 +702,7 @@ private fun SettingsRoot(
     Panel(Modifier.tourAnchor("settings.lock")) { sectionRow(SettingsPage.Lock, null) }
     GroupTitle(t("Оформление"))
     Panel {
-        sectionRow(SettingsPage.Themes, themeTitle(selectedThemePage()))
+        sectionRow(SettingsPage.Themes, themeTitle())
         Line()
         if (Decks.hasSerbian) {
             Choice(t("Алфавит"), listOf(t("Кириллица"), "Latinica"), if (Prefs.latinFirst) 1 else 0) { Prefs.latinFirst = it == 1 }
@@ -1035,102 +1030,76 @@ private fun Choice(title: String?, options: List<String>, selected: Int, modifie
     }
 }
 
-private fun selectedThemePage(): Int {
-    val mode = Prefs.themeMode
-    val winter = WinterTheme.from(mode)
-    return when {
-        winter != null -> 1 + Palettes.size + winter.ordinal
-        mode == "auto" -> 0
-        else -> 1 + Palettes.indexOf(themePalette(false))
-    }
+private fun themeTitle(): String {
+    val winter = WinterTheme.from(Prefs.themeMode)
+    return if (winter != null) t(winter.title) else if (Prefs.themeMode == "auto") t("Авто") else themePalette(false).name
 }
 
-private fun themeTitle(page: Int): String = when {
-    page == 0 -> t("Авто")
-    page <= Palettes.size -> Palettes[page - 1].name
-    else -> t(WinterTheme.entries[page - Palettes.size - 1].title)
-}
-
+// The winter themes, large and first; one place holds either the row of them or the glass of the
+// chosen one, at one height. Then the palettes.
 @Composable
-private fun ThemePicker(height: Dp) {
-    val chosen = selectedThemePage()
-    val pager = rememberPagerState(initialPage = chosen) { 1 + Palettes.size + WinterTheme.entries.size }
+private fun ThemePicker(width: Dp) {
+    val chosen = WinterTheme.from(Prefs.themeMode)
     var editing by rememberSaveable(chosen) { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun choose(index: Int) {
-        val winter = WinterTheme.entries.getOrNull(index - Palettes.size - 1)
-        when {
-            winter != null -> Prefs.pickTheme(winter.mode, WinterTheme.FALLBACK)
-            index == 0 -> Prefs.pickTheme("auto", 2)
-            else -> Prefs.pickTheme("palette", index - 1)
+    val pager = rememberPagerState(initialPage = chosen?.ordinal ?: 0) { WinterTheme.entries.size }
+    var shown by remember { mutableStateOf(chosen) }
+    LaunchedEffect(chosen) {
+        if (chosen != null && chosen != shown) pager.animateScrollToPage(chosen.ordinal)
+        shown = chosen
+    }
+    val pictures = remember { HashMap<WinterTheme, ImageBitmap>() }
+    // The button just pressed is gone; the focus goes on to what came in its place. A finger alone
+    // has no focus to move.
+    val focus = remember { FocusRequester() }
+    var refocus by remember { mutableStateOf(false) }
+    val input = LocalInputModeManager.current
+    val reader = screenReader()
+    @Composable
+    fun TakeFocus() = LaunchedEffect(Unit) {
+        if (refocus && (reader || input.inputMode == InputMode.Keyboard)) {
+            input.requestInputMode(InputMode.Keyboard)
+            focus.requestFocus()
+        }
+        refocus = false
+    }
+    Column(Modifier.padding(vertical = 12.dp).testTag("row:winterThemes"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(t("Зимняя ночь"), fontSize = 16.sp, color = LocalPalette.current.text, modifier = Modifier.padding(horizontal = 18.dp))
+        if (editing && chosen != null) {
+            GlassEditor(chosen, width, focus) {
+                refocus = true
+                editing = false
+            }
+            TakeFocus()
+        } else WinterThemesRow(chosen, pager, width, pictures, choose = {
+            if (it != chosen) {
+                refocus = true
+                Prefs.pickTheme(it.mode, WinterTheme.FALLBACK)
+            }
+        }) {
+            ThemeButton(t("Изменить"), Modifier.focusRequester(focus).testTag("row:Изменить")) {
+                refocus = true
+                editing = true
+            }
+            TakeFocus()
         }
     }
-    Box(Modifier.testTag("row:themePager")) {
-        HorizontalPager(pager, Modifier.fillMaxWidth().height(height).testTag("themePager")) { page ->
-            val winter = WinterTheme.entries.getOrNull(page - Palettes.size - 1)
-            val palette = when {
-                winter != null -> WinterPalette
-                page == 0 -> Palettes[if (isSystemInDarkTheme()) 7 else 2]
-                else -> Palettes[page - 1]
-            }
-            val backdrop = remember(winter) { WinterBackdrop() }
-            Box(Modifier.fillMaxSize().background(palette.bg), contentAlignment = Alignment.Center) {
-                if (winter != null) {
-                    // Lay out the artwork and its glass backdrop in the same portrait frame.
-                    BoxWithConstraints(Modifier.fillMaxSize().clipToBounds()) {
-                        val artHeight = maxOf(maxHeight, maxWidth * (2340f / 1080f))
-                        WinterArtwork(winter, Modifier.wrapContentSize(Alignment.TopStart, unbounded = true)
-                            .offset(y = (maxHeight - artHeight) * (winter.glassFocus / 100f))
-                            .requiredSize(maxWidth, artHeight).testTag("previewArt:${winter.mode}"),
-                                backdrop = backdrop, tagged = false)
-                    }
-                }
-                CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
-                    ThemeSample(palette, Modifier.fillMaxWidth().padding(24.dp).height(height / 3))
-                }
-            }
-        }
-    }
-    val page = pager.currentPage
-    val winter = WinterTheme.entries.getOrNull(page - Palettes.size - 1)
-    Row(Modifier.testTag("row:chooseTheme").fillMaxWidth().padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(themeTitle(page), Modifier.weight(1f), color = LocalPalette.current.text, fontSize = 18.sp)
-        val label = t(if (page == chosen) "Выбрано" else "Выбрать")
-        TextButton(
-            modifier = Modifier.testTag("chooseTheme").semantics {
-                liveRegion = LiveRegionMode.Polite
-                contentDescription = "${themeTitle(page)}, $label, ${page + 1} / ${pager.pageCount}"
-            },
-            enabled = page != chosen,
-            onClick = { choose(page) },
-        ) { Text(label, color = LocalPalette.current.accent) }
-    }
-    if (page == chosen && winter != null) {
-        NavRow(t("Изменить"), null) { editing = !editing }
-        if (editing) Box(Modifier.testTag("row:glassEditor")) { GlassBlurRow(winter) }
-    }
-    Box(Modifier.testTag("row:palettes")) { Themes { index -> scope.launch { pager.scrollToPage(index) } } }
-    Box(Modifier.testTag("row:winterThemes")) {
-        WinterThemesRow { theme -> scope.launch { pager.scrollToPage(1 + Palettes.size + theme.ordinal) } }
-    }
+    Box(Modifier.testTag("row:palettes")) { PaletteRow() }
 }
 
 // Авто first, then the palettes.
 @Composable
-private fun Themes(choose: (Int) -> Unit) {
+private fun PaletteRow() {
     val mode = Prefs.themeMode
-    Column(Modifier.padding(vertical = 12.dp)) {
-        val scroll = rememberScrollState()
-        Row(
-            Modifier.edgeFade(scroll).horizontalScroll(scroll).padding(horizontal = 14.dp).testTag("themes"),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val auto = listOf(Palettes[2], Palettes[7])
-            ThemeSwatch(t("Авто"), mode == "auto", auto.map { it.bg }, auto.map { it.accent }) { choose(0) }
-            Palettes.forEachIndexed { i, pal ->
-                val on = WinterTheme.from(mode) == null && mode != "auto" && Prefs.theme == i
-                ThemeSwatch(pal.name, on, listOf(pal.bg), listOf(pal.accent)) { choose(i + 1) }
-            }
+    val scroll = rememberScrollState()
+    Row(
+        Modifier.padding(vertical = 12.dp).edgeFade(scroll).horizontalScroll(scroll).padding(horizontal = 14.dp).testTag("themes"),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        val auto = listOf(Palettes[2], Palettes[7])
+        ThemeSwatch(t("Авто"), mode == "auto", auto.map { it.bg }, auto.map { it.accent }) { Prefs.pickTheme("auto", 2) }
+        Palettes.forEachIndexed { i, pal ->
+            val on = WinterTheme.from(mode) == null && mode != "auto" && Prefs.theme == i
+            ThemeSwatch(pal.name, on, listOf(pal.bg), listOf(pal.accent)) { Prefs.pickTheme("palette", i) }
         }
     }
 }

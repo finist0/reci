@@ -5,7 +5,7 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.ParcelFileDescriptor
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.captureToImage
@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -116,11 +115,7 @@ class ThemeUiTest {
         assertEquals(p.name, p.bg, compose.screenColour())
     }
 
-    private fun tap(tag: String) {
-        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-        compose.confirmThemePreview()
-    }
+    private fun tap(tag: String) = compose.pickTheme(tag)
 
     private fun openSettings() {
         compose.openSettings("Тема")
@@ -226,36 +221,56 @@ class ThemeUiTest {
     }
 
     @Test
-    fun theWinterTilesAreTheSharedOnes() {
+    fun theWinterScreensAreTheSharedOnes() {
         val modes = (0 until winter.getJSONArray("modes").length()).map { winter.getJSONArray("modes").getString(it) }
         val titles = (0 until winter.getJSONArray("titles").length()).map { winter.getJSONArray("titles").getString(it) }
         assertEquals(modes, WinterTheme.entries.map { it.mode })
         assertEquals(titles, WinterTheme.entries.map { it.title })
         assertEquals(winter.getJSONObject("palette").getString("name"), WinterPalette.name)
         openSettings()
-        for (mode in modes) compose.onNodeWithTag("theme:$mode").assertExists()
-        for (title in titles) compose.onNodeWithText(title.replaceFirst(' ', '\n')).assertExists()
+        for ((i, mode) in modes.withIndex()) {
+            compose.winterTheme(mode).assertContentDescriptionEquals("${titles[i]}, ${i + 1} / ${modes.size}")
+            compose.onNodeWithText(titles[i], useUnmergedTree = true).assertExists()
+        }
     }
 
-    // A winter tile picked is marked, the picture lies under the card, and both stay when the
+    // A winter theme picked is marked, the picture lies under the card, and both stay when the
     // activity is made again.
     @Test
     fun aWinterThemeIsPickedAndStays() {
         openSettings()
-        compose.onNodeWithTag("theme:winter-fir").assertIsNotSelected()
+        compose.winterTheme("winter-fir").assertIsNotSelected()
         tap("theme:winter-fir")
         assertEquals("winter-fir", Prefs.themeMode)
-        compose.onNodeWithTag("theme:winter-fir").assertIsSelected()
-        compose.onNodeWithTag("theme:winter-snow").assertIsNotSelected()
+        compose.winterTheme("winter-fir").assertIsSelected()
+        compose.winterTheme("winter-snow").assertIsNotSelected()
         tap("theme:winter-aurora")
-        compose.onNodeWithTag("theme:winter-aurora").assertIsSelected()
-        compose.onNodeWithTag("theme:winter-fir").assertIsNotSelected()
+        compose.winterTheme("winter-aurora").assertIsSelected()
+        compose.winterTheme("winter-fir").assertIsNotSelected()
         activity.recreate()
         compose.waitForIdle()
         assertEquals("winter-aurora", Prefs.themeMode)
-        compose.waitUntil(30_000) { runCatching { compose.onNodeWithTag("theme:winter-aurora").assertIsSelected() }.isSuccess }
+        compose.waitUntil(30_000) { runCatching { compose.winterTheme("winter-aurora").assertIsSelected() }.isSuccess }
         back()
         compose.waitUntil(30_000) { runCatching { compose.onNodeWithTag("winterArtwork").assertExists() }.isSuccess }
+    }
+
+    // The screen itself and the button under it both choose, and the row begins at the chosen theme.
+    @Test
+    fun aTapOnAScreenOrItsButtonChoosesAndTheRowBeginsThere() {
+        openSettings()
+        compose.winterTheme("winter-frost").performClick()
+        compose.waitForIdle()
+        assertEquals("winter-frost", Prefs.themeMode)
+        compose.winterTheme("winter-snow")
+        compose.onNodeWithContentDescription("Выбрать, Снегопад").performClick()
+        compose.waitForIdle()
+        assertEquals("winter-snow", Prefs.themeMode)
+        Prefs.pickTheme("winter-drifts", WinterTheme.FALLBACK)
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+        compose.enterSettingsSection("Тема")
+        compose.onNodeWithTag("theme:winter-drifts").assertIsSelected()
     }
 
     @Test

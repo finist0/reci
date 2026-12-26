@@ -5,6 +5,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
@@ -34,8 +36,8 @@ import org.kostja.reci.data.Repo
 import org.kostja.reci.ui.AppActivity
 import org.kostja.reci.ui.WinterTheme
 
-// "Матовость стекла" and "Затемнение карточки" in the settings: the two sliders under the winter
-// tiles, shown while a winter theme is picked, which set the stored values and the blur and the
+// "Матовость стекла" and "Затемнение карточки" in the settings: the two sliders of the
+// chosen winter theme, opened by «Изменить» in the place of the row, which set the stored values and the blur and the
 // tint of the mock card over the picture. tests/glass.json and tests/glass-dim.json are shared with the JVM, iPhone and web tests (copied into the test APK by the
 // copyFixtures task of the build). The blur is drawn on every Android: from 12 on by a render
 // effect, before that from a copy of the picture blurred once. Run it by hand on an emulator or a
@@ -71,9 +73,7 @@ class GlassBlurUiTest {
     }
 
     private fun tap(tag: String) {
-        compose.onNodeWithTag(tag).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
-        compose.confirmThemePreview()
+        compose.pickTheme(tag)
         if (Prefs.themeMode.startsWith("winter-")) {
             compose.onNodeWithTag("glassBlurRow").assertDoesNotExist()
             compose.enterSettingsSection("Изменить")
@@ -124,6 +124,53 @@ class GlassBlurUiTest {
         compose.onNodeWithTag("glassBlurSlider").assert(hasContentDescription(glass.getString("label")))
         assertEquals(glass.getInt("min").toFloat()..glass.getInt("max").toFloat(),
             compose.onNodeWithTag("glassBlurSlider").fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].range)
+    }
+
+    // The sliders take the place of the row at its height, and «Применить» brings the row back.
+    @Test
+    fun theGlassOpensInThePlaceOfTheRow() {
+        Prefs.pickTheme("winter-aurora", WinterTheme.FALLBACK)
+        openSettings()
+        fun height() = compose.onNodeWithTag("row:winterThemes", useUnmergedTree = true).fetchSemanticsNode().size.height
+        val row = height()
+        compose.enterSettingsSection("Изменить")
+        compose.onNodeWithTag("winterRow").assertDoesNotExist()
+        assertEquals(row.toFloat(), height().toFloat(), row / 10f)
+        slide(70)
+        compose.onNodeWithText("Применить").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("glassBlurRow").assertDoesNotExist()
+        compose.onNodeWithTag("theme:winter-aurora").assertIsSelected()
+        assertEquals(70, Prefs.glassBlur)
+        // The page left with the sliders open begins with the row again.
+        compose.enterSettingsSection("Изменить")
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.waitForIdle()
+        compose.enterSettingsSection("Тема")
+        compose.onNodeWithTag("winterRow").assertExists()
+    }
+
+    // Away from the finger, as with a keyboard or TalkBack, the focus goes on to what replaced the
+    // pressed button.
+    @Test
+    fun theFocusGoesToTheSliderAndBack() {
+        activity.close()
+        inst.setInTouchMode(false)
+        try {
+            Prefs.pickTheme("winter-snow", WinterTheme.FALLBACK)
+            activity = ActivityScenario.launch(AppActivity::class.java)
+            compose.awaitCard()
+            openSettings()
+            compose.enterSettingsSection("Изменить")
+            compose.onNodeWithTag("glassBlurSlider").assertIsFocused()
+            compose.onNodeWithTag("applyTheme").performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+            compose.onNodeWithTag("row:Изменить").assertIsFocused()
+            compose.pickTheme("theme:winter-flurries")
+            compose.onNodeWithTag("row:Изменить").assertIsFocused()
+        } finally {
+            inst.setInTouchMode(true)
+        }
     }
 
     @Test

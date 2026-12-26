@@ -139,7 +139,6 @@ class SettingsScreenTest {
             }
             if (section != null) compose.enterSettingsSection(section)
             click(item)
-            if (section == "Тема") compose.confirmThemePreview()
             if (section != null) back()
         }
         back()
@@ -208,15 +207,10 @@ class SettingsScreenTest {
                 assertRows(context)
                 if (screen == "Тема" && "selectedWinterPage" in context) {
                     click("Изменить")
-                    assertRows(context + "editorOpen")
-                    compose.onNodeWithTag("theme:Кајмак").performSemanticsAction(SemanticsActions.OnClick)
+                    assertRows(context - "selectedWinterPage" + "editorOpen")
+                    compose.onNodeWithTag("applyTheme").performSemanticsAction(SemanticsActions.OnClick)
                     compose.waitForIdle()
-                    assertEquals("winter-fir", Prefs.themeMode)
-                    assertRows(context - "selectedWinterPage")
-                    val action = compose.onNodeWithTag("chooseTheme").fetchSemanticsNode().config
-                    assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, action[SemanticsProperties.LiveRegion])
-                    assertEquals(listOf("Кајмак, Выбрать, 2 / 15"), action[SemanticsProperties.ContentDescription])
-                    assertEquals(false, compose.onNodeWithTag("theme:Кајмак").fetchSemanticsNode().config[SemanticsProperties.Selected])
+                    assertRows(context)
                 }
                 if (screen == "Обратная связь") {
                     click("Помочь автору")
@@ -253,14 +247,13 @@ class SettingsScreenTest {
     }
 
     @Test
-    fun swipeBrowsesAndOnlyChoosingStoresThePalette() {
+    fun aSwipeOverTheWinterThemesChoosesNoneAndATapOnAPaletteChoosesAtOnce() {
         Prefs.pickTheme("auto", 2)
         compose.openSettings("Тема")
-        compose.onNodeWithTag("themePager").performTouchInput { swipeLeft() }
+        compose.onNodeWithTag("winterRow").performTouchInput { swipeLeft() }
         compose.waitForIdle()
         assertEquals("auto", Prefs.themeMode)
-        compose.onNodeWithTag("chooseTheme").performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
+        compose.pickTheme("theme:Кајмак")
         assertEquals("palette", Prefs.themeMode)
         assertEquals(0, Prefs.theme)
     }

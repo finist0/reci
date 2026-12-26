@@ -10,47 +10,59 @@ import android.renderscript.Element
 import android.renderscript.RSRuntimeException
 import android.renderscript.RenderScript
 import android.renderscript.ScriptIntrinsicBlur
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.requiredSize
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialogDefaults
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.key
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
@@ -70,17 +82,24 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import org.kostja.reci.R
 import org.kostja.reci.data.Glass
 import org.kostja.reci.data.GlassDim
 import org.kostja.reci.data.Prefs
@@ -90,22 +109,17 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 // The same mode strings are carried in a backup on Android, iPhone and the web.
-// The tile of a theme shows a corner of its picture, the right top one or, with tileBottom, the right
-// bottom one: the whole screen shrunk to a tile shows nothing.
 // glassFocus: where the right of the picture is busiest, in percent from the top; the preview of the
 // glass in the settings shows that part, so the mock card lies over something to blur.
-enum class WinterTheme(val mode: String, val title: String, val glassFocus: Int, val tileBottom: Boolean = false) {
+enum class WinterTheme(val mode: String, val title: String, val glassFocus: Int) {
     SNOW("winter-snow", "Снегопад", 0),
     FLURRIES("winter-flurries", "Крупные снежинки", 0),
     FIR("winter-fir", "Еловая ветка", 0),
     FROST("winter-frost", "Замёрзшее стекло", 0),
-    DRIFTS("winter-drifts", "Сугробы", 100, tileBottom = true),
+    DRIFTS("winter-drifts", "Сугробы", 100),
     AURORA("winter-aurora", "Северное сияние", 8);
 
     companion object {
-        // The share of the width of the picture a tile shows.
-        const val TILE_SHARE = 0.5f
-
         const val FALLBACK = 6 // Мастило for apps that predate the winter modes.
         fun from(mode: String) = entries.firstOrNull { it.mode == mode }
 
@@ -123,7 +137,7 @@ val WinterPalette = Palette(
 
 // The decoded pictures stay for the life of the process: a card opened again shows its picture
 // at once instead of blinking while it is decoded.
-private val bitmaps = java.util.concurrent.ConcurrentHashMap<Pair<WinterTheme, Boolean>, ImageBitmap>()
+private val bitmaps = java.util.concurrent.ConcurrentHashMap<WinterTheme, ImageBitmap>()
 
 // Where the picture lies on the screen and the picture itself, for the glass under the surfaces
 // (winterGlass) to draw the same part of it, blurred. Filled by the WinterArtwork given it.
@@ -138,21 +152,24 @@ class WinterBackdrop {
 
 val LocalWinterBackdrop = compositionLocalOf<WinterBackdrop?> { null }
 
+// small: where the pictures of half the size are kept, for the screens in small. All the themes are
+// there side by side, and at full size their pictures would take four times the memory.
 @Composable
 fun WinterArtwork(
     theme: WinterTheme,
     modifier: Modifier,
-    preview: Boolean = false,
+    small: MutableMap<WinterTheme, ImageBitmap>? = null,
     backdrop: WinterBackdrop? = null,
-    tagged: Boolean = !preview,
+    tagged: Boolean = small == null,
 ) {
     val context = LocalContext.current.applicationContext
     val assets = context.assets
-    key(theme, preview) {
-        val image by produceState(bitmaps[theme to preview], assets) {
+    key(theme) {
+        val kept = small ?: bitmaps
+        val image by produceState(kept[theme], assets) {
             if (value == null) {
-                value = withContext(Dispatchers.IO) { winterBitmap(assets, theme, preview) }
-                    ?.also { bitmaps[theme to preview] = it }
+                value = withContext(Dispatchers.IO) { winterBitmap(assets, theme, if (small == null) 1 else 2) }
+                    ?.also { kept[theme] = it }
             }
         }
         if (backdrop != null) {
@@ -194,10 +211,9 @@ fun WinterArtwork(
     }
 }
 
-private fun winterBitmap(assets: AssetManager, theme: WinterTheme, preview: Boolean): ImageBitmap? = try {
-    val options = BitmapFactory.Options().apply { inSampleSize = if (preview) 2 else 1 }
-    assets.open("winter/${theme.mode}.webp").use { BitmapFactory.decodeStream(it, null, options) }
-        ?.let { if (preview) tileCorner(it, theme) else it }?.asImageBitmap()
+private fun winterBitmap(assets: AssetManager, theme: WinterTheme, shrink: Int): ImageBitmap? = try {
+    val options = BitmapFactory.Options().apply { inSampleSize = shrink }
+    assets.open("winter/${theme.mode}.webp").use { BitmapFactory.decodeStream(it, null, options) }?.asImageBitmap()
 } catch (_: IOException) {
     null
 }
@@ -239,20 +255,9 @@ private fun oldBlur(context: Context, image: ImageBitmap, box: IntSize, radius: 
 // picture.
 private const val OLD_BLUR_RADIUS = 4f
 
-// The corner of the picture a tile shows, in the proportions of the tile.
-private fun tileCorner(b: Bitmap, theme: WinterTheme): Bitmap {
-    val w = (b.width * WinterTheme.TILE_SHARE).toInt()
-    val h = minOf(b.height, w * TILE_HEIGHT / TILE_WIDTH)
-    return Bitmap.createBitmap(b, b.width - w, if (theme.tileBottom) b.height - h else 0, w, h)
-}
-
-private const val TILE_WIDTH = 42
-private const val TILE_HEIGHT = 66
-
 // The pictures are drawn for a phone screen of these proportions.
 private const val ARTWORK_WIDTH = 1080
 private const val ARTWORK_HEIGHT = 2340
-private const val PREVIEW_HEIGHT = 150
 private const val PREVIEW_ZOOM = 1.6f
 
 // The clock and the date lie on one glass plate, as the pills and the card do.
@@ -285,6 +290,9 @@ private fun Modifier.winterGlass(shape: Shape): Modifier {
     if (radius <= 0f) return this
     val effect = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     var origin by remember { mutableStateOf(Offset.Zero) }
+    // Where the picture lies in this surface. A row that scrolls moves both alike, and the glass is
+    // not drawn again then.
+    val at by remember(backdrop) { derivedStateOf { (backdrop.origin - origin).round() } }
     return onGloballyPositioned { origin = it.positionInRoot() }.drawWithCache {
         val layer = if (effect) obtainGraphicsLayer() else null
         onDrawBehind {
@@ -294,8 +302,7 @@ private fun Modifier.winterGlass(shape: Shape): Modifier {
             // What ContentScale.Crop makes of the picture in the box of the artwork.
             val scale = max(box.width.toFloat() / image.width, box.height.toFloat() / image.height)
             val dst = IntSize((image.width * scale).roundToInt(), (image.height * scale).roundToInt())
-            val at = backdrop.origin - origin
-            val dstAt = IntOffset((at.x + (box.width - dst.width) / 2f).roundToInt(), (at.y + (box.height - dst.height) / 2f).roundToInt())
+            val dstAt = at + IntOffset(((box.width - dst.width) / 2f).roundToInt(), ((box.height - dst.height) / 2f).roundToInt())
             clipPath(Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@onDrawBehind)) }) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && layer != null) {
                     layer.renderEffect = blur(radius.dp.toPx())
@@ -341,49 +348,141 @@ private val WinterFrame = Color(0x4096CFF6)
 fun Modifier.dialogFrame(): Modifier =
     if (LocalPalette.current.winter) border(1.dp, WinterFrame, AlertDialogDefaults.shape) else this
 
+// The winter themes, each as the card screen in small, one after another with the edge of the next in
+// sight. A tap on a screen or on its button chooses the theme.
+// change: the button «Изменить» of the chosen theme, which opens the glass in the place of this row.
 @Composable
-fun WinterThemesRow(choose: (WinterTheme) -> Unit) {
+fun WinterThemesRow(
+    chosen: WinterTheme?, pager: PagerState, width: Dp, pictures: MutableMap<WinterTheme, ImageBitmap>,
+    choose: (WinterTheme) -> Unit, change: @Composable () -> Unit,
+) {
     val p = LocalPalette.current
-    val selected = WinterTheme.from(Prefs.themeMode)
-    val scroll = rememberScrollState()
-    Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(t("Зимняя ночь"), fontSize = 16.sp, color = p.text, modifier = Modifier.padding(horizontal = 18.dp))
-        Row(
-            Modifier.edgeFade(scroll).horizontalScroll(scroll).padding(horizontal = 14.dp).selectableGroup().testTag("winterThemes"),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            for (theme in WinterTheme.entries) {
-                val on = theme == selected
-                val shape = RoundedCornerShape(8.dp)
-                Column(
-                    Modifier.testTag("theme:${theme.mode}").selectable(on, role = Role.RadioButton) {
-                        choose(theme)
-                    }.padding(4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Box(
-                        Modifier.size(TILE_WIDTH.dp, TILE_HEIGHT.dp).clip(shape).background(WinterPalette.bg)
-                            .border(if (on) 2.dp else 1.dp, if (on) p.accent else p.divider, shape),
-                    ) { WinterArtwork(theme, Modifier.fillMaxSize(), preview = true) }
-                    // A title of two words takes two lines, so the tiles stand close.
-                    Text(t(theme.title).replaceFirst(' ', '\n'), fontSize = 12.sp, lineHeight = 14.sp,
-                        textAlign = TextAlign.Center, color = if (on) p.accent else p.secondary)
+    HorizontalPager(
+        pager, Modifier.fillMaxWidth().testTag("winterRow"), contentPadding = PaddingValues(horizontal = 18.dp),
+        pageSize = PageSize.Fixed(width), pageSpacing = 14.dp, verticalAlignment = Alignment.Top,
+    ) { page ->
+        val theme = WinterTheme.entries[page]
+        val on = theme == chosen
+        val name = t(theme.title)
+        val shape = RoundedCornerShape(20.dp)
+        Column(Modifier.width(width)) {
+            Box(
+                Modifier.fillMaxWidth().height(width * SCREEN_SHAPE).clip(shape).background(WinterPalette.bg)
+                    .border(if (on) 3.dp else 1.dp, if (on) p.link else p.divider, shape)
+                    .selectable(on, role = Role.RadioButton) { choose(theme) }
+                    .semantics { contentDescription = "$name, ${page + 1} / ${WinterTheme.entries.size}" }
+                    .testTag("theme:${theme.mode}"),
+            ) { SmallScreen(theme, width, pictures) }
+            FlowRow(
+                Modifier.fillMaxWidth().heightIn(min = CAPTION_HEIGHT.dp).padding(top = 6.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (on) Icon(painterResource(R.drawable.ic_check), null, tint = p.link, modifier = Modifier.padding(end = 4.dp).size(18.dp))
+                    // The screen above has told the name to a screen reader.
+                    Text(name, Modifier.semantics { hideFromAccessibility() }, fontSize = 16.sp, color = p.text)
+                }
+                if (on) change() else ThemeButton(t("Выбрать"), Modifier.semantics { contentDescription = "${t("Выбрать")}, $name" }) { choose(theme) }
+            }
+        }
+    }
+}
+
+@Composable
+fun ThemeButton(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Button(onClick, modifier, colors = ButtonDefaults.buttonColors(containerColor = p.buttonFill, contentColor = p.buttonLabel)) { Text(label) }
+}
+
+// The height of a screen in small, and of a real one of SCREEN_WIDTH it is drawn as.
+private const val SCREEN_SHAPE = 1.75f
+private const val SCREEN_WIDTH = 360
+private const val CAPTION_HEIGHT = 58
+
+// The card screen as the theme draws it, its glass included. A smaller density shrinks all of it, and
+// the size of the system font, which would leave no room for the rest, is not used.
+@Composable
+private fun SmallScreen(theme: WinterTheme, width: Dp, pictures: MutableMap<WinterTheme, ImageBitmap>) {
+    val p = WinterPalette
+    val backdrop = remember { WinterBackdrop() }
+    CompositionLocalProvider(
+        LocalDensity provides Density(LocalDensity.current.density * (width.value / SCREEN_WIDTH), 1f),
+        LocalWinterBackdrop provides backdrop,
+    ) {
+        Box(Modifier.fillMaxSize().clearAndSetSemantics {}) {
+            WinterArtwork(theme, Modifier.matchParentSize(), small = pictures, backdrop = backdrop)
+            Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    SmallPill {
+                        Text("A1", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = p.word)
+                        SmallIcon(R.drawable.ic_expand_more, p.secondary)
+                    }
+                    SmallPill { for (icon in listOf(R.drawable.ic_search, R.drawable.ic_book, R.drawable.ic_settings)) SmallIcon(icon, p.secondary) }
+                }
+                val card = RoundedCornerShape(26.dp)
+                Box(Modifier.weight(1f).fillMaxWidth().clip(card).winterSurface(p, card, large = true).padding(22.dp)) {
+                    Box(Modifier.align(Alignment.TopEnd)) { SmallIcon(R.drawable.ic_star_border, p.secondary) }
+                    Column {
+                        Text(t("Новое слово"), fontSize = 14.sp, color = p.secondary)
+                        Text("пријатељи", Modifier.padding(top = 6.dp), fontFamily = Serif, fontSize = 40.sp, color = p.word, maxLines = 1)
+                        Text(t("друзья"), Modifier.padding(top = 10.dp), fontSize = 22.sp, color = p.text)
+                    }
+                }
+                val marks = RoundedCornerShape(18.dp)
+                Row(Modifier.fillMaxWidth().clip(marks).winterSurface(p, marks).padding(vertical = 14.dp)) {
+                    for ((label, color) in listOf(t("Не знаю") to MarkDontKnow, t("Знаю") to p.known)) Row(
+                        Modifier.weight(1f), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+                        Text(label, Modifier.padding(start = 7.dp), fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = p.text, maxLines = 1)
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SmallPill { SmallIcon(R.drawable.ic_chevron_left, p.text) }
+                    val next = RoundedCornerShape(50)
+                    Row(
+                        Modifier.weight(1f).height(PILL_HEIGHT.dp).clip(next).winterSurface(p, next, next = true),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(t("Дальше"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = p.buttonLabel, maxLines = 1)
+                        SmallIcon(R.drawable.ic_arrow_forward, p.buttonLabel)
+                    }
                 }
             }
         }
     }
 }
 
-// "Матовость стекла" and "Затемнение карточки" under the winter tiles, while a winter theme is
-// picked: a small mock of the card over the picture of the theme and the two sliders, which it
-// follows at once. The mock draws its glass as the real card does (winterSurface), so it shows
-// what the card gets.
+private const val PILL_HEIGHT = 48
+
 @Composable
-fun GlassBlurRow(theme: WinterTheme) {
+private fun SmallPill(content: @Composable RowScope.() -> Unit) {
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier.height(PILL_HEIGHT.dp).clip(shape).winterSurface(WinterPalette, shape).padding(horizontal = 13.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically, content = content,
+    )
+}
+
+@Composable
+private fun SmallIcon(icon: Int, tint: Color) = Icon(painterResource(icon), null, Modifier.size(22.dp), tint)
+
+// "Матовость стекла" and "Затемнение карточки" of the chosen theme, in the place of the row and as
+// high as it: a small mock of the card over the picture of the theme and the two sliders, which it
+// follows at once. The mock draws its glass as the real card does (winterSurface), so it shows what
+// the card gets.
+// first: the first slider, for the focus.
+@Composable
+fun GlassEditor(theme: WinterTheme, width: Dp, first: FocusRequester, apply: () -> Unit) {
     val backdrop = remember { WinterBackdrop() }
-    Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp).testTag("glassBlurRow"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().height(PREVIEW_HEIGHT.dp).clip(RoundedCornerShape(10.dp)).background(WinterPalette.bg).testTag("glassBlurPreview")) {
+    val height = width * SCREEN_SHAPE + CAPTION_HEIGHT.dp
+    // What the sliders and the button leave of it.
+    val picture = (height - 228.dp).coerceAtLeast(150.dp)
+    Column(
+        Modifier.padding(horizontal = 18.dp).fillMaxWidth().heightIn(min = height).testTag("glassBlurRow"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth().height(picture).clip(RoundedCornerShape(10.dp)).background(WinterPalette.bg).testTag("glassBlurPreview")) {
             // The picture, PREVIEW_ZOOM times as wide as the box and in its own proportions, so the
             // box shows a part of its right side at the focus of the theme.
             val w = maxWidth * PREVIEW_ZOOM
@@ -391,21 +490,22 @@ fun GlassBlurRow(theme: WinterTheme) {
             WinterArtwork(
                 theme,
                 Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(w, h)
-                    .offset(maxWidth - w, (PREVIEW_HEIGHT.dp - h) * theme.glassFocus / 100f),
+                    .offset(maxWidth - w, (picture - h) * theme.glassFocus / 100f),
                 backdrop = backdrop, tagged = false,
             )
             CompositionLocalProvider(LocalWinterBackdrop provides backdrop) {
-                ThemeSample(WinterPalette, Modifier.padding(36.dp).fillMaxSize())
+                GlassSample(Modifier.align(Alignment.Center).padding(horizontal = 36.dp).fillMaxWidth().heightIn(min = 78.dp))
             }
         }
-        GlassSlider(t("Матовость стекла"), Prefs.glassBlur, Glass.MIN, Glass.MAX, "glassBlur") { Prefs.glassBlur = it }
+        GlassSlider(t("Матовость стекла"), Prefs.glassBlur, Glass.MIN, Glass.MAX, "glassBlur", Modifier.focusRequester(first)) { Prefs.glassBlur = it }
         GlassSlider(t("Затемнение карточки"), Prefs.glassDim, GlassDim.MIN, GlassDim.MAX, "glassDim") { Prefs.glassDim = it }
+        ThemeButton(t("Применить"), Modifier.testTag("applyTheme"), apply)
     }
 }
 
 // A label with its value and the slider; the tags are <tag>Slider and <tag>Value.
 @Composable
-private fun GlassSlider(label: String, value: Int, min: Int, max: Int, tag: String, set: (Int) -> Unit) {
+private fun GlassSlider(label: String, value: Int, min: Int, max: Int, tag: String, modifier: Modifier = Modifier, set: (Int) -> Unit) {
     val p = LocalPalette.current
     Column {
         Row {
@@ -417,13 +517,14 @@ private fun GlassSlider(label: String, value: Int, min: Int, max: Int, tag: Stri
             onValueChange = { set(it.roundToInt()) },
             valueRange = min.toFloat()..max.toFloat(),
             colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
-            modifier = Modifier.testTag("${tag}Slider").semantics { contentDescription = label },
+            modifier = modifier.testTag("${tag}Slider").semantics { contentDescription = label },
         )
     }
 }
 
 @Composable
-internal fun ThemeSample(palette: Palette, modifier: Modifier) {
+private fun GlassSample(modifier: Modifier) {
+    val palette = WinterPalette
     val shape = RoundedCornerShape(14.dp)
     Box(
         modifier.clip(shape).winterSurface(palette, shape, large = true)

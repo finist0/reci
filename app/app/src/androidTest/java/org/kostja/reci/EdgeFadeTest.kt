@@ -14,8 +14,10 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -201,31 +203,32 @@ class EdgeFadeTest {
         walk(row)
     }
 
+    // Every winter screen keeps its shape and the edge of the next is in sight, on a small phone, a
+    // lying one and a tablet, in large letters too.
     @Test
-    fun aWideThemePreviewKeepsFirAtTheTopAndDriftsAtTheBottom() {
-        Prefs.pickTheme("winter-fir", 6)
+    fun theWinterScreensAreLargeAndTheNextOneIsInSight() {
+        Prefs.pickTheme("winter-snow", 6)
+        var case by mutableStateOf(Triple(320, 568, 1f))
         compose.setContent {
-            Box(Modifier.requiredSize(960.dp, 600.dp)) {
-                ScreenSize(960, 600) {
-                    SettingsScreen(page = org.kostja.reci.ui.SettingsPage.Themes, openCategories = {}, openSchools = {}, back = {})
+            key(case) {
+                Box(Modifier.requiredSize(case.first.dp, case.second.dp)) {
+                    ScreenSize(case.first, case.second) {
+                        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, case.third)) {
+                            SettingsScreen(page = org.kostja.reci.ui.SettingsPage.Themes, openCategories = {}, openSchools = {}, back = {})
+                        }
+                    }
                 }
             }
         }
-        val viewport = compose.onNodeWithTag("settingsViewport").getUnclippedBoundsInRoot()
-        assertTrue("tablet reading column", viewport.right - viewport.left < 960.dp)
-        for ((mode, top) in listOf("winter-fir" to true, "winter-drifts" to false)) {
-            compose.onNodeWithTag("theme:$mode").performSemanticsAction(SemanticsActions.OnClick)
+        for (c in listOf(case, Triple(320, 568, 2f), Triple(411, 850, 1f), Triple(740, 360, 1f), Triple(960, 600, 1f))) {
+            case = c
             compose.waitForIdle()
-            val art = compose.onNodeWithTag("previewArt:$mode", useUnmergedTree = true)
-            compose.waitUntil(10_000) { runCatching { art.fetchSemanticsNode() }.isSuccess }
-            val rect = art.getUnclippedBoundsInRoot()
-            val pager = compose.onNodeWithTag("themePager").getUnclippedBoundsInRoot()
-            assertEquals((viewport.bottom.value - viewport.top.value) / 2,
-                pager.bottom.value - pager.top.value, 2f)
-            assertTrue(rect.bottom - rect.top > pager.bottom - pager.top)
-            assertEquals(if (top) pager.top.value else pager.bottom.value,
-                if (top) rect.top.value else rect.bottom.value, 2f)
-            assertEquals("winter-fir", Prefs.themeMode)
+            val row = compose.onNodeWithTag("winterRow").getUnclippedBoundsInRoot()
+            val (first, second) = listOf("winter-snow", "winter-flurries").map { compose.onNodeWithTag("theme:$it").getUnclippedBoundsInRoot() }
+            val width = first.right - first.left
+            assertTrue("$c: a screen of $width", width >= 200.dp && width <= 300.dp)
+            assertEquals("$c", width.value * 1.75f, (first.bottom - first.top).value, 1f)
+            assertTrue("$c: the next at $second in $row", second.left > first.right && second.left < row.right - 10.dp)
         }
     }
 
@@ -255,7 +258,7 @@ class EdgeFadeTest {
                 getLineBottom(0) - getLineTop(0)
             }
         }
-        val normal = listOf("Авто", "Кајмак", "Еловая\nветка", "Изменить", "Выбрано").associateWith(::lineHeight)
+        val normal = listOf("Авто", "Кајмак", "Еловая ветка", "Изменить").associateWith(::lineHeight)
         fontScale = 1.8f
         compose.waitForIdle()
         for ((label, height) in normal) assertTrue(label, lineHeight(label) > height)
