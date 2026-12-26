@@ -41,11 +41,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -94,6 +96,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.kostja.reci.R
+import org.kostja.reci.data.AnswerWays
 import org.kostja.reci.data.LibraryBackup
 import org.kostja.reci.data.Backup
 import org.kostja.reci.data.Decks
@@ -501,18 +504,16 @@ private fun SettingsLearning() {
             modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 12.dp),
         )
         Line()
-        val answering = if (Prefs.typeAnswer) 3 else if (Prefs.letterSnake) 2 else if (Prefs.letterTiles) 1 else 0
-        Choice(t("Как отвечать"), listOf(t("Кнопками"), t("Буквами на экране"), t("Змейкой из букв"), t("С клавиатуры")), answering, columns = 2) {
-            Prefs.letterTiles = it == 1
-            Prefs.letterSnake = it == 2
-            Prefs.typeAnswer = it == 3
-        }
+        val ways = AnswerWays.chosen(Prefs.answerWays)
+        WayPlates(ways) { Prefs.answerWays = AnswerWays.tapped(Prefs.answerWays, it) }
         Note(
-            if (Prefs.cardMode == 2) t("В режиме «Слово» вводить нечего") else when (answering) {
-                0 -> t("Вспомните слово и откройте его кнопкой.")
-                1 -> t("Соберите слово из букв и слогов: среди них есть лишние.")
-                2 -> t("Проведите по буквам слова: следующая всегда рядом, сбоку, сверху или снизу.")
-                else -> t("Напишите слово в поле.")
+            if (Prefs.cardMode == 2) t("В режиме «Слово» вводить нечего")
+            else if (ways.size > 1) t("Карточки берут эти способы по очереди. Если способ не подходит слову, оно берёт следующий.")
+            else when (ways.single()) {
+                AnswerWays.Way.BUTTONS -> t("Вспомните слово и откройте его кнопкой.")
+                AnswerWays.Way.TILES -> t("Соберите слово из букв и слогов: среди них есть лишние.")
+                AnswerWays.Way.SNAKE -> t("Проведите по буквам слова: следующая всегда рядом, сбоку, сверху или снизу.")
+                AnswerWays.Way.TYPING -> t("Напишите слово в поле.")
             }
         )
         Line()
@@ -553,6 +554,61 @@ private fun SettingsLearning() {
                 valueRange = FontSize.MIN.toFloat()..FontSize.MAX.toFloat(),
                 colors = SliderDefaults.colors(thumbColor = p.accent, activeTrackColor = p.accent, inactiveTrackColor = p.panel),
             )
+        }
+    }
+}
+
+// Plates that are on or off each by itself; the last one on stays.
+@Composable
+private fun WayPlates(on: List<AnswerWays.Way>, tap: (AnswerWays.Way) -> Unit) {
+    val p = LocalPalette.current
+    Column(Modifier.padding(horizontal = 18.dp, vertical = 12.dp)) {
+        Text(t("Как отвечать"), fontSize = 16.sp, color = p.text, modifier = Modifier.testTag("row:Как отвечать"))
+        Spacer(Modifier.height(8.dp))
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(p.panel).padding(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            // With a large text the plates go one under another: side by side their words are cut.
+            val columns = if (LocalDensity.current.fontScale > 1.15f) 1 else 2
+            for (row in AnswerWays.Way.entries.chunked(columns)) Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (way in row) {
+                    val chosen = way in on
+                    val shape = RoundedCornerShape(11.dp)
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .heightIn(min = 48.dp)
+                            .clip(shape)
+                            .background(if (chosen) p.card else Color.Transparent)
+                            .border(1.dp, if (chosen) p.accent else p.divider, shape)
+                            .toggleable(chosen, enabled = !chosen || on.size > 1, role = Role.Checkbox) { tap(way) }
+                            .testTag("way:${way.id}")
+                            .padding(horizontal = 4.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (chosen) {
+                            Icon(painterResource(R.drawable.ic_check), null, tint = p.accent, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(5.dp))
+                        }
+                        Text(
+                            when (way) {
+                                AnswerWays.Way.BUTTONS -> t("Кнопками")
+                                AnswerWays.Way.TILES -> t("Буквами на экране")
+                                AnswerWays.Way.SNAKE -> t("Змейкой из букв")
+                                AnswerWays.Way.TYPING -> t("С клавиатуры")
+                            },
+                            fontSize = 15.sp,
+                            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (chosen) p.accent else p.secondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
+                }
+            }
         }
     }
 }

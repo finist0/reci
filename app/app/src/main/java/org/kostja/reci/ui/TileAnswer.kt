@@ -61,6 +61,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.kostja.reci.data.AnswerWays
+import org.kostja.reci.data.AnswerWays.Way
 import org.kostja.reci.data.Decks
 import org.kostja.reci.data.FontSize
 import org.kostja.reci.data.LetterTiles
@@ -76,8 +78,6 @@ import org.kostja.reci.data.t
 // How long a tile that has come lets no tap through, and how long a taken one flies.
 private const val FRESH_MS = 300
 const val FLY_MS = 400
-
-fun asksLetters(w: Word) = (Prefs.letterTiles || Prefs.letterSnake) && !Prefs.typeAnswer && TypedAnswer.typeable(w.cyr, w.pos, w.learnedTag)
 
 // Some words of the deck, for the letters of a language without a table of its own.
 private var pool: Pair<List<Word>, List<String>> = emptyList<Word>() to emptyList()
@@ -113,6 +113,38 @@ interface LetterGame {
 // What the screen has room for: how many tiles, or rows of the snake, and the most letters on one.
 // Large letters and a small screen take fewer and shorter ones, not smaller buttons.
 class LetterRoom(val count: Int, val longest: Int)
+
+class LetterRooms(val tiles: LetterRoom, val snake: LetterRoom)
+
+// How a card is answered, with the word where it is built of letters.
+class Asked(val way: Way, val game: LetterGame?)
+
+// The way of a showing (AnswerWays.turn), or null while the cards that tell it are still read. begun:
+// the word of this showing, if a move was made on it; keep: told of each move.
+fun askedWay(w: Word, showing: String, rooms: LetterRooms, begun: LetterGame?, keep: (LetterGame) -> Unit): Asked? {
+    val turns = Prefs.answerTurns
+    val on = AnswerWays.chosen(Prefs.answerWays)
+    val was = turns.wayOf(showing)?.takeIf { it in on }
+    val typeable = typeable(w)
+    val needsDeck = on.any { it == Way.SNAKE || it == Way.TILES && typeable }
+    if (needsDeck && !Repo.isLoaded && was != Way.BUTTONS && was != Way.TYPING) return null
+    fun make(way: Way): LetterGame? = when {
+        way == Way.TILES -> if (typeable) TileGame.of(w, showing, rooms.tiles, keep) else null
+        // Made when the phone stood, the field may have more rows than there is room for now. The card
+        // keeps its way still, and takes no other turn.
+        else -> snakeOf(w, showing, rooms.snake, keep) ?: if (was == Way.SNAKE) snakeOf(w, showing, LetterRoom(MOST_ROWS, rooms.snake.longest), keep) else null
+    }
+    // Each is made only when the turn comes to it, and once.
+    val made = HashMap<Way, LetterGame?>()
+    if (begun != null) made[if (begun is SnakeBoard) Way.SNAKE else Way.TILES] = begun
+    fun game(way: Way): LetterGame? {
+        if (way !in made) made[way] = make(way)
+        return made[way]
+    }
+    val (after, way) = AnswerWays.turn(turns, showing, Prefs.answerWays) { if (it == Way.TYPING) typeable else game(it) != null }
+    if (after != turns) Prefs.answerTurns = after
+    return Asked(way, if (way == Way.SNAKE || way == Way.TILES) game(way) else null)
+}
 
 // The words begun on a card and in an exercise, each with what tells it from any other, over another
 // screen and a turn of the phone. Not the moves alone: the other words of the deck tell which letters

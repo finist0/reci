@@ -21,7 +21,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ActivityScenario
@@ -81,13 +80,14 @@ class LetterSnakeUiTest {
         activity?.close()
     }
 
-    private fun open(w: Word = Repo.word(WORD)!!) {
+    private fun open(w: Word = Repo.word(WORD)!!, ways: String = "snake") {
         Repo.setCategories(setOf("L${w.level}"))
         waitIo()
         Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
-        Prefs.letterSnake = true
+        Prefs.answerWays = ways
         activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitUntil(10_000) { Repo.current()?.key == w.key }
+        compose.waitForIdle()
     }
 
     private fun nodes() = compose.onAllNodes(cell).fetchSemanticsNodes()
@@ -100,20 +100,20 @@ class LetterSnakeUiTest {
     private fun shown() = compose.waitUntil(5_000) { compose.onAllNodesWithTag("letterSnake").fetchSemanticsNodes().isEmpty() }
 
     // The cells of the word in their order, and a wrong cell beside each.
-    private inner class Way {
+    private inner class Way(word: String = WORD) {
         val texts: List<String>
         val trail: List<Int>
         private val cols: Int
 
         init {
             compose.waitUntil(10_000) { nodes().isNotEmpty() }
-            texts = names().map { it.substringBefore(": ").substringBefore(",") }
+            texts = names().map { name -> name.substringBefore(": ").substringBefore(",").let { if (it == "Пробел") " " else it } }
             cols = nodes().map { it.boundsInRoot.left }.distinct().size
             fun from(trail: List<Int>, rest: String): List<Int>? = if (rest.isEmpty()) trail else beside(trail.last()).firstNotNullOfOrNull {
                 if (it !in trail && rest.startsWith(texts[it])) from(trail + it, rest.drop(texts[it].length)) else null
             }
             val start = names().indexOfFirst { "Начало слова" in it }
-            trail = checkNotNull(from(listOf(start), WORD.removePrefix(texts[start]))) { "no $WORD in $texts" }
+            trail = checkNotNull(from(listOf(start), word.removePrefix(texts[start]))) { "no $word in $texts" }
         }
 
         private fun beside(a: Int) = texts.indices.filter { abs(it / cols - a / cols) + abs(it % cols - a % cols) == 1 }
@@ -398,16 +398,27 @@ class LetterSnakeUiTest {
         assertEquals(State.KNOWN, answer())
     }
 
+    // A phrase has its spaces as cells, and goes to no other way than the buttons where the snake is off.
     @Test
-    fun theSettingIsOneOfFourAndAShortWordGetsTheTiles() {
-        open()
-        Way()
-        compose.openSettings("Карточки и обучение")
-        compose.onNodeWithText("Буквами на экране").performScrollTo().performClick()
-        assertTrue(Prefs.letterTiles && !Prefs.letterSnake)
-        compose.onNodeWithText("Змейкой из букв").performScrollTo().performClick()
-        assertTrue(!Prefs.letterTiles && Prefs.letterSnake && !Prefs.typeAnswer)
+    fun aPhraseIsDrawnThroughItsSpaces() {
+        val phrase = Repo.word("phr:бог те видео")!!
+        open(phrase)
+        val way = Way("бог те видео")
+        assertEquals(2, way.trail.count { way.texts[it] == " " })
+        draw(way.trail)
+        shown()
+        compose.onNodeWithText("Верно").assertExists()
+        assertEquals(State.KNOWN, answer())
         activity!!.close()
+        Repo.resetAll()
+        waitIo()
+        Repo.resetPosition()
+        open(phrase, ways = "tiles,typing")
+        compose.onNodeWithText("Показать слово").assertExists()
+    }
+
+    @Test
+    fun aShortWordGetsTheTiles() {
         // With its first letter given, a word of three leaves nothing to look for.
         open(Repo.words.first { it.cyr.length == 3 && TypedAnswer.typeable(it.cyr, it.pos, it.learnedTag) })
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("letterTiles").fetchSemanticsNodes().isNotEmpty() }

@@ -66,7 +66,7 @@ class TypedAnswerUiTest {
     private fun open(typing: Boolean = true, word: String = "пробудити") {
         val w = Repo.word(word)!!
         Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
-        Prefs.typeAnswer = typing
+        Prefs.answerWays = if (typing) "typing" else "buttons"
         activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitUntil(10_000) { Repo.current()?.key == word }
         compose.waitForIdle()
@@ -88,6 +88,7 @@ class TypedAnswerUiTest {
         compose.openSettings()
         compose.enterSettingsSection("Карточки и обучение")
         compose.onNodeWithText("С клавиатуры").performScrollTo().performClick()
+        compose.onNodeWithText("Кнопками").performScrollTo().performClick()
         repeat(2) {
             compose.onNodeWithContentDescription("Назад").performClick()
             compose.waitForIdle()
@@ -178,7 +179,7 @@ class TypedAnswerUiTest {
 
     @Test
     fun theLockCardKeepsTheButtons() {
-        Prefs.typeAnswer = true
+        Prefs.answerWays = "typing"
         val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         ActivityScenario.launch<LockActivity>(Intent(ctx, LockActivity::class.java)).use {
             compose.waitUntil(10_000) { compose.onAllNodesWithText("Показать слово").fetchSemanticsNodes().isNotEmpty() }

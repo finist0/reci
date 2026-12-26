@@ -60,8 +60,6 @@ internal val Word.learnedTag get() = importedLearned ?: Decks.current.target
 
 fun typeable(w: Word) = TypedAnswer.typeable(w.cyr, w.pos, w.learnedTag)
 
-fun asksTyping(w: Word) = Prefs.typeAnswer && typeable(w)
-
 fun checkTyped(typed: String, w: Word) = TypedAnswer.check(typed, w.cyr, w.learnedTag) { TypedAnswer.synonyms(w, Repo.words) }
 
 // Whether [showing] came by turning the card on this screen. Not so the card the screen opens on,

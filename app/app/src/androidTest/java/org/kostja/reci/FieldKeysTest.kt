@@ -132,7 +132,7 @@ class FieldKeysTest {
     @Test
     fun aPasteStaysOnTheCard() {
         Prefs.cardMode = 1
-        Prefs.typeAnswer = true
+        Prefs.answerWays = "typing"
         val w = Repo.word("пробудити")!!
         Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
         launch<AppActivity>(Intent(ctx, AppActivity::class.java))

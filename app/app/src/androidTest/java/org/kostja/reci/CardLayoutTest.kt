@@ -72,6 +72,7 @@ import org.kostja.reci.data.Labels
 import org.kostja.reci.data.Repo
 import org.kostja.reci.data.SchoolList
 import org.kostja.reci.data.Telemetry
+import org.kostja.reci.data.Word
 import org.kostja.reci.data.WordJson
 import org.kostja.reci.ui.CardScreen
 import org.kostja.reci.ui.CardText
@@ -312,7 +313,7 @@ class CardLayoutTest {
         waitIo()
         Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
         Prefs.cardMode = 1
-        Prefs.letterTiles = true
+        Prefs.answerWays = "tiles"
         class Case(val width: Int, val height: Int, val scale: Float, val count: Int, val rows: Int)
         var case by mutableStateOf(Case(320, 568, 1f, 6, 2))
         compose.setContent {
@@ -349,14 +350,24 @@ class CardLayoutTest {
 
     // The same of «Змейкой из букв», with the field beside the card on a phone lying down.
     @Test
-    fun theSnakeIsLargeAndInSight() {
-        val w = Repo.word("пробудити")!!
-        Repo.setCategories(setOf("L3"))
+    fun theSnakeIsLargeAndInSight() = snakeInSight(
+        Repo.word("пробудити")!!,
+        listOf(Triple(320, 568, 1f), Triple(360, 640, 1f), Triple(390, 844, 1f), Triple(390, 844, 1.6f), Triple(1024, 768, 1f), Triple(740, 360, 1f), Triple(568, 320, 1f)),
+    )
+
+    @Test
+    fun thePhraseInTheSnakeIsLargeAndInSight() = snakeInSight(
+        Repo.word("phr:бог те видео")!!,
+        listOf(Triple(390, 844, 1f), Triple(320, 700, 1f), Triple(1024, 768, 1f), Triple(740, 360, 1f)),
+    )
+
+    private fun snakeInSight(w: Word, cases: List<Triple<Int, Int, Float>>) {
+        Repo.setCategories(setOf("L${w.level}"))
         waitIo()
         Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
         Prefs.cardMode = 1
-        Prefs.letterSnake = true
-        var case by mutableStateOf(Triple(320, 568, 1f))
+        Prefs.answerWays = "snake"
+        var case by mutableStateOf(cases.first())
         compose.setContent {
             key(case) {
                 Phone(case.first, case.second, case.third) {
@@ -369,7 +380,7 @@ class CardLayoutTest {
             }
         }
         val cell = SemanticsMatcher("a cell") { it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("cell:") == true }
-        for (c in listOf(case, Triple(360, 640, 1f), Triple(390, 844, 1f), Triple(390, 844, 1.6f), Triple(1024, 768, 1f), Triple(740, 360, 1f), Triple(568, 320, 1f))) {
+        for (c in cases) {
             case = c
             compose.waitForIdle()
             val what = "${c.first}x${c.second} at ${c.third}"

@@ -15,6 +15,25 @@ object Prefs {
 
     fun init(ctx: Context) {
         sp = ctx.getSharedPreferences("prefs", Context.MODE_PRIVATE)
+        upgradeWays()
+    }
+
+    // The way of answering chosen in 2.25 or before, in its three settings. The new one is written
+    // and they go in one write of the file: a start cut short finds all of them again, or none.
+    private val oldWays = listOf("type_answer", "letter_tiles", "letter_snake")
+    private fun upgradeWays() {
+        if (oldWays.none(sp::contains)) return
+        val (typing, tiles, snake) = oldWays.map { sp.getBoolean(it, false) }
+        sp.edit {
+            if (!sp.contains("answer_ways")) putString("answer_ways", AnswerWays.upgraded(typing, tiles, snake))
+            for (key in oldWays) remove(key)
+        }
+    }
+
+    // The settings of a progress file, which may be of such a version too.
+    private fun withWays(o: JSONObject): JSONObject {
+        if (o.has("answerWays") || listOf("typeAnswer", "letterTiles", "letterSnake").none(o::has)) return o
+        return JSONObject(o.toString()).put("answerWays", AnswerWays.upgraded(o.optBoolean("typeAnswer"), o.optBoolean("letterTiles"), o.optBoolean("letterSnake")))
     }
 
     private fun changed() {
@@ -183,20 +202,22 @@ object Prefs {
         } else putInt(Decks.scoped("card_count"),cardCount+1)
     }
 
-    // Where a card hides the word, a field to type it instead of the button that shows it.
-    var typeAnswer: Boolean
-        get() = bool("type_answer", false)
-        set(v) = setBool("type_answer", v)
+    // The ways of answering that are on where a card hides the word (AnswerWays).
+    var answerWays: String
+        get() {
+            version.intValue
+            return sp.getString("answer_ways", null) ?: AnswerWays.Way.BUTTONS.id
+        }
+        set(v) {
+            sp.edit { putString("answer_ways", v) }
+            changed()
+        }
 
-    // There, tiles with letters to put the word together; typeAnswer wins over it.
-    var letterTiles: Boolean
-        get() = bool("letter_tiles", false)
-        set(v) = setBool("letter_tiles", v)
-
-    // Or a field of letters to draw it through; it wins over letterTiles.
-    var letterSnake: Boolean
-        get() = bool("letter_snake", false)
-        set(v) = setBool("letter_snake", v)
+    // The turns of those ways. They are of this phone alone and in no progress file. A card takes its
+    // turn while it is composed, so a write must not compose anything again.
+    var answerTurns: AnswerWays.Turns
+        get() = sp.getString("answer_turns", null)?.let(AnswerWays.Turns::fromJson) ?: AnswerWays.Turns()
+        set(v) = sp.edit { putString("answer_turns", v.toJson()) }
 
     var useMarks: Boolean
         get() = bool("use_marks", true)
@@ -525,7 +546,7 @@ object Prefs {
     // customWord) are gone: a file that has them loads, and they are left out.
     private fun portable(deck: Deck = Decks.current) = listOf(
         "latinFirst" to "latin_first", "showBothScripts" to "show_both", "autoSpeak" to "auto_speak",
-        "useMarks" to "use_marks", "typeAnswer" to "type_answer", "letterTiles" to "letter_tiles", "letterSnake" to "letter_snake", "reviewKnown" to "review_known",
+        "useMarks" to "use_marks", "answerWays" to "answer_ways", "reviewKnown" to "review_known",
         "cardMode" to "card_mode", "activeSize" to "active_size", "cardCount" to Decks.scoped("card_count",deck),
         "accentMode" to "accent_mode", "accentKey" to "accent_key", "theme" to "theme", "wordSize" to "word_size", "glassBlur" to "glass_blur", "glassDim" to "glass_dim", "order" to "order",
         "shuffleSeed" to Decks.scoped("shuffle_seed",deck), "uiLang" to "ui_lang",
@@ -592,6 +613,11 @@ object Prefs {
 
     internal fun undoScope(deck: Deck, previous: JSONObject) {
         val edit = sp.edit()
+        // A restore that 2.25 began and this version undoes kept the settings of 2.25.
+        if (!previous.has("answer_ways") && oldWays.any(previous::has)) {
+            val (typing, tiles, snake) = oldWays.map { previous.optBoolean(it) }
+            previous.put("answer_ways", AnswerWays.upgraded(typing, tiles, snake))
+        }
         for (key in backupKeys(deck) + routeKeys(deck)) when (val v = previous.opt(key)) {
             null -> edit.remove(key)
             is JSONObject -> edit.putLong(key,v.getLong("long"))
@@ -603,7 +629,8 @@ object Prefs {
         check(edit.commit())
     }
 
-    internal fun restoreScope(deck: Deck, data: JSONObject, globals: Boolean, legacy: Boolean, journal: StudyDays.Journal?) {
+    internal fun restoreScope(deck: Deck, file: JSONObject, globals: Boolean, legacy: Boolean, journal: StudyDays.Journal?) {
+        val data = withWays(file)
         val edit = sp.edit()
         val globalKeys = portable(deck).filter { it.first !in setOf("cardCount","shuffleSeed") }.map { it.second }
         val retained = if (legacy) portable(deck).map { it.second }.toSet() +
@@ -614,8 +641,8 @@ object Prefs {
             val v = data.opt(name)
             if (v == null || v == JSONObject.NULL) continue
             when (name) {
-                "uiLang","themeMode","searchDir","searchOff","searchPair" -> edit.putString(key,v as String)
-                "latinFirst","showBothScripts","autoSpeak","useMarks","typeAnswer","letterTiles","letterSnake","reviewKnown","accentKey",
+                "uiLang","themeMode","searchDir","searchOff","searchPair","answerWays" -> edit.putString(key,v as String)
+                "latinFirst","showBothScripts","autoSpeak","useMarks","reviewKnown","accentKey",
                 "searchKeys","searchByMeaning","searchInText","searchIme" -> edit.putBoolean(key,v as Boolean)
                 "cardCount" -> {
                     val clock = (v as Number).toLong()
@@ -655,7 +682,8 @@ object Prefs {
         return o
     }
 
-    fun importJson(o: JSONObject) {
+    fun importJson(file: JSONObject) {
+        val o = withWays(file)
         sp.edit {
             remove(Decks.scoped("fav_before"))
             for ((name, key) in portable()) {

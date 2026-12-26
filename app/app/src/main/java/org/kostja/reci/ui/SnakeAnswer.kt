@@ -131,13 +131,15 @@ class SnakeBoard(
     }
 }
 
+const val MOST_ROWS = 5
+
 // Fewer rows on a small screen, in large letters and lying down.
 @Composable
 fun snakeRoom(): LetterRoom {
     val scale = letterScale()
     val height = LocalConfiguration.current.screenHeightDp
     return LetterRoom(
-        if (lying()) (if (height < 350) 3 else 4) else if (scale > 1.25f || height < 700) 4 else 5,
+        if (lying()) (if (height < 350) 3 else 4) else if (scale > 1.25f || height < 700) 4 else MOST_ROWS,
         if (scale > 1.1f) 2 else 3,
     )
 }

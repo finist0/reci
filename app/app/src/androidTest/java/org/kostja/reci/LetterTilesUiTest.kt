@@ -76,7 +76,7 @@ class LetterTilesUiTest {
         waitIo()
         val w = Repo.word(word)!!
         Prefs.setCurrent(Prefs.position, w.key, WordJson.write(w))
-        Prefs.letterTiles = tiles
+        if (tiles) Prefs.answerWays = "tiles"
         activity = ActivityScenario.launch(AppActivity::class.java)
         compose.waitUntil(10_000) { Repo.current()?.key == word }
         if (asked) compose.waitUntil(10_000) { tiles().isNotEmpty() }
@@ -114,13 +114,13 @@ class LetterTilesUiTest {
     private fun shown() = compose.waitUntil(5_000) { compose.onAllNodesWithTag("letterTiles").fetchSemanticsNodes().isEmpty() }
 
     @Test
-    fun theSettingTurnsTheTilesOnAndTheOldOneIsTyping() {
-        Prefs.typeAnswer = true
+    fun theSettingTurnsTheTilesOnAndTypingOff() {
+        Prefs.answerWays = "typing"
         open(tiles = false)
         compose.onNodeWithTag("typedWord").assertExists()
-        for ((label, tiles) in listOf("Буквами на экране" to 1, "Кнопками" to 0)) {
+        for ((on, off, tiles) in listOf(Triple("Буквами на экране", "С клавиатуры", 1), Triple("Кнопками", "Буквами на экране", 0))) {
             compose.openSettings("Карточки и обучение")
-            compose.onNodeWithText(label).performScrollTo().performClick()
+            for (label in listOf(on, off)) compose.onNodeWithText(label).performScrollTo().performClick()
             repeat(2) {
                 compose.onNodeWithContentDescription("Назад").performClick()
                 compose.waitForIdle()

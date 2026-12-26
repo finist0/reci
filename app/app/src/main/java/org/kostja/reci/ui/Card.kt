@@ -57,6 +57,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import org.kostja.reci.data.Accents
+import org.kostja.reci.data.AnswerWays
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -136,25 +137,21 @@ fun CardScreen(
     // where a keyboard would open over the keyguard.
     var typed by rememberSaveable(w?.key, showId) { mutableStateOf<String?>(null) }
     val turned = turnedTo(w?.let { "${it.key}#$showId" })
-    val typing = w != null && onDone == null && recall && !revealed && asksTyping(w)
-    // «Буквами на экране» and «Змейкой из букв»: the word as it is built. A word the snake has no
-    // field for gets the tiles.
+    // How the card waits for its word, one of the ways that are on. «Буквами на экране» and
+    // «Змейкой из букв»: the word as it is built. The lock card has the buttons and takes no turn.
     val keep = letterKeep()
-    val gameId = w?.let { listOf(it.key, showId, it.cyr, it.learnedTag, Prefs.letterSnake, asksLatin(it)) }
-    val lettered = w != null && onDone == null && recall && asksLetters(w) && (!revealed || keep.card?.first == gameId)
-    val tileRoom = tileRoom()
-    val snakeRoom = snakeRoom()
-    // The other cards of the deck tell which letters are wrong, so there are none before they are read.
-    val game = remember(gameId, lettered, Repo.isLoaded) {
-        if (w == null || gameId == null || !lettered) return@remember null
-        keep.card?.takeIf { it.first == gameId }?.let { return@remember it.second }
-        if (!Repo.isLoaded) return@remember null
-        val showing = "${w.key}#$showId"
-        val begun = { game: LetterGame -> keep.card = gameId to game }
-        val snake = if (Prefs.letterSnake) snakeOf(w, showing, snakeRoom, begun) else null
-        snake ?: TileGame.of(w, showing, tileRoom, begun)
+    val gameId = w?.let { listOf(it.key, showId, it.cyr, it.learnedTag, asksLatin(it)) }
+    val asks = onDone == null && recall && !revealed
+    val rooms = LetterRooms(tileRoom(), snakeRoom())
+    val asked = remember(gameId, asks, Prefs.answerWays, Repo.isLoaded) {
+        val begun = keep.card?.takeIf { it.first == gameId }?.second
+        if (w == null || gameId == null || !asks) Asked(AnswerWays.Way.BUTTONS, begun)
+        else askedWay(w, "${w.key}#$showId", rooms, begun) { keep.card = gameId to it }
     }
-    val building = lettered && !revealed && (game != null || !Repo.isLoaded)
+    val typing = asks && asked?.way == AnswerWays.Way.TYPING
+    val game = asked?.game
+    // Not known yet: the other cards of the deck tell which letters are wrong, and they are still read.
+    val building = asks && (asked == null || game != null)
     val built = game?.takeIf { it.done }
     val verdict = remember(w?.key, showId, typed, revealed, built) {
         if (w == null || !revealed) null else typed?.let { checkTyped(it, w) } ?: built?.verdict()
