@@ -25,7 +25,8 @@ export const upgraded = ({ typeAnswer, letterTiles, letterSnake }) => typeAnswer
 
 export const START = { used: [], cards: [] };
 
-// How many showings keep their way: the one on the screen, and a few that a step back can return to.
+// How many showings keep their way: the one on the screen, and those of other languages, whose card
+// is there again when one switches back.
 const KEPT = 10;
 
 // The way a showing of a card is answered, [state, way]. fits tells whether the word suits a way;
