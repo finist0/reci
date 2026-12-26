@@ -161,6 +161,7 @@ final class LetterTilesUITests: XCTestCase {
         let line = take(true).text
         let row = still().map(\.name)
         app.openSettingsRoot()
+        XCTAssertTrue(eventually { !built.exists })
         app.buttons["back"].firstMatch.tap(.shows(built))
         XCTAssertEqual(built.label, line)
         XCTAssertEqual(still().map(\.name), row)

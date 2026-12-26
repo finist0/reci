@@ -225,6 +225,7 @@ final class LetterSnakeUITests: XCTestCase {
         field.draw(Array(way.trail.prefix(3)))
         reads(letters(3))
         app.openSettingsRoot()
+        XCTAssertTrue(eventually { !built.exists })
         app.buttons["back"].firstMatch.tap(.shows(built))
         reads(letters(3))
         XCTAssertEqual(field.cells().filter(\.on).count, 3)
